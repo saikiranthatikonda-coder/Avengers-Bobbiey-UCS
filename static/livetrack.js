@@ -119,6 +119,8 @@
       el.classList.toggle("has-hdg", heading != null);
       el.style.setProperty("--hdg", (heading || 0) + "deg");
       setAcc(p[0], p[1], a);
+      // in-page only (watch-zone enter/leave in incidents.js); never sent anywhere
+      try { window.dispatchEvent(new CustomEvent("bucs:position", { detail: { lat: p[0], lon: p[1], acc: a } })); } catch (x) { /* old browser */ }
       if (fixes === 1) map.flyTo({ center: [p[1], p[0]], zoom: Math.max(map.getZoom(), a < 100 ? 16 : a < 1000 ? 13 : 10), essential: true, ...(reduced ? { duration: 0 } : {}) });
       else moveCam(p, dt);
       render(c);

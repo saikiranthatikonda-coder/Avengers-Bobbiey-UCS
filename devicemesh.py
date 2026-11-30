@@ -52,6 +52,10 @@ import devices_net
 from atomicio import atomic_write_text
 
 STORE = Path(__file__).resolve().parent / ".update" / "devicemesh.json"
+MOTION_DIR = Path(__file__).resolve().parent / ".update" / "mesh_motion"
+MOTION_EVERY = 5            # seconds between frames of an ARMED camera
+MOTION_COOLDOWN = 60        # one motion event per camera per minute
+MOTION_KEEP = 40            # saved motion frames per camera
 WATCH_EVERY = 15
 SNAP_TIMEOUT = 6.0
 MAX_CAMERAS = 24
@@ -116,6 +120,27 @@ def ws_discover(timeout: float = 3.0) -> list[dict]:
     return list(found.values())
 
 
+def motion_score(prev: bytes, cur: bytes, w: int = 64, h: int = 48, delta: int = 28) -> float | None:
+    """Fraction of a downscaled grayscale frame that changed by more than `delta` (0–1).
+    Purely local pixel arithmetic: no recognition of people or faces, ever."""
+    try:
+        from io import BytesIO
+        from PIL import Image
+        a = Image.open(BytesIO(prev)).convert("L").resize((w, h))
+        b = Image.open(BytesIO(cur)).convert("L").resize((w, h))
+    except Exception:
+        return None
+    pa, pb = a.tobytes(), b.tobytes()
+    changed = sum(1 for x, y in zip(pa, pb) if abs(x - y) > delta)
+    return changed / (w * h)
+
+
+def motion_threshold(sensitivity: int) -> float:
+    """sensitivity 1 (only big movement) … 10 (small movement) → changed-area fraction."""
+    s = max(1, min(10, int(sensitivity or 5)))
+    return round(0.09 - (s - 1) * 0.0089, 4)
+
+
 class Mesh:
     def __init__(self, state: dict | None = None, store: Path = STORE, now=_now, transport=None):
         self.state = state if state is not None else {}
@@ -126,6 +151,10 @@ class Mesh:
         self.pulse: deque = deque(maxlen=150)
         self.last: dict[str, str] = {}
         self.onvif: dict = {"items": [], "at": None, "running": False}
+        self._frames: dict[str, bytes] = {}
+        self._motion_at: dict[str, float] = {}
+        self.motion: dict[str, list] = {}
+        self.motion_dir = store.parent / "mesh_motion"
         self._load()
 
     # ── storage ──
@@ -145,7 +174,8 @@ class Mesh:
     def _cam_public(c: dict, st: dict | None) -> dict:
         u = urlsplit(c["url"])
         return {"id": c["id"], "name": c["name"], "host": u.hostname, "kind": c.get("kind", "snapshot"),
-                "has_auth": bool(c.get("user")), "status": st or {"online": None, "detail": "not checked yet"}}
+                "has_auth": bool(c.get("user")), "status": st or {"online": None, "detail": "not checked yet"},
+                "motion": {"armed": bool(c.get("armed")), "sensitivity": int(c.get("sensitivity") or 5)}}
 
     async def add_camera(self, name: str, url: str, user: str = "", password: str = "", kind: str = "snapshot") -> dict:
         url = (url or "").strip()
@@ -227,6 +257,75 @@ class Mesh:
               "checked_at": self.now(), "latency_ms": round((self.now() - t0) * 1000)}
         self.cam_status[cam["id"]] = st
         return st
+
+    # ── motion watch (armed cameras only) ──
+    def set_motion(self, cid: str, armed: bool, sensitivity: int | None = None) -> dict:
+        c = self.cams.get(cid)
+        if not c:
+            return {"ok": False, "error": "unknown camera"}
+        c["armed"] = bool(armed)
+        if sensitivity is not None:
+            c["sensitivity"] = max(1, min(10, int(sensitivity)))
+        self._frames.pop(cid, None)
+        self._save()
+        self._event("armed" if armed else "disarmed", f"Motion watch {'armed' if armed else 'off'} on “{c['name']}”", "see")
+        return {"ok": True, "motion": {"armed": c["armed"], "sensitivity": int(c.get("sensitivity") or 5)}}
+
+    def _away(self) -> bool:
+        ins = self.state.get("insights")
+        try:
+            return (ins.presence or {}).get("state") in ("away", "offline")
+        except Exception:
+            return False
+
+    async def motion_tick(self, cam: dict) -> dict | None:
+        img, _why = await self.snapshot_bytes(cam)
+        if img is None:
+            return None
+        prev = self._frames.get(cam["id"])
+        self._frames[cam["id"]] = img
+        if prev is None:
+            return None
+        score = await asyncio.to_thread(motion_score, prev, img)
+        if score is None or score < motion_threshold(cam.get("sensitivity", 5)):
+            return None
+        if self.now() - self._motion_at.get(cam["id"], 0) < MOTION_COOLDOWN:
+            return None
+        self._motion_at[cam["id"]] = self.now()
+        ts = self.now()
+        d = self.motion_dir / cam["id"]
+        d.mkdir(parents=True, exist_ok=True)
+        name = f"{int(ts)}.jpg"
+        (d / name).write_bytes(img)
+        for old in sorted(d.glob("*.jpg"))[:-MOTION_KEEP]:
+            old.unlink(missing_ok=True)
+        away = self._away()
+        ev = {"ts": ts, "camera": cam["name"], "cam": cam["id"], "score": round(score, 3), "file": name, "away": away}
+        self.motion.setdefault(cam["id"], []).insert(0, ev)
+        self.motion[cam["id"]] = self.motion[cam["id"]][:MOTION_KEEP]
+        self._event("motion", f"Motion on “{cam['name']}” ({round(score * 100)}% of the frame changed)" + (" while you are AWAY" if away else ""), "see")
+        tm = self.state.get("timemachine")
+        if tm is not None:
+            tm.record("camera", "motion", f"Motion on {cam['name']}" + (" (operator away)" if away else ""), 3 if away else 1,
+                      source="Device Mesh", ref=f"mo:{cam['id']}:{int(ts)}")
+        hub = self.state.get("hub")
+        if hub is not None and away:
+            try:
+                asyncio.get_running_loop().create_task(hub.broadcast({"type": "alert", "severity": "critical", "title": f"DOOM: motion on {cam['name']} while you are away",
+                                                                      "detail": f"{round(score * 100)}% of the frame changed. The frame is saved in the Device Mesh.",
+                                                                      "source": "device mesh · camera motion", "action": "Check the camera wall."}))
+            except RuntimeError:
+                pass
+        return ev
+
+    async def motion_loop(self) -> None:
+        while True:
+            try:
+                for c in [c for c in self.cams.values() if c.get("armed")]:
+                    await self.motion_tick(c)
+            except Exception as e:
+                print(f"[mesh motion] {type(e).__name__}: {e}")
+            await asyncio.sleep(MOTION_EVERY)
 
     async def discover(self) -> dict:
         if self.onvif["running"]:
@@ -326,7 +425,9 @@ class Mesh:
             groups.append({"key": key, "label": label, "sub": sub, "items": g, "online": sum(1 for i in g if i["online"]), "total": len(g)})
         return {"generated": self.now(), "groups": groups, "pulse": list(self.pulse)[-40:][::-1],
                 "cameras": [self._cam_public(c, self.cam_status.get(c["id"])) for c in self.cams.values()],
-                "onvif": self.onvif, "totals": {"devices": len(items), "online": sum(1 for i in items if i["online"]),
+                "onvif": self.onvif,
+                "motion": sorted((e for v in self.motion.values() for e in v), key=lambda e: -e["ts"])[:20],
+                "totals": {"devices": len(items), "online": sum(1 for i in items if i["online"]),
                                                "offline": sum(1 for i in items if i["online"] is False),
                                                "functions": sum(1 for g in groups if g["total"])},
                 "browser_note": "Bluetooth, serial, gamepad and local camera/microphone links live in this browser; only their names and latest readings are shared with BUCS, in memory."}
@@ -393,7 +494,9 @@ def _engine(ctx) -> Mesh:
 
 
 async def start(ctx) -> None:
-    await _engine(ctx).loop()
+    eng = _engine(ctx)
+    asyncio.ensure_future(eng.motion_loop())
+    await eng.loop()
 
 
 def build_router(ctx) -> APIRouter:
@@ -453,6 +556,28 @@ def build_router(ctx) -> APIRouter:
         if img is None:
             return JSONResponse({"error": why}, status_code=502)
         return Response(img, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    @r.post("/api/mesh/camera/{cid}/motion")
+    async def cam_motion(cid: str, request: Request):
+        if not ctx["commander"]():
+            return denied()
+        b = await body(request)
+        res = _engine(ctx).set_motion(cid, bool(b.get("armed")), b.get("sensitivity"))
+        try:
+            await ctx["audit"]("mesh.camera.motion", f"{cid} armed={bool(b.get('armed'))}")
+        except Exception:
+            pass
+        return res
+
+    @r.get("/api/mesh/motion/{cid}/{name}")
+    async def motion_frame(cid: str, name: str):
+        e = _engine(ctx)
+        if cid not in e.cams or not re.fullmatch(r"\d{9,11}\.jpg", name):
+            return JSONResponse({"error": "not found"}, status_code=404)
+        f = e.motion_dir / cid / name
+        if not f.exists():
+            return JSONResponse({"error": "not found"}, status_code=404)
+        return Response(f.read_bytes(), media_type="image/jpeg", headers={"Cache-Control": "max-age=3600"})
 
     @r.post("/api/mesh/discover")
     async def mesh_discover():

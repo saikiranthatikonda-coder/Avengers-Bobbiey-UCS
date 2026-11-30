@@ -5,6 +5,58 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-01 — v9.3.0 · Intelligence layer: correlation engine, watch zones, time machine, situation brief, my trips, camera motion
+- **fix: removed the pointer-driven 3D card tilt** and every hover effect that moved an element (cards, stats, agenda/news/inbox rows, buttons).
+  - Tilting moved buttons under the cursor while you aimed, which made clicks miss in several sections.
+  - A transformed card also traps fixed-position dialogs inside it (for example the Connections Hub sign-in).
+  - Cards now glow on hover without moving. A test keeps any `:hover … translate` from coming back.
+- **fix (CI): the GitHub "Tests" workflow had failed on Linux, Windows and macOS since v9.2.0.** `test_computeruse` assumed the optional `anthropic` SDK was installed; v9.2.0 stopped installing it by default. The test now provides a stand-in. The release gate runs the whole suite with `anthropic` blocked, as on CI.
+- **feat: CORRELATION ENGINE** (`correlate.py`). Every 2 min, explicit rules join separate feeds into **incidents** with their evidence chain and an honest confidence. Incidents open, update, close (kept 24 h) and alert at high severity. The rules:
+  - cable risk: an M6+ quake or severe disaster within 250 km of a cable route. LOW on its own; MEDIUM with a same-country outage.
+  - disaster + outage: LOW, because a country match alone can't prove a link; MEDIUM only when the event is critical.
+  - developing crisis: ≥2 conflict/protest headlines plus an outage or a severe hazard.
+  - military emergency near a severe event.
+  - major event: a severe event while disaster news is surging.
+
+  Earthquakes count by magnitude (M6+), not by the feed's "significant" label.
+- **feat: WATCH ZONES** (`zones.py`). Circles around the places you care about. Each event alerts once (dashboard alert plus Time Machine):
+  - hazards and official alerts inside the zone;
+  - dangerous weather from one batched Open-Meteo call (rain ≥ 7.5 mm/h, heat ≥ 40 °C, cold ≤ −15 °C, wind ≥ 62 km/h, thunderstorms);
+  - military aircraft emergencies;
+  - incidents.
+
+  Zones are stored only in `.update/zones.json`. With LIVE TRACK, "you entered / left Home" is worked out in the browser, so your position still never leaves it.
+- **feat: TIME MACHINE** (`timemachine.py`). A 7-day local SQLite record:
+  - the first sighting of every hazard and outage;
+  - OSINT emergencies and surges, DEFCON changes;
+  - device-mesh and agenda changes;
+  - incidents, zone alerts and camera motion;
+  - metrics (DEFCON, military airborne, active hazards, incidents, devices online, privacy and cyber scores).
+
+  The panel has a stacked timeline per channel, sparklines, replay of any hour, and "what happened overnight?".
+- **feat: SITUATION BRIEF** (`brief.py`).
+  - One brief built from the whole dashboard: agenda, changes, weather, zones, incidents, world, security, devices, trips, and everything since the last brief.
+  - Each section names its source; empty sections are left out.
+  - Spoken at your morning and evening times (08:00 / 20:00 by default; times and speech configurable). It can be read aloud in the browser and printed to PDF, and earlier briefs are kept.
+  - The old 08:30 executive briefing is now text-only, so mornings aren't spoken twice.
+- **feat: MY TRIPS** (`trips.py`).
+  - Flight numbers found in your connected calendar and mail. They are matched only for 60 known airlines, and only when the text uses travel wording, so "AI 2025 summit" is not a flight.
+  - Tracked live by ICAO callsign on adsb.lol (36 h before, 12 h after; undated mail flights only for 3 days).
+  - Shown on EARTH, with an alert if your flight squawks an emergency.
+- **feat: CAMERA MOTION WATCH** (Device Mesh).
+  - Arm any IP camera and set sensitivity 1–10. Frames are compared locally by pixel change (no recognition of people or faces) every 5 s, at most one event per minute.
+  - Frames are saved under `.update/mesh_motion/` (last 40 per camera).
+  - Motion while you're away (presence) raises a DOOM alert.
+- **fix:** the OSINT summary no longer reports "0 military aircraft" before the first fetch ("not fetched yet").
+- **Agents:** new `incidents`, `timeline` and `trips` facts sections. Voice:
+  - "brief me" (CAPTAIN)
+  - "what happened overnight?" (VISION)
+  - "any incidents?" (DOOM)
+  - "where is my flight?" (HAWKEYE)
+  - "add a watch zone"
+- **Website:** four more "live inside the dashboard" cards (12 in all). **README:** intelligence layer.
+- **Tests:** `tests/test_v93.py` (13).
+
 ## 2026-11-30 — v9.2.1 · Privacy Shield labels found by the clean-install check
 - A clean install of v9.2.0 from the website (new folder, new venv, no reuse) confirmed the fixes: pip completes, `anthropic` is not installed, setuptools 84.2.1. Its Privacy Shield still showed three news hosts as unlabelled: Hacker News (`hn.algolia.com`), BBC feeds (`feeds.bbci.co.uk`) and FeedBurner RSS. They are now labelled.
 

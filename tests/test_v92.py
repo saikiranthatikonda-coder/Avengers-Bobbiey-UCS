@@ -162,7 +162,7 @@ class Website(unittest.TestCase):
         html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
         self.assertNotIn('id="roadmap"', html)
         self.assertNotIn("5-YEAR VISION", html)
-        self.assertEqual(html.count('class="live-card'), 8)
+        self.assertEqual(html.count('class="live-card'), 12)   # 8 in v9.2 + 4 in v9.3
         self.assertIn('<canvas id="boot-cv">', html)
         self.assertIn("setTimeout(finish, 6000)", html)                          # the loader can never trap the page
 

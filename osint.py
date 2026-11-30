@@ -351,8 +351,10 @@ class Osint:
 
     def snapshot(self) -> dict:
         dis = self._disasters()
+        # earthquakes count by MAGNITUDE (M6+), not by the feed's severity: small felt quakes near a coast
+        # are "significant" to USGS but no threat to a cable
         severe = [i for i in dis if i.get("category") == "physical" and i.get("lat") is not None and
-                  ((i.get("type") == "earthquake" and (i.get("mag") or 0) >= 6) or (i.get("severity") or 0) >= 3)]
+                  ((i.get("mag") or 0) >= 6 if i.get("type") == "earthquake" else (i.get("severity") or 0) >= 3)]
         risk = cables_at_risk(self.cable_idx, severe) if self.cable_idx else []
         heads = sorted((dict(a, topic=k) for k, v in self.pulse.items() for a in v.get("articles") or []), key=lambda a: -(a.get("ts") or 0))
         hot: dict[str, dict] = {}
@@ -382,9 +384,11 @@ class Osint:
         m = s["military"]
         surges = [f"{v.get('label')} ×{v['surge']['ratio']}" for v in self.pulse.values() if (v.get("surge") or {}).get("ratio") and v["surge"]["ratio"] >= 1.3]
         top = ", ".join(f"{r['country']} {r['score']}" for r in s["risk"]["countries"][:3])
-        return (f"OSINT: {m.get('airborne', 0)} military aircraft airborne on ADS-B"
+        air = (f"{m.get('airborne', 0)} military aircraft airborne on ADS-B" if m.get("status") in ("ok", "stale")
+               else "military air not fetched yet")
+        return (f"OSINT: {air}"
                 + (f", {len(m.get('emergencies') or [])} squawking emergency" if m.get("emergencies") else "")
-                + (f"; news surges: {', '.join(surges)}" if surges else "; no news surges")
+                + (f"; news surges: {', '.join(surges)}" if surges else "; no news surges" if self.pulse_meta.get("status") == "ok" else "; news pulse still loading")
                 + (f"; top risk: {top}" if top else "") + (f"; {len(s['cables']['at_risk'])} event(s) near submarine cables" if s["cables"]["at_risk"] else "") + ".")
 
     async def loop(self) -> None:

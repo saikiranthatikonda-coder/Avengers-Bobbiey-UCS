@@ -273,7 +273,12 @@ class AdapterTests(unittest.TestCase):
     def test_order_and_selection(self):
         provs = [{"id": "gpt", "name": "OpenAI", "model": "gpt-4o-mini", "builtin": False, "locked": False},
                  {"id": "ds", "name": "DeepSeek", "model": "deepseek-chat", "builtin": False, "locked": False}]
-        c = self.discover(self.state(providers=provs), {"ANTHROPIC_API_KEY": "x"}, (["qwen2.5vl:7b"], ""))
+        # the anthropic SDK is optional (not in requirements since v9.2): give the test a stand-in so the
+        # result doesn't depend on whether this machine happens to have it installed (CI doesn't)
+        import types
+        from unittest import mock as _m
+        with _m.patch.dict(sys.modules, {"anthropic": types.ModuleType("anthropic")}):
+            c = self.discover(self.state(providers=provs), {"ANTHROPIC_API_KEY": "x"}, (["qwen2.5vl:7b"], ""))
         ids = [x["id"] for x in c]
         self.assertEqual(ids[0], "anthropic")
         self.assertLess(ids.index("provider:gpt"), ids.index("ollama:qwen2.5vl:7b"))

@@ -604,30 +604,9 @@ document.addEventListener("submit", async e => {
   await fetch("/api/dev/diagnose", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ request: t }) });
 });
 
-// ═══ 3D card depth — tilt toward the pointer (±5°), rAF-throttled ═══
-// Skipped on touch / coarse pointers and with prefers-reduced-motion. Only
-// `transform` changes, so layout, hit-testing and clicks are unaffected.
-var Tilt3D = {
-  SEL: ".tool-card, .agent-card, .bs-card",
-  on: !matchMedia("(pointer: coarse)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches,
-  cur: null, raf: 0,
-  move(e) {
-    if (!this.on) return;
-    const el = e.target.closest && e.target.closest(this.SEL);
-    if (el !== this.cur) { this.reset(); this.cur = el; if (el) el.classList.add("tilt-3d", "tilting"); }
-    if (!el || this.raf) return;
-    this.raf = requestAnimationFrame(() => {
-      this.raf = 0; if (!this.cur) return;
-      const r = this.cur.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-      const lift = this.cur.classList.contains("bs-card") ? " translateY(-2px)" : "";
-      this.cur.style.transform = `perspective(700px) rotateX(${(-y * 8).toFixed(2)}deg) rotateY(${(x * 10).toFixed(2)}deg)${lift}`;
-    });
-  },
-  reset() { if (this.cur) { this.cur.style.transform = ""; this.cur.classList.remove("tilting"); } this.cur = null; },
-};
-document.addEventListener("pointermove", e => Tilt3D.move(e), { passive: true });
-document.addEventListener("pointerleave", () => Tilt3D.reset());
+// v9.3: the pointer-driven 3D card tilt was removed. Rotating a card moved its buttons under the
+// cursor while aiming, and a transformed card traps position:fixed dialogs inside it, which made
+// clicks unreliable in several sections. Cards now only glow on hover (style.css .bs-card:hover).
 
 // ═══ COMMANDER PROFILE · long-form private memory (commander_memory.py) ═══
 var CommanderProfile = {
@@ -2553,7 +2532,7 @@ const DASH_TARGETS = {
   roster: "#avengers-panel", readiness: "#intel-readiness",
   computeruse: "#computeruse-mount", phone: "#phone-mount", disaster: "#disaster-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",
-  agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", osint: "#osint-mount", mesh: "#mesh-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount", india: ".india-panel", telangana: ".telangana-panel",
+  agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", osint: "#osint-mount", mesh: "#mesh-mount", incidents: "#incidents-mount", zones: "#incidents-mount", timemachine: "#timemachine-mount", brief: "#brief-mount", trips: "#brief-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount", india: ".india-panel", telangana: ".telangana-panel",
 };
 function execDashCmd(target) {
   const sel = DASH_TARGETS[target]; if (!sel) return;
@@ -3738,6 +3717,10 @@ function handle(msg) {
     case "inbox-alert":
       logEvent(`<span class="tag">[inbox]</span> ${escapeHTML(msg.msg)}`, "warn");
       refreshAgenda(); break;
+    case "zone-alert":                                     // v9.3 watch zones
+      window.dispatchEvent(new CustomEvent("bucs:zone-alert", { detail: msg })); break;
+    case "brief":                                          // v9.3 situation brief ready
+      window.dispatchEvent(new CustomEvent("bucs:brief", { detail: msg })); break;
     case "agenda-change":                                  // v9.1: a connected account changed the agenda
       clearTimeout(window._agChT); window._agChT = setTimeout(refreshAgenda, 600);
       window.dispatchEvent(new CustomEvent("bucs:agenda-change", { detail: msg })); break;

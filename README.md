@@ -6,7 +6,7 @@
 **Ten AI agents, live world maps, voice control, cyber defence and computer use in one cinematic, local-first command center. Your data stays on your machine.**
 
 [![Website](https://img.shields.io/badge/▶_WEBSITE-GitHub_Pages-00d9ff?style=for-the-badge)](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/)
-[![Release](https://img.shields.io/badge/release-v9.2.1-50fa7b?style=for-the-badge)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v9.3.0-50fa7b?style=for-the-badge)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-Windows_·_macOS_·_Linux-8b7cf8?style=for-the-badge)]()
 
 `Python` · `FastAPI` · `WebSockets` · `MapLibre GL` · `Ollama / Claude` · `faster-whisper` · `d3`
@@ -23,7 +23,7 @@
 
 ---
 
-## ⚡ What's inside (v9.2)
+## ⚡ What's inside (v9.3)
 
 ### 🧠 Ten AI agents
 | Agent | Role | Wake word |
@@ -60,6 +60,14 @@
   - **▲ 3D DATA** towers whose height is the live reading.
   - Search, NDMA/USGS/GDACS/EONET alerts inside each border, aircraft overhead and a fly-through tour.
 - **Disaster Response:** a real-time tracking map with storm and cyclone tracks, a heatmap, time windows, follow-new-events, near-me radius and the official NDMA SACHET alerts for India.
+
+### 🧭 Intelligence layer (new in v9.3)
+- **Correlation Engine:** explicit rules join separate feeds into **incidents**, each listing its evidence and an honest confidence. For example, an M6+ quake near submarine cables plus an outage in that country, or conflict headlines plus an outage or severe hazard. Matching on country alone is marked LOW confidence and "link not confirmed".
+- **Watch Zones:** draw circles around home, office or family. Hazards, dangerous weather (thresholds shown), military aircraft emergencies and incidents inside a zone alert you once. With LIVE TRACK, "you entered / left Home" is worked out in your browser.
+- **Time Machine:** a 7-day local record of everything the dashboard saw: a timeline per channel, metric sparklines, replay of any hour, and "what happened overnight?".
+- **Situation Brief:** one brief built from the whole dashboard, spoken at your morning and evening times (08:00 / 20:00 by default) and printable to PDF. Every section names its source; empty sections are left out.
+- **My Trips:** flight numbers found in your connected calendar and mail (known airlines, travel wording only), tracked live by callsign on adsb.lol and shown on EARTH.
+- **Camera motion watch:** arm any IP camera in the Device Mesh. Motion is detected locally by pixel change and frames are saved on this PC. If you're away, DOOM raises an alert. No face recognition.
 
 ### 🛰️ OSINT Theatre (new in v9.2)
 World Monitor-class open-source intelligence. Only free, keyless sources are used, each verified live before it was added:
@@ -190,6 +198,7 @@ FastAPI · main.py (loopback-only by default; auth_gate · origin_guard · licen
    ├─ dashboard_context.py   live panel facts for the agents (injection-shielded)
    ├─ globalmap*.py · regionmap.py · disaster.py · openintel.py      live maps & feeds
    ├─ osint.py · devicemesh.py                                       OSINT theatre · device mesh
+   ├─ correlate.py · zones.py · timemachine.py · brief.py · trips.py  intelligence layer
    ├─ secagent.py · privacyshield.py · doomgate.py · doomsentinel.py  DOOM's defences
    ├─ evolution*.py · devagent.py                                    supervised self-development
    ├─ connectors.py · google_sync.py · agenda.py                   Connections Hub · agenda change feed

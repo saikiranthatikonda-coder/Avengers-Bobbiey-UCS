@@ -781,6 +781,39 @@ async def r_privacy(state, q, cmd):
             "remote_access": s["perimeter"]["remote_access"]}
 
 
+async def r_incidents(state, q, cmd):
+    c = _need(state, "correlate")
+    if c.ran_at is None:
+        c.run()
+    s = c.snapshot()
+    z = state.get("zones")
+    out = {"source": "Correlation engine (rules over disaster, outage, OSINT and cable feeds) + watch zones",
+           "open_incidents": [{"title": i["title"], "rule": i["rule"], "confidence": i["confidence"], "since": _ts(i["first_seen"]),
+                               "evidence": [f"{e.get('source')}: {e.get('title')}" for e in i["evidence"][:4]]} for i in s["open"][:6]],
+           "closed_recently": [i["title"] for i in s["closed"][:4]]}
+    if z is not None:
+        zs = z.snapshot()
+        out["watch_zones"] = [f"{x['name']} ({x['radius_km']} km)" for x in zs["zones"]]
+        out["zone_alerts_24h"] = [f"{a['zone']}: {a['text']} ({_ts(a['ts'])})" for a in zs["alerts"] if time.time() - a["ts"] < 86400][:8]
+    return out
+
+
+async def r_timeline(state, q, cmd):
+    tm = _need(state, "timemachine")
+    low = (q or "").lower()
+    hours = 24 if "yesterday" in low or "today" in low else 168 if "week" in low else 12
+    return {"source": "Time Machine (local 7-day record on this PC)", "window_hours": hours, "summary": tm.summary(hours),
+            "events": [f"{_ts(e['ts'])} [{e['channel']}] {e['title']}" for e in tm.events(time.time() - hours * 3600, time.time(), limit=15)]}
+
+
+async def r_trips(state, q, cmd):
+    t = _need(state, "trips").snapshot()
+    return {"source": t["source"], "note": t["note"],
+            "flights": [{"flight": x["flight"], "airline": x["airline"], "when": _ts(x["when"]) if x["when"] else "not stated",
+                         "found_in": x["found_in"], "live": (x.get("live") or {}).get("status") or "not checked yet",
+                         "altitude_ft": (x.get("live") or {}).get("alt_ft")} for x in t["trips"][:6]]}
+
+
 async def r_osint(state, q, cmd):
     o = _need(state, "osint")
     o.touch()
@@ -860,6 +893,13 @@ async def r_regions(state, q, cmd):
 
 
 SECTIONS: dict[str, tuple[str, object, str]] = {
+    "incidents": ("Watch Zones & Incidents", r_incidents,
+                  r"\b(incidents?|correlat\w*|watch zones?|zones?|geofence|near (my )?home|near (the )?office|cable (cut|damage)|"
+                  r"is (my )?(home|family|office) (safe|ok|affected))\b"),
+    "timeline": ("Time Machine", r_timeline,
+                 r"\b(what happened|overnight|while i was (away|asleep|out)|last night|earlier today|yesterday|this week|"
+                 r"time machine|history of|replay|timeline)\b"),
+    "trips": ("My Trips", r_trips, r"\b(my (flight|flights|trip|trips)|flight status|is my flight|where is my flight|boarding|my plane)\b"),
     "osint": ("OSINT Theatre", r_osint,
               r"\b(osint|intel(ligence)? (brief|picture|summary)|military (aircraft|flights?|air)|tankers?|awacs|isr|"
               r"news (surge|pulse)|surges?|hotspots?|country risk|risk index|instability|submarine cables?|undersea cables?|"

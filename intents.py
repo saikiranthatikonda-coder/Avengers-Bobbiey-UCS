@@ -307,6 +307,41 @@ async def i_livetrack(ctx, text, low):
     return None
 
 
+async def i_intel93(ctx, text, low):
+    """v9.3 · brief me · what happened overnight · any incidents · where is my flight · add a watch zone."""
+    low = low.rstrip(" .!?")
+    if re.search(r"\b(brief me|situation brief|morning brief|evening brief|daily brief|give me (a|the|my) brief(ing)?)\b", low):
+        b = ctx.get("brief")
+        if b is None:
+            return _r("The situation brief isn't loaded on this install.", "captain")
+        br = await b.compose("on demand")
+        return _r(br["spoken"][:1500], "captain", ui=[{"type": "dash-cmd", "target": "brief"}], action={"name": "brief.now"})
+    if re.search(r"\b(what happened (overnight|last night|while i was (away|asleep|out)|today|earlier)|anything happen(ed)? (overnight|while i was away)|"
+                 r"time machine|replay (the )?(night|day))\b", low):
+        tm = ctx.get("timemachine")
+        if tm is None:
+            return _r("The Time Machine isn't loaded on this install.", "vision")
+        hours = 24 if "today" in low else 12
+        return _r(tm.summary(hours), "vision", ui=[{"type": "dash-cmd", "target": "timemachine"}], action={"name": "timeline.summary"})
+    if re.search(r"\b(any (open )?incidents|incident (report|status)|correlated incidents|what('s| is) going on in the world)\b", low):
+        c = ctx.get("correlate")
+        if c is None:
+            return _r("The correlation engine isn't loaded on this install.", "doom")
+        if c.ran_at is None:
+            c.run()
+        return _r(c.summary(), "doom", ui=[{"type": "dash-cmd", "target": "incidents"}], action={"name": "incidents.report"})
+    if re.search(r"\b(where is my (flight|plane)|my flight status|is my flight (on time|delayed|airborne|in the air)|track my flight)\b", low):
+        t = ctx.get("trips")
+        if t is None:
+            return _r("My Trips isn't loaded on this install.", "hawkeye")
+        return _r(t.summary(), "hawkeye", ui=[{"type": "dash-cmd", "target": "trips"}], action={"name": "trips.status"})
+    if re.search(r"\b(add|create|set up|new) (a )?(watch )?zone\b|\bwatch zones?\b", low):
+        z = ctx.get("zones")
+        return _r((z.summary() + " " if z else "") + "Open WATCH ZONES & INCIDENTS and click the map to place a zone.", "hawkeye",
+                  ui=[{"type": "dash-cmd", "target": "zones"}], action={"name": "zones.open"})
+    return None
+
+
 async def i_osint_mesh(ctx, text, low):
     """v9.2 · "intel brief" (DOOM, OSINT theatre) and "device mesh status" (JARVIS)."""
     low = low.rstrip(" .!?")
@@ -763,7 +798,7 @@ async def i_dashboard(ctx, text, low):
 
 # order matters: actions that start with "open" (apps, sites) before dashboard
 # sections, specific questions before broad ones
-HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_ui,
+HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_ui,
             i_windows, i_browser, i_network, i_system, i_weather, i_calendar,
             i_inbox, i_sentinel, i_threats, i_news, i_privacy, i_memory, i_vision, i_missions, i_dashboard]
 

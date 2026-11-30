@@ -92,9 +92,10 @@ def schedule_all(team, news, sysmon, hub, agenda=None, tts=None, insights=None,
                       next_run_time=now + timedelta(seconds=25),
                       max_instances=1, coalesce=True)
 
-        # daily executive briefing at 08:30 local
+        # daily executive briefing at 08:30 local — text only since v9.3: the spoken morning
+        # brief is the SITUATION BRIEF (brief.py, 08:00 by default), so mornings aren't spoken twice
         async def daily_briefing():
-            await insights.briefing(speak=True)
+            await insights.briefing(speak=False)
         sched.add_job(daily_briefing, CronTrigger(hour=8, minute=30),
                       max_instances=1, coalesce=True)
 

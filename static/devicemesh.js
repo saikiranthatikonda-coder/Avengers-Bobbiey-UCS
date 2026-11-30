@@ -75,9 +75,22 @@
     for (const c of cams) {
       if (host.querySelector(`[data-cam="${c.id}"]`)) continue;
       const fig = document.createElement("figure"); fig.dataset.cam = c.id;
-      fig.innerHTML = `<img alt="${esc(c.name)} live snapshot"><figcaption>${esc(c.name)} <small>${esc(c.host)}</small></figcaption>`;
+      fig.innerHTML = `<img alt="${esc(c.name)} live snapshot"><figcaption>${esc(c.name)} <small>${esc(c.host)}</small>
+        <span class="mx-arm"><button type="button" data-arm="${esc(c.id)}"></button><select data-sens="${esc(c.id)}" title="Motion sensitivity (1 = big movement only … 10 = small movement)">${[1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}">${n}</option>`).join("")}</select></span></figcaption>`;
       host.prepend(fig);
     }
+    for (const c of cams) {                                // keep arm state in sync with the server
+      const f = host.querySelector(`[data-cam="${c.id}"]`); if (!f) continue;
+      const b = f.querySelector("[data-arm]"), sel = f.querySelector("[data-sens]");
+      b.textContent = c.motion.armed ? "● MOTION WATCH ON" : "○ MOTION WATCH"; b.classList.toggle("on", c.motion.armed);
+      if (document.activeElement !== sel) sel.value = c.motion.sensitivity;
+      f.classList.toggle("armed", c.motion.armed);
+    }
+    const mo = d.motion || [];
+    let strip = $("mx-motion");
+    if (!strip) { strip = document.createElement("div"); strip.id = "mx-motion"; strip.className = "mx-motion"; host.after(strip); }
+    strip.innerHTML = mo.length ? `<div class="pv-h">MOTION EVENTS · FRAMES SAVED ON THIS PC</div><div class="mx-mo">${mo.slice(0, 10).map(m =>
+      `<figure class="${m.away ? "away" : ""}"><img loading="lazy" src="/api/mesh/motion/${encodeURIComponent(m.cam)}/${encodeURIComponent(m.file)}" alt="motion on ${esc(m.camera)}"><figcaption>${esc(m.camera)} · ${Math.round(m.score * 100)}% · ${ago(m.ts)}${m.away ? " · AWAY" : ""}</figcaption></figure>`).join("")}</div>` : "";
     host.querySelectorAll("figure[data-cam]").forEach(f => { if (!cams.some(c => c.id === f.dataset.cam)) f.remove(); });
   }
   function refreshSnaps() {
@@ -239,8 +252,16 @@
       $("mx-cn").value = (i && i.name) || ov.dataset.onvif; $("mx-cu").value = `http://${ov.dataset.onvif}/`; msg("Found by ONVIF: complete the snapshot path from the camera's manual."); return; }
     const ul = e.target.closest("[data-unlink]");
     if (ul) { const v = linked.get(ul.dataset.unlink); if (v && v.stop) { typeof v.stop === "function" ? v.stop() : clearInterval(v.stop); } linked.delete(ul.dataset.unlink); report(); return; }
+    const arm = e.target.closest("[data-arm]");
+    if (arm) { const c = data.cameras.find(x => x.id === arm.dataset.arm); if (!c) return;
+      await post(`/api/mesh/camera/${encodeURIComponent(c.id)}/motion`, { armed: !c.motion.armed, sensitivity: c.motion.sensitivity }); load(); return; }
     const sc = e.target.closest("[data-stopcam]");
     if (sc) { const f = sc.closest("figure"); const v = f.querySelector("video"); v.srcObject && v.srcObject.getTracks().forEach(t => t.stop()); f.remove(); }
+  });
+  mount.addEventListener("change", async e => {
+    const sel = e.target.closest("[data-sens]"); if (!sel) return;
+    const c = data.cameras.find(x => x.id === sel.dataset.sens); if (!c) return;
+    await post(`/api/mesh/camera/${encodeURIComponent(c.id)}/motion`, { armed: c.motion.armed, sensitivity: +sel.value }); load();
   });
   $("mx-ask").addEventListener("click", () => {
     const inp = document.getElementById("ask-input"); if (!inp) return;
