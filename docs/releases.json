@@ -1,13 +1,15 @@
 {
   "kind": "bucs-release",
-  "version": "9.2.1",
-  "date": "2026-11-30",
-  "commit": "2799e3f",
+  "version": "9.3.0",
+  "date": "2026-12-01",
+  "commit": "bd1ff23",
   "notes": [
-    "Privacy Shield: labels for Hacker News, BBC and RSS feed hosts"
+    "Correlation engine: incidents with evidence from quakes, outages, news surges and cable routes",
+    "Watch zones, Time Machine replay, spoken Situation Brief, My Trips flight tracking, camera motion watch",
+    "Fixed: section tilt that made clicks miss"
   ],
-  "url": "releases/bucs-9.2.1.zip",
-  "sha256": "cf68bab4f06f96a4431b5a721be68ac409e2ff89a82916d0d7c7b09f4b7605ff",
-  "size": 1156138,
-  "sig": "phL1Pq6kuYPgrku22T-YvzLwN12BDN2m0w8O-Jq9frzwhqranvWwiDXuCUZbmgSUafRRNU4ISRUuXETX0vHzCA"
+  "url": "releases/bucs-9.3.0.zip",
+  "sha256": "3ddfa51cf1cda2426c89a185930f16f4a20c9bebcfc4287d6ac58d996967702e",
+  "size": 1196666,
+  "sig": "EhrAOLa6wDSq_6pw76FuT2Cl0ugEA_GmvoURnwvte937LRkycq4B6NbiAPgUA_6h-9REj5XdDouS0r7dELd3AA"
 }
