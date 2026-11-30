@@ -1,14 +1,15 @@
 {
   "kind": "bucs-release",
-  "version": "9.1.0",
+  "version": "9.2.0",
   "date": "2026-11-30",
-  "commit": "95ad009",
+  "commit": "30fdd16",
   "notes": [
-    "Connections Hub: sign in once to Google, Outlook/Microsoft 365, GitHub, Bluesky, Mastodon or any calendar link",
-    "Agenda change feed: new, moved and cancelled meetings and new mail; every agent is told"
+    "OSINT Theatre: military air, GDELT news surges, country risk index, submarine cables at risk, live news TV",
+    "Device Mesh: cameras, sensors, smart devices, compute nodes and Bluetooth/USB hardware grouped by function, watched live",
+    "Fresh-install fixes: reliable Windows install and patched setuptools"
   ],
-  "url": "releases/bucs-9.1.0.zip",
-  "sha256": "a128faf8be5d3bce5b91c4768570d583e9e71eea60a092bfc751503dc62c8bc2",
-  "size": 1118866,
-  "sig": "-8X4EzSEfiMWu5uNwu0UfmJPjIEXjhNP4EnLNsuUchQCkLS5zdwmSe5eG9urFAoqqbALCXaFuDFnvsxF2DDtBA"
+  "url": "releases/bucs-9.2.0.zip",
+  "sha256": "de07d4b5021bd183e7c93fab6e5dfe19abca8965610ed2aeb3c2565224c08e8c",
+  "size": 1155931,
+  "sig": "rITZQ3jntkfcDDaPK4qWZ4u3sLPKvpPzJsCgNMS0u1aAmX2iYb_fur11U0wSR6IRSVb79Ecz_DgRW5iGFGLVAA"
 }
