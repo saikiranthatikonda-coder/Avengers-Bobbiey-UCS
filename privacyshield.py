@@ -56,7 +56,7 @@ PURPOSE = [
     ("gdacs.org", "GDACS disasters"), ("open-meteo.com", "Open-Meteo weather"), ("openfreemap.org", "OpenFreeMap buildings"),
     ("github.com", "GitHub (updates / releases)"), ("githubusercontent.com", "GitHub (updates / releases)"),
     ("github.io", "BUCS update channel"), ("anthropic.com", "Claude AI (cloud prompts)"),
-    ("googleapis.com", "Google (Calendar / Gmail)"), ("google.com", "Google services"), ("windy.com", "Windy webcams"),
+    ("googleapis.com", "Google (Calendar / Gmail)"), ("graph.microsoft.com", "Microsoft 365 (Outlook calendar / mail)"), ("microsoftonline.com", "Microsoft sign-in"), ("bsky.social", "Bluesky notifications"), ("bsky.network", "Bluesky notifications"), ("icloud.com", "iCloud calendar (ICS)"), ("google.com", "Google services"), ("windy.com", "Windy webcams"),
     ("osv.dev", "OSV vulnerability database"), ("cisa.gov", "CISA KEV catalogue"), ("ioda.inetintel.cc.gatech.edu", "IODA outages"),
     ("gatech.edu", "IODA internet outages"), ("huggingface.co", "speech model download"), ("pypi.org", "Python packages"),
     ("pythonhosted.org", "Python packages"), ("jsdelivr.net", "CDN libraries"), ("unpkg.com", "CDN libraries"),

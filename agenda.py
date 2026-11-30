@@ -8,7 +8,9 @@ voice alerts) without setting up Google OAuth. To wire real Gmail/Calendar:
      (`google-api-python-client`, `google-auth-oauthlib`).
 """
 
+import asyncio
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -31,7 +33,7 @@ class CalendarEvent:
     attendee_count: int = 0
     url: str = ""                       # Google Calendar htmlLink (the event's source page)
     id: str = ""                        # set for local events (corestore.py); Google ones are read-only
-    origin: str = "google"              # "google" | "local"
+    origin: str = "google"              # "google" | "local" | a connector key (connectors.py: "microsoft", "ics:…")
     notified_10: bool = False
     notified_1: bool = False
 
@@ -48,6 +50,8 @@ class Email:
     snippet: str = ""
     url: str = ""                       # Gmail web link for this message
     notified: bool = False
+    source: str = "Gmail"               # display label of the account it came from
+    origin: str = "google"              # "google" | a connector key
 
 
 class Agenda:
@@ -59,7 +63,11 @@ class Agenda:
         self.emails: list[Email] = []
         self.tasks: list[dict] = []    # open Google Tasks (same sign-in)
         self.local_tasks: list[dict] = []   # the operator's own tasks (corestore.py), editable
-        self.source = "disconnected"   # "disconnected" | "google"
+        self.source = "disconnected"   # "disconnected" | "google" | "connected" (another account feeds data)
+        self.ext_tasks: dict[str, list[dict]] = {}     # connector key → open tasks (Microsoft To Do …)
+        # v9.1 · AGENDA CHANGE FEED: what changed since the last sync, for the dashboard and every agent
+        self.changes: deque = deque(maxlen=120)
+        self._primed: set[str] = set()                 # origins whose first sync is done (no flood on start-up)
 
     # ── real-calendar ingestion (Google sync) ────────────────────
     def set_events(self, raw: list[dict]) -> None:
@@ -87,8 +95,106 @@ class Agenda:
             if flags:
                 ev.notified_10, ev.notified_1 = flags
             new_events.append(ev)
-        self.events = new_events + [e for e in self.events if e.origin == "local"]
+        self._diff_events("google", "Google Calendar", [e for e in self.events if e.origin == "google"], new_events)
+        self.events = new_events + [e for e in self.events if e.origin != "google"]
         self.source = "google"
+
+    def set_source_events(self, origin: str, label: str, raw: list[dict]) -> None:
+        """Events from another connected account (connectors.py). Only that origin's events are replaced."""
+        old = [e for e in self.events if e.origin == origin]
+        flags = {(e.title, e.start.isoformat()): (e.notified_10, e.notified_1) for e in old}
+        new: list[CalendarEvent] = []
+        for r in raw:
+            try:
+                ev = CalendarEvent(title=str(r["title"])[:200], start=r["start"], duration_min=int(r.get("duration_min") or 30),
+                                   attendees=list(r.get("attendees") or [])[:20], location=str(r.get("location") or "")[:200],
+                                   priority=r.get("priority", "normal"), calendar=label, meet_link=safe_url(r.get("meet_link")) or "",
+                                   meet_provider=r.get("meet_provider") or "", organizer=str(r.get("organizer") or "")[:120],
+                                   response=r.get("response") or "", attendee_count=int(r.get("attendee_count") or len(r.get("attendees") or [])),
+                                   url=safe_url(r.get("url")) or "", origin=origin)
+            except (KeyError, TypeError, ValueError):
+                continue
+            f = flags.get((ev.title, ev.start.isoformat()))
+            if f:
+                ev.notified_10, ev.notified_1 = f
+            new.append(ev)
+        self._diff_events(origin, label, old, new)
+        self.events = [e for e in self.events if e.origin != origin] + new
+        if self.source == "disconnected":
+            self.source = "connected"
+
+    def clear_source(self, origin: str) -> None:
+        """A disconnected account's data leaves the agenda immediately."""
+        self.events = [e for e in self.events if e.origin != origin]
+        self.emails = [m for m in self.emails if m.origin != origin]
+        self.ext_tasks.pop(origin, None)
+        self._primed.discard(origin)
+        self._primed.discard("mail:" + origin)
+
+    # ── change feed ──────────────────────────────────────────────
+    def _note(self, kind: str, text: str, label: str, start: datetime | None = None) -> None:
+        item = {"ts": time.time(), "kind": kind, "text": text[:220], "source": label,
+                "start_ts": start.timestamp() if start else None}
+        self.changes.append(item)
+        if self.hub is None:
+            return
+        soon = start is not None and kind in ("new", "moved") and 0 <= (start - datetime.now()).total_seconds() <= 3 * 3600
+        msgs = [{"type": "agenda-change", **item}, {"type": "log", "level": "warn" if soon or kind == "cancelled" else "info",
+                                                    "msg": f"[agenda] {text} · {label}"}]
+        if soon:
+            msgs.append({"type": "alert", "severity": "warning", "title": f"Agenda update: {text}"[:120],
+                         "detail": f"From {label}. The agents have been told.", "source": "agenda · connections",
+                         "action": "Check the AGENDA panel."})
+        try:
+            loop = asyncio.get_running_loop()
+            for m in msgs:
+                loop.create_task(self.hub.broadcast(m))
+        except RuntimeError:
+            pass
+
+    def _diff_events(self, origin: str, label: str, old: list, new: list) -> None:
+        if origin not in self._primed:                      # first sync of an account: baseline, not "news"
+            self._primed.add(origin)
+            return
+        now = datetime.now()
+        fmt = lambda d: d.strftime("%a %d %b %H:%M") if d.date() != now.date() else d.strftime("today %H:%M")
+        o_by = {}
+        for e in old:
+            o_by.setdefault(e.title, []).append(e)
+        n_by = {}
+        for e in new:
+            n_by.setdefault(e.title, []).append(e)
+        for t, evs in n_by.items():
+            olds = o_by.get(t, [])
+            ostarts = {e.start for e in olds}
+            for e in evs:
+                if e.start in ostarts or e.start + timedelta(minutes=e.duration_min) < now:
+                    continue
+                if len(olds) == 1 and len(evs) == 1:
+                    self._note("moved", f"“{t}” moved from {fmt(olds[0].start)} to {fmt(e.start)}", label, e.start)
+                else:
+                    self._note("new", f"New: “{t}” {fmt(e.start)}", label, e.start)
+        for t, evs in o_by.items():
+            if t in n_by and len(n_by[t]) == 1 and len(evs) == 1:
+                continue                                    # reported as moved above (or unchanged)
+            nstarts = {e.start for e in n_by.get(t, [])}
+            for e in evs:
+                if e.start not in nstarts and e.start > now:
+                    self._note("cancelled", f"Removed / cancelled: “{t}” {fmt(e.start)}", label, e.start)
+
+    def _diff_mail(self, origin: str, label: str, old: list, new: list) -> None:
+        key = "mail:" + origin
+        if key not in self._primed:
+            self._primed.add(key)
+            return
+        seen = {(m.sender, m.subject) for m in old}
+        fresh = [m for m in new if (m.sender, m.subject) not in seen]
+        for m in fresh[:5]:
+            who = m.sender.split("<")[0].strip() or m.sender
+            self._note("mail", f"New {'priority ' if m.priority == 'priority' else ''}mail from {who}: {m.subject}", label)
+
+    def recent_changes(self, since: float = 0, limit: int = 20) -> list[dict]:
+        return [c for c in self.changes if c["ts"] > since][-limit:]
 
     def set_local_events(self, raw: list[dict]) -> None:
         """Replace the operator's own events (created on the dashboard, stored by
@@ -209,8 +315,29 @@ class Agenda:
             if (em.sender, em.subject) in old_notified:
                 em.notified = True
             new_mails.append(em)
-        self.emails = new_mails
+        self._diff_mail("google", "Gmail", [m for m in self.emails if m.origin == "google"], new_mails)
+        self.emails = new_mails + [m for m in self.emails if m.origin != "google"]
         self.source = "google"
+
+    def set_source_emails(self, origin: str, label: str, raw: list[dict]) -> None:
+        old = [m for m in self.emails if m.origin == origin]
+        old_notified = {(m.sender, m.subject) for m in old if m.notified}
+        new: list[Email] = []
+        for r in raw:
+            em = Email(subject=str(r.get("subject") or "(no subject)")[:200], sender=str(r.get("sender") or "unknown")[:160],
+                       received=datetime.fromtimestamp(r["received_ts"]) if r.get("received_ts") else datetime.now(),
+                       priority=r.get("priority", "normal"), snippet=str(r.get("snippet") or "")[:300],
+                       url=safe_url(r.get("url")) or "", source=label, origin=origin)
+            em.notified = (em.sender, em.subject) in old_notified
+            new.append(em)
+        self._diff_mail(origin, label, old, new)
+        self.emails = [m for m in self.emails if m.origin != origin] + new
+        if self.source == "disconnected":
+            self.source = "connected"
+
+    def set_source_tasks(self, origin: str, label: str, raw: list[dict]) -> None:
+        self.ext_tasks[origin] = [{"title": str(t.get("title"))[:200], "due": t.get("due"), "status": t.get("status", "open"),
+                                   "url": safe_url(t.get("url")) or "", "list": label} for t in raw if t.get("title")][:20]
 
     def snapshot(self) -> dict:
         now = datetime.now()
@@ -236,7 +363,8 @@ class Agenda:
                 "url": e.url,
                 "id": e.id,
                 "editable": e.origin == "local",
-                "source": "Local (this dashboard)" if e.origin == "local" else "Google Calendar",
+                "source": "Local (this dashboard)" if e.origin == "local" else "Google Calendar" if e.origin == "google" else e.calendar,
+                "origin": e.origin,
             })
         events.sort(key=lambda x: x["start_ts"])
         emails = sorted(self.emails, key=lambda m: m.received, reverse=True)
@@ -249,8 +377,9 @@ class Agenda:
                 "ts": m.received.timestamp(),
                 "priority": m.priority,
                 "url": m.url,
-                "source": "Gmail",
-            } for m in emails][:6],
+                "source": m.source,
+                "origin": m.origin,
+            } for m in emails][:8],
             "priority_unread": sum(1 for m in self.emails if m.priority == "priority"),
             "events_today": sum(
                 1 for e in self.events
@@ -260,7 +389,11 @@ class Agenda:
             "source": self.source,
             "tasks": ([{**t, "source": "local", "editable": True}
                        for t in self.local_tasks if t.get("status") != "done"]
-                      + [{**t, "source": "google"} for t in self.tasks])[:12],
+                      + [{**t, "source": "google"} for t in self.tasks]
+                      + [{**t, "source": k} for k, ts in self.ext_tasks.items() for t in ts])[:16],
+            "sources": sorted({e.origin for e in self.events if e.origin != "local"} | {m.origin for m in self.emails}
+                              | {k for k, v in self.ext_tasks.items() if v}),
+            "changes": list(self.changes)[-12:][::-1],
             "local_events": sum(1 for e in self.events if e.origin == "local"),
             "intel": self.intelligence(),
         }

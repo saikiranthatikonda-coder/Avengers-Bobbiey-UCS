@@ -6,7 +6,7 @@
 **Ten AI agents, live world maps, voice control, cyber defence and computer use in one cinematic, local-first command center. Your data stays on your machine.**
 
 [![Website](https://img.shields.io/badge/▶_WEBSITE-GitHub_Pages-00d9ff?style=for-the-badge)](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/)
-[![Release](https://img.shields.io/badge/release-v9.0.0-50fa7b?style=for-the-badge)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v9.1.0-50fa7b?style=for-the-badge)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-Windows_·_macOS_·_Linux-8b7cf8?style=for-the-badge)]()
 
 `Python` · `FastAPI` · `WebSockets` · `MapLibre GL` · `Ollama / Claude` · `faster-whisper` · `d3`
@@ -23,7 +23,7 @@
 
 ---
 
-## ⚡ What's inside (v9.0)
+## ⚡ What's inside (v9.1)
 
 ### 🧠 Ten AI agents
 | Agent | Role | Wake word |
@@ -80,12 +80,17 @@
   - Wake words per agent and ChatGPT-style dictation (multilingual).
   - Conversation ON/OFF and hands-free modes.
   - Spoken replies.
-  - Dashboard control by voice: "switch the map to earth", "track my location live", "show air quality on the India map", "Doom, what's our DEFCON?".
+  - Dashboard control by voice: "switch the map to earth", "track my location live", "show air quality on the India map", "Doom, what's our DEFCON?", "connect my Outlook", "what changed in my agenda?".
 - **Computer Use:** agents can operate apps on your PC under your supervision.
 - **Phone agent:** calls are made and taken under your rules.
 - **Vision:** motion-based presence detection and multiple cameras. **No face recognition, ever.**
 
 ### 📊 Operations
+- **🔗 Connections Hub** (new in v9.1): **sign in once** and BUCS keeps everything up to date in the background (every 5 minutes, read-only).
+  - **Accounts:** Google (Calendar, Gmail, Tasks), Microsoft 365 / Outlook (calendar, mail, To Do), GitHub notifications, Bluesky, Mastodon, and **any calendar by its ICS link** (iCloud, Outlook.com, Zoho, Proton, school or work calendars).
+  - New, moved and cancelled meetings and new mail land in an **agenda change feed**, and **every agent is told once**.
+  - Ask "what changed in my agenda?".
+  - The hub says plainly which platforms can't be connected and why (X, Instagram/Facebook, WhatsApp, LinkedIn).
 - **Live telemetry** (CPU, memory, disk, network, processes) over WebSockets, with forecasting.
 - **Calendar, Gmail and Tasks** (Google, read-only).
 - **Threat intelligence**, the news feed and JARVIS Insights.
@@ -139,6 +144,12 @@ Install [Ollama](https://ollama.com), then run `ollama pull llama3.2` and `ollam
 </details>
 
 <details>
+<summary><b>🔗 One-click sign-in for everyone (owner setup, once)</b></summary>
+
+Microsoft 365 and GitHub sign-in use a **public app ID**: it identifies BUCS, is not a secret, and the user still approves on Microsoft's or GitHub's own page. Register each once and put the IDs in [`connectors_public.json`](connectors_public.json); the steps are inside the file. A Google Desktop OAuth client can ship there too, so users never handle `credentials.json`. Note that Gmail read access needs Google's app verification before more than 100 people can sign in. Bluesky, Mastodon and ICS calendars need no setup at all.
+</details>
+
+<details>
 <summary><b>📅 Google Calendar + Gmail + Tasks</b></summary>
 
 1. Create a Google Cloud project and enable the Calendar, Gmail and Tasks APIs.
@@ -162,6 +173,7 @@ FastAPI · main.py (loopback-only by default; auth_gate · origin_guard · licen
    ├─ globalmap*.py · regionmap.py · disaster.py · openintel.py      live maps & feeds
    ├─ secagent.py · privacyshield.py · doomgate.py · doomsentinel.py  DOOM's defences
    ├─ evolution*.py · devagent.py                                    supervised self-development
+   ├─ connectors.py · google_sync.py · agenda.py                   Connections Hub · agenda change feed
    ├─ computeruse*.py · phone.py · devices.py · fleet.py · auth.py · audit.py
    └─ routines.py           scheduler
 ```

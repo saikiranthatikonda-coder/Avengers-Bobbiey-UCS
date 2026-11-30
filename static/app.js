@@ -1126,9 +1126,9 @@ function renderAgenda(events, source) {
   const host = $("#agenda-list"); host.innerHTML = "";
   $("#agenda-badge").textContent = `${events.length} TODAY`;
   if (!events.length) {
-    host.innerHTML = source === "google"
+    host.innerHTML = source === "google" || source === "connected"
       ? '<div class="agenda-empty">calendar clear — no upcoming events</div>'
-      : '<div class="agenda-empty">no upcoming events — add one with <b>+</b>, or connect Google Calendar via the <b>G</b> button</div>';
+      : '<div class="agenda-empty">no upcoming events — add one with <b>+</b>, or connect a calendar once in the <b>CONNECTIONS HUB</b></div>';
     return;
   }
   for (const e of events) {
@@ -1179,17 +1179,17 @@ function renderInbox(emails, priorityCount, source) {
   const host = $("#inbox-list"); host.innerHTML = "";
   $("#inbox-badge").textContent = priorityCount ? `${priorityCount} PRIORITY` : `${emails.length} RECENT`;
   if (!emails.length) {
-    host.innerHTML = source === "google"
+    host.innerHTML = source === "google" || source === "connected"
       ? '<div class="inbox-empty">no recent mail</div>'
-      : '<div class="inbox-empty">no data — connect Gmail via the <b>G</b> button</div>';
+      : '<div class="inbox-empty">no data — connect Gmail or Outlook once in the <b>CONNECTIONS HUB</b></div>';
     return;
   }
   for (const m of emails) {
     const div = document.createElement("div");
     div.className = "inbox-item" + (m.priority === "priority" ? " priority" : "");
     div.innerHTML = `
-      <div class="inbox-sender">${escapeHTML(m.sender)}</div>
-      <div class="inbox-subject">${safeHttpUrl(m.url) ? `<a class="src-link" href="${escapeHTML(m.url)}" target="_blank" rel="noopener noreferrer" title="open in Gmail">${escapeHTML(m.subject)} ↗</a>` : escapeHTML(m.subject)}</div>
+      <div class="inbox-sender">${escapeHTML(m.sender)}${m.source && m.source !== "Gmail" ? ` <span class="agenda-cal">${escapeHTML(m.source)}</span>` : ""}</div>
+      <div class="inbox-subject">${safeHttpUrl(m.url) ? `<a class="src-link" href="${escapeHTML(m.url)}" target="_blank" rel="noopener noreferrer" title="open in ${escapeHTML(m.source || "Gmail")}">${escapeHTML(m.subject)} ↗</a>` : escapeHTML(m.subject)}</div>
       <div class="inbox-snippet">${escapeHTML(m.snippet || "")}</div>`;
     host.appendChild(div);
   }
@@ -1204,9 +1204,10 @@ async function refreshAgenda() {
       pendingActions = (d.events || []).length + (d.priority_unread || 0);
       renderPriorityAlerts(d);
       renderCalIntel(d);
-      if (d.source === "google") {
+      if (d.source === "google" || d.source === "connected") {
         const b = $("#agenda-badge");
-        if (b) b.textContent = `${(d.events || []).length} · GOOGLE`;
+        const n = (d.sources || []).length;
+        if (b) b.textContent = `${(d.events || []).length} · ${n > 1 ? n + " ACCOUNTS" : d.source === "google" ? "GOOGLE" : "CONNECTED"}`;
       } else if (d.local_events) {
         const b = $("#agenda-badge");
         if (b) b.textContent = `${(d.events || []).length} · LOCAL`;
@@ -2552,7 +2553,7 @@ const DASH_TARGETS = {
   roster: "#avengers-panel", readiness: "#intel-readiness",
   computeruse: "#computeruse-mount", phone: "#phone-mount", disaster: "#disaster-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",
-  agentos: "#agentos-mount", globalmap: "#globalmap-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount", india: ".india-panel", telangana: ".telangana-panel",
+  agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount", india: ".india-panel", telangana: ".telangana-panel",
 };
 function execDashCmd(target) {
   const sel = DASH_TARGETS[target]; if (!sel) return;
@@ -2581,7 +2582,7 @@ function renderCalIntel(d) {
   if (intel.conflicts) bits.push(`⚠ ${intel.conflicts} conflict${intel.conflicts > 1 ? "s" : ""}`);
   if (intel.readiness != null) bits.push(`readiness ${intel.readiness}%`);
   el.innerHTML = bits.join(" · ") +
-    `<span class="cal-src${d.source === "google" ? " ok" : ""}">${(d.source === "google" ? "google" : d.local_events ? "local" : d.source || "disconnected").toUpperCase()}</span>`;
+    `<span class="cal-src${d.source === "google" || d.source === "connected" ? " ok" : ""}">${((d.sources || []).length > 1 ? (d.sources.length + " accounts") : d.source === "google" ? "google" : d.source === "connected" ? "connected" : d.local_events ? "local" : d.source || "disconnected").toUpperCase()}</span>`;
   el.classList.toggle("warn", !!intel.conflicts);
 
   // current meeting banner (live)
@@ -3737,6 +3738,9 @@ function handle(msg) {
     case "inbox-alert":
       logEvent(`<span class="tag">[inbox]</span> ${escapeHTML(msg.msg)}`, "warn");
       refreshAgenda(); break;
+    case "agenda-change":                                  // v9.1: a connected account changed the agenda
+      clearTimeout(window._agChT); window._agChT = setTimeout(refreshAgenda, 600);
+      window.dispatchEvent(new CustomEvent("bucs:agenda-change", { detail: msg })); break;
     case "log":
       logEvent(`<span class="tag">[sys]</span> ${escapeHTML(msg.msg)}`, msg.level || "info"); break;
     case "system":

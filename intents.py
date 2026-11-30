@@ -307,6 +307,28 @@ async def i_livetrack(ctx, text, low):
     return None
 
 
+async def i_connections(ctx, text, low):
+    """v9.1 · Connections Hub: "what changed in my agenda", "connect my outlook", "any new notifications"."""
+    low = low.rstrip(" .!?")
+    m = re.search(r"\b(connect|link|sign in to|sign into|add)\s+(my\s+)?(outlook|microsoft 365|office 365|microsoft|github|bluesky|mastodon|"
+                  r"google( calendar)?|gmail|icloud( calendar)?|apple calendar|calendar link|ics|social media|accounts?|apps?)\b", low)
+    if m:
+        what = m.group(3)
+        return _r(f"Opening the Connections Hub: sign in to {what} there once and I'll keep the dashboard and the team updated.",
+                  "captain", ui=[{"type": "dash-cmd", "target": "connections"}], action={"name": "connections.open", "target": what[:40]})
+    if re.search(r"\b(what('s| has| have)? changed|any (changes|updates)|what('s| is) new)\b.*\b(agenda|calendar|schedule|meetings?|inbox|mail|accounts?)\b|"
+                 r"\b(agenda|calendar|schedule) (changes|updates)\b|\bconnections? (status|report)\b", low):
+        ag, cx = ctx.get("agenda"), ctx.get("connectors")
+        ch = ag.recent_changes(limit=5)[::-1] if ag is not None and hasattr(ag, "recent_changes") else []
+        say = ("Latest changes: " + "; ".join(f"{c['text']} ({c['source']})" for c in ch) + ".") if ch else \
+              "No agenda changes since start-up: nothing new, moved or cancelled, and no new mail."
+        if cx is not None:
+            on = [c["name"] for c in cx.snapshot()["connectors"] if c["connected"]]
+            say += f" Connected: {', '.join(on) if on else 'nothing yet: open the Connections Hub to sign in once'}."
+        return _r(say, "captain", ui=[{"type": "dash-cmd", "target": "connections"}], action={"name": "connections.changes"})
+    return None
+
+
 async def i_ui(ctx, text, low):
     # map view / mode: "switch the map to satellite", "show the live satellite view", "map to 3d globe"
     m = re.search(rf"\b(?:switch|change|set|turn|put)\s+{_MAPWORD}\s+(?:view\s+)?(?:to|into|on)\s+(?:the\s+)?([a-z0-9' ]+?)(?:\s+(?:view|mode))?$", low) \
@@ -723,7 +745,7 @@ async def i_dashboard(ctx, text, low):
 
 # order matters: actions that start with "open" (apps, sites) before dashboard
 # sections, specific questions before broad ones
-HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_livetrack, i_region_map, i_ui,
+HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_connections, i_livetrack, i_region_map, i_ui,
             i_windows, i_browser, i_network, i_system, i_weather, i_calendar,
             i_inbox, i_sentinel, i_threats, i_news, i_privacy, i_memory, i_vision, i_missions, i_dashboard]
 

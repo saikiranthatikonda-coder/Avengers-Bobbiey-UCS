@@ -1,0 +1,12 @@
+{
+  "_readme": "PUBLIC app IDs for one-click sign-in (connectors.py). These are NOT secrets: OAuth 'public clients' (desktop / device-code apps) identify the app, and the user still approves every sign-in on the provider's own page. The BUCS owner registers each app once: Microsoft: entra.microsoft.com \u2192 App registrations \u2192 New (personal + work accounts) \u2192 Authentication \u2192 'Allow public client flows' = Yes \u2192 copy the Application (client) ID. GitHub: github.com/settings/developers \u2192 New OAuth App \u2192 tick 'Enable Device Flow' \u2192 copy the Client ID. Google: console.cloud.google.com \u2192 OAuth client 'Desktop app' \u2192 paste its 'installed' block below (Gmail read access needs Google's verification before more than 100 people can sign in).",
+  "google": {
+    "installed": null
+  },
+  "microsoft": {
+    "client_id": ""
+  },
+  "github": {
+    "client_id": ""
+  }
+}

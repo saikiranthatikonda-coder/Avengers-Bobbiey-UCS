@@ -5,6 +5,43 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-11-30 — v9.1.0 · CONNECTIONS HUB: sign in once, always up to date, every agent informed
+- **feat: CONNECTIONS HUB** (`connectors.py`, new dashboard panel). Each account is a one-time, read-only sign-in. A background loop then re-syncs every 5 minutes:
+  - **Google** (Calendar · Gmail · Tasks): the existing sign-in. Its app file can now be uploaded in the panel, or shipped once in `connectors_public.json`, so users never handle `credentials.json`.
+  - **Microsoft 365 / Outlook** (calendar · mail · To Do): device-code sign-in. BUCS shows a short code and you approve at microsoft.com/devicelogin. No password is typed into BUCS.
+  - **GitHub** notifications: device-code sign-in at github.com/login/device.
+  - **Bluesky** notifications: handle + app password. Main passwords are refused, and only session tokens are kept.
+  - **Mastodon** notifications (any server): BUCS registers itself on your server and the approval redirects back to the dashboard. The `state` value is checked.
+  - **Any calendar by ICS link** (iCloud, Outlook.com, Zoho, Proton, school/work). Supports recurring events (DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, COUNT, UNTIL, BYDAY), EXDATE, overrides, time zones and all-day events. The link must be a public https address; local and private addresses are refused.
+  - **Honest "not possible yet" list:**
+    - X: needs a paid API plan.
+    - Instagram and Facebook: business or creator accounts only, after Meta's app review.
+    - WhatsApp: no personal-account API.
+    - LinkedIn: no personal feed or messages for third-party apps.
+  - **Security:**
+    - Tokens are kept in `.update/connectors.json` (git-ignored) and are never returned by any endpoint.
+    - Connecting, disconnecting and syncing are commander only and audited.
+    - Disconnecting deletes the tokens and removes that account's data from the dashboard at once.
+- **feat: unified agenda.** Events, mail and tasks from every connected account merge into AGENDA / INBOX / TASKS, each labelled with its source. A Google re-sync no longer drops other accounts' events.
+- **feat: AGENDA CHANGE FEED.** New, moved and cancelled meetings and new mail are recorded after each account's first sync, so start-up doesn't flood it.
+  - They show in the hub and the event log.
+  - The AGENDA panel refreshes instantly.
+  - A change to a meeting in the next 3 hours raises a dashboard alert.
+- **feat: agents stay informed.**
+  - Every agent receives an **[AGENDA UPDATES]** note with the changes it hasn't heard yet. It arrives once per agent, within two hours of the change, injection-shielded.
+  - The `agenda` facts now include the connected sources and recent changes.
+  - A new `connections` facts section covers accounts, sync status, social notifications and changes.
+  - Voice: "what changed in my agenda?" (CAPTAIN answers), "connect my Outlook / GitHub / Bluesky…".
+- **Privacy Shield** labels Microsoft Graph, Microsoft sign-in, Bluesky and iCloud hosts.
+- **Docs:** README (Connections Hub, owner one-time app-ID setup), website capability card, `connectors_public.json` with step-by-step registration notes.
+- **Tests:** `tests/test_v91.py` (14), all offline with faked providers:
+  - ICS parsing;
+  - the private-address guard;
+  - change detection;
+  - agents told once;
+  - the Bluesky, Microsoft device, GitHub, Mastodon state and ICS flows;
+  - no token appears in any response.
+
 ## 2026-11-30 — v9.0.0 · 🌍 EARTH globe, ◉ LIVE TRACK, 3D region data, GitHub Pages only
 - **feat: 🌍 EARTH mode** on the global activity map, now the default satellite mode. It is a Google-Earth-style 3D globe:
   - MapLibre globe projection;
