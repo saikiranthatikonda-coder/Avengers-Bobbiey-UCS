@@ -1,15 +1,14 @@
 {
   "kind": "bucs-release",
-  "version": "9.3.0",
+  "version": "9.4.0",
   "date": "2026-12-01",
-  "commit": "bd1ff23",
+  "commit": "455644f",
   "notes": [
-    "Correlation engine: incidents with evidence from quakes, outages, news surges and cable routes",
-    "Watch zones, Time Machine replay, spoken Situation Brief, My Trips flight tracking, camera motion watch",
-    "Fixed: section tilt that made clicks miss"
+    "Faster dashboard: 61% less data on load and no more request stalls",
+    "Accuracy: agents state only measured facts"
   ],
-  "url": "releases/bucs-9.3.0.zip",
-  "sha256": "3ddfa51cf1cda2426c89a185930f16f4a20c9bebcfc4287d6ac58d996967702e",
-  "size": 1196666,
-  "sig": "EhrAOLa6wDSq_6pw76FuT2Cl0ugEA_GmvoURnwvte937LRkycq4B6NbiAPgUA_6h-9REj5XdDouS0r7dELd3AA"
+  "url": "releases/bucs-9.4.0.zip",
+  "sha256": "82e28e524d5d8be6c0eeaedc891eef1c979531d48be86bb3886c1f2f04196328",
+  "size": 1200184,
+  "sig": "bqtVHFOLcr7Ko9MdhBkt3OJA8UxedgLtcq2YSrQab0pZbGzcX8eiZbubE1aqH-ISTviW20nnn6CZBkF77U5KCA"
 }
