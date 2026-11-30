@@ -1,0 +1,171 @@
+"""v9.2: OSINT THEATRE (military ADS-B, GDELT pulse + surge, cables at risk, country risk), DEVICE MESH
+(function grouping, IP cameras with LAN-only vetting, ONVIF probe parsing, pulse), fresh-install fixes,
+and the website (roadmap replaced by live features, new loader). Offline: providers faked."""
+import asyncio
+import json
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import devicemesh as dm  # noqa: E402
+import osint  # noqa: E402
+
+run = asyncio.run
+
+
+class Osint(unittest.TestCase):
+    def test_military_grouping_and_emergencies(self):
+        p = {"now": 1, "ac": [
+            {"hex": "ae117c", "flight": "RCH661 ", "t": "C17", "lat": 25.2, "lon": 51.3, "alt_baro": 31000, "gs": 450, "squawk": "1234"},
+            {"hex": "ae5555", "flight": "GOLD11", "t": "K35R", "lat": 50.0, "lon": 10.0, "alt_baro": 28000, "squawk": "7700"},
+            {"hex": "43c111", "t": "RC135", "lat": 54.0, "lon": 20.0, "alt_baro": 33000},
+            {"hex": "aaaaaa", "t": "C17", "lat": 33.0, "lon": -117.0, "alt_baro": "ground"},
+            {"hex": "nolatlon", "t": "F16"}]}
+        m = osint.parse_mil(p)
+        self.assertEqual(m["airborne"], 3)
+        self.assertEqual(m["by_theatre"], {"Europe": 2, "Middle East": 1})
+        self.assertEqual(m["by_role"], {"transport": 1, "tanker": 1, "ISR / recon": 1})
+        self.assertEqual([(e["cs"], e["emergency"]) for e in m["emergencies"]], [("GOLD11", "general emergency")])
+
+    def test_countries_and_surge(self):
+        self.assertEqual(osint.countries_in("Houthis strike as Kyiv and Moscow trade fire; US warns"),
+                         {"Yemen", "Ukraine", "Russia", "United States"})
+        self.assertEqual(osint.countries_in("Nigerian startup raises money"), set())
+        flat = {"timeline": [{"data": [{"value": 1.0}] * 264 + [{"value": 3.0}] * 24}]}
+        self.assertEqual(osint.surge(flat)["ratio"], 3.0)
+        self.assertIsNone(osint.surge({"timeline": [{"data": [{"value": 1}] * 5}]}))
+
+    def test_artlist_parse_and_risk_index(self):
+        arts = osint.parse_artlist({"articles": [
+            {"title": "Missile strike hits Kyiv", "url": "https://news.example/a", "seendate": "20261130T080000Z", "domain": "news.example", "sourcecountry": "UK"},
+            {"title": "no url", "url": "javascript:alert(1)"}]})
+        self.assertEqual([a["mentions"] for a in arts], [["Ukraine"]])
+        pulse = {"conflict": {"articles": arts * 3}, "cyber": {"articles": [{"mentions": ["United States"]}] * 3}}
+        dis = [{"title": "M6.1 - Hokkaido, Japan", "category": "physical", "severity": 3, "type": "earthquake"},
+               {"title": "Internet outage", "detail": "Iran national connectivity drop", "type": "outage", "category": "digital"}]
+        r = {x["country"]: x for x in osint.risk_index(pulse, dis)}
+        self.assertEqual(r["Ukraine"]["score"], 100)                             # 3 conflict headlines outweigh 3 cyber ones
+        self.assertLess(r["United States"]["score"], r["Ukraine"]["score"])
+        self.assertEqual(r["Iran"]["factors"], {"internet outages": 1})
+        self.assertEqual(r["Japan"]["factors"], {"disaster alerts (sev≥medium)": 1})
+
+    def test_cables_at_risk(self):
+        geo = {"features": [{"properties": {"id": "x", "name": "TEST-CABLE"}, "geometry": {"type": "MultiLineString",
+                "coordinates": [[[140.0, 35.0], [141.0, 35.5], [142.0, 36.0], [150.0, 40.0]]]}}]}
+        idx = osint.cable_index(geo)
+        near = osint.cables_at_risk(idx, [{"title": "M6.8 off Japan", "lat": 35.6, "lon": 141.2, "sev_label": "HIGH"},
+                                          {"title": "far away", "lat": -30.0, "lon": 20.0}])
+        self.assertEqual(len(near), 1)
+        self.assertEqual(near[0]["cables"][0]["name"], "TEST-CABLE")
+        self.assertLess(near[0]["cables"][0]["km"], 250)
+
+    def test_gdelt_is_paced_and_backs_off(self):
+        calls, codes = [], iter([429, 200])
+
+        async def fake(url, params):
+            calls.append(params["mode"])
+            return next(codes), {"articles": []}
+        o = osint.Osint({}, fetch=fake)
+        with mock.patch.object(osint.asyncio, "sleep", new=mock.AsyncMock()) as sl:
+            run(o._gdelt({"query": "x", "mode": "artlist"}))
+        self.assertEqual(len(calls), 2)
+        self.assertIn(30, [c.args[0] for c in sl.await_args_list])
+
+    def test_demand_driven(self):
+        o = osint.Osint({}, now=lambda: 10_000.0)
+        self.assertFalse(o.wanted())
+        o.touch()
+        self.assertTrue(o.wanted())
+
+
+class Mesh(unittest.TestCase):
+    def setUp(self):
+        self.store = Path(tempfile.mkdtemp(prefix="mesh-")) / "devicemesh.json"
+
+    def test_onvif_probe_match(self):
+        x = ('<e:Envelope><d:ProbeMatch><d:XAddrs>http://192.168.1.64/onvif/device_service</d:XAddrs>'
+             '<d:Scopes>onvif://www.onvif.org/name/Front%20Door onvif://www.onvif.org/hardware/DS-2CD</d:Scopes></d:ProbeMatch></e:Envelope>')
+        self.assertEqual(dm.parse_probe_match(x), {"host": "192.168.1.64", "xaddrs": ["http://192.168.1.64/onvif/device_service"],
+                                                   "name": "Front Door", "hardware": "DS-2CD", "kind": "onvif"})
+        self.assertIsNone(dm.parse_probe_match("<x/>"))
+
+    def test_camera_must_be_lan_and_secret_never_shown(self):
+        import httpx
+        jpeg = b"\xff\xd8" + b"0" * 2000 + b"\xff\xd9"
+
+        def handler(req):
+            if req.headers.get("authorization", "").startswith("Basic"):
+                return httpx.Response(200, content=jpeg, headers={"content-type": "image/jpeg"})
+            return httpx.Response(401)
+        m = dm.Mesh({}, store=self.store, transport=httpx.MockTransport(handler))
+        with mock.patch.object(dm.devices_net, "vet_host", side_effect=ValueError("8.8.8.8 is not a private-LAN address")):
+            r = run(m.add_camera("Public", "http://8.8.8.8/snap.jpg"))
+        self.assertFalse(r["ok"])
+        self.assertIn("own network", r["error"])
+        self.assertFalse(run(m.add_camera("x", "http://admin:pw@192.168.1.5/s.jpg"))["ok"])        # creds in URL refused
+        with mock.patch.object(dm.devices_net, "vet_host", return_value="192.168.1.64"):
+            r = run(m.add_camera("Front door", "http://cam.lan/ISAPI/picture", "admin", "s3cret-pass"))
+        self.assertTrue(r["ok"], r)
+        self.assertNotIn("s3cret-pass", json.dumps(m.snapshot()))
+        self.assertIn("s3cret-pass", self.store.read_text())                    # kept only in the git-ignored store
+        see = next(g for g in m.snapshot()["groups"] if g["key"] == "see")
+        self.assertEqual((see["total"], see["online"]), (1, 1))
+
+    def test_pulse_reports_offline_and_back(self):
+        import devices
+        m = dm.Mesh({}, store=self.store)
+        dev = {"id": "d1", "kind": "shelly", "name": "Porch light", "host": "192.168.1.9"}
+        with mock.patch.dict(devices._devices, {"d1": dev}, clear=True), mock.patch.dict(devices._status, {"d1": {"online": True}}, clear=True):
+            m.diff()                                                             # baseline
+            devices._status["d1"] = {"online": False, "detail": "timeout"}
+            m.diff()
+            devices._status["d1"] = {"online": True}
+            m.diff()
+        self.assertEqual([(p["kind"], p["text"]) for p in m.pulse], [("offline", "Porch light is OFFLINE"), ("online", "Porch light is back online")])
+
+    def test_browser_items_sanitised(self):
+        m = dm.Mesh({}, store=self.store)
+        m.set_browser([{"name": "Polar H10", "kind": "Bluetooth LE", "function": "sense", "reading": "♥ 72 bpm"}, {"function": "evil<script>"}, "junk"])
+        items = m.snapshot()["groups"][1]["items"]
+        self.assertEqual([(i["name"], i["detail"]) for i in items], [("Polar H10", "♥ 72 bpm"), ("device", "linked in this browser")])
+
+
+class Agents(unittest.TestCase):
+    def test_voice_and_context(self):
+        import dashboard_context as dc
+        import intents
+        r = run(intents.match({"osint": osint.Osint({})}, "give me an intel brief"))
+        self.assertEqual((r["intent"], r["agent"]), ("osint_mesh", "doom"))
+        r = run(intents.match({"mesh": dm.Mesh({}, store=Path(tempfile.mkdtemp()) / "m.json")}, "is anything offline?"))
+        self.assertEqual(r["agent"], "jarvis")
+        self.assertIn("osint", dc.route("any military aircraft over the Middle East?"))
+        self.assertIn("mesh", dc.route("are my cameras online?"))
+
+
+class FreshInstall(unittest.TestCase):
+    def test_requirements_install_cleanly(self):
+        req = (ROOT / "requirements.txt").read_text(encoding="utf-8")
+        active = [l.split("#")[0].strip() for l in req.splitlines() if l.split("#")[0].strip()]
+        self.assertFalse([l for l in active if l.lower().startswith("anthropic")])    # deep paths broke pip on Windows
+        self.assertTrue(any(re.match(r"setuptools>=7[8-9]|setuptools>=[89]\d", l) for l in active))
+        self.assertIn("pip install --upgrade pip setuptools", (ROOT / "run.ps1").read_text(encoding="utf-8"))
+
+
+class Website(unittest.TestCase):
+    def test_roadmap_replaced_and_loader(self):
+        html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('id="roadmap"', html)
+        self.assertNotIn("5-YEAR VISION", html)
+        self.assertEqual(html.count('class="live-card'), 8)
+        self.assertIn('<canvas id="boot-cv">', html)
+        self.assertIn("setTimeout(finish, 6000)", html)                          # the loader can never trap the page
+
+
+if __name__ == "__main__":
+    unittest.main()

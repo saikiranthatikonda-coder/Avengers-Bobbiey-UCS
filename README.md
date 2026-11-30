@@ -6,7 +6,7 @@
 **Ten AI agents, live world maps, voice control, cyber defence and computer use in one cinematic, local-first command center. Your data stays on your machine.**
 
 [![Website](https://img.shields.io/badge/▶_WEBSITE-GitHub_Pages-00d9ff?style=for-the-badge)](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/)
-[![Release](https://img.shields.io/badge/release-v9.1.0-50fa7b?style=for-the-badge)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v9.2.0-50fa7b?style=for-the-badge)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-Windows_·_macOS_·_Linux-8b7cf8?style=for-the-badge)]()
 
 `Python` · `FastAPI` · `WebSockets` · `MapLibre GL` · `Ollama / Claude` · `faster-whisper` · `d3`
@@ -23,7 +23,7 @@
 
 ---
 
-## ⚡ What's inside (v9.1)
+## ⚡ What's inside (v9.2)
 
 ### 🧠 Ten AI agents
 | Agent | Role | Wake word |
@@ -60,6 +60,22 @@
   - **▲ 3D DATA** towers whose height is the live reading.
   - Search, NDMA/USGS/GDACS/EONET alerts inside each border, aircraft overhead and a fly-through tour.
 - **Disaster Response:** a real-time tracking map with storm and cyclone tracks, a heatmap, time windows, follow-new-events, near-me radius and the official NDMA SACHET alerts for India.
+
+### 🛰️ OSINT Theatre (new in v9.2)
+World Monitor-class open-source intelligence. Only free, keyless sources are used, each verified live before it was added:
+- **Military air:** military aircraft broadcasting ADS-B (adsb.lol), grouped by theatre (Europe, Middle East, Indo-Pacific…) and role (tanker, ISR, AWACS, transport, fighter, helicopter, trainer, VIP). Emergency squawks are flagged. Many military flights don't broadcast, so absence proves nothing; the panel says so.
+- **News pulse:** five topics from GDELT (conflict, protest, cyber, disaster, energy), with the latest headlines and a **SURGE** ratio (last 6 h coverage ÷ 3-day average). It also counts **hotspots**: countries named in the headlines.
+- **Country risk index:** an indicative 0–100 score per country, built only from these live signals plus BUCS's disaster and internet-outage feeds. Every factor is shown, and it is labelled as indicative, not an official rating.
+- **Submarine cables** (TeleGeography) on the map. **Cables at risk** flags any M6+ quake or high-severity disaster within 250 km of a cable route.
+- **Live news TV** (Al Jazeera, DW, France 24, Sky, WION, NDTV, ABC AU, Bloomberg, euronews) in YouTube's privacy-enhanced player. Nothing plays until you click.
+- The feeds are polled only while the panel is on screen or an agent asks. DOOM answers "give me an intel brief".
+
+### 🔌 Device Mesh (new in v9.2)
+Everything connected, grouped by what it does: **SEE · SENSE · CONTROL · COMPUTE · MOBILE · NETWORK · THIS PC**.
+- **IP cameras:** add one by snapshot or MJPEG URL; private-LAN addresses only, and the password stays in BUCS. **ONVIF discovery** finds cameras on the network. Cameras feed a **live camera wall**.
+- **Through the browser:** this PC's cameras and microphones, **Bluetooth LE sensors** (heart rate, battery, temperature), **USB serial boards** (Arduino, ESP32: a live line monitor) and **gamepads**. Each uses the browser's own device picker.
+- **Already-connected things appear automatically:** smart-home devices, fleet computers, the phone line, devices found on the LAN, and this PC's disks, battery and peripherals.
+- **Mesh pulse:** online, offline and new-device events go to the dashboard and to every agent. Ask "is anything offline?".
 
 ### 🛡️ DOOM: privacy and cyber defence
 - **DOOM SENTINEL:**
@@ -120,7 +136,9 @@ cd Avengers-Bobbiey-UCS
 chmod +x start-jarvis.sh && ./start-jarvis.sh
 ```
 
-The dashboard opens at **http://127.0.0.1:8765**. Stop it with **Ctrl+C**. Activation uses your install ID. There is one plan, paid over UPI: **₹149 for 1 month** or **₹1,499 for 12 months**; see the website.
+The dashboard opens at **http://127.0.0.1:8765**. Stop it with **Ctrl+C**.
+
+> **Tip (Windows):** unzip BUCS somewhere with a short path, such as `C:\BUCS`. Some Python packages have very deep file paths, and Windows without long-path support can't install them in deeply nested folders. Activation uses your install ID. There is one plan, paid over UPI: **₹149 for 1 month** or **₹1,499 for 12 months**; see the website.
 
 ---
 
@@ -171,6 +189,7 @@ FastAPI · main.py (loopback-only by default; auth_gate · origin_guard · licen
    ├─ agents.py · brain.py · local_brain.py · orchestrator.py · intents.py · voice.py · tts.py
    ├─ dashboard_context.py   live panel facts for the agents (injection-shielded)
    ├─ globalmap*.py · regionmap.py · disaster.py · openintel.py      live maps & feeds
+   ├─ osint.py · devicemesh.py                                       OSINT theatre · device mesh
    ├─ secagent.py · privacyshield.py · doomgate.py · doomsentinel.py  DOOM's defences
    ├─ evolution*.py · devagent.py                                    supervised self-development
    ├─ connectors.py · google_sync.py · agenda.py                   Connections Hub · agenda change feed

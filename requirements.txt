@@ -19,12 +19,14 @@ google-auth-httplib2
 # faster-whisper==1.1.0
 # onnxruntime==1.20.1
 cryptography>=42
+setuptools>=78.1.1      # Python 3.11 venvs ship setuptools 65.5 (path traversal / command injection CVEs); the cyber analyst flagged every fresh install
 
 # Computer Use (screen capture + input); the module loads without them and says what's missing
 mss>=10.2.0
 pyautogui>=0.9.54
 pillow>=11.0
 # optional: Anthropic API adapter (native computer-use tool) — used only when ANTHROPIC_API_KEY is set
-anthropic>=2.4.0
+# anthropic>=2.4.0   # OPTIONAL: install only if you set ANTHROPIC_API_KEY (pip install anthropic).
+#   Not installed by default: its very deep file paths break pip on Windows without long-path support (v9.2 fresh-install test).
 # timezone data for the phone agent's calling-hours checks on Windows
 tzdata>=2024.1

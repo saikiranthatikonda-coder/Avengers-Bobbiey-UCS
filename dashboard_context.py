@@ -781,6 +781,31 @@ async def r_privacy(state, q, cmd):
             "remote_access": s["perimeter"]["remote_access"]}
 
 
+async def r_osint(state, q, cmd):
+    o = _need(state, "osint")
+    o.touch()
+    s = o.snapshot()
+    m = s["military"]
+    return {"source": "WORLD MONITOR · OSINT (adsb.lol military ADS-B · GDELT news · TeleGeography cables · BUCS disaster/outage feeds)",
+            "military_airborne": m.get("airborne"), "military_by_theatre": m.get("by_theatre"), "military_by_role": m.get("by_role"),
+            "military_emergencies": [f"{e.get('cs') or e.get('hex')} {e.get('type') or ''} {e.get('emergency')} ({e.get('theatre')})" for e in m.get("emergencies") or []][:5],
+            "military_fetched": _ts(m.get("fetched_at")), "military_note": m.get("note"),
+            "news_surges": {v.get("label"): (v.get("surge") or {}).get("ratio") for v in s["pulse"].values() if v.get("surge")},
+            "top_headlines": [f"[{a['topic']}] {a['title']} ({a.get('domain')})" for a in s["headlines"][:8]],
+            "hotspots": [f"{h['country']} {h['n']}" for h in s["hotspots"][:8]],
+            "country_risk": [f"{r['country']} {r['score']} {r['level']}" for r in s["risk"]["countries"][:8]], "risk_note": s["risk"]["note"],
+            "cables_at_risk": [f"{r['event']}: {', '.join(c['name'] for c in r['cables'][:3])}" for r in s["cables"]["at_risk"][:5]]}
+
+
+async def r_mesh(state, q, cmd):
+    s = _need(state, "mesh").snapshot()
+    return {"source": "DEVICE MESH (devicemesh.py · cameras, smart devices, fleet nodes, phone line, LAN, this PC, browser-linked)",
+            "totals": s["totals"],
+            "by_function": {g["label"]: [f"{i['name']} ({'online' if i['online'] else 'OFFLINE' if i['online'] is False else 'not checked'}: {i['detail']})"
+                                         for i in g["items"][:6]] for g in s["groups"] if g["total"]},
+            "recent_pulse": [f"{p['text']} ({_ts(p['ts'])})" for p in s["pulse"][:8]]}
+
+
 async def r_connections(state, q, cmd):
     c = _need(state, "connectors").snapshot()
     return {"source": "Connections Hub (connectors.py · read-only sign-ins)",
@@ -835,6 +860,13 @@ async def r_regions(state, q, cmd):
 
 
 SECTIONS: dict[str, tuple[str, object, str]] = {
+    "osint": ("OSINT Theatre", r_osint,
+              r"\b(osint|intel(ligence)? (brief|picture|summary)|military (aircraft|flights?|air)|tankers?|awacs|isr|"
+              r"news (surge|pulse)|surges?|hotspots?|country risk|risk index|instability|submarine cables?|undersea cables?|"
+              r"geopolitic\w*|world monitor|gdelt)\b"),
+    "mesh": ("Device Mesh", r_mesh,
+             r"\b(device mesh|mesh|my devices|connected devices|cameras?|ip cam\w*|cctv|sensors?|bluetooth|serial|"
+             r"what('s| is) (connected|online|offline)|anything offline|nodes? (status|online))\b"),
     "connections": ("Connections Hub", r_connections,
                     r"\b(connections?|connected (apps?|accounts?)|outlook|microsoft 365|office 365|github notifications?|bluesky|"
                     r"mastodon|social (media|feed|notifications?)|notifications?|mentions?|ics|icloud calendar|"

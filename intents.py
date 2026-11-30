@@ -307,6 +307,24 @@ async def i_livetrack(ctx, text, low):
     return None
 
 
+async def i_osint_mesh(ctx, text, low):
+    """v9.2 · "intel brief" (DOOM, OSINT theatre) and "device mesh status" (JARVIS)."""
+    low = low.rstrip(" .!?")
+    if re.search(r"\b(intel(ligence)? (brief|briefing|picture|update)|osint (brief|report|status|update)|world monitor|"
+                 r"military (aircraft|flights|air activity)|any (news )?surges?|country risk)\b", low):
+        o = ctx.get("osint")
+        if o is None:
+            return _r("The OSINT theatre isn't loaded on this install.", "doom")
+        o.touch()
+        return _r(o.summary(), "doom", ui=[{"type": "dash-cmd", "target": "osint"}], action={"name": "osint.brief"})
+    if re.search(r"\b(device mesh|mesh status|what('s| is) (connected|online|offline)|anything offline|connected devices|my devices status)\b", low):
+        m = ctx.get("mesh")
+        if m is None:
+            return _r("The device mesh isn't loaded on this install.", "jarvis")
+        return _r(m.summary(), "jarvis", ui=[{"type": "dash-cmd", "target": "mesh"}], action={"name": "mesh.status"})
+    return None
+
+
 async def i_connections(ctx, text, low):
     """v9.1 · Connections Hub: "what changed in my agenda", "connect my outlook", "any new notifications"."""
     low = low.rstrip(" .!?")
@@ -745,7 +763,7 @@ async def i_dashboard(ctx, text, low):
 
 # order matters: actions that start with "open" (apps, sites) before dashboard
 # sections, specific questions before broad ones
-HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_connections, i_livetrack, i_region_map, i_ui,
+HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_ui,
             i_windows, i_browser, i_network, i_system, i_weather, i_calendar,
             i_inbox, i_sentinel, i_threats, i_news, i_privacy, i_memory, i_vision, i_missions, i_dashboard]
 

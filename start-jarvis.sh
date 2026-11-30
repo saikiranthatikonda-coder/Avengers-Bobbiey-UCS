@@ -51,7 +51,7 @@ if [ ! -x ".venv/bin/python" ]; then
     echo "[boot] Could not create the virtual environment (Linux: install the python3-venv package)."
     rm -rf .venv; exit 1
   fi
-  ./.venv/bin/python -m pip install -q --upgrade pip
+  ./.venv/bin/python -m pip install -q --upgrade pip setuptools
   if ! ./.venv/bin/python -m pip install -r requirements.txt; then
     rm -rf .venv     # retry cleanly next launch
     echo "[boot] Installing dependencies failed. Check your internet connection and try again."

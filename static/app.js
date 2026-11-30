@@ -2553,7 +2553,7 @@ const DASH_TARGETS = {
   roster: "#avengers-panel", readiness: "#intel-readiness",
   computeruse: "#computeruse-mount", phone: "#phone-mount", disaster: "#disaster-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",
-  agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount", india: ".india-panel", telangana: ".telangana-panel",
+  agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", osint: "#osint-mount", mesh: "#mesh-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount", india: ".india-panel", telangana: ".telangana-panel",
 };
 function execDashCmd(target) {
   const sel = DASH_TARGETS[target]; if (!sel) return;

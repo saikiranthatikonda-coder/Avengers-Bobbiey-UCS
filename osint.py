@@ -1,0 +1,443 @@
+"""WORLD MONITOR · OSINT (v9.2) — open-source intelligence feeds, correlated with BUCS's own live data.
+Inspired by open OSINT dashboards (World Monitor and others); every source here is free, keyless and
+was verified to answer before it was added. Nothing is simulated; every item names its source and time.
+
+  military   adsb.lol /v2/mil — military aircraft transmitting ADS-B right now (community receivers;
+             many military flights never broadcast, so absence proves nothing). Grouped by theatre and
+             role (tanker · ISR · AWACS · transport · fighter · helicopter), emergency squawks flagged.
+  pulse      GDELT DOC 2.0 — the world's news in 65 languages, re-queried every 30 min per topic
+             (conflict · protest · cyber · disaster · energy): latest headlines + coverage volume, with
+             SURGE = last-6-hour coverage ÷ the 3-day average. GDELT allows one request per 5 s, so
+             requests are queued 7 s apart.
+  hotspots   countries named in those headlines (last 24 h), counted per topic.
+  cables     TeleGeography submarine cable map (GeoJSON, refreshed daily) — and CABLES AT RISK: live
+             M6+ earthquakes / high-severity disasters within 250 km of a cable route.
+  risk       BUCS Country Risk Index — an indicative 0–100 score per country built only from the live
+             signals above + disaster alerts + internet outages, with every factor shown. Not an
+             official rating.
+  tv         live news channels (official YouTube live streams, privacy-enhanced embed).
+
+Demand-driven: feeds are only polled while a dashboard shows the panel or an agent asked (15 min).
+
+  GET /api/osint            everything (military rows are compact)
+  GET /api/osint/cables     cable GeoJSON (large, cached by the browser)
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import math
+import re
+import time
+from pathlib import Path
+
+from fastapi import APIRouter
+from fastapi.responses import JSONResponse, Response
+
+HERE = Path(__file__).resolve().parent
+CABLE_CACHE = HERE / ".update" / "osint_cables.json"
+UA = "BUCS-OSINT/1.0 (+local dashboard; read-only)"
+DEMAND_WINDOW = 900
+MIL_TTL, PULSE_TTL, CABLE_TTL = 60, 1800, 86400
+GDELT_GAP = 12.0          # GDELT asks for ≤1 request / 5 s; shared IPs need more headroom
+RISK_KM = 250
+
+MIL_URL = "https://api.adsb.lol/v2/mil"
+GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
+CABLE_URL = "https://www.submarinecablemap.com/api/v3/cable/cable-geo.json"
+
+TOPICS = [
+    ("conflict", "CONFLICT", '(airstrike OR shelling OR "military offensive" OR clashes OR "armed forces" OR missile OR drone strike)'),
+    ("protest", "PROTEST", "(protest OR protesters OR riot OR demonstrators OR strike action)"),
+    ("cyber", "CYBER", '(cyberattack OR ransomware OR "data breach" OR hackers OR "zero-day")'),
+    ("disaster", "DISASTER", "(earthquake OR flood OR cyclone OR wildfire OR tsunami OR landslide)"),
+    ("energy", "ENERGY", '("oil price" OR pipeline OR OPEC OR "gas supply" OR "power outage" OR blackout)'),
+]
+CHANNELS = [  # verified channel IDs (og:title checked)
+    ("Al Jazeera English", "UCNye-wNBqNL5ZzHSJj3l8Bg"), ("DW News", "UCknLrEdhRCp1aegoMqRaCZg"),
+    ("France 24 English", "UCQfwfsi5VrQ8yKZ-UWmAEFg"), ("Sky News", "UCoMdktPbSTixAyNGwb-UYkQ"),
+    ("WION", "UC_gUM8rL-Lrg6O3adPW9K1g"), ("NDTV 24x7", "UCZFMm1mMw0F81Z37aaEzTUA"),
+    ("ABC News Australia", "UCVgO39Bk5sMo66-6o6Spn6Q"), ("Bloomberg Television", "UCIALMKvObZNtJ6AmdCLP7Lg"),
+    ("euronews", "UCSrZ3UV4jOidv8ppoVuvW9Q"),
+]
+THEATRES = [  # first match wins: (name, lat0, lat1, lon0, lon1)
+    ("Middle East", 12, 42, 25, 63), ("Europe", 35, 72, -25, 45), ("Africa", -36, 37, -20, 52),
+    ("Indo-Pacific", -50, 55, 63, 180), ("Americas", -60, 75, -170, -30), ("Arctic / other", -90, 90, -180, 180),
+]
+ROLES = [
+    ("tanker", r"^(K35R|KC35|KC46|K46|A332|MRTT|KC10|DC10|KC30|A310|K30|KC39|KC2|A400)$"),
+    ("ISR / recon", r"^(R135|RC35|RC135|P8|P8A|E8|RQ4|Q4|GLOB|MQ9|MQ4|U2|EP3|E2|E6|E6B|E8C|CL60|C12|U28|P3|PC12|B350|DH8)$"),
+    ("AWACS", r"^(E3TF|E3CF|E3|E7|E767|A50)$"),
+    ("transport", r"^(C17|C5|C5M|C130|C30J|C2|A400|KC13|C160|C295|CN35|C27J|C40|C32|C37|C17A|B703|IL76|Y20|AN12|AN26|AN124)$"),
+    ("fighter", r"^(F16|F15|F18|FA18|F35|F22|EUFI|TYPH|RFAL|GRIP|MIR2|SU27|SU30|SU35|MG29|TOR|F2|J10|JF17)$"),
+    ("helicopter", r"^(H60|S70|UH60|MH60|HH60|CH47|H47|AS32|NH90|EC35|EC45|H145|EC55|A139|A169|H64|AH64|UH1|H1|LYNX|AW01|MI8|MI17|V22|AS65|H135)$"),
+    ("trainer", r"^(PC21|PC9|PC7|TEX2|T6|CT4|DA40|DA42|G120|M346|K8|HAWK|T38|L39|SR22|TUCA|PC12T)$"),
+    ("VIP / liaison", r"^(GLF[2-6]|GLEX|GL5T|GL7T|C68A|C56X|C25[A-C]|LJ35|LJ45|B762|B737|B752|A319|A320|F900|FA7X|CL35|E35L|BE20|B350)$"),
+]
+EMERGENCY = {"7500": "hijack", "7600": "radio failure", "7700": "general emergency"}
+COUNTRIES = [
+    "Afghanistan", "Algeria", "Argentina", "Armenia", "Australia", "Azerbaijan", "Bangladesh", "Belarus", "Brazil", "Burkina Faso",
+    "Cameroon", "Canada", "Chad", "Chile", "China", "Colombia", "Congo", "Cuba", "Egypt", "Ethiopia", "France", "Georgia",
+    "Germany", "Ghana", "Greece", "Haiti", "India", "Indonesia", "Iran", "Iraq", "Israel", "Italy", "Japan", "Jordan", "Kenya",
+    "Lebanon", "Libya", "Mali", "Mexico", "Moldova", "Mozambique", "Myanmar", "Nepal", "Niger", "Nigeria", "North Korea",
+    "Pakistan", "Palestine", "Gaza", "Peru", "Philippines", "Poland", "Russia", "Saudi Arabia", "Serbia", "Somalia",
+    "South Africa", "South Korea", "Spain", "Sri Lanka", "Sudan", "South Sudan", "Syria", "Taiwan", "Thailand", "Tunisia",
+    "Turkey", "Ukraine", "United Kingdom", "United States", "Venezuela", "Vietnam", "Yemen", "Kosovo", "Bolivia", "Ecuador",
+]
+ALIASES = {"US": "United States", "U.S.": "United States", "USA": "United States", "America": "United States", "UK": "United Kingdom",
+           "Britain": "United Kingdom", "Russian": "Russia", "Ukrainian": "Ukraine", "Chinese": "China", "Israeli": "Israel",
+           "Iranian": "Iran", "Indian": "India", "Pakistani": "Pakistan", "Syrian": "Syria", "Turkish": "Turkey", "Türkiye": "Turkey",
+           "Palestinian": "Palestine", "Gaza": "Palestine", "DR Congo": "Congo", "DRC": "Congo", "Burma": "Myanmar",
+           "Taiwanese": "Taiwan", "Japanese": "Japan", "Korean": "South Korea", "Pyongyang": "North Korea", "Kyiv": "Ukraine",
+           "Moscow": "Russia", "Beijing": "China", "Tehran": "Iran", "Kremlin": "Russia", "Sudanese": "Sudan", "Yemeni": "Yemen",
+           "Houthi": "Yemen", "Houthis": "Yemen", "Lebanese": "Lebanon", "Hezbollah": "Lebanon", "Venezuelan": "Venezuela"}
+_CRX = re.compile(r"\b(" + "|".join(sorted({re.escape(c) for c in COUNTRIES} | {re.escape(a) for a in ALIASES}, key=len, reverse=True)) + r")\b")
+
+
+def countries_in(text: str) -> set[str]:
+    out = set()
+    for m in _CRX.findall(text or ""):
+        c = ALIASES.get(m, m)
+        out.add("Palestine" if c == "Gaza" else c)
+    return out
+
+
+def theatre(lat: float, lon: float) -> str:
+    for name, a0, a1, o0, o1 in THEATRES:
+        if a0 <= lat <= a1 and o0 <= lon <= o1:
+            return name
+    return "Arctic / other"
+
+
+def role(t: str) -> str:
+    t = (t or "").upper()
+    for name, rx in ROLES:
+        if re.match(rx, t):
+            return name
+    return "other"
+
+
+def parse_mil(payload: dict) -> dict:
+    rows, by_theatre, by_role, emerg = [], {}, {}, []
+    for a in (payload or {}).get("ac") or []:
+        lat, lon = a.get("lat"), a.get("lon")
+        if lat is None or lon is None:
+            continue
+        on_ground = a.get("alt_baro") == "ground"
+        rl, th = role(a.get("t")), theatre(lat, lon)
+        sq = str(a.get("squawk") or "")
+        em = EMERGENCY.get(sq) or (a.get("emergency") if a.get("emergency") not in (None, "none") else None)
+        row = {"hex": a.get("hex"), "cs": (a.get("flight") or "").strip(), "reg": a.get("r"), "type": a.get("t"), "role": rl,
+               "lat": round(lat, 4), "lon": round(lon, 4), "alt_ft": None if on_ground else a.get("alt_baro"),
+               "gs_kt": a.get("gs"), "track": a.get("track"), "ground": on_ground, "theatre": th, "squawk": sq or None, "emergency": em}
+        rows.append(row)
+        if not on_ground:
+            by_theatre[th] = by_theatre.get(th, 0) + 1
+            by_role[rl] = by_role.get(rl, 0) + 1
+        if em:
+            emerg.append(row)
+    return {"rows": rows[:2500], "airborne": sum(1 for r in rows if not r["ground"]), "total": len(rows),
+            "by_theatre": dict(sorted(by_theatre.items(), key=lambda kv: -kv[1])), "by_role": dict(sorted(by_role.items(), key=lambda kv: -kv[1])),
+            "emergencies": emerg[:20], "server_time": (payload or {}).get("now")}
+
+
+def parse_artlist(payload: dict) -> list[dict]:
+    out = []
+    for a in (payload or {}).get("articles") or []:
+        t = re.sub(r"\s+", " ", a.get("title") or "").strip()
+        u = a.get("url") or ""
+        if not t or not u.startswith(("http://", "https://")):
+            continue
+        sd = a.get("seendate") or ""
+        try:
+            ts = time.mktime(time.strptime(sd, "%Y%m%dT%H%M%SZ")) - time.timezone
+        except ValueError:
+            ts = None
+        out.append({"title": t[:220], "url": u, "domain": a.get("domain"), "country": a.get("sourcecountry"),
+                    "lang": a.get("language"), "ts": ts, "mentions": sorted(countries_in(t))})
+    return out
+
+
+def surge(payload: dict) -> dict | None:
+    """last-6h mean coverage ÷ mean of the rest of the window (GDELT timelinevolinfo, 15-min steps)."""
+    tl = (payload or {}).get("timeline") or []
+    pts = [p.get("value") for p in (tl[0].get("data") if tl else []) or [] if isinstance(p.get("value"), (int, float))]
+    if len(pts) < 30:
+        return None
+    recent, base = pts[-24:], pts[:-24]
+    b = sum(base) / len(base) if base else 0
+    r = sum(recent) / len(recent)
+    return {"ratio": round(r / b, 2) if b > 0 else None, "recent": round(r, 4), "baseline": round(b, 4), "points": len(pts),
+            "spark": [round(v, 4) for v in pts[-96::4]]}
+
+
+def _hav(a1, o1, a2, o2):
+    p1, p2 = math.radians(a1), math.radians(a2)
+    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(o2 - o1) / 2) ** 2
+    return 6371 * 2 * math.asin(min(1, math.sqrt(h)))
+
+
+def cable_index(geo: dict) -> list[dict]:
+    """per cable: name + sampled vertices (for distance checks) + bbox."""
+    idx = []
+    for f in (geo or {}).get("features") or []:
+        g = f.get("geometry") or {}
+        lines = g.get("coordinates") or []
+        if g.get("type") == "LineString":
+            lines = [lines]
+        pts = [p for ln in lines for p in ln[::3] if isinstance(p, list) and len(p) >= 2]
+        if not pts:
+            continue
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        idx.append({"id": (f.get("properties") or {}).get("id"), "name": (f.get("properties") or {}).get("name"),
+                    "pts": pts, "bbox": (min(xs), min(ys), max(xs), max(ys))})
+    return idx
+
+
+def cables_at_risk(idx: list[dict], events: list[dict], km: float = RISK_KM) -> list[dict]:
+    out = []
+    pad = km / 100
+    for e in events:
+        la, lo = e.get("lat"), e.get("lon")
+        if la is None or lo is None:
+            continue
+        near = []
+        for c in idx:
+            x0, y0, x1, y1 = c["bbox"]
+            if not (x0 - pad <= lo <= x1 + pad and y0 - pad <= la <= y1 + pad):
+                continue
+            d = min(_hav(la, lo, p[1], p[0]) for p in c["pts"])
+            if d <= km:
+                near.append((round(d), c["name"]))
+        if near:
+            near.sort()
+            out.append({"event": e.get("title"), "severity": e.get("sev_label"), "source": e.get("source"), "lat": la, "lon": lo,
+                        "time": e.get("time"), "cables": [{"name": n, "km": d} for d, n in near[:6]], "n_cables": len(near)})
+    out.sort(key=lambda r: (-r["n_cables"], r["cables"][0]["km"]))
+    return out[:15]
+
+
+def risk_index(pulse: dict, disasters: list[dict]) -> list[dict]:
+    W = {"conflict": 3.0, "protest": 2.0, "disaster": 0.7, "cyber": 0.5, "energy": 0.3}
+    acc: dict[str, dict] = {}
+
+    def add(c, k, v):
+        r = acc.setdefault(c, {"country": c, "factors": {}, "raw": 0.0})
+        r["factors"][k] = r["factors"].get(k, 0) + v
+    for topic, d in (pulse or {}).items():
+        for a in d.get("articles") or []:
+            for c in a.get("mentions") or []:
+                add(c, topic + " headlines", 1)
+    for it in disasters or []:
+        txt = f"{it.get('title', '')} {it.get('detail', '')}"
+        for c in countries_in(txt):
+            if it.get("type") == "outage":
+                add(c, "internet outages", 1)
+            elif it.get("category") == "physical" and (it.get("severity") or 0) >= 2:
+                add(c, "disaster alerts (sev≥medium)", 1)
+    for r in acc.values():
+        raw = 0.0
+        for k, v in r["factors"].items():
+            w = next((W[t] for t in W if k.startswith(t)), 2.0 if "outage" in k else 1.5)
+            raw += w * v
+        r["raw"] = raw
+    if not acc:
+        return []
+    top = max(r["raw"] for r in acc.values()) or 1
+    out = []
+    for r in acc.values():
+        score = round(100 * math.log1p(r["raw"]) / math.log1p(top))
+        out.append({"country": r["country"], "score": score, "level": "HIGH" if score >= 70 else "ELEVATED" if score >= 40 else "WATCH",
+                    "factors": dict(sorted(r["factors"].items(), key=lambda kv: -kv[1]))})
+    out.sort(key=lambda r: -r["score"])
+    return out[:25]
+
+
+class Osint:
+    def __init__(self, state: dict | None = None, fetch=None, now=time.time):
+        self.state = state if state is not None else {}
+        self._fetch, self.now = fetch, now
+        self.demand = 0.0
+        self.mil: dict = {"status": "pending"}
+        self.pulse: dict[str, dict] = {}
+        self.pulse_meta: dict = {"status": "pending"}
+        self.cables_geo: dict | None = None
+        self.cable_idx: list[dict] = []
+        self.cable_meta: dict = {"status": "pending"}
+        self._gdelt_last = 0.0
+        self._task = None
+
+    async def _get(self, url: str, params: dict | None = None):
+        if self._fetch:
+            return await self._fetch(url, params)
+        import httpx
+        async with httpx.AsyncClient(timeout=30.0, headers={"User-Agent": UA}, follow_redirects=True) as c:
+            r = await c.get(url, params=params)
+            return r.status_code, (r.json() if "json" in r.headers.get("content-type", "") else r.text)
+
+    def touch(self) -> None:
+        self.demand = self.now()
+
+    def wanted(self) -> bool:
+        return self.now() - self.demand < DEMAND_WINDOW
+
+    async def refresh_mil(self) -> None:
+        try:
+            code, d = await self._get(MIL_URL)
+            if code != 200 or not isinstance(d, dict):
+                raise RuntimeError(f"HTTP {code}")
+            self.mil = {"status": "ok", "fetched_at": self.now(), **parse_mil(d)}
+        except Exception as e:
+            self.mil = {**self.mil, "status": "stale" if self.mil.get("fetched_at") else "error", "error": str(e)[:120]}
+
+    async def _gdelt(self, params: dict):
+        wait = GDELT_GAP - (self.now() - self._gdelt_last)
+        if wait > 0:
+            await asyncio.sleep(wait)
+        self._gdelt_last = self.now()
+        code, d = await self._get(GDELT_URL, {**params, "format": "json"})
+        for backoff in (30, 60):                          # honour the limit: back off, then retry
+            if code != 429:
+                break
+            await asyncio.sleep(backoff)
+            self._gdelt_last = self.now()
+            code, d = await self._get(GDELT_URL, {**params, "format": "json"})
+        if code != 200 or not isinstance(d, dict):
+            raise RuntimeError(f"GDELT HTTP {code}")
+        return d
+
+    async def refresh_pulse(self) -> None:
+        errs = 0
+        for key, label, q in TOPICS:
+            entry = dict(self.pulse.get(key) or {"label": label})
+            try:
+                arts = parse_artlist(await self._gdelt({"query": q + " sourcelang:english", "mode": "artlist", "maxrecords": "30",
+                                                        "timespan": "24h", "sort": "datedesc"}))
+                entry.update(articles=arts, fetched_at=self.now(), status="ok", error=None)
+                try:
+                    entry["surge"] = surge(await self._gdelt({"query": q, "mode": "timelinevolinfo", "timespan": "3d"}))
+                except Exception as e:
+                    entry["surge_error"] = str(e)[:80]
+            except Exception as e:
+                errs += 1
+                entry.update(status="stale" if entry.get("fetched_at") else "error", error=str(e)[:120])
+            self.pulse[key] = entry
+        self.pulse_meta = {"status": "ok" if errs < len(TOPICS) else "error", "fetched_at": self.now(), "errors": errs}
+
+    async def refresh_cables(self) -> None:
+        try:
+            if CABLE_CACHE.exists() and self.now() - CABLE_CACHE.stat().st_mtime < CABLE_TTL:
+                geo = json.loads(CABLE_CACHE.read_text(encoding="utf-8"))
+            else:
+                code, geo = await self._get(CABLE_URL)
+                if code != 200 or not isinstance(geo, dict) or not geo.get("features"):
+                    raise RuntimeError(f"HTTP {code}")
+                CABLE_CACHE.parent.mkdir(parents=True, exist_ok=True)
+                CABLE_CACHE.write_text(json.dumps(geo), encoding="utf-8")
+            self.cables_geo = geo
+            self.cable_idx = cable_index(geo)
+            self.cable_meta = {"status": "ok", "fetched_at": CABLE_CACHE.stat().st_mtime if CABLE_CACHE.exists() else self.now(),
+                               "count": len(self.cable_idx)}
+        except Exception as e:
+            self.cable_meta = {**self.cable_meta, "status": "stale" if self.cable_idx else "error", "error": str(e)[:120]}
+
+    def _disasters(self) -> list[dict]:
+        eng = self.state.get("disaster")
+        try:
+            return eng.items(None) if eng else []
+        except Exception:
+            return []
+
+    def snapshot(self) -> dict:
+        dis = self._disasters()
+        severe = [i for i in dis if i.get("category") == "physical" and i.get("lat") is not None and
+                  ((i.get("type") == "earthquake" and (i.get("mag") or 0) >= 6) or (i.get("severity") or 0) >= 3)]
+        risk = cables_at_risk(self.cable_idx, severe) if self.cable_idx else []
+        heads = sorted((dict(a, topic=k) for k, v in self.pulse.items() for a in v.get("articles") or []), key=lambda a: -(a.get("ts") or 0))
+        hot: dict[str, dict] = {}
+        for a in heads:
+            for c in a["mentions"]:
+                h = hot.setdefault(c, {"country": c, "n": 0, "topics": {}})
+                h["n"] += 1
+                h["topics"][a["topic"]] = h["topics"].get(a["topic"], 0) + 1
+        return {
+            "generated": self.now(),
+            "military": {k: v for k, v in self.mil.items() if k != "rows"} | {"rows": self.mil.get("rows", [])[:1500],
+                         "source": "adsb.lol (community ADS-B, ODbL)", "url": "https://adsb.lol/",
+                         "note": "only aircraft that broadcast ADS-B are visible; many military flights do not"},
+            "pulse": {k: {**{kk: vv for kk, vv in v.items() if kk != "articles"}, "articles": (v.get("articles") or [])[:12]} for k, v in self.pulse.items()},
+            "pulse_meta": {**self.pulse_meta, "source": "GDELT Project DOC 2.0 API", "url": "https://www.gdeltproject.org/",
+                           "topics": [{"key": k, "label": l} for k, l, _ in TOPICS]},
+            "headlines": heads[:30],
+            "hotspots": sorted(hot.values(), key=lambda h: -h["n"])[:20],
+            "cables": {**self.cable_meta, "source": "TeleGeography Submarine Cable Map", "url": "https://www.submarinecablemap.com/",
+                       "at_risk": risk, "risk_km": RISK_KM},
+            "risk": {"countries": risk_index(self.pulse, dis), "note": "BUCS indicative index from live public signals (24 h); not an official rating"},
+            "tv": [{"name": n, "channel": c} for n, c in CHANNELS],
+        }
+
+    def summary(self) -> str:
+        s = self.snapshot()
+        m = s["military"]
+        surges = [f"{v.get('label')} ×{v['surge']['ratio']}" for v in self.pulse.values() if (v.get("surge") or {}).get("ratio") and v["surge"]["ratio"] >= 1.3]
+        top = ", ".join(f"{r['country']} {r['score']}" for r in s["risk"]["countries"][:3])
+        return (f"OSINT: {m.get('airborne', 0)} military aircraft airborne on ADS-B"
+                + (f", {len(m.get('emergencies') or [])} squawking emergency" if m.get("emergencies") else "")
+                + (f"; news surges: {', '.join(surges)}" if surges else "; no news surges")
+                + (f"; top risk: {top}" if top else "") + (f"; {len(s['cables']['at_risk'])} event(s) near submarine cables" if s["cables"]["at_risk"] else "") + ".")
+
+    async def loop(self) -> None:
+        last = {"mil": 0.0, "pulse": 0.0, "cables": 0.0}
+        await asyncio.sleep(10)
+        while True:
+            try:
+                if self.wanted():
+                    t = self.now()
+                    if t - last["cables"] > CABLE_TTL or not self.cable_idx:
+                        last["cables"] = t
+                        await self.refresh_cables()
+                    if t - last["mil"] > MIL_TTL:
+                        last["mil"] = t
+                        await self.refresh_mil()
+                    if t - last["pulse"] > PULSE_TTL and (self._task is None or self._task.done()):
+                        last["pulse"] = t
+                        self._task = asyncio.ensure_future(self.refresh_pulse())
+            except Exception as e:
+                print(f"[osint] {type(e).__name__}: {e}")
+            await asyncio.sleep(10)
+
+
+def _engine(ctx) -> Osint:
+    st = ctx["state"]
+    if "osint" not in st:
+        st["osint"] = Osint(st)
+    return st["osint"]
+
+
+async def start(ctx) -> None:
+    await _engine(ctx).loop()
+
+
+def build_router(ctx) -> APIRouter:
+    r = APIRouter()
+
+    @r.get("/api/osint")
+    async def osint_get():
+        e = _engine(ctx)
+        e.touch()
+        if e.mil.get("status") == "pending":                  # first open: don't make the operator wait for the loop
+            await e.refresh_mil()
+        return e.snapshot()
+
+    @r.get("/api/osint/cables")
+    async def osint_cables():
+        e = _engine(ctx)
+        e.touch()
+        if not e.cables_geo:
+            await e.refresh_cables()
+        if not e.cables_geo:
+            return JSONResponse({"error": "cable map unavailable", **e.cable_meta}, status_code=503)
+        return Response(json.dumps(e.cables_geo), media_type="application/json", headers={"Cache-Control": "max-age=86400"})
+
+    return r

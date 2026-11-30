@@ -18,11 +18,11 @@ if (-not (Test-Path .venv)) {
     }
     Write-Host "[BUCS] First launch: setting up (about 3-5 minutes)..." -ForegroundColor Cyan
     python -m venv .venv
-    & .\.venv\Scripts\python.exe -m pip install --upgrade pip
+    & .\.venv\Scripts\python.exe -m pip install --upgrade pip setuptools
     & .\.venv\Scripts\python.exe -m pip install -r requirements.txt
     if ($LASTEXITCODE -ne 0) {
         Remove-Item -Recurse -Force .venv -ErrorAction SilentlyContinue   # retry cleanly next launch
-        Write-Host "[BUCS] Installing dependencies failed. Check your internet connection and run Start BUCS again." -ForegroundColor Red
+        Write-Host "[BUCS] Installing dependencies failed. Check your internet connection and run Start BUCS again. If the error mentions a long path, move the BUCS folder somewhere short such as C:\BUCS." -ForegroundColor Red
         exit 1
     }
     # desktop shortcut "BUCS" -> Start BUCS.cmd in this folder

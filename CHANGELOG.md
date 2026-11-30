@@ -5,6 +5,33 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-11-30 — v9.2.0 · OSINT THEATRE, DEVICE MESH, fresh-install fixes, new website loader
+- **Fresh-install audit.** The live `bucs-latest.zip` was downloaded and installed the way a customer would, run on a separate port, activated with a signed test licence and audited. All 270 endpoints, all 13 panels and every website claim were checked. Fixed:
+  - **pip install failed on Windows** in a nested folder: `anthropic`'s ~140-character internal paths exceed the 260-character limit without long-path support. It is optional (Computer Use's native adapter, used only with `ANTHROPIC_API_KEY`), so it is no longer installed by default. The launcher's failure message now suggests a short folder such as `C:\BUCS`.
+  - **Every new install was flagged by the cyber analyst** because Python 3.11 venvs ship `setuptools` 65.5 (path traversal and command-injection CVEs). The launchers now upgrade setuptools, and `requirements.txt` pins `setuptools>=78.1.1` (existing installs pick it up on update).
+  - The Privacy Shield labels Smithsonian volcano reports and the connectivity check (previously "unlabelled").
+- **feat: OSINT THEATRE** (`osint.py`, new panel). World Monitor-class intelligence, using free keyless sources verified live:
+  - military aircraft on ADS-B (adsb.lol), grouped by theatre and role, with emergency squawks;
+  - a GDELT news pulse across five topics with SURGE ratios and headline hotspots;
+  - an indicative **Country Risk Index** with every factor shown;
+  - TeleGeography **submarine cables** on the map, plus **cables at risk** (M6+ quakes and severe disasters within 250 km);
+  - **live news TV** (9 verified official channels, privacy-enhanced embed, plays on click only).
+
+  GDELT is paced at one request per 12 s with real back-off on 429 responses. Feeds are demand-driven. Polymarket, the GDELT GEO API and UCDP were evaluated and left out: blocked from this network, missing, or needing a key.
+- **feat: DEVICE MESH** (`devicemesh.py`, new panel). Everything connected, grouped by function (SEE · SENSE · CONTROL · COMPUTE · MOBILE · NETWORK · THIS PC), watched every 15 s:
+  - IP cameras by snapshot or MJPEG URL: private-LAN only, credentials stay server-side, frames are proxied through BUCS, with basic and digest auth.
+  - ONVIF WS-Discovery and a live camera wall.
+  - Browser-linked Bluetooth LE (heart rate, battery, temperature), Web Serial line monitor, gamepads, and this PC's cameras and microphones.
+  - Smart devices, fleet nodes, the phone line, LAN discoveries and this PC's hardware are aggregated automatically.
+  - A **mesh pulse** (online, offline, new) is told to the agents. An unconfigured phone line reads "not set up", not "offline".
+- **Agents:** new `osint` and `mesh` facts sections. Voice: "give me an intel brief" (DOOM) and "is anything offline?" / "device mesh status" (JARVIS).
+- **Website:**
+  - The roadmap section is **removed** and replaced by **LIVE INSIDE THE DASHBOARD**: 8 cards for features shipping today, each naming its data sources.
+  - The loading screen is rebuilt as **UNIFICATION**, a canvas sequence. A dotted globe assembles, the ten agents arrive on orbit and beam into the core, and eight systems tick online over a radar sweep, ending "UNIFIED · ALL SYSTEMS NOMINAL" with an iris-open reveal.
+  - It finishes in under 3 s, can be skipped with a click or key press, respects reduced motion and can never trap the page.
+- **README:** OSINT Theatre, Device Mesh, Windows short-path tip.
+- **Tests:** `tests/test_v92.py` (13).
+
 ## 2026-11-30 — v9.1.0 · CONNECTIONS HUB: sign in once, always up to date, every agent informed
 - **feat: CONNECTIONS HUB** (`connectors.py`, new dashboard panel). Each account is a one-time, read-only sign-in. A background loop then re-syncs every 5 minutes:
   - **Google** (Calendar · Gmail · Tasks): the existing sign-in. Its app file can now be uploaded in the panel, or shipped once in `connectors_public.json`, so users never handle `credentials.json`.
