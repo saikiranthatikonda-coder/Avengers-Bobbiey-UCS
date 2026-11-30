@@ -37,7 +37,7 @@ multi-node fleet, and an optional Web3 layer.
 |---|---|
 | Roadmap | **v5.8 · 96% built** — Phases 1–5 complete, Phase 6 active (8/10) |
 | Repo | `saikiranthatikonda-coder/Avengers-Bobbiey-UCS` |
-| Site | `avengers-bobbiey.netlify.app` (mirrored in `/docs` for GitHub Pages) |
+| Site | https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/ (GitHub Pages from `/docs`; Netlify removed in v9.0) |
 | Server | FastAPI + uvicorn, single asyncio process, port 8765 |
 | Dashboard cache-bust | `?v=5.0` on `app.js` / `style.css` |
 
@@ -231,5 +231,4 @@ separately** — see `MIGRATION.md`.
 - **Web3 optional slots:** `explorer_api_key` unlocks real transaction history;
   `walletconnect_project_id` would add mobile QR pairing (needs their SDK —
   deliberately not bundled; EIP-6963 already covers desktop wallets).
-- **Known manual steps:** Netlify may need a redeploy from `docs/` if it isn't
-  repo-linked; GitHub Pages can serve `/docs`.
+- **Website:** GitHub Pages deploys `docs/` automatically on every push.

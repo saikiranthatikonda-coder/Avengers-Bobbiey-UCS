@@ -11,9 +11,12 @@ DOCS = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
 
 
 class Website(unittest.TestCase):
-    def test_site_mirror_matches_docs(self):
-        site = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
-        self.assertEqual(site, DOCS, "copy docs/index.html -> site/index.html")
+    def test_github_pages_is_the_only_website(self):
+        # v9.0: Netlify was removed; docs/ on GitHub Pages is the single public site
+        self.assertFalse((ROOT / "site").exists(), "the legacy Netlify mirror site/ must not come back")
+        self.assertFalse((ROOT / "netlify.toml").exists())
+        self.assertFalse((ROOT / ".github" / "workflows" / "netlify.yml").exists())
+        self.assertNotIn("netlify.app", DOCS)
 
     def test_published_prices_match_billing_editions(self):
         from billing import EDITIONS
@@ -39,7 +42,6 @@ class Website(unittest.TestCase):
         self.assertNotIn("upi://", DOCS)
         for months in cfg["prices"]:
             self.assertTrue((ROOT / "docs" / cfg["qr"][months]).exists())
-            self.assertEqual((ROOT / "docs" / cfg["qr"][months]).read_bytes(), (ROOT / "site" / cfg["qr"][months]).read_bytes())
         # exactly two plans, identical in payments.json, billing.py and on the page
         from billing import EDITIONS
         plans = {str(p["months"]): p["price_num"] for p in EDITIONS[0]["plans"]}
@@ -47,8 +49,6 @@ class Website(unittest.TestCase):
         self.assertEqual({k: int(v) for k, v in cfg["prices"].items()}, plans)
         self.assertIn("₹149 · 1 month", DOCS); self.assertIn("₹1,499 · 12 months", DOCS)
         self.assertEqual(DOCS.count('<option value="'), 2)
-        self.assertEqual((ROOT / "site" / "payments.json").read_text(encoding="utf-8"),
-                         (ROOT / "docs" / "payments.json").read_text(encoding="utf-8"))
         self.assertNotIn("lemonsqueezy", DOCS.lower())
 
     def test_published_release_is_signed_and_matches_its_package(self):
@@ -61,7 +61,6 @@ class Website(unittest.TestCase):
         self.assertTrue(updater.verify_manifest(m), "releases.json signature must verify against PUBLIC_KEY")
         pkg = (ROOT / "docs" / m["url"]).read_bytes()
         self.assertEqual((hashlib.sha256(pkg).hexdigest(), len(pkg)), (m["sha256"], m["size"]))
-        self.assertEqual(rel.read_text(encoding="utf-8"), (ROOT / "site" / "releases.json").read_text(encoding="utf-8"))
 
     def test_live_product_has_install_path_not_early_access(self):
         low = DOCS.lower()

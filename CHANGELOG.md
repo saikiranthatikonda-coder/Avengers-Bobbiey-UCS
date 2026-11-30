@@ -5,6 +5,36 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-11-30 — v9.0.0 · 🌍 EARTH globe, ◉ LIVE TRACK, 3D region data, GitHub Pages only
+- **feat: 🌍 EARTH mode** on the global activity map, now the default satellite mode. It is a Google-Earth-style 3D globe:
+  - MapLibre globe projection;
+  - a deep-space sky, an atmospheric limb and horizon haze;
+  - Esri imagery on real AWS Terrarium terrain, with place labels;
+  - OpenStreetMap 3D buildings as you descend. Terrain switches off from zoom 14 so the camera never sinks into hills.
+- **feat: 🌐 GLOBE / FLAT** switch for every satellite mode (remembered per browser).
+- **feat: ◉ LIVE TRACK ME** (`static/livetrack.js`): real-time tracking of the commander's own position on the global, India, Telangana and Disaster maps. It uses the browser's high-accuracy location (GPS where available).
+  - A position dot that glides between fixes, a heading cone, an accuracy circle and a trail.
+  - FOLLOW mode, and a heading-up 3D **NAV VIEW** (pitch 62°, zoom 16–17) for travelling.
+  - Live speed, heading, accuracy with an honest quality label, altitude and distance travelled.
+  - A jump filter, so a much worse Wi-Fi fix can't teleport the dot.
+  - It keeps the screen awake while tracking, where the browser allows it.
+  - **Privacy:** the position never leaves the browser tab. There is no request, storage or URL use; a test enforces it. The agents only see on/off, fix count, accuracy and speed.
+- **feat: India and Telangana maps.**
+  - **▲ 3D DATA** towers: each state or district is extruded by its live reading.
+  - A state/district/city **search**.
+  - A ◉ live-track button.
+  - Compact cards in the narrow panels.
+- **fix:**
+  - A map's fallback full-screen (when the browser refuses the Fullscreen API) was trapped inside its panel and covered by other panels. The map now moves to the page root while expanded and returns afterwards.
+- **voice:** "switch the map to earth", "track my location live", "start navigation mode", "stop tracking", "show the Telangana map in 3D".
+- **Website hosting: GitHub Pages only.**
+  - Removed `.github/workflows/netlify.yml`, `netlify.toml` and the legacy `site/` mirror (17 duplicate files, including release zips).
+  - `tools/release.py`, `tools/make_upi_qr.py`, `.gitattributes` and the site tests now use `docs/` only.
+  - Every Netlify link now points to https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/: the dashboard's WEBSITE link, the agents' "open the BUCS website", the news user-agent and the README.
+- **docs:** the README is rewritten with accurate v9.0 information: ten agents, the maps, DOOM's defences, install and plan, security and tests. CLAUDE.md, PROJECT_CONTEXT.md, ROADMAP.md and SAAS_PLAN.md are updated for GitHub Pages.
+- **Website:** EARTH and LIVE TRACK mode cards; 3D data and search on the region-map card.
+- **Tests:** `tests/test_v90.py` (6).
+
 ## 2026-11-27 — v8.9.0 · DOOM SENTINEL: intrusion watch, code integrity, injection shield, DEFCON
 - **feat: DOOM SENTINEL** (`doomsentinel.py`, new DOOM panel). It is a live defence layer on top of the cyber analyst, the Privacy Shield and the DOOM GATE. Everything is measured on this machine.
   - **INTRUSION WATCH:** records every request the perimeter refuses:

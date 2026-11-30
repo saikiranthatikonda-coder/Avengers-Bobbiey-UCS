@@ -135,3 +135,43 @@
 .sn-sub { font-size: 0.6rem; color: #9db8b0; margin-top: 3px; line-height: 1.45; word-break: break-word; }
 .sn-sub.bad, .sn-sub b.bad { color: #ff6b81; }
 .sn-inj { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* LIVE TRACK (v9.0) — static/livetrack.js */
+.lt-me { width: 22px; height: 22px; position: relative; pointer-events: none; }
+.lt-core { position: absolute; inset: 4px; border-radius: 50%; background: #3b9bff; border: 2.5px solid #fff; box-shadow: 0 0 0 0 rgba(59,155,255,0.6), 0 2px 6px rgba(0,0,0,0.5); animation: lt-pulse 2s ease-out infinite; }
+@keyframes lt-pulse { 0% { box-shadow: 0 0 0 0 rgba(59,155,255,0.55), 0 2px 6px rgba(0,0,0,0.5); } 100% { box-shadow: 0 0 0 16px rgba(59,155,255,0), 0 2px 6px rgba(0,0,0,0.5); } }
+.lt-cone { position: absolute; left: 50%; top: 50%; width: 0; height: 0; display: none; transform: translate(-50%, -100%) rotate(var(--hdg, 0deg)); transform-origin: 50% 100%;
+  border-left: 13px solid transparent; border-right: 13px solid transparent; border-bottom: 30px solid rgba(59,155,255,0.35); filter: blur(0.5px); }
+.lt-me.has-hdg .lt-cone { display: block; }
+.lt-panel { position: absolute; left: 8px; top: 44px; z-index: 6; width: 236px; max-width: calc(100% - 50px); background: rgba(3, 14, 26, 0.9); border: 1px solid rgba(59,155,255,0.55);
+  border-radius: 8px; padding: 0.45rem 0.55rem; color: #dff3ff; font-size: 0.62rem; backdrop-filter: blur(8px); box-shadow: 0 6px 24px rgba(0,0,0,0.5); }
+.lt-panel[hidden] { display: none !important; }
+.lt-panel.poor { border-color: rgba(255,184,0,0.6); }
+.lt-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.lt-head b { font-family: var(--font-display, monospace); font-size: 0.55rem; letter-spacing: 0.16em; color: #8fc9ff; }
+.lt-head .lt-dot { width: 8px; height: 8px; border-radius: 50%; background: #3b9bff; box-shadow: 0 0 8px #3b9bff; animation: im-pulse 1.4s ease-in-out infinite; }
+.lt-q { flex: 1; color: #9fc0d8; font-size: 0.55rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-head button { background: none; border: 0; color: #9cf; cursor: pointer; font-size: 0.75rem; padding: 0 2px; }
+.lt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; }
+.lt-grid div { display: flex; flex-direction: column; }
+.lt-grid em { font-style: normal; font-family: var(--font-display, monospace); font-size: 0.42rem; letter-spacing: 0.14em; color: #6a9db5; }
+.lt-grid b { font-size: 0.78rem; color: #fff; font-family: var(--font-display, monospace); font-weight: 600; }
+.lt-act { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 5px; }
+.lt-act button { flex: 1; font-family: var(--font-display, monospace); font-size: 0.45rem; letter-spacing: 0.1em; padding: 0.3rem 0.3rem; border-radius: 4px; cursor: pointer;
+  color: #bfe3ff; background: rgba(59,155,255,0.1); border: 1px solid rgba(59,155,255,0.4); white-space: nowrap; }
+.lt-act button.on { background: rgba(59,155,255,0.35); color: #fff; border-color: #3b9bff; }
+.lt-note { margin-top: 4px; font-size: 0.5rem; color: #6f8e9c; }
+@media (prefers-reduced-motion: reduce) { .lt-core, .lt-head .lt-dot { animation: none; } }
+
+/* region maps · v9.0 search + compact cards */
+.rm-find { width: 92px; flex: 1 1 92px; min-width: 70px; font-size: 0.56rem; color: #dff; background: rgba(2, 14, 26, 0.78); border: 1px solid rgba(0, 217, 255, 0.28);
+  border-radius: 4px; padding: 0.2rem 0.35rem; font-family: inherit; }
+.rm-find:focus { outline: none; border-color: #00d9ff; box-shadow: 0 0 8px rgba(0, 217, 255, 0.35); }
+.im-compact .im-pop .maplibregl-popup-content { padding: 0.45rem 0.5rem; font-size: 0.62rem; max-width: 230px; }
+.im-compact .im-pop .rm-card-t { font-size: 0.78rem; }
+.im-compact .im-pop .rm-card-big b { font-size: 1.1rem; }
+.im-compact .im-pop .rm-card dl { gap: 2px 6px; }
+.im-compact .im-pop .rm-card dd { font-size: 0.64rem; }
+.im-host:fullscreen .im-pop .maplibregl-popup-content, .im-fs .im-pop .maplibregl-popup-content { max-width: 320px; font-size: 0.72rem; }
+.im-compact .lt-panel { width: 200px; top: 34px; }
+.im-ctl button.im-lt.on, .rm-tog button[data-rt="me"].on { background: rgba(59,155,255,0.35); border-color: #3b9bff; color: #fff; box-shadow: 0 0 10px rgba(59,155,255,0.5); }

@@ -70,6 +70,10 @@
       <div class="rm-bar" role="toolbar" aria-label="${key} map data">
         <div class="rm-metrics">${Object.entries(METRICS).map(([k, m]) => `<button type="button" data-rm="${k}" title="Colour the map by ${m.unit}">${m.label}</button>`).join("")}</div>
         <div class="rm-tog">
+          <input class="rm-find" type="search" list="rm-${key}-names" placeholder="find ${key === "india" ? "state / city" : "district"}…" aria-label="Find a ${key === "india" ? "state or city" : "district"}" autocomplete="off"/>
+          <datalist id="rm-${key}-names"></datalist>
+          <button type="button" data-rt="d3" aria-pressed="false" title="3D DATA: raise every ${key === "india" ? "state" : "district"} as a tower whose height is the live reading">▲ 3D</button>
+          <button type="button" data-rt="me" aria-pressed="false" title="Live-track my position on this map (stays in this browser)">◉</button>
           <button type="button" data-rt="air" aria-pressed="false" title="Aircraft over ${key === "india" ? "India" : "Telangana"} right now (OpenSky)">✈</button>
           <button type="button" data-rt="tour" aria-pressed="false" title="Cinematic fly-through with the live readings at each stop">▶ TOUR</button>
         </div>
@@ -100,6 +104,9 @@
         f.properties.v = v == null ? null : +v;
         f.properties.c = v == null ? "rgba(0,0,0,0)" : rampColor(mt.ramp, +v);
       }
+      const vals = polys.map(f => f.properties.v).filter(v => v != null && isFinite(v));
+      const lo = Math.min(...vals), hi = Math.max(...vals), H = key === "india" ? 320000 : 42000;
+      for (const f of polys) f.properties.h = f.properties.v == null ? 0 : H * (0.06 + 0.94 * (hi > lo ? (f.properties.v - lo) / (hi - lo) : 0.5));
       M.getSource("rm-polys").setData({ type: "FeatureCollection", features: polys });
       // value chips at the info points
       markers.forEach(m => m.remove()); markers = [];
@@ -118,6 +125,19 @@
         markers.push(new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat([p.lon, p.lat]).addTo(M));
       }
       legend();
+      const dl = wrap.querySelector("datalist");
+      if (dl && !dl.childElementCount) dl.innerHTML = data.points.map(p => `<option value="${esc(p.name)}"></option>`).join("");
+    }
+    let d3on = false;
+    function set3D(on) {
+      d3on = on;
+      const b = wrap.querySelector('[data-rt="d3"]'); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
+      if (!ctl || !ctl.ready) return;
+      const M = ctl.map;
+      M.setLayoutProperty("rm-ext", "visibility", on ? "visible" : "none");
+      M.setPaintProperty("rm-fill", "fill-opacity", on ? 0 : ["case", ["boolean", ["feature-state", "hover"], false], 0.62, 0.36]);
+      M.easeTo({ pitch: on ? 55 : 0, bearing: on ? -18 : 0, duration: 1100 });
+      ctl.setCaption(on ? `▲ 3D DATA · tower height = live ${esc(METRICS[metric].label.toLowerCase())} (${esc(METRICS[metric].unit)}), lowest to highest across the ${R.unitName}` : "");
     }
     function legend() {
       const mt = METRICS[metric], r = mt.ramp;
@@ -240,11 +260,19 @@
       const pts = data.points.filter(p => p.kind === (key === "india" ? "city" : "district") && p.wx);
       ctl.tour(pts.map(p => ({ lat: p.lat, lon: p.lon, zoom: R.tourZoom, onArrive: () => openCard(p, [p.lon, p.lat]) })), { dwell: 5200 });
     }
+    wrap.querySelector(".rm-find").addEventListener("change", e => {
+      const q = e.target.value.trim().toLowerCase(); if (!q || !data || !ctl) return;
+      const p = data.points.find(x => x.name.toLowerCase() === q) || data.points.find(x => x.name.toLowerCase().startsWith(q)) || data.points.find(x => x.name.toLowerCase().includes(q));
+      if (!p) { ctl.setCaption(`no ${R.unitName} matches “${esc(e.target.value)}”`); return; }
+      ctl.flyTo(p.lat, p.lon, R.tourZoom, { pitch: d3on ? 55 : 40 }); openCard(p, [p.lon, p.lat]); e.target.value = ""; e.target.blur();
+    });
     wrap.querySelector(".rm-bar").addEventListener("click", e => {
       const m = e.target.closest("[data-rm]"); if (m) { setMetric(m.dataset.rm); return; }
       const t = e.target.closest("[data-rt]"); if (!t) return;
       if (t.dataset.rt === "air") setAir(!airOn);
       if (t.dataset.rt === "tour") setTour(t.getAttribute("aria-pressed") !== "true");
+      if (t.dataset.rt === "d3") set3D(!d3on);
+      if (t.dataset.rt === "me" && ctl) { const on = ctl.liveTrack(); t.classList.toggle("on", !!on); t.setAttribute("aria-pressed", !!on); }
     });
 
     geoP.then(g => {
@@ -267,6 +295,9 @@
         M.addSource("rm-air", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         M.addLayer({ id: "rm-fill", type: "fill", source: "rm-polys", paint: { "fill-color": ["get", "c"],
           "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.62, 0.36] } });
+        M.addLayer({ id: "rm-ext", type: "fill-extrusion", source: "rm-polys", layout: { visibility: "none" }, paint: {
+          "fill-extrusion-color": ["get", "c"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": 0,
+          "fill-extrusion-opacity": 0.82, "fill-extrusion-vertical-gradient": true } });
         M.addLayer({ id: "rm-line", type: "line", source: "rm-polys", paint: { "line-color": "rgba(140,230,255,0.55)",
           "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 2.2, 0.7] } });
         M.addLayer({ id: "rm-outline-glow", type: "line", source: "rm-outline", paint: { "line-color": "#00d9ff", "line-width": 6, "line-opacity": 0.18, "line-blur": 4 } });
@@ -286,6 +317,7 @@
           M.getCanvas().style.cursor = "pointer";
         });
         M.on("mouseleave", "rm-fill", () => { if (hov != null) M.setFeatureState({ source: "rm-polys", id: hov }, { hover: false }); hov = null; tip.hidden = true; M.getCanvas().style.cursor = ""; });
+        M.on("click", "rm-ext", e => { const f = e.features && e.features[0]; const p = f && pointFor(f); if (p) openCard(p, e.lngLat); });
         M.on("click", "rm-fill", e => { const f = e.features && e.features[0]; const p = f && pointFor(f); if (p) openCard(p, e.lngLat); });
         M.on("click", "rm-air", e => {
           const f = e.features && e.features[0]; if (!f) return;
@@ -302,7 +334,7 @@
       load();
       pollT = setInterval(() => { if (!document.hidden) load(); }, 5 * 60000);
     });
-    return { key, get ctl() { return ctl; }, get data() { return data; }, setMetric, setAir, setTour, load };
+    return { key, get ctl() { return ctl; }, get data() { return data; }, setMetric, setAir, setTour, set3D, load };
   }
 
   const maps = {};
@@ -315,6 +347,8 @@
     mode(region, m) { const r = maps[region]; if (r && r.ctl) r.ctl.setMode(m); return !!(r && r.ctl); },
     metric(region, m) { const r = maps[region]; if (r && METRICS[m]) { r.setMetric(m); return true; } return false; },
     tour(region, on) { const r = maps[region]; if (r) r.setTour(on !== false); return !!r; },
+    d3(region, on) { const r = maps[region]; if (r) r.set3D(on !== false); return !!r; },
+    track(region, on) { const r = maps[region]; return !!(r && r.ctl && r.ctl.liveTrack(on !== false)); },
     air(region, on) { const r = maps[region]; if (r) r.setAir(on !== false); return !!r; },
     state() { const o = {}; for (const [k, r] of Object.entries(maps)) o[k] = r && r.ctl ? r.ctl.state() : null; return o; },
   };

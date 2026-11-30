@@ -110,8 +110,7 @@ Flat Python layout. Everything runs in one process from `main.py`.
 **Other directories**
 - `static/`: the dashboard: `index.html`, `app.js`, `style.css`, `login.html`, `landing.html` (vanilla JS, no build step).
 - `web3mod/`: optional Web3 subsystem: `service.py` (façade) plus `config`, `blockchain`, `wallet`, `token`, `governance`, `treasury`, `marketplace`, `analytics`.
-- `docs/`: **canonical public website** (`index.html`, `screenshots/`). Root `netlify.toml` publishes it. GitHub Pages can serve it too.
-- `site/`: legacy mirror for the old `netlify deploy` CLI link (`site/.netlify/`). `site/index.html` must equal `docs/index.html` (`tests/test_site.py`). Edit `docs/`, then copy.
+- `docs/`: **the public website** (`index.html`, `screenshots/`), published by GitHub Pages (`.github/workflows/pages.yml`) at https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/. It is the only website: Netlify was removed in v9.0.
 
 **Documentation**: `PROJECT_CONTEXT.md`, `ARCHITECTURE.md`, `FLEET.md`,
 `SAAS_PLAN.md`, `MIGRATION.md`, `README.md`, this `CLAUDE.md`.
@@ -192,7 +191,7 @@ needs setup. **PLANNED** = not built.
 | Web3 subsystem | OPTIONAL (off by default) | `enabled: False`. When enabled: **real** JSON-RPC chain status, on-chain balances, persisted governance/marketplace/treasury |
 | Web3 token figures | MOCK/SIMULATED until configured | Demo values until `token.contract` is set, then live ERC-20 reads |
 | Token market data, on-chain staking | PLANNED | Market data needs a listing; staking needs contracts. Code refuses to invent prices |
-| Public website (`docs/`, mirrored to `site/`) | IMPLEMENTED | Netlify `avengers-bobbiey.netlify.app` (manual CLI deploys until linked to GitHub). GitHub Pages not enabled (404). Waitlist via Netlify Forms. **Public claims must match the code** (no "live" billing while demo) |
+| Public website (`docs/`) | IMPLEMENTED | GitHub Pages https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/ (deployed by `pages.yml` on every push). Netlify removed in v9.0. |
 | PostgreSQL / Redis / Next.js / LangGraph | PLANNED | Target stack in `ARCHITECTURE.md`. Not present |
 
 A UI element does not prove a feature works. Check the code path (and
@@ -560,7 +559,7 @@ historical author: `git -c user.name="Sai" -c user.email="saikiran.thatikonda@t-
 Ask for confirmation before:
 - destructive operations or deleting files
 - deleting functionality
-- changing production infrastructure or deployment configuration (Netlify, Pages)
+- changing production infrastructure or deployment configuration (GitHub Pages)
 - destructive data operations (including the local JSON state files)
 - changing authentication/security architecture
 - force pushes, resets, discarding work
@@ -704,7 +703,7 @@ publishes it automatically:
 - `.github/workflows/pages.yml` → GitHub Pages (`gh-pages` branch, build-stamped
   `<!-- build: sha · date -->`). URL: https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/
 - `.github/workflows/tests.yml` runs the suite on every push (Ubuntu, Python 3.11).
-- Netlify serves the same `docs/` once the operator links the site to the repo (`netlify.toml`).
+- GitHub Pages is the only host for `docs/` (Netlify removed in v9.0).
 After pushing, verify the deploy (Actions run status via the public API, then
 the live URL's build stamp).
 

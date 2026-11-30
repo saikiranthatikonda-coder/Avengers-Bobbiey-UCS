@@ -94,6 +94,7 @@
         <button type="button" data-ic="north" title="North up" aria-label="North up"><span class="im-compass">➤</span></button>
         <button type="button" data-ic="orbit" title="Slow cinematic orbit (stops when you touch the map)" aria-pressed="false">⟳</button>
         <button type="button" data-ic="home" title="Back to the whole region" aria-label="Reset view">⌂</button>
+        <button type="button" data-ic="track" class="im-lt" aria-pressed="false" title="Live-track my position (GPS / Wi-Fi, stays in this browser)" aria-label="Live-track my position">◉</button>
         <button type="button" data-ic="fs" title="Full screen (Esc to exit)" aria-label="Full screen">⛶</button>
       </div>
       <div class="im-cap" aria-live="polite"></div>
@@ -206,15 +207,31 @@
       if (M.getPitch() < 30) M.easeTo({ pitch: 50, duration: reduced ? 0 : 900 });
       orbitRaf = requestAnimationFrame(orbitStep);
     }
+    // fallback "fullscreen" (when the browser refuses the Fullscreen API): the host is moved to <body>
+    // while expanded — a panel with backdrop-filter/transform would otherwise trap position:fixed
+    let fsHome = null;
+    function fakeFs(on) {
+      if (on && !fsHome) {
+        fsHome = document.createComment("im-fs-home");
+        host.parentNode.insertBefore(fsHome, host);
+        document.body.appendChild(host);
+        host.classList.add("im-fs");
+      } else if (!on && fsHome) {
+        host.classList.remove("im-fs");
+        fsHome.parentNode.insertBefore(host, fsHome);
+        fsHome.remove(); fsHome = null;
+      }
+      setTimeout(() => M && M.resize(), 60);
+    }
     function toggleFs() {
       const fsEl = document.fullscreenElement;
       if (fsEl === host) { document.exitFullscreen().catch(() => {}); return; }
-      if (host.classList.contains("im-fs")) { host.classList.remove("im-fs"); setTimeout(() => M && M.resize(), 60); return; }
-      if (host.requestFullscreen) host.requestFullscreen().catch(() => { host.classList.add("im-fs"); setTimeout(() => M && M.resize(), 60); });
-      else { host.classList.add("im-fs"); setTimeout(() => M && M.resize(), 60); }
+      if (fsHome) { fakeFs(false); return; }
+      if (host.requestFullscreen) host.requestFullscreen().catch(() => fakeFs(true));
+      else fakeFs(true);
     }
     document.addEventListener("fullscreenchange", () => setTimeout(() => M && M.resize(), 80));
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && host.classList.contains("im-fs")) { host.classList.remove("im-fs"); setTimeout(() => M && M.resize(), 60); } });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && fsHome) fakeFs(false); });
 
     host.addEventListener("click", e => {
       const mb = e.target.closest("[data-im]");
@@ -226,9 +243,19 @@
       else if (a === "north") M.easeTo({ bearing: 0, pitch: 0, duration: reduced ? 0 : 600 });
       else if (a === "orbit") toggleOrbit();
       else if (a === "home") home();
+      else if (a === "track") liveTrack();
       else if (a === "fs") toggleFs();
       else if (a === "retry") { errEl.hidden = true; started = false; start(); }
     });
+
+    let lt = null;
+    function liveTrack(on) {
+      if (!M || !window.LiveTrack) return false;
+      if (!lt) lt = window.LiveTrack.attach(M, { host, onState: st => { const b = $('[data-ic="track"]'); if (b) { b.classList.toggle("on", st.on); b.setAttribute("aria-pressed", st.on); } } });
+      if (on === undefined) return lt.toggle();
+      if (on) return lt.start();
+      lt.stop(); return false;
+    }
 
     let visible = false;
     async function start() {
@@ -302,7 +329,7 @@
 
     return {
       get map() { return M; }, get ready() { return ready; }, get mode() { return mode; }, whenReady: () => readyP,
-      setMode, home, tour, stopTour, get touring() { return touring; },
+      setMode, home, tour, stopTour, liveTrack, get tracking() { return lt ? lt.state() : { on: false }; }, get touring() { return touring; },
       flyTo(lat, lon, zoom, opt) { if (!M) return; stopOrbit(); M.flyTo(Object.assign({ center: [lon, lat], zoom: zoom || 9, essential: true }, reduced ? { duration: 0 } : {}, opt || {})); },   /* never pass duration: undefined (breaks flyTo) */
       on(ev, f) { (handlers[ev] = handlers[ev] || []).push(f); if (ev === "ready" && ready) f(M); },
       setCaption(t) { extraCap = t; caption(); },

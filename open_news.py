@@ -24,7 +24,7 @@ RSS_FEEDS = [
     ("The Hacker News", "https://feeds.feedburner.com/TheHackersNews", "security"),
 ]
 HN_URL = "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=10"
-UA = {"User-Agent": "BobbieyUCS/1.0 (+https://avengers-bobbiey.netlify.app)"}
+UA = {"User-Agent": "BobbieyUCS/1.0 (+https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/)"}
 _TAG = re.compile(r"<[^>]+>")
 
 

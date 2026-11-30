@@ -2,7 +2,7 @@
 
     1. bump VERSION, commit your changes (tests green)
     2. python tools/release.py --notes "What changed" --notes "Another change"
-    3. git add docs site && git commit -m "release vX.Y.Z" && git push
+    3. git add docs && git commit -m "release vX.Y.Z" && git push
 
 The package is built from the committed HEAD (git archive), hashed, and the
 manifest is signed with license_signing.key, so installs accept only releases
@@ -24,9 +24,9 @@ import updater  # noqa: E402
 
 # app files only: the website, tests, owner tooling, planning docs and owner-only
 # scripts never reach a customer (keep in sync with .gitattributes export-ignore)
-EXCLUDE = ["docs", "site", "tests", "tools", "desktop.png", ".claude", ".github", ".gitignore", ".gitattributes",
+EXCLUDE = ["docs", "tests", "tools", "desktop.png", ".claude", ".github", ".gitignore", ".gitattributes",
            "ARCHITECTURE.md", "CLAUDE.md", "MIGRATION.md", "PROJECT_CONTEXT.md", "ROADMAP.md", "SAAS_PLAN.md",
-           "netlify.toml", "restore-data.ps1", "restore-data.sh"]
+           "restore-data.ps1", "restore-data.sh"]
 KEEP = 2   # packages kept on the site (the latest is all an install needs)
 
 
@@ -44,7 +44,7 @@ def main() -> None:
     if not key.exists():
         sys.exit("license_signing.key not found: releases can only be signed on the owner's machine")
     dirty = [l for l in git("status", "--porcelain").splitlines()
-             if not l[3:].startswith(("docs/", "site/"))]
+             if not l[3:].startswith("docs/")]
     if dirty and not a.allow_dirty:
         sys.exit("commit your changes first (uncommitted: " + ", ".join(l[3:] for l in dirty[:5]) + ")")
     version = git("show", "HEAD:VERSION").strip()
@@ -74,13 +74,8 @@ def main() -> None:
                  key=lambda p: updater.vtuple(p.stem[5:]), reverse=True)
     for stale in old[KEEP:]:
         stale.unlink()
-    # mirror for the Netlify copy of the site
-    shutil.copy2(ROOT / "docs" / "releases.json", ROOT / "site" / "releases.json")
-    if (ROOT / "site" / "releases").exists():
-        shutil.rmtree(ROOT / "site" / "releases")
-    shutil.copytree(pkg_dir, ROOT / "site" / "releases")
     print(f"release v{version} ({manifest['commit']}) · {len(data) / 1024:.0f} KB · sha256 {manifest['sha256'][:12]}…")
-    print("now: git add docs site && git commit -m \"release v%s\" && git push" % version)
+    print("now: git add docs && git commit -m \"release v%s\" && git push" % version)
 
 
 if __name__ == "__main__":

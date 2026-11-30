@@ -242,7 +242,7 @@ async def i_remember(ctx, text, low):
 
 
 # ── v8.6 · drive the dashboard by voice / chat (the UI acts like the operator's own clicks) ──
-_MAP_MODES = {"2d": "2d", "tactical": "2d", "2d tactical": "2d", "flat": "2d", "3d": "3d", "globe": "3d", "3d globe": "3d", "orbital": "orbit", "orbit": "orbit",
+_MAP_MODES = {"earth": "sat:earth", "google earth": "sat:earth", "3d earth": "sat:earth", "realistic": "sat:earth", "2d": "2d", "tactical": "2d", "2d tactical": "2d", "flat": "2d", "3d": "3d", "globe": "3d", "3d globe": "3d", "orbital": "orbit", "orbit": "orbit",
               "satellite": "sat:sat", "hybrid": "sat:hybrid", "terrain": "sat:terrain", "3d terrain": "sat:terrain",
               "city": "sat:city", "3d city": "sat:city", "night": "sat:night", "night lights": "sat:night",
               "live": "sat:live", "live satellite": "sat:live", "today": "sat:today", "today's imagery": "sat:today",
@@ -281,11 +281,29 @@ async def i_region_map(ctx, text, low):
         reg = _region(m.group(1))
         return _r(f"Starting the {reg} fly-through with live readings at each stop.", ui=[{"type": "ui", "action": "region-tour", "region": reg}],
                   action={"name": "dashboard.region_tour", "target": reg})
+    m = re.search(r"\b(?:show|put|switch|turn)\s+(?:the\s+)?(india|telangana)\s+map\s+(?:in(?:to)?|to)\s+3d(?:\s+data)?\b|\b3d data (?:on|for) (?:the\s+)?(india|telangana)\b", low)
+    if m:
+        reg = _region(m.group(1) or m.group(2))
+        return _r(f"Raising the {reg.title()} map in 3D: tower height is the live reading.", ui=[{"type": "ui", "action": "region-d3", "region": reg}],
+                  action={"name": "dashboard.region_d3", "target": reg})
     m = re.search(r"\b(?:show|track)\s+(?:the\s+)?(?:aircraft|planes|flights|air traffic)\s+(?:over|above|in)\s+(india|telangana)\b", low)
     if m:
         reg = _region(m.group(1))
         return _r(f"Showing live aircraft over {reg.title()} from OpenSky.", ui=[{"type": "ui", "action": "region-air", "region": reg}],
                   action={"name": "dashboard.region_air", "target": reg})
+    return None
+
+
+async def i_livetrack(ctx, text, low):
+    """v9.0 · live GPS tracking of the commander on the EARTH map (position never leaves the browser)."""
+    low = low.rstrip(" .!?")
+    if re.search(r"\b(stop|end|turn off|disable)\s+(the\s+)?(live\s+)?(location\s+)?track(ing)?\b|\bstop tracking me\b", low):
+        return _r("Live tracking stopped.", ui=[{"type": "ui", "action": "live-track", "on": False}], action={"name": "dashboard.live_track", "target": "off"})
+    if re.search(r"\b(track|follow)\s+(me|my (location|position))(\s+live)?\b|\b(start|turn on|enable)\s+(the\s+)?(live\s+)?(location\s+)?tracking\b|"
+                 r"\blive track(ing)?\b|\bnavigation (mode|view)\b", low):
+        return _r("Live tracking on. The map follows you; your position stays in your browser.",
+                  ui=[{"type": "ui", "action": "live-track", "on": True, "nav": bool(re.search(r"\bnav(igation)?\b|\bdriving\b|\btravel", low))}],
+                  action={"name": "dashboard.live_track", "target": "on"})
     return None
 
 
@@ -664,8 +682,8 @@ SITES = {
     "google": "https://www.google.com", "github": "https://github.com",
     "linkedin": "https://www.linkedin.com", "netflix": "https://www.netflix.com",
     "spotify": "https://open.spotify.com", "whatsapp": "https://web.whatsapp.com",
-    "bucs website": "https://avengers-bobbiey.netlify.app",
-    "bobbiey website": "https://avengers-bobbiey.netlify.app",
+    "bucs website": "https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/",
+    "bobbiey website": "https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/",
 }
 
 
@@ -705,7 +723,7 @@ async def i_dashboard(ctx, text, low):
 
 # order matters: actions that start with "open" (apps, sites) before dashboard
 # sections, specific questions before broad ones
-HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_region_map, i_ui,
+HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_livetrack, i_region_map, i_ui,
             i_windows, i_browser, i_network, i_system, i_weather, i_calendar,
             i_inbox, i_sentinel, i_threats, i_news, i_privacy, i_memory, i_vision, i_missions, i_dashboard]
 

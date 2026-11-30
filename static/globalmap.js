@@ -1194,7 +1194,7 @@
   // The live layers drawn on top are the same items/flights/satellites the other views use.
   function isGlobe() { return S.mode === "3d" || S.mode === "orbit"; }
   function syncViews() { if (G) syncGlobe(); if (M && S.mode === "sat") syncSat(); }
-  const SAT_MODES = [["sat", "SATELLITE"], ["hybrid", "HYBRID"], ["terrain", "3D TERRAIN"], ["city", "3D CITY"], ["night", "NIGHT"], ["today", "TODAY"], ["topo", "TOPO"], ["dark", "DARK"], ["live", "◉ LIVE"]];
+  const SAT_MODES = [["earth", "🌍 EARTH"], ["sat", "SATELLITE"], ["hybrid", "HYBRID"], ["terrain", "3D TERRAIN"], ["city", "3D CITY"], ["night", "NIGHT"], ["today", "TODAY"], ["topo", "TOPO"], ["dark", "DARK"], ["live", "◉ LIVE"]];
   const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
   const ATTR = {
     esri: "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community",
@@ -1204,7 +1204,8 @@
     night: "Night lights: NASA Earth Observatory · VIIRS Black Marble 2016 via NASA GIBS",
   };
   const SAT_LABEL = {
-    sat: "SATELLITE IMAGERY · NOT A LIVE FEED · Esri World Imagery, capture dates vary",
+    earth: "🌍 EARTH · 3D globe with atmosphere · Esri imagery on real terrain (AWS Terrarium) · labels · OpenStreetMap 3D buildings up close · imagery archival, capture dates vary",
+    sat:"SATELLITE IMAGERY · NOT A LIVE FEED · Esri World Imagery, capture dates vary",
     hybrid: "SATELLITE IMAGERY + Esri labels · NOT A LIVE FEED · capture dates vary",
     terrain: "SATELLITE IMAGERY on AWS Terrarium elevation ×1.3 · NOT A LIVE FEED",
     city: "SATELLITE IMAGERY + OpenStreetMap building heights (zoom ≥ 13) · NOT A LIVE FEED",
@@ -1216,10 +1217,13 @@
   };
   const SAT_3D = { terrain: 1, city: 1 };
   const TERRAIN_MAXZ = 12, TERRAIN_FLYZ = 10.5;
-  const SAT_SKY = { "sky-color": "#04162a", "horizon-color": "#1d4f73", "fog-color": "#0a2236",
-    "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.5, "fog-ground-blend": 0.35, "atmosphere-blend": 0.8 };
+  // v9.0 · Google-Earth-style realism: deep-space sky, a bright atmospheric limb on the globe, haze at the horizon
+  const SAT_SKY = { "sky-color": "#000814", "horizon-color": "#4a8fc4", "fog-color": "#a9c9e6",
+    "sky-horizon-blend": 0.55, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.82, "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 5, 1, 8, 0.4, 12, 0] };
+  const EARTH_TERRAIN_UNTIL = 14;          // EARTH: real terrain below z14, flat ground + 3D buildings from z14 (camera never sinks into hills)
+  const globeOn = () => satMode === "earth" || store("globe") !== false;
   let M = null, satInit = null, satPending = null, satTileErr = "", orbitOn = false, orbitRaf = 0, orbitLast = 0, dash = null;
-  let satMode = SAT_MODES.some(x => x[0] === store("satmode")) ? store("satmode") : "sat";
+  let satMode = SAT_MODES.some(x => x[0] === store("satmode")) ? store("satmode") : "earth";
   const satObjs = [];
   const satv = $("#gm-satv");
   satv.innerHTML = `
@@ -1238,6 +1242,8 @@
       <button type="button" class="gm-btn" data-sa="out" title="Zoom out" aria-label="Zoom out">−</button>
       <button type="button" class="gm-btn" data-sa="north" title="Reset bearing (north up)" aria-label="Reset bearing"><span class="gm-compass" id="gm-compass">➤</span></button>
       <button type="button" class="gm-btn" data-sa="track" title="Fly to this dashboard's own location (from /api/geo)">◎ TRACK THIS DASHBOARD</button>
+      <button type="button" class="gm-btn gm-lt" data-sa="livetrack" aria-pressed="false" title="Live GPS tracking of YOUR position: follows you smoothly while travelling, with speed, heading and accuracy. Stays in this browser.">◉ LIVE TRACK ME</button>
+      <button type="button" class="gm-btn" data-sa="globe" aria-pressed="true" title="3D globe or flat map projection">🌐 GLOBE</button>
       <button type="button" class="gm-btn" data-sa="orbit" aria-pressed="false" title="Slow cinematic auto-rotate (stops when you drag)">⟳ ORBIT</button>
       <button type="button" class="gm-btn" data-sa="fs" title="Full screen (Esc to exit)">⛶ FULLSCREEN</button>
     </div>
@@ -1408,6 +1414,7 @@
       const o = satHit(e.point); if (o) select(o); else closeCard();
     });
     map.on("moveend", liveMoved);
+    map.on("zoomend", earthTerrain);
     let hovRaf = 0;
     map.on("mousemove", e => {
       if (hovRaf) return;
@@ -1447,6 +1454,33 @@
     el.hidden = false;
     store("mode", "2d");                                    // a reload won't land on a broken view
   }
+  // v9.0 · 🌐 GLOBE projection (MapLibre ≥5): the planet is a sphere at low zoom and blends to a flat
+  // map as you descend, like Google Earth. EARTH mode always uses it; other modes follow the toggle.
+  function applyProjection() {
+    if (!M || !M._gmReady || typeof M.setProjection !== "function") return;
+    const want = globeOn() ? "globe" : "mercator";
+    try { if (!M._gmProj || M._gmProj !== want) { M.setProjection({ type: want }); M._gmProj = want; } } catch (e) { /* older engine: stays flat */ }
+    const b = satv.querySelector('[data-sa="globe"]');
+    if (b) { b.classList.toggle("on", want === "globe"); b.setAttribute("aria-pressed", want === "globe"); b.disabled = satMode === "earth"; }
+  }
+  // EARTH: real relief while you're above the hills, flat ground + 3D buildings once you're among them
+  function earthTerrain() {
+    if (!M || !M._gmReady) return;
+    const want = satMode === "terrain" ? 1.3 : satMode === "earth" && M.getZoom() < EARTH_TERRAIN_UNTIL ? 1.25 : 0;
+    if (want === (M._gmTerr || 0)) return;
+    try { M.setTerrain(want ? { source: "dem", exaggeration: want } : null); M._gmTerr = want; } catch (e) { /* terrain unsupported */ }
+  }
+  let lt = null;
+  function liveTrack(on) {
+    if (!M || !M._gmReady || !window.LiveTrack) return false;
+    if (!lt) lt = window.LiveTrack.attach(M, { host: satv, onState: s => {
+      const b = satv.querySelector('[data-sa="livetrack"]');
+      if (b) { b.classList.toggle("on", s.on); b.setAttribute("aria-pressed", s.on); b.textContent = s.on ? "◉ TRACKING…" : "◉ LIVE TRACK ME"; }
+    } });
+    if (on === undefined) return lt.toggle();
+    if (on) return lt.start();
+    lt.stop(); return false;
+  }
   function applySatMode(m, fly) {
     satMode = m; store("satmode", m);
     if (satInfoKind === "hint") satInfo("");
@@ -1454,19 +1488,20 @@
     satLabel();
     if (!M || !M._gmReady) return;
     const vis = (id, on) => { if (M.getLayer(id)) M.setLayoutProperty(id, "visibility", on ? "visible" : "none"); };
-    if (m === "city") ensureBuildings();
+    if (m === "city" || m === "earth") ensureBuildings();
     vis("b-esri", !["night", "topo", "dark"].includes(m)); vis("b-night", m === "night");
     vis("b-topo", m === "topo"); vis("b-dark", m === "dark"); vis("b-darkref", m === "dark");
-    vis("b-places", m === "hybrid" || m === "live" || m === "today"); vis("b-roads", m === "hybrid"); vis("b-bld", m === "city");
+    vis("b-places", ["hybrid", "live", "today", "earth"].includes(m)); vis("b-roads", m === "hybrid"); vis("b-bld", m === "city" || m === "earth");
     if (m === "today") ensureToday(); else vis("b-today", false);
     setLive(m === "live");
-    try { M.setTerrain(m === "terrain" ? { source: "dem", exaggeration: 1.3 } : null); } catch (e) { /* terrain unsupported */ }
+    applyProjection();
+    earthTerrain();
     // MapLibre 4 places the camera relative to sea level: zoomed in close over high ground (Andes,
     // Himalaya) a pitched camera ends up inside the mountain, so 3D terrain stops at a safe zoom
     M.setMaxZoom(m === "terrain" ? TERRAIN_MAXZ : 19);
     if (fly === false) { if (SAT_3D[m]) M.jumpTo({ pitch: 60 }); return; }
     const z = M.getZoom(), c = M.getCenter();
-    const to = { pitch: SAT_3D[m] ? 60 : 0, duration: reduced ? 0 : 1400, essential: true };
+    const to = { pitch: SAT_3D[m] ? 60 : m === "earth" && z > 9 ? 55 : 0, duration: reduced ? 0 : 1400, essential: true };
     if (m === "city" && z < 13) {
       const home = z >= 9 ? { lat: c.lat, lon: c.lng } : dash || S.op || { lat: c.lat, lon: c.lng };
       Object.assign(to, { center: [home.lon, home.lat], zoom: 15.5, bearing: -20 });
@@ -1566,6 +1601,8 @@
     if (a === "fs") { toggleFull(); return; }
     if (a === "track") { trackDashboard(); return; }
     if (!M) return;
+    if (a === "livetrack") { liveTrack(); return; }
+    if (a === "globe") { store("globe", !globeOn()); applyProjection(); return; }
     if (a === "in") M.zoomIn(); else if (a === "out") M.zoomOut();
     else if (a === "north") { setOrbit(false); M.easeTo({ bearing: 0, pitch: SAT_3D[satMode] ? 60 : 0, duration: reduced ? 0 : 600 }); }
     else if (a === "orbit") setOrbit(!orbitOn);
@@ -1822,6 +1859,16 @@
     },
     myLocation() { return myLocation(); },
     flyToPlace(q) { return flyToPlace(q); },
+    // v9.0 · live GPS tracking of the operator (opens EARTH if no satellite view is showing)
+    async liveTrack(on, nav) {
+      if (on !== false && S.mode !== "sat") await this.setView("sat", "earth");
+      const wait = Date.now();
+      while ((!M || !M._gmReady) && Date.now() - wait < 20000) await new Promise(r => setTimeout(r, 250));
+      const r = liveTrack(on !== false);
+      if (r && nav && lt) lt.nav(true);
+      return r;
+    },
+    get tracking() { return lt ? lt.state() : { on: false }; },
     screen() {                                           // what the operator is looking at (for the agents)
       const d = S.selected ? describe(S.selected) : null;
       const st = this.state;
@@ -1830,7 +1877,7 @@
         selected: d ? { title: String(d.title || "").slice(0, 120), detail: String(d.sub || "").slice(0, 160) } : null,
         live_satellite: liveOn && live && live.satellite && live.satellite.ok ? { name: live.satellite.name, frame_utc: live.satellite.time } : null,
         today_pass: satMode === "today" && todayInfo && todayInfo.ok ? todayInfo.date : null,
-        my_location: S.op ? { how: S.op.how } : null };
+        my_location: S.op ? { how: S.op.how } : null, live_tracking: lt ? (({ on, fixes, accuracy_m, speed_kmh }) => ({ on, fixes, accuracy_m, speed_kmh }))(lt.state()) : null };
     },  // diagnostics: the MapLibre instance (null until SATELLITE has loaded)
     get state() { return { mode: S.mode, layers: Object.assign({}, S.on), frameMs: S.frameMs, landMs: S.landMs, ovlMs: S.ovlMs, replay: S.replay,
       sat: M && M._gmReady ? { mode: satMode, lat: +M.getCenter().lat.toFixed(4), lon: +M.getCenter().lng.toFixed(4), zoom: +M.getZoom().toFixed(2),

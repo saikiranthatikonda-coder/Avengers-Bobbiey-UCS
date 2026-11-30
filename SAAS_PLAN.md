@@ -105,9 +105,9 @@ and reputational risk with no product upside yet.
 ## 7. Path to revenue
 
 **Now → 30 days (private alpha, free)**
-- [x] Public site + waitlist (Netlify Forms) + pricing aligned with code
+- [x] Public site + waitlist on GitHub Pages + pricing aligned with code
 - [x] Test suite + CI-ready (`python -m unittest discover -s tests`)
-- [ ] Connect Netlify to GitHub for continuous deploys (operator, 2 min)
+- [x] Continuous deploys: GitHub Pages on every push (Netlify removed in v9.0)
 - [ ] One-click Windows installer, Lite defaults
 - [ ] Onboard 5–10 waitlist users. In-app feedback → `/api/feedback`
 

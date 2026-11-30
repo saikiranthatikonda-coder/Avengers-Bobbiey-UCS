@@ -7,7 +7,7 @@ encode them (every UPI QR does: the payer's app shows the payee before paying).
     pip install "qrcode[pil]"
     python tools/make_upi_qr.py --vpa NAME@BANK --name "PAYEE NAME"
 
-Writes docs/pay/bucs-1m.png and docs/pay/bucs-12m.png (+ the site/ mirror).
+Writes docs/pay/bucs-1m.png and docs/pay/bucs-12m.png (served by GitHub Pages).
 """
 
 import argparse
@@ -37,7 +37,6 @@ def main() -> None:
         path = out / f"bucs-{months}m.png"
         img.save(path)
         print("wrote", path.relative_to(ROOT), f"(₹{amount}, {term})")
-    shutil.copytree(out, ROOT / "site" / "pay", dirs_exist_ok=True)
 
 
 if __name__ == "__main__":

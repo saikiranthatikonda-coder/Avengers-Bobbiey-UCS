@@ -153,7 +153,7 @@ tracks both.
 | Web3: token supply/symbol figures | MOCK until `token.contract` is set |
 | Web3: live token market data | PLANNED (needs a listing) |
 | Web3: on-chain staking | PLANNED (needs contracts) |
-| Public site + waitlist | IMPLEMENTED. `docs/` canonical, root `netlify.toml`. Live Netlify still shows the older release until redeployed or linked |
+| Public site + waitlist | IMPLEMENTED. `docs/` on GitHub Pages is the only website (Netlify removed in v9.0) |
 
 ## Engineering foundation
 
@@ -177,7 +177,7 @@ In order. Each needs operator input only where noted.
 5. **Google** ✅ code upgraded (all calendars, meeting details, Tasks, sign-in-once). *(operator: credentials.json + one sign-in)*
 6. ~~**News**~~ ✅ keyless open feeds, 2026-09-30.
 7. ~~**Automated tests**~~ ✅ foundation shipped 2026-09-28 (found and fixed a billing crash).
-8. ~~**Docs/path cleanup**~~ ✅ done 2026-09-28. Open: `site/.netlify/netlify.toml` still points at the old machine (deploy config, needs operator decision).
+8. ~~**Docs/path cleanup**~~ ✅ done 2026-09-28. Netlify config removed in v9.0.
 9. **Visual UX audit** 🔨 done: fake tiles → live, ring overlap, phone width (587→370 px), reduced motion. Open: 60% of text < 9 px (legibility pass), 43 targets < 24 px.
 10. **Next product evolution**: the unified command experience (speak → delegate → approve → act).
 11. **Commercialization**: see `SAAS_PLAN.md` §7. Next build items: one-click installer + Lite defaults, Claude API-backed metered brain, license keys + entitlement seam.
