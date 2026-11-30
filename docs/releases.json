@@ -1,15 +1,14 @@
 {
   "kind": "bucs-release",
-  "version": "9.0.0",
+  "version": "9.1.0",
   "date": "2026-11-30",
-  "commit": "4e18123",
+  "commit": "95ad009",
   "notes": [
-    "EARTH: Google-Earth-style 3D globe with atmosphere, terrain and 3D buildings",
-    "LIVE TRACK: real-time tracking of your position while travelling (stays in your browser)",
-    "India and Telangana maps: 3D data towers and search; website now on GitHub Pages only"
+    "Connections Hub: sign in once to Google, Outlook/Microsoft 365, GitHub, Bluesky, Mastodon or any calendar link",
+    "Agenda change feed: new, moved and cancelled meetings and new mail; every agent is told"
   ],
-  "url": "releases/bucs-9.0.0.zip",
-  "sha256": "51b63fe01c96391325b9fd5c3e46cd2e4809f96895027f7b2098e16fa979932d",
-  "size": 1091319,
-  "sig": "tPooWi8TfjoVvOjKN4yY9J3nOo9qQ7li6POgEdW3OyvpkZTdnE_9pje6hp1jY6dG99xwXyXmpYo5tZtXPjWnDg"
+  "url": "releases/bucs-9.1.0.zip",
+  "sha256": "a128faf8be5d3bce5b91c4768570d583e9e71eea60a092bfc751503dc62c8bc2",
+  "size": 1118866,
+  "sig": "-8X4EzSEfiMWu5uNwu0UfmJPjIEXjhNP4EnLNsuUchQCkLS5zdwmSe5eG9urFAoqqbALCXaFuDFnvsxF2DDtBA"
 }
