@@ -1,14 +1,15 @@
 {
   "kind": "bucs-release",
-  "version": "8.9.0",
-  "date": "2026-11-27",
-  "commit": "0c2cd10",
+  "version": "9.0.0",
+  "date": "2026-11-30",
+  "commit": "4e18123",
   "notes": [
-    "DOOM SENTINEL: live intrusion watch with burst alerts, code-integrity tamper detection, prompt-injection shield for every agent, DEFCON threat level",
-    "DOOM answers what's our DEFCON, any intrusions, is the code intact"
+    "EARTH: Google-Earth-style 3D globe with atmosphere, terrain and 3D buildings",
+    "LIVE TRACK: real-time tracking of your position while travelling (stays in your browser)",
+    "India and Telangana maps: 3D data towers and search; website now on GitHub Pages only"
   ],
-  "url": "releases/bucs-8.9.0.zip",
-  "sha256": "2dbe9df080a9e976cde19309dc5547e2d6f3777562b2c0c50d96394636f626ac",
-  "size": 1083500,
-  "sig": "TRE692kNqCcF9i731HGD_hYJvMWquivogsx5140ZxcAlplTPTrYWK2ajLeKhjawhf_tVNMThunFub3ogqSHEDg"
+  "url": "releases/bucs-9.0.0.zip",
+  "sha256": "51b63fe01c96391325b9fd5c3e46cd2e4809f96895027f7b2098e16fa979932d",
+  "size": 1091319,
+  "sig": "tPooWi8TfjoVvOjKN4yY9J3nOo9qQ7li6POgEdW3OyvpkZTdnE_9pje6hp1jY6dG99xwXyXmpYo5tZtXPjWnDg"
 }
