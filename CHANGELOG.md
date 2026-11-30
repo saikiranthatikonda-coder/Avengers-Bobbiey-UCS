@@ -5,6 +5,32 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-01 — v9.4.0 · Accuracy, layout and speed audit
+- **Accuracy (no unmeasured claims).** A code-wide sweep found agent lines that stated things nothing had measured, chosen at random:
+  - JARVIS said "**All eight Avengers** active and synchronized" (there are ten, and nothing measures "synchronized") and "diagnostics green across the board". It now reports the measured team size, how many agents are working, and CPU and memory.
+  - CAPTAIN said "all units reporting on schedule". It now gives the real next meeting from the connected calendars, or says honestly that no calendar is connected.
+  - DOOM picked at random between "the perimeter is quiet" and "still warming up". It now uses the DOOM Sentinel's measured summary.
+  - STARK's "everything within tolerance" appears only when CPU, memory and disk are actually within limits.
+  - BLACK WIDOW no longer guesses "no news source configured".
+  - THOR's "all realms calm" and VISION's "picture remains stable" were removed.
+  - Insights' "perimeter clean, feeds current" now reads "no rule triggered".
+  - Also checked: the dashboard HTML has no hard-coded data values, there is no `Math.random` in any dashboard script, and the Web3 pre-launch figures are labelled "PRE-LAUNCH · CONFIGURED". A test now guards the removed phrases.
+- **Layout audit:** automated checks at 1920, 1600, 1440, 1366, 1024, 768 and 375 px.
+  - Checked for page overflow, elements spilling out of their panels, overlapping sections, overlapping items in every grid and flex container, empty panels, and broken values on screen ("undefined", "NaN", "null", "[object Object]", "Invalid Date").
+  - Result: clean. The two "spills" first reported were content inside collapsed sections that the browser hadn't re-measured.
+  - Fixed the one console error: alert vibration is no longer attempted before the first tap.
+- **Speed:**
+  - **Shared TLS context** (`nethttp.py`). Building an httpx client loaded the whole CA bundle synchronously, measured at 250–420 ms, and BUCS builds clients in about 40 places. Each one froze the server, so unrelated requests stalled about 1.2 s during dashboard load. Clients now reuse one context: ten clients take 163 ms instead of 2.5–4 s. Certificate and hostname verification stay on (a test confirms an expired certificate is still rejected).
+  - **Compression** of large responses. The stylesheet goes from 227 KB to 43 KB and the map GeoJSON from 152 KB to 41 KB. Event streams are excluded.
+  - **Request coalescing** in the dashboard. Panels asking for the same `/api` data at the same moment share one request (four identical calls on every load before).
+  - **Single-flight** for the local-model list, and a 30 s back-off when Ollama isn't running. On Windows a refused local connection costs about 2 s, and every AI Control Center refresh used to wait for it.
+  - **Result on a warm reload:** 61% less data transferred (about 1,950 KB down to 767 KB), the slowest 10% of data requests 1,180 ms down to 188 ms, median 119 ms, full page load 473 ms.
+- **CI workflow:**
+  - The Tests workflow skips website-only and docs-only pushes (every "release vX" commit). Website claims are still guarded by the Pages workflow's `tests.test_site`.
+  - A newer push cancels a superseded run.
+  - Runs have a 30-minute limit.
+- **Tests:** `tests/test_v94.py` (6).
+
 ## 2026-12-01 — v9.3.0 · Intelligence layer: correlation engine, watch zones, time machine, situation brief, my trips, camera motion
 - **fix: removed the pointer-driven 3D card tilt** and every hover effect that moved an element (cards, stats, agenda/news/inbox rows, buttons).
   - Tilting moved buttons under the cursor while you aimed, which made clicks miss in several sections.

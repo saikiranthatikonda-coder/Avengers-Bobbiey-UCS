@@ -3,6 +3,9 @@ import os
 import time
 
 import httpx
+
+import nethttp
+nethttp.install()        # v9.4: one shared TLS context; a new httpx client used to block the event loop 250-420 ms
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -358,6 +361,10 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan, title="JARVIS")
+# v9.4: compress large responses (style.css 227 KB, map GeoJSON 152 KB, big API payloads).
+# Event streams are excluded by Starlette; WebSockets are not HTTP responses.
+from starlette.middleware.gzip import GZipMiddleware
+app.add_middleware(GZipMiddleware, minimum_size=1400, compresslevel=5)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 

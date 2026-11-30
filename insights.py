@@ -183,7 +183,7 @@ class InsightsEngine:
             insight = random.choice([
                 f"All systems nominal — CPU {s['cpu']:.0f}%, memory {s['mem']:.0f}%, {s['agents_total']} agents on station.",
                 "Telemetry steady across the board. No intervention required.",
-                f"Quiet cycle: {s['agents_busy']} agents active, perimeter clean, feeds current.",
+                f"Quiet cycle: {s['agents_busy']} of {s['agents_total']} agents active, no rule triggered.",
             ])
             rec = "No action needed."
         self._recent_template_keys = ([key] + self._recent_template_keys)[:2]

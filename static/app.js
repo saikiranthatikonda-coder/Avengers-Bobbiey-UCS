@@ -2,6 +2,30 @@
    AVENGERS HUD · client controller · STARK INDUSTRIES × BOBBIEY
    ═══════════════════════════════════════════════════════════ */
 
+/* v9.4 · request coalescing: when several panels GET the same /api URL at the same moment (it
+   happened 4× for /api/models, /api/status, /api/fleet and /api/health on every load), they now
+   share ONE network request; each caller gets its own copy of the response. Only identical,
+   in-flight, same-origin GETs without a body are shared; nothing is cached afterwards. */
+(() => {
+  const nativeFetch = window.fetch.bind(window), inflight = new Map();
+  window.fetch = function (input, init) {
+    try {
+      const url = typeof input === "string" ? input : input && input.url;
+      const method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
+      const sameApi = url && method === "GET" && !(init && init.body) && !(init && init.signal) &&
+        (url.startsWith("/api/") || url.startsWith(location.origin + "/api/"));
+      if (!sameApi) return nativeFetch(input, init);
+      const key = url + "|" + ((init && init.cache) || "");
+      let p = inflight.get(key);
+      if (!p) {
+        p = nativeFetch(input, init).finally(() => inflight.delete(key));
+        inflight.set(key, p);
+      }
+      return p.then(r => r.clone());
+    } catch (e) { return nativeFetch(input, init); }
+  };
+})();
+
 const $ = (s) => document.querySelector(s);
 const escapeHTML = (s) =>
   (s || "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
@@ -2445,6 +2469,7 @@ const AlertSystem = {
 
   vibrate(sev) {
     if (!navigator.vibrate) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;   // browsers block vibration before the first tap
     try {
       if (sev === "warning") navigator.vibrate(120);
       else if (sev === "critical") navigator.vibrate([140, 90, 140]);

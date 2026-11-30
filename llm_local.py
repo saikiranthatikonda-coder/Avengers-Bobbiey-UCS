@@ -71,7 +71,11 @@ class LocalLLM:
         if cache and cache[0] == self.base_url and \
                 time.monotonic() - cache[1] < (self._LIST_TTL_OK if cache[2] else self._LIST_TTL_DOWN):
             return list(cache[2])
-        out = await self._list_models_uncached()
+        # single-flight: concurrent dashboard panels share ONE Ollama query instead of each starting its own
+        task = getattr(self, "_list_task", None)
+        if task is None or task.done():
+            task = self._list_task = asyncio.ensure_future(self._list_models_uncached())
+        out = await asyncio.shield(task)
         self._list_cache = (self.base_url, time.monotonic(), out)
         return list(out)
 
@@ -140,6 +144,11 @@ class LocalLLM:
         """Models loaded in memory RIGHT NOW (Ollama /api/ps): RAM/VRAM split,
         context window, expiry. Empty on non-Ollama endpoints."""
         root = self.base_url[:-3] if self.base_url.endswith("/v1") else self.base_url
+        # v9.4: when the endpoint was just unreachable, don't wait again for 30 s (on Windows a refused
+        # localhost connection takes ~2 s, which made every AI Control Center refresh hang)
+        down = getattr(self, "_ps_down", 0.0)
+        if down and time.monotonic() - down < 30:
+            return []
         try:
             async with httpx.AsyncClient(timeout=5, trust_env=False) as c:
                 r = await c.get(f"{root}/api/ps")
@@ -156,8 +165,10 @@ class LocalLLM:
                     "context": m.get("context_length"),
                     "until": m.get("expires_at"),
                 })
+            self._ps_down = 0.0
             return out
         except Exception:
+            self._ps_down = time.monotonic()
             return []
 
     def perf(self) -> dict:

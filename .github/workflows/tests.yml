@@ -6,11 +6,21 @@ name: Tests
 on:
   push:
     branches: [main]
+    # website-only / docs-only pushes (every "release vX" commit, README edits) don't touch the app;
+    # the Pages workflow still guards the website with tests.test_site
+    paths-ignore: ["docs/**", "**/*.md"]
   pull_request:
+    paths-ignore: ["docs/**", "**/*.md"]
   workflow_dispatch:
+
+# a newer push to the same branch supersedes a running check
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   unittest:
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

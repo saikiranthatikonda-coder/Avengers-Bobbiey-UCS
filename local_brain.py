@@ -144,8 +144,13 @@ class LocalBrain:
             except Exception:
                 pass
         if not lines:
-            return random.choice(["Doom keeps watch. The perimeter is quiet.",
-                                  "Security feeds are still warming up. Doom waits."])
+            sn = st.get("doomsentinel")
+            if sn is not None:
+                try:
+                    return sn.summary()                    # measured: DEFCON, refusals, integrity, injections
+                except Exception:
+                    pass
+            return "Security feeds are still warming up. Doom waits."
         return " ".join(lines)
 
     def _jarvis(self, prompt: str) -> str:
@@ -157,25 +162,31 @@ class LocalBrain:
                 f"You said: \"{prompt[:90]}\". I'll log it for review."
             )
         measured = "cpu" in m          # no sample yet at boot → don't quote 0%
-        return random.choice([
-            f"{_greeting()}. All eight Avengers active and synchronized.",
-            (f"Systems nominal, sir. CPU {cpu:.0f}%, memory {mem:.0f}%." if measured
-             else "Telemetry warming up, sir. First readings in a moment."),
-            f"Standing by. Nothing requires your attention at this moment.",
-            f"{_greeting()}. Diagnostics green across the board.",
-        ])
+        team = (self.state or {}).get("team") or {}
+        busy = sum(1 for a in team.values() if getattr(a, "status", "idle") not in ("idle", "offline"))
+        # every line states only what was measured (v9.4 accuracy audit: no "all eight Avengers
+        # synchronized" — there are ten, and nothing measures "synchronized")
+        lines = [f"{_greeting()}. {len(team)} agents on station, {busy} working." if team else f"{_greeting()}. Agents are starting up."]
+        lines.append(f"CPU {cpu:.0f}%, memory {mem:.0f}%." if measured else "Telemetry warming up, sir. First readings in a moment.")
+        return random.choice(lines)
 
     def _captain(self, prompt: str) -> str:
         now = datetime.now()
         next_hour = (now.replace(minute=0, second=0, microsecond=0)
                      .replace(hour=(now.hour + 1) % 24))
         mins = int((next_hour - now).total_seconds() // 60)
-        return random.choice([
-            f"Schedule check: next hourly announcement in {mins} minutes.",
-            f"Routine queue clear. Standing by for orders.",
-            f"All units reporting on schedule. No delays.",
-            f"It is {now.strftime('%H:%M')}. Discipline holding.",
-        ])
+        ag = (self.state or {}).get("agenda")
+        if ag is not None:
+            try:
+                upcoming = sorted((e for e in ag.events if e.start > now), key=lambda e: e.start)
+                if upcoming:
+                    e = upcoming[0]
+                    return f"Next on the calendar: {e.title} at {e.start.strftime('%H:%M')}" + (f" ({e.calendar})." if e.calendar else ".")
+                if getattr(ag, "source", "disconnected") != "disconnected":
+                    return f"It is {now.strftime('%H:%M')}. No upcoming meetings on the connected calendars."
+            except Exception:
+                pass
+        return f"It is {now.strftime('%H:%M')}. No calendar is connected, so I have no schedule to report."
 
     def _stark(self, prompt: str) -> str:
         m = self._m()
@@ -186,19 +197,16 @@ class LocalBrain:
             f"Memory load: {mem:.0f}%. {self._mem_comment(mem)}",
             f"Network: ↑{up:.0f} KB/s ↓{down:.0f} KB/s. Pipes are flowing.",
             f"Disk usage at {disk:.0f}%. {self._disk_comment(disk)}",
-            f"Everything humming within tolerance. Mark four armor would approve.",
         ]
+        if cpu < 80 and mem < 85 and disk < 90:                 # only when the numbers actually say so
+            pool.append(f"CPU {cpu:.0f}%, memory {mem:.0f}%, disk {disk:.0f}%: all within tolerance.")
         self._stark_step += 1
         return pool[self._stark_step % len(pool)]
 
     def _widow(self, prompt: str) -> str:
         arts = self._articles()
         if not arts:
-            return random.choice([
-                "World feed dark — no news source configured. Set NEWSAPI_KEY in your .env.",
-                "Intel quiet. Awaiting fresh signal.",
-                "No new headlines pulled. Reattempting on next cycle.",
-            ])
+            return "No headlines from the news feeds yet. Retrying on the next cycle."
         self._widow_step += 1
         art = arts[self._widow_step % len(arts)]
         return f"Intel update: {art['title']} — via {art.get('source', 'unknown')}."
@@ -236,8 +244,8 @@ class LocalBrain:
         now = datetime.now()
         hour_str = now.strftime("%H:%M")
         return random.choice([
-            f"Hear me — the hour stands at {hour_str}. All realms calm.",
-            f"By Mjolnir, the time is {hour_str}. Asgard sleeps; Midgard watches.",
+            f"Hear me — the hour stands at {hour_str}.",
+            f"By Mjolnir, the time is {hour_str}.",
             f"The clock turns to {hour_str}. Maintain your post, mortal.",
             f"At {hour_str}, the watch continues unbroken.",
         ])
@@ -254,7 +262,7 @@ class LocalBrain:
             bits.append(f"{len(arts)} headlines tracked")
         if not bits:
             return "Synthesis incomplete. Awaiting more data."
-        return f"Synthesis at {now}: {'; '.join(bits)}. Picture remains stable."
+        return f"Synthesis at {now}: {'; '.join(bits)}."
 
     # ── tone helpers ───────────────────────────────────────────
     @staticmethod
