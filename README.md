@@ -6,7 +6,7 @@
 **Ten AI agents, live world maps, voice control, cyber defence and computer use in one cinematic, local-first command center. Your data stays on your machine.**
 
 [![Website](https://img.shields.io/badge/▶_WEBSITE-GitHub_Pages-00d9ff?style=for-the-badge)](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/)
-[![Release](https://img.shields.io/badge/release-v9.2.0-50fa7b?style=for-the-badge)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v9.2.1-50fa7b?style=for-the-badge)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-Windows_·_macOS_·_Linux-8b7cf8?style=for-the-badge)]()
 
 `Python` · `FastAPI` · `WebSockets` · `MapLibre GL` · `Ollama / Claude` · `faster-whisper` · `d3`

@@ -5,6 +5,9 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-11-30 — v9.2.1 · Privacy Shield labels found by the clean-install check
+- A clean install of v9.2.0 from the website (new folder, new venv, no reuse) confirmed the fixes: pip completes, `anthropic` is not installed, setuptools 84.2.1. Its Privacy Shield still showed three news hosts as unlabelled: Hacker News (`hn.algolia.com`), BBC feeds (`feeds.bbci.co.uk`) and FeedBurner RSS. They are now labelled.
+
 ## 2026-11-30 — v9.2.0 · OSINT THEATRE, DEVICE MESH, fresh-install fixes, new website loader
 - **Fresh-install audit.** The live `bucs-latest.zip` was downloaded and installed the way a customer would, run on a separate port, activated with a signed test licence and audited. All 270 endpoints, all 13 panels and every website claim were checked. Fixed:
   - **pip install failed on Windows** in a nested folder: `anthropic`'s ~140-character internal paths exceed the 260-character limit without long-path support. It is optional (Computer Use's native adapter, used only with `ANTHROPIC_API_KEY`), so it is no longer installed by default. The launcher's failure message now suggests a short folder such as `C:\BUCS`.
