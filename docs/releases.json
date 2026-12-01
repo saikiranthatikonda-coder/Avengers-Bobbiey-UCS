@@ -1,14 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "9.4.0",
+  "version": "9.5.0",
   "date": "2026-12-01",
-  "commit": "455644f",
+  "commit": "dc2af5c",
   "notes": [
-    "Faster dashboard: 61% less data on load and no more request stalls",
-    "Accuracy: agents state only measured facts"
+    "ONVIF one-click camera add, a fairer country risk index, instant OSINT at startup, smoother dashboard after a long-run soak test, and a redesigned README."
   ],
-  "url": "releases/bucs-9.4.0.zip",
-  "sha256": "82e28e524d5d8be6c0eeaedc891eef1c979531d48be86bb3886c1f2f04196328",
-  "size": 1200184,
-  "sig": "bqtVHFOLcr7Ko9MdhBkt3OJA8UxedgLtcq2YSrQab0pZbGzcX8eiZbubE1aqH-ISTviW20nnn6CZBkF77U5KCA"
+  "url": "releases/bucs-9.5.0.zip",
+  "sha256": "c508d3347c9e0af3b1bc37fc80bc7f65110dccb0e4b5a9da6e96fd175ff113c3",
+  "size": 1205793,
+  "sig": "5KlNUdXCHzZNu7LpXEPzp1G6D53wvXLeMx13CykvB95coLeiA1RftsO-tEt7numEnrrT423fN8NB3KrU5RyZBw"
 }
