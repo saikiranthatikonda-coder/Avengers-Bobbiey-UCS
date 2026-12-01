@@ -229,6 +229,19 @@ function renderNews(items) {
   }
 }
 
+// v9.5 · animation loop helper: capped frame rate, paused while the canvas is off screen or the
+// tab is hidden (a 45-min soak test found the orb globe + waveform spending ~35% of a CPU core)
+function frameLoop(canvas, fps, draw) {
+  let on = true, last = 0;
+  if ("IntersectionObserver" in window) new IntersectionObserver(es => { on = es[0].isIntersecting; }).observe(canvas);
+  const step = ts => {
+    requestAnimationFrame(step);
+    if (!on || document.hidden || ts - last < 1000 / fps - 1) return;
+    last = ts; draw();
+  };
+  requestAnimationFrame(step);
+}
+
 // ── voice waveform ───────────────────────────────────
 class Waveform {
   constructor(canvas) {
@@ -253,9 +266,9 @@ class Waveform {
     else if (state === "processing") { this.amp = 0.32; this.color = "#ffb86c"; }
     else { this.amp = 0.08; this.color = s.getPropertyValue("--accent").trim() || "#00d9ff"; }
   }
-  start() { const loop = () => { this.draw(); requestAnimationFrame(loop); }; loop(); }
+  start() { frameLoop(this.c, 30, () => this.draw()); }
   draw() {
-    this.t += 1; this.ampCur += (this.amp - this.ampCur) * 0.07;
+    this.t += 2; this.ampCur += (this.amp - this.ampCur) * 0.13;
     const ctx = this.ctx, w = this.cssW, h = this.cssH, cy = h/2;
     ctx.clearRect(0,0,w,h);
     ctx.strokeStyle = this.color + "22"; ctx.lineWidth = 1;
@@ -317,11 +330,14 @@ class OrbEarth {
     } catch (e) { /* graceful: ocean + graticule still render */ }
   }
   color() {
-    return getComputedStyle(document.body).getPropertyValue("--orb-color").trim() || "#00d9ff";
+    // reading a CSS variable forces a style recalculation: once per 500 ms, not every frame
+    const now = performance.now();
+    if (!this._col || now - this._colAt > 500) { this._col = getComputedStyle(document.body).getPropertyValue("--orb-color").trim() || "#00d9ff"; this._colAt = now; }
+    return this._col;
   }
-  start() { const loop = () => { this.draw(); requestAnimationFrame(loop); }; loop(); }
+  start() { frameLoop(this.c, 30, () => this.draw()); }
   draw() {
-    this.t += 1;
+    this.t += 2;                                  // 30 fps since v9.5: same apparent speed
     const ctx = this.ctx, s = this.size, col = this.color();
     ctx.clearRect(0, 0, s, s);
     if (!this.proj) return;
@@ -2051,7 +2067,8 @@ function renderHeatmap() {
   for (let i = 0; i < 60; i++) {
     const v = hmBuckets[59 - i];   // oldest left, newest right
     const cls = v === 0 ? "" : v === 1 ? "h1" : v < 4 ? "h2" : v < 7 ? "h3" : "h4";
-    cells[i].className = "hm-cell" + (cls ? " " + cls : "");
+    const want = "hm-cell" + (cls ? " " + cls : "");
+    if (cells[i].className !== want) cells[i].className = want;          // only cells that changed
   }
 }
 setInterval(() => { hmBuckets.pop(); hmBuckets.unshift(0); hmDirty = true; }, 60000);

@@ -780,15 +780,19 @@ body {
 .cam-corner.br { bottom: 5px; right: 5px; border-left: none;  border-top: none; }
 
 .cam-scanline {
-  position: absolute; left: 0; right: 0; height: 1.5px;
+  /* v9.5: the overlay covers the camera view and only its ::before line is drawn, so
+     translateY(100%) travels the full height on the compositor (no layout every frame) */
+  position: absolute; inset: 0; pointer-events: none; overflow: visible;
+  animation: cam-scan 3.2s linear infinite; will-change: transform;
+}
+.cam-scanline::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1.5px;
   background: linear-gradient(90deg, transparent, var(--success), transparent);
-  opacity: 0.5;
-  animation: cam-scan 3.2s linear infinite;
-  filter: drop-shadow(0 0 4px var(--success));
+  opacity: 0.5; filter: drop-shadow(0 0 4px var(--success));
 }
 @keyframes cam-scan {
-  0%   { top: 0%; }
-  100% { top: 100%; }
+  0%   { transform: translateY(0); }
+  100% { transform: translateY(100%); }
 }
 
 .cam-crosshair {

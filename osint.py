@@ -37,6 +37,7 @@ from fastapi.responses import JSONResponse, Response
 
 HERE = Path(__file__).resolve().parent
 CABLE_CACHE = HERE / ".update" / "osint_cables.json"
+STATE_CACHE = HERE / ".update" / "osint_state.json"      # last pulse + military + coverage baseline (v9.5)
 UA = "BUCS-OSINT/1.0 (+local dashboard; read-only)"
 DEMAND_WINDOW = 900
 MIL_TTL, PULSE_TTL, CABLE_TTL = 60, 1800, 86400
@@ -218,30 +219,59 @@ def cables_at_risk(idx: list[dict], events: list[dict], km: float = RISK_KM) -> 
     return out[:15]
 
 
-def risk_index(pulse: dict, disasters: list[dict]) -> list[dict]:
-    W = {"conflict": 3.0, "protest": 2.0, "disaster": 0.7, "cyber": 0.5, "energy": 0.3}
-    acc: dict[str, dict] = {}
-
-    def add(c, k, v):
-        r = acc.setdefault(c, {"country": c, "factors": {}, "raw": 0.0})
-        r["factors"][k] = r["factors"].get(k, 0) + v
+def mention_counts(pulse: dict) -> dict[str, dict[str, int]]:
+    """{country: {topic: headline mentions}} from the current 24-h pulse."""
+    out: dict[str, dict[str, int]] = {}
     for topic, d in (pulse or {}).items():
         for a in d.get("articles") or []:
             for c in a.get("mentions") or []:
-                add(c, topic + " headlines", 1)
+                out.setdefault(c, {})
+                out[c][topic] = out[c].get(topic, 0) + 1
+    return out
+
+
+def risk_index(pulse: dict, disasters: list[dict], baseline: dict | None = None) -> list[dict]:
+    """Indicative 0–100 score per country, corrected for news-coverage bias (v9.5).
+
+    English-language news mentions some countries far more than others every day. So headline
+    pressure counts only CONFLICT (×3) and PROTEST (×2) mentions, scaled by how unusual today is:
+      · with ≥3 days of history: today ÷ that country's own daily average (an anomaly, capped ×4)
+      · before that: the conflict+protest share of the country's own headlines (a country that is
+        only in the news for cyber or energy stories gets no headline pressure)
+    Hard signals are not coverage-biased and count as they are: internet outages ×2, disaster
+    alerts (≥ medium) ×1.5. Cyber / disaster / energy headlines add only ×0.3 each."""
+    counts = mention_counts(pulse)
+    base = baseline or {}
+    acc: dict[str, dict] = {}
+    for c, t in counts.items():
+        cp = t.get("conflict", 0) + t.get("protest", 0)
+        total = sum(t.values())
+        r = acc.setdefault(c, {"country": c, "factors": {}, "raw": 0.0})
+        if cp:
+            hist = base.get(c)
+            if hist and hist.get("days", 0) >= 3:
+                usual = hist["cp_avg"]
+                scale = min(4.0, (cp + 1) / (usual + 1))
+                r["factors"][f"conflict/protest headlines {cp} (usual {usual:.1f}/day, ×{scale:.1f})"] = cp
+            else:
+                scale = cp / total
+                r["factors"][f"conflict/protest headlines {cp} ({round(scale * 100)}% of its {total} headlines)"] = cp
+            r["raw"] += (3.0 * t.get("conflict", 0) + 2.0 * t.get("protest", 0)) * scale
+        soft = total - cp
+        if soft:
+            r["factors"][f"other headlines {soft}"] = soft
+            r["raw"] += 0.3 * soft
     for it in disasters or []:
         txt = f"{it.get('title', '')} {it.get('detail', '')}"
         for c in countries_in(txt):
+            r = acc.setdefault(c, {"country": c, "factors": {}, "raw": 0.0})
             if it.get("type") == "outage":
-                add(c, "internet outages", 1)
+                r["factors"]["internet outages"] = r["factors"].get("internet outages", 0) + 1
+                r["raw"] += 2.0
             elif it.get("category") == "physical" and (it.get("severity") or 0) >= 2:
-                add(c, "disaster alerts (sev≥medium)", 1)
-    for r in acc.values():
-        raw = 0.0
-        for k, v in r["factors"].items():
-            w = next((W[t] for t in W if k.startswith(t)), 2.0 if "outage" in k else 1.5)
-            raw += w * v
-        r["raw"] = raw
+                r["factors"]["disaster alerts (≥ medium)"] = r["factors"].get("disaster alerts (≥ medium)", 0) + 1
+                r["raw"] += 1.5
+    acc = {k: v for k, v in acc.items() if v["raw"] > 0}
     if not acc:
         return []
     top = max(r["raw"] for r in acc.values()) or 1
@@ -252,6 +282,22 @@ def risk_index(pulse: dict, disasters: list[dict]) -> list[dict]:
                     "factors": dict(sorted(r["factors"].items(), key=lambda kv: -kv[1]))})
     out.sort(key=lambda r: -r["score"])
     return out[:25]
+
+
+def update_baseline(hist: dict, pulse: dict, day: str) -> dict:
+    """hist = {"days": {YYYY-MM-DD: {country: conflict+protest count}}} — keep the day's maximum
+    (the pulse is a rolling 24-h window); 14 days kept. Returns per-country averages."""
+    days = hist.setdefault("days", {})
+    today = days.setdefault(day, {})
+    for c, t in mention_counts(pulse).items():
+        today[c] = max(today.get(c, 0), t.get("conflict", 0) + t.get("protest", 0))
+    for d in sorted(days)[:-14]:
+        days.pop(d, None)
+    past = [v for d, v in days.items() if d != day]
+    avg: dict[str, dict] = {}
+    for c in {c for v in past for c in v}:
+        avg[c] = {"cp_avg": sum(v.get(c, 0) for v in past) / len(past), "days": len(past)}
+    return avg
 
 
 class Osint:
@@ -267,6 +313,33 @@ class Osint:
         self.cable_meta: dict = {"status": "pending"}
         self._gdelt_last = 0.0
         self._task = None
+        self.baseline_hist: dict = {}
+        self.baseline: dict = {}
+        self._load_state()
+
+    # v9.5 · instant start: the last results are shown (with their age) while fresh data loads
+    def _load_state(self) -> None:
+        try:
+            d = json.loads(STATE_CACHE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if isinstance(d.get("pulse"), dict) and d["pulse"]:
+            self.pulse = {k: {**v, "status": "cached"} for k, v in d["pulse"].items()}
+            self.pulse_meta = {**(d.get("pulse_meta") or {}), "status": "cached"}
+        if isinstance(d.get("mil"), dict) and d["mil"].get("fetched_at"):
+            self.mil = {**d["mil"], "status": "cached"}
+        self.baseline_hist = d.get("baseline") or {}
+        if self.pulse:
+            self.baseline = update_baseline(self.baseline_hist, {}, time.strftime("%Y-%m-%d"))
+
+    def _save_state(self) -> None:
+        try:
+            STATE_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            STATE_CACHE.write_text(json.dumps({"pulse": self.pulse, "pulse_meta": self.pulse_meta,
+                                               "mil": {k: v for k, v in self.mil.items() if k != "status"},
+                                               "baseline": self.baseline_hist}), encoding="utf-8")
+        except OSError:
+            pass
 
     async def _get(self, url: str, params: dict | None = None):
         if self._fetch:
@@ -288,6 +361,8 @@ class Osint:
             if code != 200 or not isinstance(d, dict):
                 raise RuntimeError(f"HTTP {code}")
             self.mil = {"status": "ok", "fetched_at": self.now(), **parse_mil(d)}
+            if int(self.now()) % 600 < 60:                     # persist roughly every 10 min, not every minute
+                self._save_state()
         except Exception as e:
             self.mil = {**self.mil, "status": "stale" if self.mil.get("fetched_at") else "error", "error": str(e)[:120]}
 
@@ -324,6 +399,9 @@ class Osint:
                 entry.update(status="stale" if entry.get("fetched_at") else "error", error=str(e)[:120])
             self.pulse[key] = entry
         self.pulse_meta = {"status": "ok" if errs < len(TOPICS) else "error", "fetched_at": self.now(), "errors": errs}
+        if errs < len(TOPICS):
+            self.baseline = update_baseline(self.baseline_hist, self.pulse, time.strftime("%Y-%m-%d", time.localtime(self.now())))
+        self._save_state()
 
     async def refresh_cables(self) -> None:
         try:
@@ -375,7 +453,9 @@ class Osint:
             "hotspots": sorted(hot.values(), key=lambda h: -h["n"])[:20],
             "cables": {**self.cable_meta, "source": "TeleGeography Submarine Cable Map", "url": "https://www.submarinecablemap.com/",
                        "at_risk": risk, "risk_km": RISK_KM},
-            "risk": {"countries": risk_index(self.pulse, dis), "note": "BUCS indicative index from live public signals (24 h); not an official rating"},
+            "risk": {"countries": risk_index(self.pulse, dis, self.baseline),
+                     "baseline_days": max((v.get("days", 0) for v in self.baseline.values()), default=0),
+                     "note": "BUCS indicative index from live public signals (24 h), corrected for news-coverage bias; not an official rating"},
             "tv": [{"name": n, "channel": c} for n, c in CHANNELS],
         }
 
@@ -384,8 +464,12 @@ class Osint:
         m = s["military"]
         surges = [f"{v.get('label')} ×{v['surge']['ratio']}" for v in self.pulse.values() if (v.get("surge") or {}).get("ratio") and v["surge"]["ratio"] >= 1.3]
         top = ", ".join(f"{r['country']} {r['score']}" for r in s["risk"]["countries"][:3])
-        air = (f"{m.get('airborne', 0)} military aircraft airborne on ADS-B" if m.get("status") in ("ok", "stale")
-               else "military air not fetched yet")
+        if m.get("status") in ("ok", "stale"):
+            air = f"{m.get('airborne', 0)} military aircraft airborne on ADS-B"
+        elif m.get("status") == "cached" and m.get("fetched_at"):
+            air = f"{m.get('airborne', 0)} military aircraft on ADS-B (saved {round((self.now() - m['fetched_at']) / 60)} min ago, refreshing)"
+        else:
+            air = "military air not fetched yet"
         return (f"OSINT: {air}"
                 + (f", {len(m.get('emergencies') or [])} squawking emergency" if m.get("emergencies") else "")
                 + (f"; news surges: {', '.join(surges)}" if surges else "; no news surges" if self.pulse_meta.get("status") == "ok" else "; news pulse still loading")
@@ -430,7 +514,7 @@ def build_router(ctx) -> APIRouter:
     async def osint_get():
         e = _engine(ctx)
         e.touch()
-        if e.mil.get("status") == "pending":                  # first open: don't make the operator wait for the loop
+        if e.mil.get("status") in ("pending", "cached"):      # first open: don't make the operator wait for the loop
             await e.refresh_mil()
         return e.snapshot()
 

@@ -99,6 +99,52 @@ def parse_probe_match(xml: str) -> dict | None:
     return {"host": host, "xaddrs": urls[:3], "name": scope("name"), "hardware": scope("hardware"), "kind": "onvif"}
 
 
+# ── ONVIF snapshot URI (v9.5): ask the camera for its own JPEG address ────────────────
+def wsse_header(user: str, password: str, nonce: bytes | None = None, created: str | None = None) -> str:
+    """WS-Security UsernameToken with PasswordDigest = Base64(SHA1(nonce + created + password)):
+    the password itself never travels."""
+    import base64
+    import hashlib
+    import os as _os
+    from datetime import datetime, timezone
+    if not user:
+        return ""
+    nonce = nonce or _os.urandom(16)
+    created = created or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    digest = base64.b64encode(hashlib.sha1(nonce + created.encode() + password.encode()).digest()).decode()
+    return ('<s:Header><wsse:Security xmlns:wsse="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd" '
+            'xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd"><wsse:UsernameToken>'
+            f'<wsse:Username>{_xml_escape(user)}</wsse:Username>'
+            '<wsse:Password Type="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordDigest">'
+            f'{digest}</wsse:Password><wsse:Nonce EncodingType="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-soap-message-security-1.0#Base64Binary">'
+            f'{base64.b64encode(nonce).decode()}</wsse:Nonce><wsu:Created>{created}</wsu:Created></wsse:UsernameToken></wsse:Security></s:Header>')
+
+
+def _xml_escape(t: str) -> str:
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def soap(body: str, user: str = "", password: str = "") -> str:
+    return ('<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" '
+            'xmlns:tds="http://www.onvif.org/ver10/device/wsdl" xmlns:trt="http://www.onvif.org/ver10/media/wsdl" '
+            'xmlns:tt="http://www.onvif.org/ver10/schema">' + wsse_header(user, password) + f"<s:Body>{body}</s:Body></s:Envelope>")
+
+
+def parse_media_xaddr(xml: str) -> str | None:
+    m = re.search(r"<[\w:]*Media>\s*<[\w:]*XAddr>([^<]+)</[\w:]*XAddr>", xml)
+    return m.group(1).strip() if m else None
+
+
+def parse_profile_token(xml: str) -> str | None:
+    m = re.search(r"<[\w:]*Profiles[^>]*\btoken=\"([^\"]+)\"", xml)
+    return m.group(1) if m else None
+
+
+def parse_snapshot_uri(xml: str) -> str | None:
+    m = re.search(r"<[\w:]*MediaUri>.*?<[\w:]*Uri>([^<]+)</[\w:]*Uri>", xml, re.S)
+    return m.group(1).strip().replace("&amp;", "&") if m else None
+
+
 def ws_discover(timeout: float = 3.0) -> list[dict]:
     found: dict[str, dict] = {}
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
@@ -326,6 +372,53 @@ class Mesh:
             except Exception as e:
                 print(f"[mesh motion] {type(e).__name__}: {e}")
             await asyncio.sleep(MOTION_EVERY)
+
+    async def onvif_snapshot_uri(self, xaddr: str, user: str, password: str) -> tuple[str | None, str]:
+        """device service → media service → first profile → snapshot URI. (uri, error)"""
+        u = urlsplit(xaddr)
+        if u.scheme not in ("http", "https") or not u.hostname:
+            return None, "the camera did not report a valid ONVIF address"
+        try:
+            await asyncio.to_thread(devices_net.vet_host, u.hostname)
+        except ValueError as e:
+            return None, f"{e} (cameras must be on your own network)"
+        H = {"Content-Type": "application/soap+xml; charset=utf-8"}
+        try:
+            async with httpx.AsyncClient(timeout=SNAP_TIMEOUT, transport=self._transport) as c:
+                r = await c.post(xaddr, content=soap('<tds:GetCapabilities><tds:Category>Media</tds:Category></tds:GetCapabilities>', user, password), headers=H)
+                if r.status_code in (400, 401) or "NotAuthorized" in r.text:
+                    return None, "the camera refused the username or password"
+                media = parse_media_xaddr(r.text) or xaddr
+                mu = urlsplit(media)
+                if mu.hostname != u.hostname:                      # never follow a camera to another host
+                    media = urlunsplit((u.scheme, u.netloc, mu.path or "/onvif/media_service", "", ""))
+                r = await c.post(media, content=soap("<trt:GetProfiles/>", user, password), headers=H)
+                tok = parse_profile_token(r.text)
+                if not tok:
+                    return None, "the camera listed no media profiles" if r.status_code == 200 else f"GetProfiles HTTP {r.status_code}"
+                r = await c.post(media, content=soap(f"<trt:GetSnapshotUri><trt:ProfileToken>{_xml_escape(tok)}</trt:ProfileToken></trt:GetSnapshotUri>",
+                                                     user, password), headers=H)
+                uri = parse_snapshot_uri(r.text)
+                if not uri:
+                    return None, "the camera does not offer JPEG snapshots over ONVIF (add its MJPEG/snapshot URL manually)"
+                if urlsplit(uri).hostname != u.hostname:
+                    return None, "the camera pointed its snapshot to another host: refused"
+                return uri, "ok"
+        except httpx.HTTPError as e:
+            return None, f"ONVIF request failed ({type(e).__name__})"
+
+    async def onvif_add(self, host: str, name: str, user: str, password: str) -> dict:
+        found = next((i for i in self.onvif.get("items", []) if i.get("host") == host), None)
+        xaddr = (found or {}).get("xaddrs", [None])[0] or f"http://{host}/onvif/device_service"
+        uri, why = await self.onvif_snapshot_uri(xaddr, user, password)
+        if not uri:
+            return {"ok": False, "error": why}
+        res = await self.add_camera(name or (found or {}).get("name") or host, uri, user, password, "snapshot")
+        if res.get("ok"):
+            for i in self.onvif.get("items", []):
+                if i.get("host") == host:
+                    i["added"] = True
+        return res
 
     async def discover(self) -> dict:
         if self.onvif["running"]:
@@ -578,6 +671,21 @@ def build_router(ctx) -> APIRouter:
         if not f.exists():
             return JSONResponse({"error": "not found"}, status_code=404)
         return Response(f.read_bytes(), media_type="image/jpeg", headers={"Cache-Control": "max-age=3600"})
+
+    @r.post("/api/mesh/onvif/add")
+    async def onvif_add(request: Request):
+        if not ctx["commander"]():
+            return denied()
+        if not ctx["host_only"](request):
+            return denied("cameras can only be added from the host machine")
+        b = await body(request)
+        res = await _engine(ctx).onvif_add(str(b.get("host") or ""), str(b.get("name") or ""), str(b.get("user") or ""), str(b.get("password") or ""))
+        if res.get("ok"):
+            try:
+                await ctx["audit"]("mesh.camera.add", f"ONVIF {res['camera']['name']} @ {res['camera']['host']}")
+            except Exception:
+                pass
+        return res
 
     @r.post("/api/mesh/discover")
     async def mesh_discover():

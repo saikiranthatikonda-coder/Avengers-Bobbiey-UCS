@@ -248,8 +248,16 @@
     const rc = e.target.closest("[data-rmcam]");
     if (rc) { if (!confirm("Remove this camera from BUCS? Its stored login is deleted.")) return; await post(`/api/mesh/camera/${encodeURIComponent(rc.dataset.rmcam)}/remove`); load(); return; }
     const ov = e.target.closest("[data-onvif]");
-    if (ov) { const i = data.onvif.items.find(x => x.host === ov.dataset.onvif); $("mx-form").hidden = true; mount.querySelector('[data-mx="cam"]').click();
-      $("mx-cn").value = (i && i.name) || ov.dataset.onvif; $("mx-cu").value = `http://${ov.dataset.onvif}/`; msg("Found by ONVIF: complete the snapshot path from the camera's manual."); return; }
+    if (ov) { const i = data.onvif.items.find(x => x.host === ov.dataset.onvif) || {};
+      form(`<p><b>${esc(i.name || ov.dataset.onvif)}</b> ${esc(i.hardware || "")} · ${esc(ov.dataset.onvif)}<br>Enter the camera's login. BUCS asks the camera for its own snapshot address over ONVIF (signed digest: the password is never sent in plain text).</p>
+        <input id="mx-on" placeholder="name" maxlength="40" value="${esc(i.name || "")}">
+        <div class="mx-2"><input id="mx-ou" placeholder="username" autocomplete="off"><input id="mx-op" type="password" placeholder="password" autocomplete="off"></div>
+        <div class="mx-row-btns"><button type="button" class="cmd-btn cx-on" data-onvifgo="${esc(ov.dataset.onvif)}">CONNECT CAMERA</button></div>`); return; }
+    const og = e.target.closest("[data-onvifgo]");
+    if (og) { og.disabled = true; msg("asking the camera for its snapshot address…");
+      const r = await post("/api/mesh/onvif/add", { host: og.dataset.onvifgo, name: $("mx-on").value, user: $("mx-ou").value, password: $("mx-op").value });
+      og.disabled = false;
+      if (r.ok) { $("mx-form").hidden = true; await load(); refreshSnaps(); } else msg(r.error, true); return; }
     const ul = e.target.closest("[data-unlink]");
     if (ul) { const v = linked.get(ul.dataset.unlink); if (v && v.stop) { typeof v.stop === "function" ? v.stop() : clearInterval(v.stop); } linked.delete(ul.dataset.unlink); report(); return; }
     const arm = e.target.closest("[data-arm]");

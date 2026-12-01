@@ -140,15 +140,20 @@
     const C = window.ConversationMode || {}, hf = C.hf || {};
     let A = null; try { A = AudioCtl; } catch (e) { A = null; }
     const on = C.on !== false, hfOn = hf.enabled !== false, muted = !!(A && A.muted);
-    const set = (k, val, txt) => { const b = bar.querySelector(`[data-vm="${k}"]`); if (!b) return; b.setAttribute("aria-pressed", String(val)); b.classList.toggle("on", val); b.querySelector("b").textContent = txt; };
+    // v9.5: write only when something changed — rebuilding every 1.5 s re-created the RESUME button
+    // under the pointer (clicks could land on a removed element) and forced needless layout
+    const set = (k, val, txt) => { const b = bar.querySelector(`[data-vm="${k}"]`); if (!b) return;
+      if (b.getAttribute("aria-pressed") !== String(val)) { b.setAttribute("aria-pressed", String(val)); b.classList.toggle("on", val); }
+      const t = b.querySelector("b"); if (t.textContent !== txt) t.textContent = txt; };
     set("conv", on, on ? "ON" : "OFF");
     set("hf", on && hfOn, hfOn ? (on ? (hf.asleep ? "PAUSED" : "ON") : "ON · idle") : "OFF");
     set("mute", !muted, muted ? "MUTED" : "ON");
     const who = String(hf.agent || "jarvis").toUpperCase();
     const note = $("#vmode-note");
-    if (note) note.innerHTML = !on ? "agents ignore room talk · start with “Hey Jarvis…”"
+    const html = !on ? "agents ignore room talk · start with “Hey Jarvis…”"
       : hfOn ? (hf.asleep ? `paused · say a name · <button type="button" class="hf-link" data-hf-wake>RESUME</button>` : `talking to <b>${esc(who)}</b> · name another agent to switch`)
       : "say an agent's name to ask";
+    if (note && note._html !== html) { note.innerHTML = html; note._html = html; }
   }
   bar.addEventListener("click", async e => {
     const b = e.target.closest("[data-vm]"); if (!b) return;

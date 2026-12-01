@@ -5,6 +5,21 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-01 — v9.5.0 · ONVIF one-click cameras, fairer risk index, instant OSINT
+- **ONVIF one-click camera add** (Device Mesh). Found an ONVIF camera on the LAN? Press ADD, enter its username and password, and BUCS asks the camera for its own snapshot address (GetCapabilities → GetProfiles → GetSnapshotUri). The password is sent only as a WS-Security digest, never in plain text. LAN hosts only; a snapshot address on another host is refused; a wrong password gets a clear message.
+- **Fairer country risk index** (OSINT). Counting English headlines made heavily covered countries look dangerous. Now:
+  - only conflict and protest headlines count as pressure;
+  - pressure is compared with the country's own daily average (after 3 days of history, capped at ×4), so a country scores high only when it is unusually busy;
+  - before that baseline exists, the conflict-and-protest share of its headlines is used;
+  - outages and official disaster alerts (medium or higher) still add to the score.
+- **Instant OSINT at startup.** The last pulse and military-air picture are saved on your PC and shown at once, marked "saved N min ago · refreshing", until fresh data arrives.
+- **Long-run soak test** (headless Chrome, 20 min, every panel started):
+  - dashboard script time fell from about 21 s to 0.46 s per minute;
+  - JS heap stayed flat (22 → 24 MB), event listeners 968 → 970, map markers stable;
+  - server memory 200 → 101 MB; no leaks found.
+- **Smoother dashboard.** Animated canvases (waveform, orbital globe) are capped at 30 fps and pause off-screen or when the tab is hidden. The camera scan line moves on the GPU. The voice panel and heatmap redraw only when they change.
+- **README redesign.** A short, visual README with a banner, feature grid and screenshots; the full reference moved to `FEATURES.md`.
+
 ## 2026-12-01 — v9.4.0 · Accuracy, layout and speed audit
 - **Accuracy (no unmeasured claims).** A code-wide sweep found agent lines that stated things nothing had measured, chosen at random:
   - JARVIS said "**All eight Avengers** active and synchronized" (there are ten, and nothing measures "synchronized") and "diagnostics green across the board". It now reports the measured team size, how many agents are working, and CPU and memory.

@@ -53,7 +53,24 @@ class Osint(unittest.TestCase):
         self.assertEqual(r["Ukraine"]["score"], 100)                             # 3 conflict headlines outweigh 3 cyber ones
         self.assertLess(r["United States"]["score"], r["Ukraine"]["score"])
         self.assertEqual(r["Iran"]["factors"], {"internet outages": 1})
-        self.assertEqual(r["Japan"]["factors"], {"disaster alerts (sev≥medium)": 1})
+        self.assertEqual(r["Japan"]["factors"], {"disaster alerts (≥ medium)": 1})
+        # v9.5 bias correction: cyber-only coverage carries no conflict pressure
+        self.assertLess(r["United States"]["score"], 40)
+        # with ≥3 days of history a country's usual coverage damps its score
+        loud = osint.risk_index({"conflict": {"articles": [{"mentions": ["Ukraine"]}] * 6}}, [], {"Ukraine": {"cp_avg": 10.0, "days": 5}})
+        quiet = osint.risk_index({"conflict": {"articles": [{"mentions": ["Ukraine"]}] * 6}}, [], {"Ukraine": {"cp_avg": 0.5, "days": 5}})
+        self.assertIn("usual 10.0/day", next(iter(loud[0]["factors"])))
+        self.assertIn("×4.0", next(iter(quiet[0]["factors"])))
+
+    def test_baseline_keeps_daily_max_and_14_days(self):
+        hist = {}
+        p = {"conflict": {"articles": [{"mentions": ["Sudan"]}] * 4}}
+        for d in range(20):
+            osint.update_baseline(hist, p, f"2026-11-{d + 1:02d}")
+        self.assertEqual(len(hist["days"]), 14)
+        avg = osint.update_baseline(hist, {"conflict": {"articles": [{"mentions": ["Sudan"]}] * 2}}, "2026-11-20")
+        self.assertEqual(hist["days"]["2026-11-20"]["Sudan"], 4)                 # the day's max is kept
+        self.assertEqual((avg["Sudan"]["cp_avg"], avg["Sudan"]["days"]), (4.0, 13))
 
     def test_cables_at_risk(self):
         geo = {"features": [{"properties": {"id": "x", "name": "TEST-CABLE"}, "geometry": {"type": "MultiLineString",

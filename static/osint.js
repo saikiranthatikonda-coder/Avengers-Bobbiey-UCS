@@ -76,7 +76,7 @@
           ${arts.map(a => `<a class="os-art" ${safe(a.url) ? `href="${esc(a.url)}" target="_blank" rel="noopener noreferrer"` : ""}><span>${esc(a.title)}</span><small>${esc(a.domain || "")} · ${esc(a.country || "")} · ${ago(a.ts)}</small></a>`).join("") || `<div class="tf-empty">${esc(v.error || "no headlines yet")}</div>`}</div>`;
       }).join("") + `<div class="os-hot"><div class="pv-h">HOTSPOTS · COUNTRIES IN THE HEADLINES (24 H)</div>${d.hotspots.map(x => `<span>${esc(x.country)} <b>${x.n}</b></span>`).join("") || "<i>none yet</i>"}</div>`;
     } else if (tab === "risk") {
-      h = `<div class="os-note">${esc(d.risk.note)}. Weights: conflict headlines ×3, protest ×2, internet outages ×2, disaster alerts ×1.5, disaster headlines ×0.7, cyber ×0.5, energy ×0.3. English-language news over-represents some countries; read it as a pointer, not a verdict.</div>` +
+      h = `<div class="os-note">${esc(d.risk.note)}. Conflict ×3 and protest ×2 headlines are scaled by how unusual they are for that country (${d.risk.baseline_days >= 3 ? `vs its own ${d.risk.baseline_days}-day average` : "by their share of its headlines, until 3 days of history exist"}); internet outages ×2, disaster alerts ×1.5, other headlines ×0.3.</div>` +
         (d.risk.countries.map(r => `<div class="os-risk ${r.level.toLowerCase()}"><b>${esc(r.country)}</b><i style="--w:${r.score}%"></i><em>${r.score}</em>
           <small>${Object.entries(r.factors).map(([k, v]) => `${v} ${esc(k)}`).join(" · ")}</small></div>`).join("") || `<div class="tf-empty">waiting for the news pulse and disaster feeds</div>`);
     } else if (tab === "mil") {
@@ -98,7 +98,8 @@
   }
   function src(d) {
     $("os-src").innerHTML = `Sources: <a href="https://adsb.lol/" target="_blank" rel="noopener">adsb.lol</a> (military ADS-B, ${esc(d.military.status)}) · <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener">GDELT</a> (news pulse, ${esc(d.pulse_meta.status)}, ${ago(d.pulse_meta.fetched_at)}) · <a href="https://www.submarinecablemap.com/" target="_blank" rel="noopener">TeleGeography</a> (cables, ${esc(d.cables.status)}) · BUCS disaster and outage feeds. Polled only while this panel is on screen or an agent asks.`;
-    $("os-sub").textContent = `military air ${d.military.status === "ok" ? "updated " + ago(d.military.fetched_at) : d.military.status} · news pulse ${d.pulse_meta.status === "ok" ? ago(d.pulse_meta.fetched_at) : d.pulse_meta.status} · ${d.headlines.length} headlines tracked`;
+    const st = (s, at) => s === "ok" ? "updated " + ago(at) : s === "cached" ? `saved ${ago(at)} · refreshing…` : s;
+    $("os-sub").textContent = `military air ${st(d.military.status, d.military.fetched_at)} · news pulse ${st(d.pulse_meta.status, d.pulse_meta.fetched_at)} · ${d.headlines.length} headlines tracked`;
   }
   function drawMap() {
     if (!map || !map.ready || !data) return;
@@ -155,7 +156,7 @@
       const r = await fetch("/api/osint", { cache: "no-store" }); data = await r.json();
       stats(data); src(data); if (tab !== "tv" || !$("os-tv")) pane(); drawMap();
       // first minutes: GDELT topics arrive one by one (rate-limited) → re-poll quickly until everything is in
-      const pending = data.military.status === "pending" || data.pulse_meta.status === "pending" || Object.keys(data.pulse).length < 5;
+      const pending = ["pending", "cached"].includes(data.military.status) || ["pending", "cached"].includes(data.pulse_meta.status) || Object.keys(data.pulse).length < 5;
       clearTimeout(window._osFast); if (pending && vis) window._osFast = setTimeout(load, 8000);
     } catch (e) { $("os-sub").textContent = "OSINT feeds unavailable · " + e.message; }
   }
