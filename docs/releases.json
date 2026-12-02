@@ -1,13 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "9.5.0",
-  "date": "2026-12-01",
-  "commit": "dc2af5c",
+  "version": "9.6.0",
+  "date": "2026-12-02",
+  "commit": "8adf64d",
   "notes": [
-    "ONVIF one-click camera add, a fairer country risk index, instant OSINT at startup, smoother dashboard after a long-run soak test, and a redesigned README."
+    "Voice commands that really act (and faster speech recognition), a live surroundings radar, one-click offline AI, header cards that run real tasks, operator view with the camera beside the dashboard, and smoother motion."
   ],
-  "url": "releases/bucs-9.5.0.zip",
-  "sha256": "c508d3347c9e0af3b1bc37fc80bc7f65110dccb0e4b5a9da6e96fd175ff113c3",
-  "size": 1205793,
-  "sig": "5KlNUdXCHzZNu7LpXEPzp1G6D53wvXLeMx13CykvB95coLeiA1RftsO-tEt7numEnrrT423fN8NB3KrU5RyZBw"
+  "url": "releases/bucs-9.6.0.zip",
+  "sha256": "f1bf463f34b5a35e09262c3657dedeb1276d62e47f59ef7b79a0d0e3a264f57a",
+  "size": 1243366,
+  "sig": "eCv0wEyXXAgUGzb9qIMkz0aQ9cSKBpJ9Fpzq8yMK7PR8HRknZmYEdI-CwRx1GUKViPVlG-ZdoSrvh_XIXJ_dDw"
 }
