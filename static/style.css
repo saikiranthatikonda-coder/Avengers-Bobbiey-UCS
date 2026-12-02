@@ -3060,3 +3060,73 @@ body { grid-template-columns: minmax(0, 1fr); }
 .pv-files li { break-inside: avoid; margin: 0.12rem 0; } .pv-files small { color: var(--text-dim); }
 .pv-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #567; margin-right: 0.4rem; vertical-align: 1px; }
 .pv-dot.ok { background: #2bd46f; box-shadow: 0 0 6px rgba(43,212,111,0.7); } .pv-dot.warn { background: var(--warn, #ffb86c); } .pv-dot.bad { background: #ff5d6c; }
+
+/* ═══ v9.6 · OPERATOR VIEW (camera docked beside the dashboard) ═══ */
+.cam-dock { font: 600 .58rem/1 var(--font-mono, monospace); letter-spacing: .12em; padding: .28rem .5rem; margin-left: auto; margin-right: .35rem;
+  background: transparent; color: var(--accent, #00d9ff); border: 1px solid color-mix(in srgb, var(--accent, #00d9ff) 45%, transparent); border-radius: 4px; cursor: pointer; }
+.cam-dock:hover, .cam-dock[aria-pressed="true"] { background: color-mix(in srgb, var(--accent, #00d9ff) 14%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent, #00d9ff) 35%, transparent); }
+body.op-split { padding-right: calc(var(--op-frac, .42) * 100vw); }
+body.op-split > header, body.op-split > main, body.op-split > section, body.op-split > .intel-ticker, body.op-split > footer { zoom: var(--op-zoom, .58); }
+#op-dock { position: fixed; top: 0; right: 0; bottom: 0; width: calc(var(--op-frac, .42) * 100vw); z-index: 7000; display: flex; flex-direction: column;
+  background: linear-gradient(180deg, #020a14, #01050b); border-left: 1px solid color-mix(in srgb, var(--accent, #00d9ff) 40%, transparent);
+  box-shadow: -12px 0 40px rgba(0, 0, 0, .55); animation: opd-in .35s cubic-bezier(.2, .8, .2, 1); }
+body:not(.op-split) #op-dock { display: none; }
+@keyframes opd-in { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.opd-bar { display: flex; align-items: center; gap: .7rem; padding: .55rem .8rem; border-bottom: 1px solid rgba(0, 217, 255, .18); font: 600 .62rem/1.2 var(--font-mono, monospace); letter-spacing: .14em; color: var(--accent, #00d9ff); }
+.opd-hint { flex: 1; color: var(--text-dim, #6f9fb3); font-weight: 400; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opd-close { background: transparent; color: var(--text, #d8f3ff); border: 1px solid rgba(255, 255, 255, .2); border-radius: 4px; padding: .3rem .55rem; font: inherit; cursor: pointer; }
+.opd-close:hover { border-color: var(--error, #ff3b5c); color: var(--error, #ff3b5c); }
+.opd-body { flex: 1; min-height: 0; padding: .6rem; display: flex; }
+.opd-body .operator-cam.op-docked { flex: 1; display: flex; flex-direction: column; min-height: 0; margin: 0; max-width: none; width: 100%; }
+.operator-cam.op-docked .cam-frame { flex: 1; min-height: 0; aspect-ratio: auto; height: auto; }
+.operator-cam.op-docked .cam-frame video { width: 100%; height: 100%; object-fit: cover; }
+.opd-grip { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; }
+.opd-grip::after { content: ""; position: absolute; left: 4px; top: 50%; height: 56px; width: 2px; transform: translateY(-50%); border-radius: 2px; background: var(--accent, #00d9ff); opacity: .55; box-shadow: 0 0 8px var(--accent, #00d9ff); }
+body.op-split.op-narrow { padding-right: 0; padding-top: 40vh; }
+body.op-split.op-narrow #op-dock { left: 0; width: auto; bottom: auto; height: 40vh; border-left: 0; border-bottom: 1px solid rgba(0, 217, 255, .4); }
+body.op-split.op-narrow .opd-grip, body.op-split.op-narrow .opd-hint { display: none; }
+/* voice "full screen the <section>" when the browser refuses the Fullscreen API (no user gesture) */
+.voice-fs { position: fixed !important; inset: 0 !important; z-index: 9000 !important; margin: 0 !important; max-width: none !important; width: auto !important;
+  height: auto !important; overflow: auto !important; background: var(--bg-deep, #000206); padding: .8rem 1rem !important; zoom: 1 !important; }
+@media (prefers-reduced-motion: reduce) { #op-dock { animation: none; } }
+
+/* ═══ v9.6 · HEADER TOOL ACTIONS (static/toolactions.js) ═══ */
+.ta-box { margin: 0 0 .9rem; padding: .7rem .8rem; border: 1px solid color-mix(in srgb, var(--accent, #00d9ff) 30%, transparent); border-radius: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent, #00d9ff) 7%, transparent), transparent); animation: ta-in .3s ease; }
+.ta-head { font: 600 .56rem/1 var(--font-mono, monospace); letter-spacing: .2em; color: var(--accent, #00d9ff); margin-bottom: .5rem; }
+.ta-btns { display: flex; flex-wrap: wrap; gap: .45rem; }
+.ta-btn { font: 600 .62rem/1 var(--font-mono, monospace); letter-spacing: .08em; padding: .5rem .75rem; border-radius: 5px; cursor: pointer; color: var(--text, #d8f3ff);
+  background: rgba(0, 20, 34, .6); border: 1px solid rgba(0, 217, 255, .3); transition: background .2s ease, box-shadow .2s ease, border-color .2s ease; }
+.ta-btn:hover:not(:disabled) { border-color: var(--accent, #00d9ff); box-shadow: 0 0 12px color-mix(in srgb, var(--accent, #00d9ff) 35%, transparent); }
+.ta-btn.primary { background: color-mix(in srgb, var(--accent, #00d9ff) 18%, transparent); border-color: var(--accent, #00d9ff); color: #fff; }
+.ta-btn:disabled { opacity: .45; cursor: default; }
+.ta-btn.busy { animation: pulse 1.2s ease-in-out infinite; }
+.ta-form { display: flex; gap: .45rem; margin-bottom: .5rem; flex-wrap: wrap; }
+.ta-form input, .ta-form select { flex: 1 1 220px; min-width: 0; padding: .5rem .6rem; border-radius: 5px; border: 1px solid rgba(0, 217, 255, .3);
+  background: rgba(0, 10, 20, .7); color: var(--text, #d8f3ff); font: .7rem/1.2 var(--font-mono, monospace); }
+.ta-form select { flex: 0 1 220px; }
+.ta-out:not(:empty) { margin-top: .6rem; }
+.ta-check { display: grid; grid-template-columns: 18px minmax(120px, 190px) 1fr; gap: .1rem .5rem; align-items: baseline; padding: .32rem .2rem;
+  border-bottom: 1px solid rgba(255, 255, 255, .05); font: .64rem/1.4 var(--font-mono, monospace); animation: ta-in .3s ease both; }
+.ta-check b { text-align: center; } .ta-check .n { color: #bfe9f7; } .ta-check .d { color: #8fb3c4; }
+.ta-check .f { grid-column: 2 / 4; color: #ffd84d; }
+.ta-check.ok b { color: var(--success, #39ff9f); } .ta-check.warn b { color: #ffd84d; } .ta-check.fail b { color: #ff3b5c; } .ta-check.info b { color: #8fd4ef; }
+.ta-score { font: 600 .68rem/1.4 var(--font-mono, monospace); color: var(--accent, #00d9ff); margin-bottom: .3rem; }
+.ta-ok, .ta-err, .ta-warn, .ta-info, .ta-wait { font: .66rem/1.5 var(--font-mono, monospace); padding: .45rem .6rem; border-radius: 5px; }
+.ta-ok { color: var(--success, #39ff9f); background: rgba(57, 255, 159, .07); } .ta-err { color: #ff8095; background: rgba(255, 59, 92, .08); }
+.ta-warn { color: #ffd84d; background: rgba(255, 216, 77, .07); } .ta-info { color: #bfe9f7; background: rgba(0, 217, 255, .06); }
+.ta-wait { color: #8fb3c4; font-style: italic; animation: pulse 1.4s ease-in-out infinite; }
+.ta-info a, .ta-warn a { color: var(--accent, #00d9ff); }
+.ta-dim { color: #6f9fb3; font-size: .6rem; } .ta-code { font-size: 1rem; letter-spacing: .25em; color: #fff; }
+.ta-cmd { display: block; margin: .35rem 0; padding: .4rem .55rem; border-radius: 4px; background: rgba(0, 0, 0, .45); color: #9ff3c9; font-size: .62rem; overflow-x: auto; white-space: nowrap; }
+.ta-prog { height: 4px; margin-top: .4rem; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.ta-prog i { display: block; height: 100%; background: var(--accent, #00d9ff); transform-origin: left; transition: transform .8s ease; }
+@keyframes ta-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ta-box, .ta-check { animation: none; } }
+
+/* ═══ v9.6 · MOTION LAYER (static/fx.js) ═══ */
+.fx-pend { opacity: 0; transform: translateY(22px); }
+.fx-anim { transition: opacity .7s cubic-bezier(.2, .8, .2, 1), transform .7s cubic-bezier(.2, .8, .2, 1); }
+.mb-stat, .tool-card, .bs-card { transition: border-color .35s ease, box-shadow .35s ease, background-color .35s ease; }
+#modal-body .mb-grid, #modal-body .mb-list { animation: ta-in .35s ease both; }
+@media (prefers-reduced-motion: reduce) { .fx-pend { opacity: 1; transform: none; } .fx-anim { transition: none; } }

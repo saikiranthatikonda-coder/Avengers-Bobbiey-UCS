@@ -1468,6 +1468,8 @@ async function openToolModal(toolKey) {
   if (seq !== window._mSeq) return;           // the operator opened something else meanwhile
   try {
     $("#modal-body").innerHTML = def.render(state) + `<div class="si-src">${srcLocal(TOOL_SOURCE[toolKey] || "this machine (live local telemetry)")}</div>`;
+    // v9.6 · every card does real work: action bar from static/toolactions.js
+    try { window.ToolActions && window.ToolActions.mount(toolKey, $("#modal-body"), state, () => openToolModal(toolKey)); } catch (e) {}
     $("#speedtest-btn")?.addEventListener("click", async (ev) => {
       ev.target.disabled = true; ev.target.textContent = "SPEED TEST RUNNING…";
       try { await fetch("/api/network/speedtest", { method: "POST" }); } catch (e) {}
@@ -2570,7 +2572,7 @@ AlertSystem.init();
 
 const DASH_TARGETS = {
   threats: ".bs-threat", map: ".map-panel", agenda: "#agenda-list",
-  insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam",
+  insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount",
   roster: "#avengers-panel", readiness: "#intel-readiness",
   computeruse: "#computeruse-mount", phone: "#phone-mount", disaster: "#disaster-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",
@@ -3662,6 +3664,8 @@ function handle(msg) {
       if (msg.event === "unrouted")   setHeard(msg.text, msg.hint || "no wake word — start with “Hey Jarvis…” or double-clap");
       if (msg.event === "handsfree")  { ConversationMode.set(ConversationMode.on !== false, msg);
                                         if (msg.note) logEvent(`<span class="tag">[voice]</span> conversation · ${escapeHTML(msg.note)}`); }
+      if (msg.event === "mic-quiet")  { setHeard(null, "🎙 mic very quiet: raise input volume to 80–100%");
+                                        AlertSystem.raise({ severity: "warning", title: "Microphone too quiet for voice commands", detail: msg.hint, source: "voice loop · last utterance peaks " + (msg.peaks || []).join(", ") + " of 32768" }); }
       if (msg.event === "summon")     { JarvisSummon.open(); logEvent(`<span class="tag">[voice]</span> 👏👏 double clap — JARVIS summoned`); }
       if (msg.event === "heard")      JarvisSummon.heard(msg.text);
       if (msg.event === "processing") JarvisSummon.state("THINKING");

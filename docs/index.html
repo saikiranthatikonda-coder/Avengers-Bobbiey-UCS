@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
+<script>document.documentElement.classList.add("js-reveal")</script>
 <title>BUCS · Stark Industries × Bobbiey — Unified Command System</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%2304060c%27/%3E%3Cpath d=%27M16 5l9 11-9 11-9-11z%27 fill=%27%2300d9ff%27/%3E%3C/svg%3E"/>
 <meta name="description" content="The next-generation AI-powered command center. Data, systems, cameras, sensors and AI — unified into one decision-making platform."/>
@@ -80,8 +81,7 @@ section{position:relative;z-index:1}
 .wrap{max-width:1180px;margin:0 auto;padding:0 4vw}
 
 /* reveal animation */
-.reveal{opacity:0;transform:translateY(34px);transition:opacity .8s cubic-bezier(.2,.7,.3,1),transform .8s cubic-bezier(.2,.7,.3,1)}
-.reveal.in{opacity:1;transform:none}
+.reveal{opacity:1;transform:none}
 
 .eyebrow{font-family:var(--disp);font-size:.6rem;letter-spacing:.42em;color:var(--cy);text-shadow:0 0 12px var(--cy-soft);margin-bottom:1rem}
 h2.sect{font-family:var(--disp);font-weight:900;font-size:clamp(1.6rem,3.6vw,2.6rem);letter-spacing:.06em;line-height:1.15;margin-bottom:1.1rem}
@@ -365,7 +365,7 @@ form textarea{min-height:84px;resize:vertical}
   background:linear-gradient(110deg,#c084fc,#00d9ff 50%,#39ff9f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(0,217,255,.35))}
 .boot-sub{font-family:var(--disp);font-size:.55rem;letter-spacing:.42em;color:#6fd8ff;opacity:.8}
 .boot-bar{width:min(420px,70vw);height:3px;border-radius:2px;background:rgba(0,217,255,.12);overflow:hidden;position:relative}
-.boot-bar i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#8b7cf8,#00d9ff,#39ff9f);box-shadow:0 0 12px #00d9ff;transition:width .18s linear}
+.boot-bar i{position:absolute;inset:0;background:linear-gradient(90deg,#8b7cf8,#00d9ff,#39ff9f);box-shadow:0 0 12px #00d9ff;transform:scaleX(0);transform-origin:left center;will-change:transform}
 .boot-mods{display:flex;gap:.35rem;flex-wrap:wrap;justify-content:center;max-width:min(620px,92vw)}
 .boot-mods span{font-family:var(--mono);font-size:.56rem;letter-spacing:.12em;padding:.18rem .45rem;border-radius:4px;border:1px solid rgba(0,217,255,.18);color:#4f7488;transition:all .25s}
 .boot-mods span.on{color:#d8fbff;border-color:#00d9ff;background:rgba(0,217,255,.12);box-shadow:0 0 10px rgba(0,217,255,.3)}
@@ -695,9 +695,27 @@ h1 .grad,h2 .grad{background:linear-gradient(110deg,#c084fc,#818cf8 30%,#00d9ff 
 @media(max-width:980px){.sc-grid{grid-template-columns:minmax(0,1fr);gap:0}.sc-copy{display:contents}.sc-stage{max-width:620px;width:100%;margin:1.6rem auto 1.2rem;order:1}.sc-layers{order:2;margin-top:0}}
 @media(max-width:560px){.sc-stage{aspect-ratio:1/1}}
 
+/* ═══ motion polish · reveal, count-up, bar fill, hover glow (transform/opacity only) ═══
+   Hidden states live behind html.js-reveal (added by a head script), so content is visible if JS never runs. */
+html.js-reveal .reveal{transition:opacity .8s cubic-bezier(.22,.8,.3,1) var(--rd,0ms),transform .8s cubic-bezier(.22,.8,.3,1) var(--rd,0ms),border-color .35s,box-shadow .35s,background-color .35s}
+html.js-reveal .reveal:not(.in){opacity:0;transform:translate3d(0,26px,0)}
+html.js-reveal .mbar i{transform:scaleX(0);transform-origin:left center;transition:transform 1.4s cubic-bezier(.22,.8,.3,1) var(--bd,0ms)}
+html.js-reveal .mbar.go i{transform:none}
+.hstat .n{font-variant-numeric:tabular-nums}
+/* hover = glow only: cards and buttons never move under the pointer */
+.cap:hover,.why-card:hover,.price-card:hover,.live-card:hover,.nf.in:hover,.doom-card:hover,.nav-cta:hover,
+.btn.primary:hover,.btn.ghost:hover,.btn.dark:hover,.tool-chip-row span:not(.tc-cap):hover{transform:none}
+.why-card:hover{box-shadow:0 18px 44px rgba(0,0,0,.5),0 0 26px rgba(0,217,255,.12)}
+.price-card:hover{box-shadow:0 20px 50px rgba(0,0,0,.5),0 0 28px rgba(0,217,255,.12)}
+.nf:hover{box-shadow:0 22px 50px rgba(0,0,0,.5),0 0 26px rgba(0,217,255,.1)}
+.prob{transition:border-color .35s,box-shadow .35s}
+.prob:hover{border-color:rgba(255,77,109,.3);box-shadow:0 0 26px rgba(255,77,109,.08)}
+.doom-card{transition:border-color .35s,box-shadow .35s}
+.doom-card:hover{box-shadow:0 0 26px rgba(43,212,111,.14)}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
-  .reveal{opacity:1;transform:none}
+  html.js-reveal .reveal:not(.in){opacity:1;transform:none}html.js-reveal .mbar i{transform:none}
   .sc-track{--sticky:0;height:auto}.sc-sticky{position:static;height:auto}
 }
 </style>
@@ -724,7 +742,6 @@ h1 .grad,h2 .grad{background:linear-gradient(110deg,#c084fc,#818cf8 30%,#00d9ff 
 <div id="imm-map" aria-hidden="true"></div>
 <div id="imm-scrim" aria-hidden="true"></div>
 <div id="doom-tint" aria-hidden="true"></div>
-<div class="imm-credit" id="imm-credit">Background: satellite imagery (not a live feed) · <span data-imm-where>demo location</span> · Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community · Terrain: Mapzen/AWS Open Data · MapLibre</div>
 
 <nav id="nav">
   <a class="logo" href="#top" title="Stark Industries × Bobbiey"><span class="lg-terms"><span class="lg-stark">STARK INDUSTRIES</span> × <span class="lg-bob">BOBBIEY</span></span></a>
@@ -1569,12 +1586,14 @@ h1 .grad,h2 .grad{background:linear-gradient(110deg,#c084fc,#818cf8 30%,#00d9ff 
 <footer>
   <span class="fl"><b>AVENGERS × BOBBIEY</b> · UNIFIED COMMAND SYSTEM</span>
   <span class="fr">© 2026 Bobbiey · built in Hyderabad, India · jarvis-class systems for human operators</span>
-  <p class="tm">Marvel, Avengers, Doctor Doom and related names are trademarks of Marvel/Disney. BUCS is an independent fan-inspired project, not affiliated with or endorsed by Marvel or Disney. Background imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community · terrain: Mapzen/AWS Open Data · weather: Open-Meteo.com (CC BY 4.0).</p>
+  <p class="tm">Marvel, Avengers, Doctor Doom and related names are trademarks of Marvel/Disney. BUCS is an independent fan-inspired project, not affiliated with or endorsed by Marvel or Disney.</p>
+  <p class="map-credits">Map credits: Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community · Terrain: Mapzen/AWS Open Data · MapLibre · Weather: Open-Meteo.com (CC BY 4.0)</p>
 </footer>
 <!-- build: __BUILD__ -->
 
 <script>
-/* boot sequence · v9.2 "UNIFICATION" — canvas, no external assets, < 3 s, click/key to skip */
+/* boot sequence · v9.2 "UNIFICATION" — canvas, no external assets, ~3.2 s minimum then out as soon as the page
+   has loaded (6 s hard cap), click/key to skip, near-instant with reduced motion */
 (() => {
   const boot = document.getElementById("boot"), cv = document.getElementById("boot-cv"), log = document.getElementById("boot-log");
   const bar = document.getElementById("boot-bar"), mods = document.getElementById("boot-mods");
@@ -1586,10 +1605,16 @@ h1 .grad,h2 .grad{background:linear-gradient(110deg,#c084fc,#818cf8 30%,#00d9ff 
                  "osint feeds linked", "device mesh listening", "doom sentinel armed", "<b>UNIFIED · ALL SYSTEMS NOMINAL</b>"];
   mods.innerHTML = MODS.map(m => `<span>${m}</span>`).join("");
   let done = false;
-  const finish = () => { if (done) return; done = true; boot.classList.add("done"); setTimeout(() => { cancelAnimationFrame(raf); boot.remove(); }, 1000); };
+  const finish = () => { if (done) return; done = true; boot.classList.add("done");
+    window.__bucsBooted = true; dispatchEvent(new Event("bucs:booted"));
+    setTimeout(() => { cancelAnimationFrame(raf); boot.remove(); }, 1000); };
+  // "ready" = DOM parsed + web fonts settled (not window.load, which waits on map tiles / CDNs)
+  let ready = false;
+  const domReady = document.readyState === "loading" ? new Promise(r => addEventListener("DOMContentLoaded", r, { once: true })) : Promise.resolve();
+  domReady.then(() => (document.fonts && document.fonts.ready) || null).catch(() => null).then(() => { ready = true; });
   boot.addEventListener("click", finish); addEventListener("keydown", finish, { once: true });
   setTimeout(finish, 6000);                                              // safety: never trap the page
-  const DUR = reduced ? 700 : 2700;
+  const DUR = reduced ? 700 : 2900;               // the show runs to t = 1.1 → ~3.2 s minimum on screen
   const ctx = cv.getContext("2d"); let W, H, R, dpr, raf = 0;
   const size = () => { dpr = Math.min(2, devicePixelRatio || 1); W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr; R = Math.min(W, H) * 0.15; };
   size(); addEventListener("resize", size);
@@ -1638,12 +1663,12 @@ h1 .grad,h2 .grad{background:linear-gradient(110deg,#c084fc,#818cf8 30%,#00d9ff 
     // unification flash
     if (t > 0.86) { const f = ease((t - 0.86) / 0.14); ctx.strokeStyle = `rgba(57,255,159,${0.7 * (1 - f)})`; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(cx, cy, R * (1 + f * 1.6), 0, 6.283); ctx.stroke(); }
     // HUD
-    bar.style.width = Math.min(100, t * 100) + "%";
+    bar.style.transform = `scaleX(${Math.min(1, t)})`;
     const nm = Math.min(MODS.length, Math.floor(t * (MODS.length + 1)));
     if (nm !== shown) { shown = nm; [...mods.children].forEach((el, i) => el.classList.toggle("on", i < nm)); }
     const nl = Math.min(LINES.length - 1, Math.floor(t * LINES.length));
     if (nl !== logged) { logged = nl; log.innerHTML = LINES[nl]; }
-    if (t >= 1.12) { finish(); return; }
+    if (t >= 1.1 && ready) { finish(); return; }
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
@@ -1653,11 +1678,68 @@ h1 .grad,h2 .grad{background:linear-gradient(110deg,#c084fc,#818cf8 30%,#00d9ff 
 const nav = document.getElementById("nav");
 addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 30), { passive: true });
 
-/* reveal on scroll */
-const io = new IntersectionObserver((es) => {
-  es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
-}, { threshold: 0.12 });
-document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+/* motion polish: staggered reveal on scroll, count-up stats, easing progress bars.
+   transform/opacity only; never leaves content hidden (in-view at load = shown at once, 2.5 s failsafe). */
+(() => {
+  const els = [...document.querySelectorAll(".reveal")], bars = [...document.querySelectorAll(".mbar")];
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const automated = navigator.webdriver || /HeadlessChrome|Lighthouse/i.test(navigator.userAgent);
+  const afterBoot = (cb) => (window.__bucsBooted || !document.getElementById("boot")) ? cb() : addEventListener("bucs:booted", cb, { once: true });
+  const show = (el, delay = 0) => {
+    if (el.classList.contains("in")) return;
+    if (delay) { el.style.setProperty("--rd", delay + "ms"); setTimeout(() => el.style.removeProperty("--rd"), delay + 900); }
+    el.classList.add("in");
+  };
+  const fill = (b, delay = 0) => { if (delay) b.style.setProperty("--bd", delay + "ms"); b.classList.add("go"); };
+  const showAll = () => { els.forEach(el => show(el)); bars.forEach(b => fill(b)); };
+  if (reduced || automated || !("IntersectionObserver" in window)) { showAll(); return; }
+  addEventListener("beforeprint", showAll);
+
+  let seen = false;
+  const io = new IntersectionObserver((es) => {
+    seen = true;
+    es.filter(e => e.isIntersecting)
+      .sort((a, b) => (a.boundingClientRect.top - b.boundingClientRect.top) || (a.boundingClientRect.left - b.boundingClientRect.left))
+      .forEach((e, k) => { io.unobserve(e.target); show(e.target, Math.min(k, 6) * 70); });
+  }, { threshold: 0, rootMargin: "0px 0px -8% 0px" });
+  const vh = innerHeight;
+  els.forEach(el => { if (el.getBoundingClientRect().top < vh) show(el); else io.observe(el); });   // in/above view: now
+  // failsafe: if the observer never reports (broken IO, odd capture tools), show everything at 2.5 s
+  setTimeout(() => { if (!seen && els.some(el => !el.classList.contains("in"))) showAll(); }, 2500);
+
+  // progress bars ease in once the loader has gone and they are on screen
+  afterBoot(() => {
+    const bio = new IntersectionObserver((es) => es.forEach(e => {
+      if (!e.isIntersecting) return; bio.unobserve(e.target); fill(e.target, bars.indexOf(e.target) * 120);
+    }), { threshold: 0 });
+    bars.forEach(b => bio.observe(b));
+    setTimeout(() => bars.forEach(b => fill(b)), 2500);
+  });
+
+  // count-up for the hero stats (the final text is the real value already in the HTML)
+  const ease = x => 1 - Math.pow(1 - x, 3);
+  const countUp = (el) => {
+    const m = /^(\d+)(\D*)$/.exec(el.textContent.trim()); if (!m) return;
+    const end = +m[1], suffix = m[2], final = el.textContent, dur = 900 + Math.min(600, end * 6);
+    let t0 = 0, over = false;
+    const step = (now) => {
+      if (over) return;
+      if (!t0) t0 = now;
+      const k = Math.min(1, (now - t0) / dur);
+      el.textContent = k < 1 ? Math.round(end * ease(k)) + suffix : final;
+      if (k < 1) requestAnimationFrame(step); else over = true;
+    };
+    requestAnimationFrame(step);
+    setTimeout(() => { over = true; el.textContent = final; }, dur + 300);   // never strand a partial number (e.g. tab hidden)
+  };
+  afterBoot(() => {
+    const nums = [...document.querySelectorAll(".hstat .n")];
+    const nio = new IntersectionObserver((es) => es.forEach(e => {
+      if (!e.isIntersecting) return; nio.unobserve(e.target); countUp(e.target);
+    }), { threshold: 0.5 });
+    nums.forEach(n => nio.observe(n));
+  });
+})();
 
 /* capability card cursor glow */
 document.querySelectorAll(".cap").forEach(c => {

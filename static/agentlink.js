@@ -65,6 +65,54 @@
   // ── 2. UI commands from the agents (voice / chat) ──
   const mapEl = () => $("#globalmap-mount");
   const showMap = () => { const m = mapEl(); if (m) m.scrollIntoView({ behavior: "smooth", block: "center" }); };
+  // v9.6 · voice "full screen the <section>" / "exit full screen". A voice command has no user
+  // gesture, so the browser refuses the Fullscreen API: panels with their own full-screen control
+  // use it (it has a CSS fallback); any other panel gets the .voice-fs overlay.
+  const SECTION_SEL = { globalmap: "#globalmap-mount", map: "#globalmap-mount", osint: "#osint-mount", disaster: "#disaster-mount",
+    india: ".india-panel", telangana: ".telangana-panel", mesh: "#mesh-mount", radar: "#radar-mount", incidents: "#incidents-mount",
+    zones: "#incidents-mount", timemachine: "#timemachine-mount", brief: "#brief-mount", trips: "#brief-mount",
+    connections: "#connections-mount", news: "#news-list", agenda: "#agenda-list", threats: ".bs-threat", roster: "#avengers-panel" };
+  function fullscreen(m) {
+    if (m.on === false) {
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      document.querySelectorAll(".voice-fs").forEach(e => e.classList.remove("voice-fs"));
+      const gm = $("#globalmap-mount");
+      if (gm && gm.classList.contains("gm-fs")) { const b = gm.querySelector('[data-sa="fs"]'); if (b) b.click(); else gm.classList.remove("gm-fs"); }
+      if (window.CamFS && window.CamFS.active) window.CamFS.exit();
+      document.querySelectorAll(".imm-fakefs, .rm-fs, .dm-fs").forEach(e => { const b = e.querySelector('[data-fs], .fs-btn'); if (b) b.click(); });
+      dispatchEvent(new Event("resize"));
+      log("full screen off");
+      return;
+    }
+    if (m.target === "camera") { if (window.CamFS) window.CamFS.enter(); return; }
+    const el = $(SECTION_SEL[m.target] || "");
+    if (!el) { log(`full screen: no “${esc(m.target)}” section on this dashboard`, "warn"); return; }
+    if (m.target === "globalmap" || m.target === "map") {
+      const b = el.querySelector('[data-sa="fs"]');
+      if (b && !el.classList.contains("gm-fs")) { b.click(); log("global map → full screen (Esc to leave)"); return; }
+    }
+    el.classList.add("voice-fs");
+    el.scrollTop = 0;
+    dispatchEvent(new Event("resize"));
+    log(`${esc(m.target)} → full screen · say “exit full screen” or press Esc`);
+  }
+  addEventListener("keydown", e => {
+    if (e.key === "Escape" && document.querySelector(".voice-fs")) {
+      document.querySelectorAll(".voice-fs").forEach(x => x.classList.remove("voice-fs")); dispatchEvent(new Event("resize"));
+    }
+  });
+  // "next section" / "previous section": the dashboard's top-level blocks, in page order
+  function stepSection(dir) {
+    const blocks = [...document.querySelectorAll("body > header, body > main > *, body > section")]
+      .filter(b => b.offsetHeight > 80 && getComputedStyle(b).display !== "none");
+    const mid = innerHeight * 0.35;
+    let i = blocks.findIndex(b => b.getBoundingClientRect().bottom > mid);
+    if (i < 0) i = blocks.length - 1;
+    const cur = blocks[i];
+    if (dir < 0 && cur && cur.getBoundingClientRect().top < -40) i += 1;   // inside a tall block: go to its top first
+    const next = blocks[Math.max(0, Math.min(blocks.length - 1, i + dir))];
+    if (next) next.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   async function run(m) {
     const GM = window.GlobalMap;
     try {
@@ -99,7 +147,15 @@
         const to = m.to;
         if (to === "top") scrollTo({ top: 0, behavior: "smooth" });
         else if (to === "bottom") scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
-        else scrollBy({ top: (to === "up" ? -1 : 1) * innerHeight * 0.8, behavior: "smooth" });
+        else scrollBy({ top: (to === "up" ? -1 : 1) * innerHeight * (+m.amount || 0.8), behavior: "smooth" });
+      } else if (m.action === "operator-view" && window.OperatorView) {
+        // v9.6 · camera docked beside the dashboard
+        if (m.on === false) window.OperatorView.off(); else window.OperatorView.on();
+        log(m.on === false ? "operator view off" : "operator view on · camera docked beside the dashboard");
+      } else if (m.action === "fullscreen") {
+        fullscreen(m);
+      } else if (m.action === "section") {
+        stepSection(m.dir > 0 ? 1 : -1);
       }
     } catch (e) { log(`dashboard command failed: ${esc(e.message)}`, "warn"); }
     setTimeout(() => report(true), 1800);

@@ -149,7 +149,8 @@ FUZZY_NAMES: dict[str, str] = {
 # hallucinate its words into silence/noise, so keep it to names + commands.
 HOTWORDS = ("Jarvis Stark Tony Captain Cap Steve Widow Natasha Hawkeye Clint "
             "Hulk Banner Bruce Thor Vision Doom Bob Bobbiey CPU memory disk network threat "
-            "calendar meetings inbox weather news briefing")
+            "calendar meetings inbox weather news briefing scroll up down top bottom full screen "
+            "operator view global activity map OSINT radar brief")
 
 INITIAL_PROMPT_LEGACY = (
     "Indian English speaker at Stark Industries Hyderabad. "
@@ -300,7 +301,9 @@ class VoiceLoop:
         # 300 missed soft speech and clipped the "hey" on a quiet laptop mic)
         fixed_thr = os.getenv("JARVIS_VOICE_THRESHOLD")
         fixed_thr = float(fixed_thr) if fixed_thr and fixed_thr.strip() else None
-        end_silence_chunks = 20    # 1.0 s trailing silence ends an utterance
+        # v9.6: 0.7 s trailing silence ends an utterance (was 1.0 s: every command waited a full
+        # second after the last word before Whisper even started)
+        end_silence_chunks = int(os.getenv("JARVIS_END_SILENCE_MS", "700")) // 50
         max_utterance_chunks = 220 # 11 s cap per utterance
         min_utterance_chunks = 8   # 0.4 s floor (reject blips)
         preroll_chunks = 6         # 300 ms pre-roll captured before speech onset
@@ -462,10 +465,19 @@ class VoiceLoop:
         peak = float(np.max(np.abs(audio))) if audio.size else 0.0
         level = {"peak": round(peak * 32768), "gain": 1.0}
         if 0 < peak < 0.9:
-            g = min(20.0, 0.9 / peak)
+            g = min(40.0, 0.9 / peak)          # v9.6: 40x (was 20x: quiet laptop mics stayed at ~20% after gain)
             audio = audio * g
             level["gain"] = round(g, 1)
         self.last_level = level
+        self._peaks = (getattr(self, "_peaks", []) + [level["peak"]])[-6:]
+        if self.mic_quiet() and time.time() - getattr(self, "_quiet_hint_t", 0.0) > 600:
+            self._quiet_hint_t = time.time()
+            await self.hub.broadcast({"type": "voice", "event": "mic-quiet", "peaks": self._peaks,
+                                      "hint": "Your microphone is very quiet, so speech is being misheard. Raise the "
+                                              "input volume to 80-100% (Windows: Settings > System > Sound > Input), or "
+                                              "move closer to the mic."})
+            await self.hub.broadcast({"type": "log", "level": "warn", "msg": "microphone input is very quiet (peaks "
+                                      f"{max(self._peaks)} of 32768): raise the input volume to 80-100% for reliable voice commands"})
         await self.hub.broadcast({"type": "voice", "event": "processing"})
 
         seconds = round(len(audio) / 16000, 2)
@@ -748,6 +760,12 @@ class VoiceLoop:
             return
         woke = bool(self._HF_WAKE.match(body))
         if self.hf_asleep and not (key or woke):
+            try:                                        # a clear dashboard command wakes it too
+                from intents import looks_like_command
+                woke = looks_like_command(text)
+            except Exception:
+                woke = False
+        if self.hf_asleep and not (key or woke):
             entry["outcome"] = "ignored (hands-free paused — say an agent's name)"
             await self.hub.broadcast({"type": "voice", "event": "unrouted", "text": text,
                                       "hint": "hands-free is paused — say an agent's name to resume"})
@@ -842,8 +860,16 @@ class VoiceLoop:
         tts = self.engine.state.get("tts") if self.engine is not None else None
         return bool(getattr(tts, "conversation_mode", False))
 
+    def mic_quiet(self) -> bool:
+        """The last few utterances all peaked under ~6% of full scale: the input volume is too low
+        for reliable recognition (field data 2026-12-02: peaks 250-700 of 32768)."""
+        p = getattr(self, "_peaks", [])
+        return len(p) >= 3 and max(p) < 2000
+
     def diagnostics(self) -> dict:
-        return {"model": getattr(self, "model_name", None), "noise_rms": round(self.noise_rms),
+        return {"model": getattr(self, "model_name", None), "mic_quiet": self.mic_quiet(),
+                "mic_peaks": list(getattr(self, "_peaks", [])),
+                "noise_rms": round(self.noise_rms),
                 "echo_rms": round(self.echo_rms), "barge_ins": self.barge_ins,
                 "dropped_stale": getattr(self, "dropped_stale", 0),
                 "conversation_mode": self._conversation(), "status": self.status,
@@ -893,7 +919,10 @@ class VoiceLoop:
         # than answered — silence beats a wrong command.
         kw = dict(
             language="en",
-            beam_size=5, best_of=5,
+            # v9.6: greedy decoding. Benchmarked on 12 BUCS commands (base and small, quiet and
+            # normal levels): same accuracy as beam 5, 5-20% faster.
+            beam_size=1, best_of=1,
+            without_timestamps=True,
             vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 300},
             initial_prompt=INITIAL_PROMPT,

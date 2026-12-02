@@ -41,6 +41,13 @@ _MD = [(re.compile(r"```.*?```", re.S), " "), (re.compile(r"`([^`]*)`"), r"\1"),
 SPOKEN_STYLE = ("[You are speaking aloud to the operator in a live voice conversation. "
                 "Answer in 1-3 short, plain spoken sentences. No markdown, lists, headings "
                 "or emoji. Ask a brief follow-up question only if truly needed.] ")
+# v9.6 · field data: the model replied "Scrolling up" / "the map is full screen" to commands the fast
+# path missed, without anything happening. A chat reply cannot act, so it must never claim to.
+ACTION_HONESTY = ("[You cannot scroll, open or close panels, switch map views, go full screen or press any "
+                  "dashboard button from this reply: those run only as BUCS commands. Never say or imply you did "
+                  "one. If the operator asked for such an action, say plainly that you didn't catch it as a command "
+                  "and give the exact words to say, e.g. 'scroll to the global map', 'full screen the map', "
+                  "'operator view', 'exit full screen', 'scroll down'.] ")
 
 
 def speakable(text: str) -> str:
@@ -310,7 +317,7 @@ class Engine:
         if speak and cmd.source == "voice":
             await self._say(self._ack_phrase(), cmd)          # sub-second audible ack
 
-        prompt = cmd.text
+        prompt = ACTION_HONESTY + cmd.text
         if cmd.source in ("voice", "clap") or (self.conversation_mode() and cmd.source != "api"):
             prompt = SPOKEN_STYLE + prompt
         if self.context:

@@ -152,9 +152,15 @@
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 });
   }
   locateOnLoad();
-  const whereLines = () => document.querySelectorAll("[data-imm-where]").forEach((w) => {
-    w.innerHTML = target.mine ? `<b class="you">your location · stays in your browser</b>` : `demo location · ${DEMO.name}`;
-  });
+  // the on-hero credit strip (#imm-credit / [data-imm-where]) was removed; keep this tolerant of it being absent
+  const whereLines = () => {
+    const spots = document.querySelectorAll ? document.querySelectorAll("[data-imm-where]") : null;
+    if (!spots || !spots.length) return;
+    spots.forEach((w) => {
+      if (!w) return;
+      w.innerHTML = target.mine ? `<b class="you">your location · stays in your browser</b>` : `demo location · ${DEMO.name}`;
+    });
+  };
   whereLines(); onTarget(whereLines);
 
   /* ───────── background map ───────── */

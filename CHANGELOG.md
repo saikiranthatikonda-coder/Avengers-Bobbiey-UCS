@@ -5,6 +5,39 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-02 — v9.6.0 · Voice that acts, surroundings radar, offline AI, working header cards
+- **Voice commands that really act.** Field data from the owner's morning session showed why voice felt slow and unreliable:
+  - The fast command path missed "Okay, scroll to the top", "Bobbie scroll to the bottom", "School up", "Scrooge more" and "the morning grave" (brief). Those went to the cloud model (2–5 s), which then *said* "Scrolling up" or "the map is full screen" without anything happening.
+  - Commands are now normalised first: fillers ("okay", "can you", "I need"), a leading agent name and the common mis-hearings of BUCS words are removed or corrected. All of the morning's misses now run instantly.
+  - New spoken commands: "scroll to <any section>", "full screen the <section>" (map, OSINT, disaster, India, Telangana and more), "exit full screen", "next/previous section", "scroll down a bit", "operator view".
+  - The AI may no longer claim a dashboard action it can't perform. It gives the exact words to say instead.
+  - Hands-free mode that paused itself after silence now still hears a clear command.
+- **Faster speech recognition.**
+  - End of speech is detected after 0.7 s of silence instead of 1.0 s.
+  - Greedy decoding: benchmarked on 12 BUCS commands, it gives the same accuracy as beam search and is 5–20% faster.
+  - BUCS command words are passed to Whisper as hints.
+  - A very quiet microphone (the main cause of mis-hearings) is now detected and you're told how to fix it.
+- **Surroundings radar** (new panel, voice "what's around me"):
+  - live aircraft around the dashboard's location from community ADS-B (adsb.lol), with bearing, distance, altitude, speed and heading;
+  - aircraft heading toward you, with an approximate ETA;
+  - disaster and alert events and your watch zones in range;
+  - a sweeping radar display with fading blips, a range selector of 25–400 km, and a filterable contact list.
+  The position sent to adsb.lol is rounded to 0.1° (about 11 km).
+- **Offline AI, hassle-free.** BUCS now finds Ollama, starts it when it's installed but not running, recommends a free model for this PC's memory, downloads it with live progress, and switches every agent to offline in one click. It starts automatically when the offline brain is selected.
+- **Header cards do real work:**
+  - **AI Diagnostics:** full self-test (brain, voice, microphone, instant commands, reply speed, each with a fix) plus the offline AI controls.
+  - **Fleet Uplink:** pairing code and the exact join command.
+  - **Threat Scanner:** run a security scan now; acknowledge all incidents.
+  - **Mission Board:** give any agent a mission.
+  - **Security Logs:** search and CSV export.
+  - **Network Activity:** latency test; which apps are online right now.
+- **Operator view.** Dock the camera beside the dashboard (resizable split) and keep scrolling. The camera never leaves the browser.
+- **Smoother motion.** Panels glide in as you scroll, numbers count up, and modals ease in. Reduced-motion settings are respected.
+- **Website:**
+  - the loader shows for about 3 s;
+  - the credit strip over the hero globe is gone (map credits moved to the footer);
+  - sections reveal smoothly and stats count up, with no hover shifts.
+
 ## 2026-12-01 — v9.5.0 · ONVIF one-click cameras, fairer risk index, instant OSINT
 - **ONVIF one-click camera add** (Device Mesh). Found an ONVIF camera on the LAN? Press ADD, enter its username and password, and BUCS asks the camera for its own snapshot address (GetCapabilities → GetProfiles → GetSnapshotUri). The password is sent only as a WS-Security digest, never in plain text. LAN hosts only; a snapshot address on another host is refused; a wrong password gets a clear message.
 - **Fairer country risk index** (OSINT). Counting English headlines made heavily covered countries look dangerous. Now:

@@ -382,6 +382,79 @@ async def i_connections(ctx, text, low):
     return None
 
 
+# ── v9.6 · spoken-command normaliser ─────────────────────────────
+# Field data (2026-12-02 morning): "Okay, scroll to the top", "Bobbie scroll to the bottom",
+# "School up", "Scrooge more", "give me the morning grave" all missed the fast path and went to
+# the LLM, which then SAID it had scrolled without doing anything. Fillers, a leading agent
+# name and the common mis-hearings are stripped/fixed here; match() retries with this form.
+_FILLER = re.compile(r"^(?:(?:ok(?:ay)?|so|and|now|hey|hi|hello|yo|um+|uh+|er+|well|right|alright|all right|please|kindly|just|then|also)[\s,]+)+")
+_POLITE = re.compile(r"^(?:(?:can|could|would|will) you(?: please)?|i (?:need|want|would like)(?: you)? to|i need|i want|i'd like|"
+                     r"let'?s|please|go ahead and|try to|quickly)\s+")
+_LEAD_NAME = re.compile(r"^(?:jarvis|jervis|javis|jarvas|bobbiey|bobbie|bobby|bob|stark|tony|doom|cap|captain|vision|thor|hulk|"
+                        r"hawkeye|widow|natasha)(?:'s)?[\s,]+")
+_MISHEAR = [
+    (r"^(?:school|scrooge|scrawl|stroll|squirrel|scrolls|scroll's|scrolled|scrolling|crawl|scull|skull|scroll it)\b"
+     r"(?=\s+(?:up|down|to|more|back|further|a bit|a little|all the way)|$)", "scroll"),
+    (r"\bmorning (?:grave|brave|breve|bread|brie|briefs|brief e|briefing)\b", "morning brief"),
+    (r"\b(?:fullscreen|full-screen|fool screen|full scream|full screen mode)\b", "full screen"),
+    (r"\b(?:operator's|operators|operate a|opera) view\b", "operator view"),
+]
+
+
+def normalize(text: str) -> str:
+    """Lower-case spoken command without fillers, a leading agent name or polite preamble, with
+    the usual Whisper mis-hearings of BUCS commands corrected."""
+    low = re.sub(r"[^\w\s'.:/-]", " ", (text or "").lower())
+    low = re.sub(r"\s+", " ", low).strip(" .")
+    for _ in range(4):
+        new = _POLITE.sub("", _LEAD_NAME.sub("", _FILLER.sub("", low))).strip(" .")
+        if new == low:
+            break
+        low = new
+    for rx, rep in _MISHEAR:
+        low = re.sub(rx, rep, low)
+    return re.sub(r"\s+", " ", low).strip(" .")
+
+
+# spoken name → dashboard target (static/app.js DASH_TARGETS). Longest phrase wins.
+VOICE_SECTIONS = {
+    "global activity map": "globalmap", "global map": "globalmap", "activity map": "globalmap", "world map": "globalmap",
+    "globe": "globalmap", "earth": "globalmap", "map": "globalmap",
+    "india map": "india", "india": "india", "national grid": "india", "telangana map": "telangana", "telangana": "telangana",
+    "osint": "osint", "osint theatre": "osint", "osint theater": "osint", "world monitor": "osint", "intelligence theatre": "osint",
+    "disaster": "disaster", "disasters": "disaster", "disaster response": "disaster", "disaster map": "disaster",
+    "device mesh": "mesh", "mesh": "mesh", "devices": "devices", "camera": "camera", "operator camera": "camera", "webcam": "camera",
+    "agenda": "agenda", "calendar": "agenda", "schedule": "agenda", "news": "news", "news feed": "news",
+    "threats": "threats", "threat": "threats", "security": "threats", "incidents": "incidents", "watch zones": "zones",
+    "zones": "zones", "time machine": "timemachine", "brief": "brief", "situation brief": "brief", "trips": "trips",
+    "flights": "trips", "connections": "connections", "connections hub": "connections", "roster": "roster",
+    "agents": "roster", "avengers": "roster", "insights": "insights", "readiness": "readiness",
+    "radar": "radar", "situational awareness": "radar", "situation awareness": "radar", "surroundings": "radar",
+    "security agent": "secagent", "evolution": "evolution", "computer use": "computeruse", "phone": "phone",
+    "privacy": "privacy", "sentinel": "sentinel", "ai control center": "agentos", "control center": "agentos",
+    "top": "top", "bottom": "bottom", "end": "bottom",
+}
+
+
+def section_in(low: str) -> str | None:
+    best = None
+    for phrase, key in VOICE_SECTIONS.items():
+        if re.search(rf"\b{re.escape(phrase)}\b", low) and (best is None or len(phrase) > len(best[0])):
+            best = (phrase, key)
+    return best[1] if best else None
+
+
+_CMD_LEAD = re.compile(r"^(?:scroll|page (?:up|down)|go (?:up|down|back|to)|jump to|take me to|move to|navigate to|"
+                       r"open|show|bring up|pull up|exit full screen|leave full screen|close full screen|full screen|"
+                       r"operator view|split view|close operator view|next section|previous section|brief me|morning brief|"
+                       r"stop|cancel|mute|unmute|volume)\b")
+
+
+def looks_like_command(text: str) -> bool:
+    """A clear dashboard command (lets hands-free hear it even while auto-paused)."""
+    return bool(_CMD_LEAD.match(normalize(text)))
+
+
 async def i_ui(ctx, text, low):
     # map view / mode: "switch the map to satellite", "show the live satellite view", "map to 3d globe"
     m = re.search(rf"\b(?:switch|change|set|turn|put)\s+{_MAPWORD}\s+(?:view\s+)?(?:to|into|on)\s+(?:the\s+)?([a-z0-9' ]+?)(?:\s+(?:view|mode))?$", low) \
@@ -416,10 +489,45 @@ async def i_ui(ctx, text, low):
         off = bool(re.search(r"\b(exit|leave|close|stop)\b", low))
         return _r("Leaving full screen." if off else "Camera full screen.",
                   ui=[{"type": "ui", "action": "camfs", "on": not off}], action={"name": "dashboard.camfs"})
-    # scrolling
-    m = re.search(r"^(?:please )?(?:scroll|page) (up|down)\b|^(?:go|scroll|jump) (?:back )?to (?:the )?(top|bottom)\b", low)
+    # v9.6 · leave any full screen (map, panel, camera)
+    if re.search(r"\b(?:exit|leave|close|stop|quit|end|cancel)\s+(?:the\s+)?full ?screen\b|\bfull ?screen off\b", low):
+        return _r("Leaving full screen.", ui=[{"type": "ui", "action": "fullscreen", "on": False}],
+                  action={"name": "dashboard.fullscreen", "target": "off"})
+    # operator view: the camera docked beside the dashboard while you scroll
+    if re.search(r"\b(?:operator view|split view|split screen|camera view|view from the camera|camera beside|camera alongside|"
+                 r"camera side by side|side by side camera|dock the camera|keep the camera)\b", low):
+        off = bool(re.search(r"\b(?:close|exit|leave|stop|hide|end|turn off|undock|remove)\b", low))
+        return _r("Operator view off." if off else "Operator view on. The camera stays beside the dashboard while you scroll.",
+                  ui=[{"type": "ui", "action": "operator-view", "on": not off}],
+                  action={"name": "dashboard.operator_view", "target": "off" if off else "on"})
+    sec = section_in(low)
+    # "<section> in full screen", "full screen the global map", "the map and full screen view"
+    if re.search(r"\bfull ?screen\b", low) and sec and sec not in ("top", "bottom"):
+        return _r(f"Full screen: {sec}.", ui=[{"type": "ui", "action": "fullscreen", "target": sec, "on": True}],
+                  action={"name": "dashboard.fullscreen", "target": sec})
+    # "scroll down to the global activity map", "take me to OSINT", "go to the disaster map"
+    m = re.search(r"^(?:scroll|go|jump|take me|move|navigate|bring me|head|skip)(?:\s+(?:up|down|back|over))?\s+to\s+(?:the\s+)?(.+)$", low) \
+        or re.search(r"^(?:show me|bring up|pull up)\s+(?:the\s+)?(.+?)(?:\s+(?:section|panel))?$", low)
+    if m and sec and section_in(m.group(1)):
+        if sec in ("top", "bottom"):
+            return _r("Scrolling.", ui=[{"type": "ui", "action": "scroll", "to": sec}], action={"name": "dashboard.scroll", "target": sec})
+        return _r(f"Here's the {m.group(1).strip()}.", ui=[{"type": "dash-cmd", "target": sec}],
+                  action={"name": "dashboard.open", "target": sec})
+    if re.search(r"^(?:next|following) (?:section|panel)$|^(?:go|scroll|move) to the next (?:section|panel)$", low):
+        return _r("Next section.", ui=[{"type": "ui", "action": "section", "dir": 1}], action={"name": "dashboard.section", "target": "next"})
+    if re.search(r"^(?:previous|last|prior) (?:section|panel)$|^(?:go|scroll|move) (?:back )?to the previous (?:section|panel)$", low):
+        return _r("Previous section.", ui=[{"type": "ui", "action": "section", "dir": -1}], action={"name": "dashboard.section", "target": "previous"})
+    # scrolling: "scroll up", "scroll down a bit", "scroll more", "keep scrolling", "page down"
+    m = re.search(r"^(?:scroll|page|move|go)\s+(up|down)\b(.*)$", low)
+    if m and not re.search(r"\bto\b", m.group(2)):
+        small = bool(re.search(r"\b(?:a bit|a little|slightly|little)\b", m.group(2)))
+        return _r("Scrolling.", ui=[{"type": "ui", "action": "scroll", "to": m.group(1), "amount": 0.4 if small else 0.8}],
+                  action={"name": "dashboard.scroll", "target": m.group(1)})
+    if re.search(r"^(?:scroll(?: a bit| a little)?(?: more| further| on)?|keep scrolling|scroll down more|continue scrolling)$", low):
+        return _r("Scrolling.", ui=[{"type": "ui", "action": "scroll", "to": "down", "amount": 0.8}], action={"name": "dashboard.scroll", "target": "down"})
+    m = re.search(r"^(?:(?:go|scroll|jump|take me|move)\s+)?(?:all the way\s+)?(?:back\s+)?(?:(?:up|down)\s+)?to (?:the )?(top|bottom|end|start)\b", low)
     if m:
-        where = m.group(1) or m.group(2)
+        where = "bottom" if m.group(1) in ("bottom", "end") else "top"
         return _r("Scrolling.", ui=[{"type": "ui", "action": "scroll", "to": where}], action={"name": "dashboard.scroll", "target": where})
     return None
 
@@ -435,6 +543,20 @@ _BRAIN_RES = (
     re.compile(r"^(?:(?:hey |ok )?jarvis[, ]+)?switch (?:over )?to (claude|ollama|local|auto|smart)"
                r"(?: (?:mode|brain|model|router))?$"),
 )
+
+
+async def i_radar(ctx, text, low):
+    """v9.6 · "what's around me", "any planes overhead", "radar status" → SURROUNDINGS RADAR."""
+    if not re.search(r"\b(what'?s|what is|anything|any)\s+(?:flying\s+)?(?:around|near|nearby|close to|over(?:head)?)\s*(?:me|us|here|the house|my (?:house|location))?\b"
+                     r"|\b(?:planes?|aircraft|airplanes?|flights?|helicopters?)\s+(?:near|around|over|overhead|close)\b|\bradar (?:status|report|check|picture)\b"
+                     r"|\bsituational awareness\b|\bwhat'?s overhead\b", low):
+        return None
+    import radar
+    r = ctx.get("radar")
+    if r is None:
+        r = ctx["radar"] = radar.Radar(ctx)
+    snap = await r.snapshot(150)
+    return _r(r.summary_text(snap), "hawkeye", ui=[{"type": "dash-cmd", "target": "radar"}], action={"name": "radar.report"})
 
 
 async def i_brain(ctx, text, low):
@@ -798,16 +920,28 @@ async def i_dashboard(ctx, text, low):
 
 # order matters: actions that start with "open" (apps, sites) before dashboard
 # sections, specific questions before broad ones
-HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_ui,
+HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_ui, i_radar,
             i_windows, i_browser, i_network, i_system, i_weather, i_calendar,
             i_inbox, i_sentinel, i_threats, i_news, i_privacy, i_memory, i_vision, i_missions, i_dashboard]
 
 
 async def match(ctx: dict, text: str) -> dict | None:
-    """First matching fast-path intent, or None (→ agent/LLM path)."""
+    """First matching fast-path intent, or None (→ agent/LLM path). Tried as said first, then in
+    normalised form (fillers, a leading agent name and known mis-hearings removed)."""
     low = re.sub(r"\s+", " ", (text or "").lower()).strip()
     if not low:
         return None
+    res = await _match_once(ctx, text, low)
+    if res is None:
+        norm = normalize(text)
+        if norm and norm != low.strip(" .!?"):
+            res = await _match_once(ctx, norm, norm)
+            if res is not None:
+                res["normalized"] = norm
+    return res
+
+
+async def _match_once(ctx: dict, text: str, low: str) -> dict | None:
     for h in HANDLERS:
         try:
             res = await h(ctx, text, low)
