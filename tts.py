@@ -53,6 +53,14 @@ class TTSPlayer:
         self.ambient_dropped = 0
         self.speaking_channel = ""
         self.rate = self._parse_rate(os.getenv("JARVIS_VOICE_RATE", "180"))
+        # v9.7 AUDIO LINK: speak through a chosen device (a Bluetooth headset) instead of the
+        # Windows default. System.Speech can only play to the default device, so for a chosen
+        # device it renders to a WAV file and BUCS plays that on the device (sounddevice).
+        self.output_name: str | None = None
+        self.output_in_use = "Windows default"
+        self._out_rescan = False
+        self._sd_playing = False
+        self._cancelled = False
         self._load_pref()
 
     # ── operator audio preference (persists across restarts) ──────
@@ -103,8 +111,65 @@ class TTSPlayer:
             self.cancel()             # stop the background chatter right away
         self._save_pref()
 
+    def set_output(self, name: str | None, rescan: bool = False) -> None:
+        """Speak through `name` (a Windows endpoint name), or the default (None)."""
+        self.output_name = name or None
+        self._out_rescan = self._out_rescan or rescan
+        if not self.output_name:
+            self.output_in_use = "Windows default"
+
+    def _wav_path(self) -> str:
+        import tempfile
+        return os.path.join(tempfile.gettempdir(), f"bucs_tts_{os.getpid()}.wav")
+
+    def _play_wav(self, path: str) -> bool:
+        """Play the rendered reply on the chosen device. True when it played (or was cancelled)."""
+        try:
+            import wave
+            import numpy as np
+            import sounddevice as sd
+            from audiodevices import PA_LOCK, pa_match
+        except Exception:
+            return False
+        try:
+            with wave.open(path, "rb") as w:
+                sr, ch, sw = w.getframerate(), w.getnchannels(), w.getsampwidth()
+                raw = w.readframes(w.getnframes())
+        except Exception:
+            return False
+        if sw != 2 or not raw:
+            return False
+        data = np.frombuffer(raw, dtype=np.int16).reshape(-1, ch)
+        with PA_LOCK:
+            if self._out_rescan:
+                self._out_rescan = False
+                try:
+                    sd._terminate()
+                    sd._initialize()
+                except Exception:
+                    pass
+            dev = None
+            try:
+                dev = pa_match([dict(d) for d in sd.query_devices()], [dict(h) for h in sd.query_hostapis()],
+                               self.output_name or "", "output")
+            except Exception:
+                dev = None
+            for target in ([dev, None] if dev is not None else [None]):
+                try:
+                    self._sd_playing = True
+                    sd.play(data, sr, device=target)
+                    sd.wait()
+                    self.output_in_use = self.output_name if target is not None else "Windows default"
+                    return True
+                except Exception:
+                    continue
+                finally:
+                    self._sd_playing = False
+        return False
+
     def audio_state(self) -> dict:
         return {"available": self.enabled, "muted": self.muted, "volume": self.volume,
+                "output": self.output_in_use,
                 "conversation_mode": self.conversation_mode,
                 "ambient_dropped": self.ambient_dropped}
 
@@ -204,9 +269,11 @@ class TTSPlayer:
                 "  if ($v.VoiceInfo.Name -like \"*$vname*\") { $s.SelectVoice($v.VoiceInfo.Name); break } "
                 "} } catch {}; "
             )
-        # protocol: one line per utterance "<volume>|<rate>|<base64 utf-8 text>[|<base64 voice name>]",
+        # protocol: one line per utterance
+        #   "<volume>|<rate>|<base64 utf-8 text>[|<base64 voice name>[|<base64 wav path>]]",
         # answered by DONE once playback finishes. The optional 4th field is an installed voice
         # for this utterance only (a custom agent's voice); without it the default voice speaks.
+        # The optional 5th field (v9.7) renders to that WAV file instead of the speakers.
         return (
             "Add-Type -AssemblyName System.Speech; "
             "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
@@ -218,7 +285,10 @@ class TTSPlayer:
             "  $want = $def; "
             "  if ($p.Length -gt 3 -and $p[3]) { $want = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p[3])) }; "
             "  if ($s.Voice.Name -ne $want) { try { $s.SelectVoice($want) } catch { try { $s.SelectVoice($def) } catch {} } }; "
+            "  $wav = ''; if ($p.Length -gt 4 -and $p[4]) { $wav = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p[4])) }; "
+            "  if ($wav) { try { $s.SetOutputToWaveFile($wav) } catch { $wav = '' } }; "
             "  $s.Speak([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p[2]))); "
+            "  if ($wav) { $s.SetOutputToDefaultAudioDevice() }; "
             "  [Console]::Out.WriteLine('DONE'); [Console]::Out.Flush() }"
         )
 
@@ -270,13 +340,28 @@ class TTSPlayer:
         if ps is None:
             return False
         b64 = base64.b64encode(text.encode("utf-8")).decode("ascii")
-        if voice:                                  # optional 4th protocol field (see _ps_script)
-            b64 += "|" + base64.b64encode(voice.encode("utf-8")).decode("ascii")
+        wav = self._wav_path() if self.output_name else ""
+        if voice or wav:                           # optional 4th protocol field (see _ps_script)
+            b64 += "|" + (base64.b64encode(voice.encode("utf-8")).decode("ascii") if voice else "")
+        if wav:                                    # optional 5th field: render to a file
+            b64 += "|" + base64.b64encode(wav.encode("utf-8")).decode("ascii")
+        if wav:
+            try:
+                os.remove(wav)                     # never replay a previous reply
+            except OSError:
+                pass
         try:
             self._cur = ps
+            self._cancelled = False
             ps.stdin.write(f"{self.volume}|{self.rate}|{b64}\n")
             ps.stdin.flush()
-            ps.stdout.readline()          # returns "" when cancel() killed it — fine
+            done = ps.stdout.readline()   # returns "" when cancel() killed it — fine
+            if wav and done.strip() == "DONE" and not self._cancelled:
+                self._cur = None
+                if not self._play_wav(wav):
+                    self.output_in_use = "Windows default (device failed)"
+            elif not wav:
+                self.output_in_use = "Windows default"
             return True
         except Exception:
             return ps.poll() is not None  # killed by cancel() → handled, not a failure
@@ -286,7 +371,14 @@ class TTSPlayer:
     def cancel(self) -> bool:
         """Barge-in: stop speaking now and drop anything queued."""
         was = self.speaking or not self.q.empty()
+        self._cancelled = True
         self._drain()
+        if self._sd_playing:                       # a reply playing on a chosen device
+            try:
+                import sounddevice as sd
+                sd.stop()
+            except Exception:
+                pass
         cur = self._cur
         if cur is not None and cur.poll() is None:
             try:

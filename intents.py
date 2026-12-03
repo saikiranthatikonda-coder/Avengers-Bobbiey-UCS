@@ -429,6 +429,7 @@ VOICE_SECTIONS = {
     "zones": "zones", "time machine": "timemachine", "brief": "brief", "situation brief": "brief", "trips": "trips",
     "flights": "trips", "connections": "connections", "connections hub": "connections", "roster": "roster",
     "agents": "roster", "avengers": "roster", "insights": "insights", "readiness": "readiness",
+    "audio link": "audio", "audio": "audio", "audio devices": "audio", "bluetooth": "audio", "headset": "audio",
     "radar": "radar", "situational awareness": "radar", "situation awareness": "radar", "surroundings": "radar",
     "security agent": "secagent", "evolution": "evolution", "computer use": "computeruse", "phone": "phone",
     "privacy": "privacy", "sentinel": "sentinel", "ai control center": "agentos", "control center": "agentos",
@@ -543,6 +544,55 @@ _BRAIN_RES = (
     re.compile(r"^(?:(?:hey |ok )?jarvis[, ]+)?switch (?:over )?to (claude|ollama|local|auto|smart)"
                r"(?: (?:mode|brain|model|router))?$"),
 )
+
+
+_AUD_BT = re.compile(r"\b(?:use|switch (?:over )?to|connect|talk (?:through|on|with)|listen (?:through|on|with))\s+(?:my |the )?"
+                     r"(?:bluetooth(?: headset| headphones| earbuds| mic(?:rophone)?)?|headset|headphones|earbuds|earphones|air ?pods|buds)\b")
+_AUD_SYS = re.compile(r"\b(?:use|switch (?:back )?to|go back to)\s+(?:my |the )?(?:laptop|built[- ]in|pc|computer|default|normal|internal|system)"
+                      r"\s+(?:mic(?:rophone)?|speakers?|audio|sound)\b|\b(?:use|switch (?:back )?to)\s+(?:the |my )?speakers\b")
+_AUD_ASK = re.compile(r"\b(?:audio|sound) (?:status|check)\b|\bwhat audio devices\b|\bwhich (?:mic(?:rophone)?|speaker|headset|audio device)s? (?:are|is) "
+                      r"(?:you|in use|being used)|\bwhat (?:mic(?:rophone)?|speaker) are you (?:using|listening)|\bis my (?:bluetooth |)(?:headset|headphones|earbuds) (?:connected|working)\b")
+
+
+async def i_audio(ctx, text, low):
+    """v9.7 AUDIO LINK · "use my headset", "switch back to the laptop mic", "audio status"."""
+    clean = low.strip(" .!?")
+    want = "bluetooth" if _AUD_BT.search(clean) else "system" if _AUD_SYS.search(clean) else None
+    if want is None and not _AUD_ASK.search(clean):
+        return None
+    import audiodevices
+    al = ctx.get("audiolink")
+    if al is None:
+        al = ctx["audiolink"] = audiodevices.AudioLink(ctx)
+    ui = [{"type": "dash-cmd", "target": "audio"}]
+    if want == "bluetooth":
+        snap = al.snapshot()
+        live = [h for h in snap["headsets"] if h["connected"]]
+        if not live:
+            al.set_pref("bluetooth", "bluetooth")      # used automatically the moment it connects
+            return _r("No Bluetooth headset is connected right now. Turn it on and pair it in Bluetooth settings; "
+                      "I'll switch to it automatically as soon as it connects.", "jarvis", ui=ui, action={"name": "audio.select"})
+        mic_too = "speakers" not in clean and "headphones" not in clean or "mic" in clean
+        al.set_pref("bluetooth" if mic_too else None, "bluetooth")
+        h = live[0]["name"]
+        return _r(f"Switched to {h}. " + ("I'm listening through its microphone and replying in your ears."
+                                           if mic_too and live[0]["mic"] else "Replies now play in your headset."),
+                  "jarvis", ui=ui, action={"name": "audio.select"})
+    if want == "system":
+        mic = "mic" in clean or "microphone" in clean
+        spk = "speaker" in clean or "sound" in clean or "audio" in clean
+        if not mic and not spk:
+            mic = spk = True
+        al.set_pref("system" if mic else None, "system" if spk else None)
+        return _r("Back to the " + (" and ".join(x for x, on in (("built-in microphone", mic), ("default speakers", spk)) if on)) + ".",
+                  "jarvis", ui=ui, action={"name": "audio.select"})
+    snap = al.snapshot()
+    ch = snap["chosen"]
+    hs = [h["name"] for h in snap["headsets"] if h["connected"]]
+    return _r(f"Listening with {ch['input'] or 'the Windows default microphone'}; replying through "
+              f"{ch['output'] or 'the Windows default speaker'}. "
+              + (f"Bluetooth connected: {', '.join(hs)}." if hs else "No Bluetooth headset is connected."),
+              "jarvis", ui=ui, action={"name": "audio.status"})
 
 
 async def i_radar(ctx, text, low):
@@ -920,7 +970,7 @@ async def i_dashboard(ctx, text, low):
 
 # order matters: actions that start with "open" (apps, sites) before dashboard
 # sections, specific questions before broad ones
-HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_ui, i_radar,
+HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_audio, i_ui, i_radar,
             i_windows, i_browser, i_network, i_system, i_weather, i_calendar,
             i_inbox, i_sentinel, i_threats, i_news, i_privacy, i_memory, i_vision, i_missions, i_dashboard]
 

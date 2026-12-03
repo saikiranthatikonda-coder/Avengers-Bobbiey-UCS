@@ -5,6 +5,24 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-03 — v9.7.0 · Audio Link: talk to the dashboard through a Bluetooth headset
+- **New AUDIO LINK panel** for Bluetooth microphones and headphones:
+  - lists every microphone and speaker Windows knows, marks Bluetooth ones and shows which are connected right now. It reads the Windows audio registry: instant, no admin rights, nothing leaves the PC;
+  - **Listen with** / **Reply through** choices: Windows default, **Bluetooth headset (automatic)**, or one specific device;
+  - **PAIR NEW DEVICE** opens Windows Bluetooth settings; **SOUND SETTINGS** opens Windows sound settings;
+  - **TEST MIC** records 2 s from the chosen microphone and reports the level, with a fix if it is too quiet. **TEST SPEAKER** speaks a check line on the chosen output;
+  - live microphone meter and an activity log of headsets connecting and disconnecting.
+- **Automatic switching.** BUCS checks for headsets every 4 s. When one connects (in automatic mode), the voice listener re-opens the microphone on it, replies play in your ears, and you hear "<headset> connected". When it disconnects or runs out of range, BUCS goes back to the default devices on its own.
+- **The microphone can be changed live.** The voice loop can now switch devices without a restart. It resamples headsets that can't record at 16 kHz, and falls back to the default microphone (with a notice) if a device disappears or stops sending audio.
+- **Spoken replies on any device.** Windows speech can only play to the default device, so for a chosen device BUCS renders each reply to a file and plays it there. Barge-in ("stop", double clap) still cuts it off instantly.
+- **Bluetooth call mode explained.** Using a headset's microphone switches it to hands-free (call) quality. BUCS then plays replies on the same headset's hands-free output, and the panel explains the trade-off: for the best sound, listen on the headset and talk to the PC microphone.
+- **Voice commands:**
+  - "use my headset" / "use my Bluetooth headphones";
+  - "switch back to the laptop mic" / "use the speakers";
+  - "audio status" / "which microphone are you using";
+  - "scroll to audio link".
+- Your audio choice is kept in `.update/audio_devices.json`, which is private and never committed.
+
 ## 2026-12-02 — v9.6.0 · Voice that acts, surroundings radar, offline AI, working header cards
 - **Voice commands that really act.** Field data from the owner's morning session showed why voice felt slow and unreliable:
   - The fast command path missed "Okay, scroll to the top", "Bobbie scroll to the bottom", "School up", "Scrooge more" and "the morning grave" (brief). Those went to the cloud model (2–5 s), which then *said* "Scrolling up" or "the map is full screen" without anything happening.

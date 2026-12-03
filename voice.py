@@ -245,6 +245,12 @@ class VoiceLoop:
         self.echo_rms = 0.0                      # learned level of our own voice in the mic
         self.barge_ins = 0
         self.status = "starting"                 # starting · loading model · listening · error: …
+        # v9.7 AUDIO LINK: the microphone to listen with (None = Windows default). audiodevices.py
+        # sets it when you pick a device or a Bluetooth headset connects; the loop re-opens the mic.
+        self.input_name: str | None = None
+        self.input_in_use = "Windows default"
+        self._reopen = False
+        self._rescan = False
 
     async def run(self) -> None:
         try:
@@ -311,17 +317,39 @@ class VoiceLoop:
         loop = asyncio.get_event_loop()
         q: asyncio.Queue = asyncio.Queue()
 
-        def cb(indata, frames, time_info, status):
-            try:
-                loop.call_soon_threadsafe(q.put_nowait, indata.copy())
-            except Exception:
-                pass
+        def make_cb(rate):
+            def cb(indata, frames, time_info, status):
+                try:
+                    blk = indata.copy()
+                    if rate != sample_rate:             # a headset that can't do 16 kHz: resample
+                        x = blk[:, 0].astype(np.float32)
+                        n = len(x)
+                        m = max(1, int(round(n * sample_rate / rate)))
+                        blk = np.interp(np.linspace(0, n - 1, m), np.arange(n), x).astype(np.int16)[:, None]
+                    loop.call_soon_threadsafe(q.put_nowait, blk)
+                except Exception:
+                    pass
+            return cb
 
         try:
             while True:
+                dev, rate, label = await self._resolve_input(sd, loop)
+                while not q.empty():                    # audio from the previous device is stale
+                    q.get_nowait()
+                try:
+                    stream_cm = sd.InputStream(samplerate=rate, channels=1, dtype="int16", device=dev,
+                                               blocksize=int(rate * 0.05), callback=make_cb(rate))
+                except Exception as e:
+                    await self._input_failed(label, e)
+                    if dev is None:                     # no usable microphone at all right now:
+                        self.status = "waiting for a microphone"
+                        await asyncio.sleep(5)          # retry (a headset may be reconnecting)
+                        self._rescan = True
+                    continue
                 self.status = "listening"
-                with sd.InputStream(samplerate=sample_rate, channels=1, dtype="int16",
-                                    blocksize=chunk_samples, callback=cb) as stream:
+                self.input_in_use = label
+                self._peaks = []
+                with stream_cm as stream:
                     buffer: list = []
                     barge = 0
                     preroll: deque = deque(maxlen=preroll_chunks)
@@ -329,7 +357,16 @@ class VoiceLoop:
                     silence_count = 0
 
                     while True:
-                        pkt = await q.get()
+                        if self._reopen:                # a different microphone was chosen
+                            self._reopen = False
+                            break
+                        try:
+                            pkt = await asyncio.wait_for(q.get(), 3.0)
+                        except asyncio.TimeoutError:
+                            # no audio for 3 s: the device went away (headset off or out of range)
+                            await self._input_failed(label, "no audio for 3 s")
+                            self._rescan = True
+                            break
                         if self.muted:
                             # mic is muted while BUCS speaks (no self-triggering), but
                             # two barge-ins stay live:
@@ -415,6 +452,71 @@ class VoiceLoop:
                 "type": "log", "level": "error",
                 "msg": f"voice loop crashed: {e}",
             })
+
+    # ── v9.7 AUDIO LINK: choose / switch the microphone ──
+    def set_input(self, name: str | None, why: str = "", rescan: bool = True) -> None:
+        """Listen with `name` (a Windows endpoint name) or the default (None). The capture loop
+        re-opens the microphone within 50 ms; `rescan` re-reads the device list first so a headset
+        that has just connected is visible."""
+        name = name or None
+        if name == self.input_name and not rescan:
+            return
+        self.input_name = name
+        self.input_why = why
+        self._rescan = self._rescan or rescan
+        self._reopen = True
+
+    async def _resolve_input(self, sd, loop):
+        """(PortAudio device index or None, sample rate, label) for the chosen microphone."""
+        if self._rescan:
+            self._rescan = False
+
+            def reinit():
+                from audiodevices import PA_LOCK
+                with PA_LOCK:                           # never while the speaker is playing
+                    sd._terminate()
+                    sd._initialize()
+            try:
+                await loop.run_in_executor(None, reinit)
+            except Exception:
+                pass
+        name = self.input_name
+        if not name:
+            return None, 16000, "Windows default"
+        try:
+            from audiodevices import pa_match
+            idx = pa_match([dict(d) for d in sd.query_devices()], [dict(h) for h in sd.query_hostapis()],
+                           name, "input")
+        except Exception:
+            idx = None
+        if idx is None:
+            await self._input_failed(name, "not found")
+            return None, 16000, "Windows default"
+        rate = 16000
+        try:
+            sd.check_input_settings(device=idx, samplerate=16000, channels=1, dtype="int16")
+        except Exception:
+            try:
+                rate = int(sd.query_devices(idx)["default_samplerate"]) or 16000
+            except Exception:
+                rate = 16000
+        return idx, rate, name
+
+    async def _input_failed(self, label: str, err) -> None:
+        """The chosen microphone could not be used: go back to the default and say so."""
+        if label == "Windows default":
+            if time.time() - getattr(self, "_mic_warn_t", 0.0) < 60:
+                return
+            self._mic_warn_t = time.time()
+            await self.hub.broadcast({"type": "log", "level": "warn",
+                                      "msg": f"microphone: {err} · re-opening the default microphone"})
+            return
+        self.input_name = None
+        self._rescan = True
+        await self.hub.broadcast({"type": "log", "level": "warn",
+                                  "msg": f"microphone {label[:60]} unavailable ({str(err)[:80]}) · "
+                                         "using the Windows default microphone"})
+        await self.hub.broadcast({"type": "audio-devices", "msg": f"{label[:60]} unavailable"})
 
     def _enqueue(self, buffer, stt, np, min_chunks) -> None:
         q = getattr(self, "_utt_q", None)

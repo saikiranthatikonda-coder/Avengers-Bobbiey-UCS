@@ -2572,7 +2572,7 @@ AlertSystem.init();
 
 const DASH_TARGETS = {
   threats: ".bs-threat", map: ".map-panel", agenda: "#agenda-list",
-  insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount",
+  insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", audio: "#audio-mount",
   roster: "#avengers-panel", readiness: "#intel-readiness",
   computeruse: "#computeruse-mount", phone: "#phone-mount", disaster: "#disaster-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",
@@ -3581,7 +3581,11 @@ function handle(msg) {
     case "dev-open":
       DevPanel.on(msg);
       break;
+    case "audio-devices":
+      window.dispatchEvent(new CustomEvent("bucs-audio", { detail: msg }));
+      break;
     case "mic": {
+      window.dispatchEvent(new CustomEvent("bucs-mic", { detail: msg }));
       if (document.getElementById("voice-orb")?.classList.contains("listening")) OrbMic.set(msg.peak, msg.trigger);
       // log scale so quiet speech is visible: 100 → 0 %, 32767 → 100 %
       const pct = v => Math.max(0, Math.min(100, (Math.log10(Math.max(v, 100)) - 2) / (Math.log10(32767) - 2) * 100));
