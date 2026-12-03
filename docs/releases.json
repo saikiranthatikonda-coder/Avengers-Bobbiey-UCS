@@ -1,13 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "9.6.0",
-  "date": "2026-12-02",
-  "commit": "8adf64d",
+  "version": "9.7.0",
+  "date": "2026-12-03",
+  "commit": "4eae9ec",
   "notes": [
-    "Voice commands that really act (and faster speech recognition), a live surroundings radar, one-click offline AI, header cards that run real tasks, operator view with the camera beside the dashboard, and smoother motion."
+    "Audio Link: connect a Bluetooth microphone and headphones and talk to the dashboard. Automatic headset switching, live mic switching, replies on any device, mic/speaker tests, voice commands (use my headset, switch back to the laptop mic, audio status)."
   ],
-  "url": "releases/bucs-9.6.0.zip",
-  "sha256": "f1bf463f34b5a35e09262c3657dedeb1276d62e47f59ef7b79a0d0e3a264f57a",
-  "size": 1243366,
-  "sig": "eCv0wEyXXAgUGzb9qIMkz0aQ9cSKBpJ9Fpzq8yMK7PR8HRknZmYEdI-CwRx1GUKViPVlG-ZdoSrvh_XIXJ_dDw"
+  "url": "releases/bucs-9.7.0.zip",
+  "sha256": "eab30c5ee9f11dbe3ae2ffbd2c279236215572f8f4178a791eb88890c473f268",
+  "size": 1260047,
+  "sig": "6bl-o9O2hFC5dYPhUUFY3LS-NPIYvqNizOFbfk-VoN17KxzFrMF6dB0mOBLsgqh9ot2tiuaFDWwguE2CP7f5Dg"
 }
