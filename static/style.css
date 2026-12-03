@@ -3062,7 +3062,9 @@ body { grid-template-columns: minmax(0, 1fr); }
 .pv-dot.ok { background: #2bd46f; box-shadow: 0 0 6px rgba(43,212,111,0.7); } .pv-dot.warn { background: var(--warn, #ffb86c); } .pv-dot.bad { background: #ff5d6c; }
 
 /* ═══ v9.6 · OPERATOR VIEW (camera docked beside the dashboard) ═══ */
-.cam-dock { font: 600 .58rem/1 var(--font-mono, monospace); letter-spacing: .12em; padding: .28rem .5rem; margin-left: auto; margin-right: .35rem;
+.cam-head-r { display: inline-flex; align-items: center; gap: 4px; justify-self: end; }
+.cam-head .cam-title { overflow: hidden; text-overflow: ellipsis; max-width: 100%; letter-spacing: .14em; }
+.cam-dock { width: 22px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font: 600 .78rem/1 var(--font-mono, monospace);
   background: transparent; color: var(--accent, #00d9ff); border: 1px solid color-mix(in srgb, var(--accent, #00d9ff) 45%, transparent); border-radius: 4px; cursor: pointer; }
 .cam-dock:hover, .cam-dock[aria-pressed="true"] { background: color-mix(in srgb, var(--accent, #00d9ff) 14%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent, #00d9ff) 35%, transparent); }
 body.op-split { padding-right: calc(var(--op-frac, .42) * 100vw); }
@@ -3130,3 +3132,23 @@ body.op-split.op-narrow .opd-grip, body.op-split.op-narrow .opd-hint { display: 
 .mb-stat, .tool-card, .bs-card { transition: border-color .35s ease, box-shadow .35s ease, background-color .35s ease; }
 #modal-body .mb-grid, #modal-body .mb-list { animation: ta-in .35s ease both; }
 @media (prefers-reduced-motion: reduce) { .fx-pend { opacity: 1; transform: none; } .fx-anim { transition: none; } }
+
+/* ═══ v9.8 · ALIGNMENT FIXES (measured overlaps / overflows) ═══ */
+/* panel titles: the ⓘ and ◇ ASK chips never spill past the panel edge (roster column at 1600 px overflowed by 15 px) */
+.panel-title.has-info { flex-wrap: wrap; row-gap: .25rem; }
+.panel-title .ask-chip { flex: 0 0 auto; margin-left: auto; }
+.panel-title .sec-info-i { flex: 0 0 auto; }
+#avengers-panel > .panel-title, .right-panel > .panel-title { letter-spacing: .2em; }
+/* connectivity rows: "BLUETOOTH" was wider than its 70 px label column */
+.conn-row { grid-template-columns: 18px minmax(70px, auto) minmax(0, 1fr); }
+.conn-label { white-space: nowrap; }
+/* two-up layout (sectionshell.js) halves some panels: let dense grids reflow by their own width */
+.mx-lanes { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)) !important; }
+/* measured at 1280 / 1024 / 390 px: chips and tab rows wrap instead of spilling past their card */
+.s98-tabs { display: flex; max-width: 100%; }
+.pv-files li { min-width: 0; } .pv-files button { overflow-wrap: anywhere; }
+.gm-chip { max-width: 100%; min-width: 0; overflow: hidden; }
+.gm-actions { flex-wrap: wrap; justify-content: flex-end; }
+.sm-ctl { min-width: 0; flex: 0 1 auto !important; } .sm-ctl .ver-pill, .sm-ctl .ver-chip { min-width: 0; overflow: hidden; flex: 0 1 auto; white-space: nowrap; }
+.sm-ctl .ver-chip .vc-txt { min-width: 0; overflow: hidden; } .sm-ctl .ver-chip .vc-k, .sm-ctl .ver-chip .vc-v { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1360px) { .sm-ctl .ver-chip .vc-hex { display: none; } .sm-ctl .ver-chip { padding: 0 .45rem; gap: .35rem; } }

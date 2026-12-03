@@ -388,6 +388,10 @@ async def auth_gate(request: Request, call_next):
         return await _pass()
     if any(path == p or path.startswith(p) for p in PUBLIC_PATHS):
         return await _pass()
+    if path == "/display" or path.startswith("/api/screens/display/"):
+        # SCREEN LINK (screens.py): a TV shows its pairing code here; the feed checks the TV's
+        # own display-only pass (approved from this PC) and refuses everything else
+        return await _pass()
     if path in ("/api/fleet/report", "/api/fleet/pair"):
         # node agents authenticate with their own token / the pairing code
         return await _pass()
@@ -2040,7 +2044,7 @@ def _exit_soon(reason: str) -> None:
 import importlib  # noqa: E402
 
 FEATURE_MODULES = ("disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
-                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices")
+                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions")
 _feature_ctx = {"state": state, "audit": lambda action, detail="": _audit(action, detail),
                 "commander": lambda: _commander(), "host_only": lambda request: _host_only(request)}
 for _name in FEATURE_MODULES:

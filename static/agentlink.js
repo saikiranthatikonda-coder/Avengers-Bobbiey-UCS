@@ -69,7 +69,7 @@
   // gesture, so the browser refuses the Fullscreen API: panels with their own full-screen control
   // use it (it has a CSS fallback); any other panel gets the .voice-fs overlay.
   const SECTION_SEL = { globalmap: "#globalmap-mount", map: "#globalmap-mount", osint: "#osint-mount", disaster: "#disaster-mount",
-    india: ".india-panel", telangana: ".telangana-panel", mesh: "#mesh-mount", radar: "#radar-mount", audio: "#audio-mount", incidents: "#incidents-mount",
+    india: ".india-panel", telangana: ".telangana-panel", mesh: "#mesh-mount", radar: "#radar-mount", audio: "#audio-mount", screens: "#screens-mount", incidents: "#incidents-mount",
     zones: "#incidents-mount", timemachine: "#timemachine-mount", brief: "#brief-mount", trips: "#brief-mount",
     connections: "#connections-mount", news: "#news-list", agenda: "#agenda-list", threats: ".bs-threat", roster: "#avengers-panel" };
   function fullscreen(m) {

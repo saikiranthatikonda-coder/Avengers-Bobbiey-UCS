@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>BUCS · Display</title>
+  <link rel="stylesheet" href="/static/display.css?v=9.8.0" />
+</head>
+<body>
+  <!-- SCREEN LINK display (screens.py). Shows the view chosen on the dashboard; read-only. -->
+  <div id="dp-root" class="dp-root">
+    <div class="dp-boot" id="dp-boot">
+      <div class="dp-logo">BUCS · SCREEN LINK</div>
+      <div class="dp-boot-msg" id="dp-boot-msg">connecting…</div>
+    </div>
+  </div>
+  <div class="dp-msg" id="dp-msg" hidden></div>
+  <div class="dp-ident" id="dp-ident" hidden></div>
+  <button type="button" class="dp-fs" id="dp-fs" title="Full screen (F)">⛶ FULL SCREEN</button>
+  <script src="/static/display.js?v=9.8.0" defer></script>
+</body>
+</html>

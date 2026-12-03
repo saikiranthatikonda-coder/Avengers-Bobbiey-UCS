@@ -429,6 +429,7 @@ VOICE_SECTIONS = {
     "zones": "zones", "time machine": "timemachine", "brief": "brief", "situation brief": "brief", "trips": "trips",
     "flights": "trips", "connections": "connections", "connections hub": "connections", "roster": "roster",
     "agents": "roster", "avengers": "roster", "insights": "insights", "readiness": "readiness",
+    "screen link": "screens", "screens": "screens", "displays": "screens", "digital screens": "screens",
     "audio link": "audio", "audio": "audio", "audio devices": "audio", "bluetooth": "audio", "headset": "audio",
     "radar": "radar", "situational awareness": "radar", "situation awareness": "radar", "surroundings": "radar",
     "security agent": "secagent", "evolution": "evolution", "computer use": "computeruse", "phone": "phone",
@@ -552,6 +553,41 @@ _AUD_SYS = re.compile(r"\b(?:use|switch (?:back )?to|go back to)\s+(?:my |the )?
                       r"\s+(?:mic(?:rophone)?|speakers?|audio|sound)\b|\b(?:use|switch (?:back )?to)\s+(?:the |my )?speakers\b")
 _AUD_ASK = re.compile(r"\b(?:audio|sound) (?:status|check)\b|\bwhat audio devices\b|\bwhich (?:mic(?:rophone)?|speaker|headset|audio device)s? (?:are|is) "
                       r"(?:you|in use|being used)|\bwhat (?:mic(?:rophone)?|speaker) are you (?:using|listening)|\bis my (?:bluetooth |)(?:headset|headphones|earbuds) (?:connected|working)\b")
+
+
+_SCR_VIEW = {"radar": "radar", "surroundings": "radar", "alerts": "alerts", "alert": "alerts", "threats": "alerts",
+             "vitals": "vitals", "system": "vitals", "agents": "agents", "team": "agents", "news": "news",
+             "headlines": "news", "command centre": "command", "command center": "command", "overview": "command",
+             "dashboard": "dashboard", "clock": "command"}
+_SCR_SHOW = re.compile(r"\b(?:show|put|display|cast|send|switch)\s+(?:the\s+|my\s+)?(" + "|".join(sorted(_SCR_VIEW, key=len, reverse=True))
+                       + r")\s+(?:view\s+)?(?:on|to)\s+(?:the\s+|my\s+|all\s+(?:the\s+)?)?(?:tv|tvs|television|screens?|displays?|monitors?|big screen|projector)\b")
+_SCR_ASK = re.compile(r"\b(?:which|what) (?:screens?|displays?|tvs?) (?:are|is) (?:connected|online|on)\b|\bscreen (?:link )?status\b")
+
+
+async def i_screens(ctx, text, low):
+    """v9.8 SCREEN LINK · "show the radar on the TV", "put alerts on all screens", "screen status"."""
+    clean = low.strip(" .!?")
+    m = _SCR_SHOW.search(clean)
+    if not m and not _SCR_ASK.search(clean):
+        return None
+    eng = ctx.get("screens")
+    ui = [{"type": "dash-cmd", "target": "screens"}]
+    if eng is None:
+        return _r("No screens are connected yet. Open SCREEN LINK to connect a monitor or a TV.", "jarvis", ui=ui,
+                  action={"name": "screens.status"})
+    live = [d for d in eng.listing() if d["online"]]
+    if not m:
+        return _r((f"{len(live)} screen{'s' if len(live) != 1 else ''} online: " + ", ".join(f"{d['name']} showing {d['view']}" for d in live) + ".")
+                  if live else "No screen is online right now. Open SCREEN LINK to connect one.", "jarvis", ui=ui,
+                  action={"name": "screens.status"})
+    view = _SCR_VIEW[m.group(1)]
+    if not live:
+        return _r("No screen is online right now. Connect one in SCREEN LINK first; it will show the view you choose.",
+                  "jarvis", ui=ui, action={"name": "screens.view"})
+    n = eng.set_all(view)
+    skipped = len(live) - n
+    return _r(f"Showing {view} on {n} screen{'s' if n != 1 else ''}." + (f" {skipped} TV{'s' if skipped != 1 else ''} can't show the full dashboard." if skipped else ""),
+              "jarvis", ui=ui, action={"name": "screens.view"})
 
 
 async def i_audio(ctx, text, low):
@@ -970,7 +1006,7 @@ async def i_dashboard(ctx, text, low):
 
 # order matters: actions that start with "open" (apps, sites) before dashboard
 # sections, specific questions before broad ones
-HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_audio, i_ui, i_radar,
+HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_audio, i_screens, i_ui, i_radar,
             i_windows, i_browser, i_network, i_system, i_weather, i_calendar,
             i_inbox, i_sentinel, i_threats, i_news, i_privacy, i_memory, i_vision, i_missions, i_dashboard]
 

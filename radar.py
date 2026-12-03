@@ -1,4 +1,4 @@
-"""SITUATIONAL AWARENESS RADAR (v9.6) — what is around the dashboard's location, right now.
+"""SITUATIONAL AWARENESS RADAR (v9.6, v9.8 tracking) — what is around the dashboard's location, right now.
 
 Contacts, each with bearing and distance from the centre:
   aircraft   adsb.lol /v2/point — live ADS-B from community receivers (free, keyless, ODbL).
@@ -12,6 +12,16 @@ city > weather config). Before it is sent to adsb.lol it is rounded to 0.1° (~1
 query never carries a precise position. Polled only while the panel is on screen (demand-driven).
 Nothing is simulated: a feed that fails says so, with its error.
 
+v9.8 tracking (all derived from the real ADS-B reports, never invented):
+  fix_t / seen_pos_s  when the position was actually received (adsb.lol `seen_pos`), so the scope can
+                      say how old each position is; the browser dead-reckons from it (labelled projected).
+  x_km / y_km         east / north of the centre, for the scope and the projection.
+  trail               a short per-aircraft history kept across polls (bounded, expires after TRAIL_S).
+  cpa_km / cpa_min    closest point of approach to the centre if it holds its current track and speed
+                      (an ESTIMATE from the velocity vector; None when it is moving away or too slow).
+  vrate_fpm / vtrend  baro_rate (or geom_rate): climbing / descending / level.
+  alert               squawk 7500 / 7600 / 7700 or the transponder emergency field, spelled out.
+
   GET /api/radar?range_km=150[&lat=&lon=]
 """
 import asyncio
@@ -23,9 +33,16 @@ from fastapi import APIRouter
 ADSB_POINT = "https://api.adsb.lol/v2/point/{lat}/{lon}/{nm}"
 UA = "BUCS-Radar/1.0 (+local dashboard; read-only)"
 RANGES = (25, 50, 100, 150, 250, 400)
-AIR_TTL = 12.0              # s · one ADS-B query per range bucket per 12 s at most
+AIR_TTL = 8.0               # s · one ADS-B query per range bucket per 8 s at most (browser polls every 10 s)
 MAX_NM = 250                # adsb.lol point-query cap
 KM_PER_NM = 1.852
+TRAIL_S = 240.0             # s · how long a track history point is kept
+TRAIL_MAX_PTS = 30          # points per aircraft
+TRAIL_MAX_AC = 800          # aircraft remembered at most (oldest-updated dropped first)
+CPA_HORIZON_MIN = 60.0      # do not predict further ahead than this
+SQUAWKS = {"7500": "HIJACK · SQUAWK 7500", "7600": "RADIO FAILURE · SQUAWK 7600", "7700": "GENERAL EMERGENCY · SQUAWK 7700"}
+EMERG = {"general": "GENERAL EMERGENCY", "lifeguard": "LIFEGUARD / MEDICAL", "minfuel": "MINIMUM FUEL",
+         "nordo": "NO RADIO", "unlawful": "UNLAWFUL INTERFERENCE", "downed": "AIRCRAFT DOWNED", "reserved": "EMERGENCY"}
 
 
 def hav_km(a1: float, o1: float, a2: float, o2: float) -> float:
@@ -63,7 +80,45 @@ def inbound(brg_from_centre: float, track) -> bool:
     return d <= 25
 
 
-def parse_aircraft(payload: dict, clat: float, clon: float, range_km: float) -> list[dict]:
+def squawk_alert(squawk, emergency=None) -> str | None:
+    """7500 / 7600 / 7700, or the ADS-B emergency status, as a plain-language label (None = no alert)."""
+    sq = str(squawk or "").strip()
+    if sq in SQUAWKS:
+        return SQUAWKS[sq]
+    em = str(emergency or "").strip().lower()
+    if em and em != "none":
+        return EMERG.get(em, "EMERGENCY · " + em.upper()[:20])
+    return None
+
+
+def xy_km(clat: float, clon: float, lat: float, lon: float) -> tuple[float, float]:
+    """(east, north) of the centre in km on the local tangent plane, from great-circle distance and bearing."""
+    d, b = hav_km(clat, clon, lat, lon), math.radians(bearing(clat, clon, lat, lon))
+    return d * math.sin(b), d * math.cos(b)
+
+
+def cpa(x: float, y: float, track, gs_kt) -> tuple[float | None, float | None]:
+    """Closest point of approach to the centre (0, 0) for a contact at (x, y) km moving along `track`
+    (degrees true) at `gs_kt`: (distance km, minutes from now). A straight-line ESTIMATE that assumes it
+    holds track and speed. Moving away (CPA already passed) or too slow / unknown -> (None, None)."""
+    if not isinstance(track, (int, float)) or not isinstance(gs_kt, (int, float)) or gs_kt < 30:
+        return None, None
+    v = gs_kt * KM_PER_NM / 60.0                                   # km per minute
+    vx, vy = v * math.sin(math.radians(track)), v * math.cos(math.radians(track))
+    t = -(x * vx + y * vy) / (v * v)
+    if t <= 0 or t > CPA_HORIZON_MIN:
+        return None, None
+    return round(math.hypot(x + vx * t, y + vy * t), 1), round(t, 1)
+
+
+def vtrend(rate) -> str | None:
+    if not isinstance(rate, (int, float)):
+        return None
+    return "climb" if rate >= 300 else "descend" if rate <= -300 else "level"
+
+
+def parse_aircraft(payload: dict, clat: float, clon: float, range_km: float, fetched_t: float | None = None) -> list[dict]:
+    """`fetched_t`: when the payload arrived (unix s); with it every row gets fix_t = fetched_t - seen_pos."""
     out = []
     for a in (payload or {}).get("ac") or []:
         lat, lon = a.get("lat"), a.get("lon")
@@ -82,12 +137,25 @@ def parse_aircraft(payload: dict, clat: float, clon: float, range_km: float) -> 
         if is_in and isinstance(gs, (int, float)) and gs > 40:
             eta = round(d / (gs * KM_PER_NM) * 60, 1)              # minutes to overhead at this speed
         sq = str(a.get("squawk") or "") or None
+        seen_pos = a.get("seen_pos") if isinstance(a.get("seen_pos"), (int, float)) else \
+            a.get("seen") if isinstance(a.get("seen"), (int, float)) else None
+        x, y = xy_km(clat, clon, lat, lon)
+        c_km, c_min = (None, None) if ground else cpa(x, y, trk, gs)
+        rate = a.get("baro_rate") if isinstance(a.get("baro_rate"), (int, float)) else \
+            a.get("geom_rate") if isinstance(a.get("geom_rate"), (int, float)) else None
+        alert = squawk_alert(sq, a.get("emergency"))
         out.append({"kind": "aircraft", "id": a.get("hex"), "label": (a.get("flight") or "").strip() or a.get("r") or a.get("hex"),
                     "type": a.get("t"), "reg": a.get("r"), "lat": round(lat, 4), "lon": round(lon, 4),
                     "km": round(d, 1), "brg": round(b), "dir": compass(b), "alt_ft": alt, "gs_kt": gs,
                     "track": trk, "ground": ground, "inbound": is_in, "eta_min": eta, "squawk": sq,
                     "emergency": sq in ("7500", "7600", "7700") or (a.get("emergency") not in (None, "none")),
-                    "military": bool((a.get("dbFlags") or 0) & 1), "seen_s": a.get("seen")})
+                    "military": bool((a.get("dbFlags") or 0) & 1), "seen_s": a.get("seen"),
+                    # v9.8 tracking fields
+                    "alert": alert, "x_km": round(x, 2), "y_km": round(y, 2),
+                    "seen_pos_s": round(seen_pos, 1) if seen_pos is not None else None,
+                    "fix_t": round(fetched_t - seen_pos, 2) if fetched_t is not None and seen_pos is not None else None,
+                    "cpa_km": c_km, "cpa_min": c_min, "vrate_fpm": rate, "vtrend": None if ground else vtrend(rate),
+                    "src": a.get("type"), "cat": a.get("category"), "stale": seen_pos is not None and seen_pos > 60})
     out.sort(key=lambda r: r["km"])
     return out
 
@@ -97,6 +165,7 @@ class Radar:
         self.state = state if state is not None else {}
         self._fetch, self.now = fetch, now
         self.air: dict = {}                       # (lat1, lon1, nm) -> {"t", "payload"|"error"}
+        self.tracks: dict = {}                    # hex -> {"seen": t, "pts": [(fix_t, lat, lon, alt_ft), ...]}
         self._lock = asyncio.Lock()
 
     async def _get(self, url: str):
@@ -122,6 +191,48 @@ class Radar:
                     "source": "weather config"}
         return None
 
+    def _remember(self, payload: dict, fetched_t: float) -> None:
+        """Add each aircraft's position fix to its short history (only when the fix is new)."""
+        for a in (payload or {}).get("ac") or []:
+            hx, lat, lon = a.get("hex"), a.get("lat"), a.get("lon")
+            if not hx or lat is None or lon is None:
+                continue
+            sp = a.get("seen_pos") if isinstance(a.get("seen_pos"), (int, float)) else a.get("seen")
+            ft = fetched_t - (sp if isinstance(sp, (int, float)) else 0.0)
+            alt = a.get("alt_baro") if isinstance(a.get("alt_baro"), (int, float)) else None
+            tr = self.tracks.setdefault(hx, {"seen": fetched_t, "pts": []})
+            tr["seen"] = fetched_t
+            pts = tr["pts"]
+            if pts and (ft - pts[-1][0] < 1.0 or (abs(pts[-1][1] - lat) < 1e-5 and abs(pts[-1][2] - lon) < 1e-5)):
+                continue                                           # same fix as last time
+            pts.append((round(ft, 2), float(lat), float(lon), alt))
+            if len(pts) > TRAIL_MAX_PTS:
+                del pts[:len(pts) - TRAIL_MAX_PTS]
+        self.prune_tracks(fetched_t)
+
+    def prune_tracks(self, now: float | None = None) -> None:
+        """Drop history points older than TRAIL_S, aircraft not reported for TRAIL_S, and cap the count."""
+        now = self.now() if now is None else now
+        for hx in list(self.tracks):
+            tr = self.tracks[hx]
+            tr["pts"] = [p for p in tr["pts"] if now - p[0] <= TRAIL_S]
+            if not tr["pts"] or now - tr["seen"] > TRAIL_S:
+                del self.tracks[hx]
+        if len(self.tracks) > TRAIL_MAX_AC:
+            for hx in sorted(self.tracks, key=lambda h: self.tracks[h]["seen"])[:len(self.tracks) - TRAIL_MAX_AC]:
+                del self.tracks[hx]
+
+    def trail(self, hx, clat: float, clon: float) -> list:
+        """[[x_km, y_km, fix_t, alt_ft], ...] oldest first, relative to this centre."""
+        tr = self.tracks.get(hx)
+        if not tr:
+            return []
+        out = []
+        for t, la, lo, alt in tr["pts"]:
+            x, y = xy_km(clat, clon, la, lo)
+            out.append([round(x, 2), round(y, 2), t, alt])
+        return out
+
     async def aircraft(self, clat: float, clon: float, range_km: float) -> dict:
         qlat, qlon = round(clat, 1), round(clon, 1)                  # never send a precise position
         nm = min(MAX_NM, max(5, math.ceil((range_km + 15) / KM_PER_NM)))
@@ -133,14 +244,20 @@ class Radar:
                     code, body = await self._get(ADSB_POINT.format(lat=qlat, lon=qlon, nm=nm))
                     hit = {"t": self.now(), "payload": body} if code == 200 and isinstance(body, dict) \
                         else {"t": self.now(), "error": f"HTTP {code}"}
+                    if "payload" in hit:
+                        self._remember(hit["payload"], hit["t"])
                 except Exception as e:
                     hit = {"t": self.now(), "error": type(e).__name__}
                 self.air = {k: v for k, v in self.air.items() if self.now() - v["t"] < 120}
                 self.air[key] = hit
         if "error" in hit:
             return {"status": "error", "error": hit["error"], "rows": [], "fetched_at": hit["t"]}
-        rows = parse_aircraft(hit["payload"], clat, clon, range_km)
-        return {"status": "ok", "rows": rows[:300], "fetched_at": hit["t"], "query_nm": nm}
+        rows = parse_aircraft(hit["payload"], clat, clon, range_km, hit["t"])[:300]
+        self.prune_tracks()
+        for r in rows:
+            r["trail"] = self.trail(r["id"], clat, clon)
+        return {"status": "ok", "rows": rows, "fetched_at": hit["t"], "query_nm": nm, "poll_s": AIR_TTL,
+                "trail_s": TRAIL_S}
 
     def events(self, clat: float, clon: float, range_km: float) -> list[dict]:
         d = self.state.get("disaster")
@@ -198,7 +315,7 @@ class Radar:
         alerts = []
         for r in rows:
             if r["emergency"]:
-                alerts.append(f"Emergency squawk {r['squawk'] or ''} · {r['label']} {r['dir']} {r['km']:.0f} km")
+                alerts.append(f"{r.get('alert') or 'Emergency squawk ' + (r['squawk'] or '')} · {r['label']} {r['dir']} {r['km']:.0f} km")
         for e in ev:
             if (e.get("severity") or 0) >= 2:
                 alerts.append(f"{(e.get('sev_label') or '').upper()} {e.get('type')} · {e['label'][:70]} · {e['dir']} {e['km']:.0f} km")
@@ -210,6 +327,12 @@ class Radar:
             "summary": {"aircraft": len(airborne), "on_ground": len(rows) - len(airborne), "inbound": len(inb),
                         "low_near": len(low), "events": len(ev), "zones": len(zs),
                         "military": sum(1 for r in rows if r["military"]),
+                        "emergency": sum(1 for r in rows if r["emergency"]),
+                        "climbing": sum(1 for r in airborne if r.get("vtrend") == "climb"),
+                        "descending": sum(1 for r in airborne if r.get("vtrend") == "descend"),
+                        "next_cpa": min(({k: r[k] for k in ("id", "label", "cpa_km", "cpa_min", "dir", "km")}
+                                         for r in airborne if r.get("cpa_km") is not None and r["cpa_km"] <= 15),
+                                        key=lambda r: r["cpa_min"], default=None),
                         "nearest": {k: nearest[k] for k in ("label", "km", "dir", "alt_ft")} if nearest else None,
                         "closing": [{k: r[k] for k in ("label", "km", "dir", "alt_ft", "eta_min")} for r in inb[:5]]},
             "alerts": alerts[:8],

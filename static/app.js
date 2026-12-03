@@ -2572,7 +2572,7 @@ AlertSystem.init();
 
 const DASH_TARGETS = {
   threats: ".bs-threat", map: ".map-panel", agenda: "#agenda-list",
-  insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", audio: "#audio-mount",
+  insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", audio: "#audio-mount", screens: "#screens-mount",
   roster: "#avengers-panel", readiness: "#intel-readiness",
   computeruse: "#computeruse-mount", phone: "#phone-mount", disaster: "#disaster-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",
@@ -2581,6 +2581,8 @@ const DASH_TARGETS = {
 function execDashCmd(target) {
   const sel = DASH_TARGETS[target]; if (!sel) return;
   const el = document.querySelector(sel); if (!el) return;
+  // v9.8: a collapsed section (sectionshell.js) opens when you go to it by voice or link
+  try { const SS = window.SectionShell, sec = el.closest(".ss-shell > section") || el; if (SS) SS.collapse(sec, false); } catch (e) {}
   el.scrollIntoView({ behavior: "smooth", block: "center" });
   el.classList.add("flash-target");
   setTimeout(() => el.classList.remove("flash-target"), 2200);
@@ -3568,6 +3570,9 @@ setInterval(() => {
 }, 4000);
 
 function handle(msg) {
+  // v9.8: every live hub message is also a DOM event, so panel modules (livepulse.js, sections,
+  // screen link) can react to real-time data without patching this switch
+  try { window.dispatchEvent(new CustomEvent("bucs-msg", { detail: msg })); } catch (e) {}
   switch (msg.type) {
     case "snapshot":
       renderAgents(msg.agents); break;

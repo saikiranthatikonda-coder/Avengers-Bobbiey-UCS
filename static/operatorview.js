@@ -73,7 +73,12 @@
 
   function syncBtn() {
     const b = document.getElementById("cam-dock");
-    if (b) { b.textContent = active ? "⧉ UNDOCK" : "⧉ DOCK"; b.setAttribute("aria-pressed", active ? "true" : "false"); }
+    if (!b) return;
+    // icon-only (the 190 px camera card has no room for a word; v9.8 alignment fix)
+    b.textContent = "⧉";
+    b.setAttribute("aria-pressed", active ? "true" : "false");
+    b.setAttribute("aria-label", active ? "Undock the operator view" : "Dock the camera beside the dashboard");
+    b.title = active ? "Undock the operator view (Esc)" : "Operator view: dock the camera beside the dashboard while you scroll";
   }
 
   function addButton() {
@@ -83,7 +88,13 @@
     b.type = "button"; b.id = "cam-dock"; b.className = "cam-dock";
     b.title = "Operator view: dock the camera beside the dashboard while you scroll";
     b.addEventListener("click", () => (active ? off() : on()));
-    head.insertBefore(b, document.getElementById("cam-toggle"));
+    // keep the header a clean 3-column row: AI · title · [dock + camera] (no wrapping, no overlap)
+    const tog = document.getElementById("cam-toggle");
+    const grp = document.createElement("span");
+    grp.className = "cam-head-r";
+    head.insertBefore(grp, tog || null);
+    grp.appendChild(b);
+    if (tog) grp.appendChild(tog);
     syncBtn();
   }
 

@@ -5,6 +5,54 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-03 — v9.8.0 · Screen Link, Radar v2, compact interactive sections
+- **New SCREEN LINK panel: put BUCS on a monitor or TV.** There are four ways to connect:
+  - **Monitor on this PC:** detect attached screens and open a display window on any of them;
+  - **Cast to TV:** Chrome's cast picker. The display page is rendered by this PC and sent to the TV;
+  - **Wireless display:** opens the Windows Cast panel (Miracast). Buttons switch Windows between Duplicate, Extend, Second screen only (asks first) and PC screen only;
+  - **Smart TV / any browser:** open the shown network address on the TV. It displays a 6-character code; type the code into the dashboard to approve it.
+- **Display page (`/display`)** shows the full-screen views Command centre, Alerts, Vitals, Agents, News and Radar. The full dashboard view is offered only for windows on this PC.
+- **Controlling paired screens from the dashboard:**
+  - choose the view per screen;
+  - send a message banner;
+  - IDENTIFY a screen;
+  - remove a screen.
+- **Screen security:**
+  - a TV only pairs with your approval;
+  - codes expire after 10 minutes;
+  - a TV only gets a curated read-only feed, never secrets or history;
+  - only a hash of its pass is kept in `.update/screens.json`, which is private;
+  - every owner action is commander-only and audited.
+- **Radar v2:**
+  - smoother tracking: positions between updates are projected for up to 60 s and labelled as estimates;
+  - flight trails, climb/descent trends, closest-approach distance and time;
+  - emergency squawk alerts, stale-contact fading, sector ring and altitude profile;
+  - a click-to-follow detail card with a link to the public ADS-B record;
+  - keyboard navigation;
+  - a compact three-column layout, about 30% shorter.
+- **Every section is more compact and navigable:**
+  - tall sections are capped, and each gets a toolbar: full height, FOCUS mode, and collapse. FOCUS is an immersive full-screen view with ◀ ▶, swipe and Esc. A collapsed section shows a live one-line summary;
+  - related sections sit two-up on wide screens;
+  - the dashboard is about 25% shorter overall. The Global Activity Map keeps its full size.
+- **New LIVE PULSE strip:** 10 real-time tiles built from real data only, each clickable to jump to its section.
+- **Sections now do what they are named for:**
+  - **Privacy:** label files;
+  - **Sentinel:** event timeline and a dry-run shield test;
+  - **Threat Analytics:** drill-down;
+  - **Fleet and Self-Healing:** history charts;
+  - **Time Machine:** browse snapshots;
+  - **Brief:** open past briefs.
+- **Alignment fixes across the dashboard:**
+  - Operator View camera header: the dock icon no longer misaligns;
+  - panel titles with info chips;
+  - connection rows, mesh lanes, tabs, file lists, map chips and the version chip;
+  - checked at 390, 1024, 1280 and 1600 px wide.
+- **Voice:**
+  - "show the radar on the TV";
+  - "put the alerts on the big screen";
+  - "which screens are connected";
+  - "scroll to screen link".
+
 ## 2026-12-03 — v9.7.0 · Audio Link: talk to the dashboard through a Bluetooth headset
 - **New AUDIO LINK panel** for Bluetooth microphones and headphones:
   - lists every microphone and speaker Windows knows, marks Bluetooth ones and shows which are connected right now. It reads the Windows audio registry: instant, no admin rights, nothing leaves the PC;
