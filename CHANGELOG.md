@@ -5,6 +5,10 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-05 — v9.8.2 · Fresh installs work again
+- **Fix: new installs could fail to start.** `opentelemetry-api` 1.46.0 was released on 4 December and changed an interface that FastAPI 0.162 uses internally. Any install made after that, including the 9.8.1 installer builds and a fresh `pip install -r requirements.txt`, failed every request, so the dashboard never came up. BUCS now pins the last working version, 1.45.2, and a test keeps the pin in place until FastAPI is upgraded.
+- Existing installs that were already running are not affected: their installed packages did not change.
+
 ## 2026-12-04 — v9.8.1 · Layout fixes: nothing spills out of its card
 - **Weather card:** the refresh button no longer gets squeezed or pushed out of the card. When space is tight, the header wraps the time and buttons onto their own line, and a long city name ends with "…".
 - **Privacy outbound filter:** the tabs wrap, so "LABELLED BY YOU" is visible instead of cut off at the edge.
