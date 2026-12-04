@@ -1,13 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "9.8.0",
-  "date": "2026-12-03",
-  "commit": "1e1d09b",
+  "version": "9.8.1",
+  "date": "2026-12-04",
+  "commit": "40eeb95",
   "notes": [
-    "Screen Link (monitors, cast, wireless display, smart TV pairing), Radar v2, compact interactive sections with focus mode and Live Pulse, real features in every section, alignment fixes across the dashboard."
+    "Layout fixes: the weather refresh button stays inside its card; tab strips and map buttons wrap instead of hiding; world clocks, map chips and phone layouts no longer overflow."
   ],
-  "url": "releases/bucs-9.8.0.zip",
-  "sha256": "e8fb7b5f5ad2936d1a85244e82a9aaa010a2e789817abfa0b3e512622d16c442",
-  "size": 1347802,
-  "sig": "QaPC1cjA3BabC7GR9pwrT7rwvcW2TEt57q9YQV3M7MWceZfpBfFDirnHTR-TTdUh45SSeIWlrQii7KjfHtZpBg"
+  "url": "releases/bucs-9.8.1.zip",
+  "sha256": "c02d74cda783c36654c94ad248e0b7a51ef7a6cadeb370aaa3c908cf86077f96",
+  "size": 1348596,
+  "sig": "cQNqVzvXFUkHZffy9Rd3P6xVF0eyQyFG_yRhu0EvO0XxIxxWtuyLs_voucXMKoa3eJqxYc-qAs694znO0-sqDw"
 }
