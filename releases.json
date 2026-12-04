@@ -1,0 +1,13 @@
+{
+  "kind": "bucs-release",
+  "version": "9.8.2",
+  "date": "2026-12-05",
+  "commit": "93b3a92",
+  "notes": [
+    "Fix: fresh installs could not start after a third-party library update (opentelemetry-api 1.46.0). BUCS now pins the last working version. Also includes the 9.8.1 layout fixes."
+  ],
+  "url": "releases/bucs-9.8.2.zip",
+  "sha256": "cea0a89bcc10269de542df0036ecc1b46492ad8a6bee3ded29cdb923103a90c0",
+  "size": 1348909,
+  "sig": "V5unfQ0xJrbKqDxWgfMVDMoajn1jPNPpz6waTJPpY7mEFJ4TnvbQgX59k30SVkKJHxZyF1wT35jOL8TE4frhCA"
+}

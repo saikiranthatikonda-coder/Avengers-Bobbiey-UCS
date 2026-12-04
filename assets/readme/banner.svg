@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="BUCS · Unified Command System">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="75%">
+      <stop offset="0" stop-color="#0b2236"/><stop offset=".55" stop-color="#040c16"/><stop offset="1" stop-color="#01040a"/>
+    </radialGradient>
+    <linearGradient id="title" x1="0" x2="1">
+      <stop offset="0" stop-color="#c084fc"/><stop offset=".5" stop-color="#00d9ff"/><stop offset="1" stop-color="#39ff9f"/>
+    </linearGradient>
+    <radialGradient id="core" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#00d9ff" stop-opacity=".55"/><stop offset=".6" stop-color="#00d9ff" stop-opacity=".08"/><stop offset="1" stop-color="#00d9ff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".9" fill="#00d9ff" opacity=".13"/></pattern>
+  </defs>
+  <rect width="1280" height="360" fill="url(#bg)"/>
+  <rect width="1280" height="360" fill="url(#dots)"/>
+  <!-- orbit core -->
+  <g transform="translate(1035 180)">
+    <circle r="150" fill="url(#core)"/>
+    <circle r="118" fill="none" stroke="#00d9ff" stroke-opacity=".18" stroke-dasharray="3 6"/>
+    <circle r="82" fill="none" stroke="#00d9ff" stroke-opacity=".28"/>
+    <ellipse rx="60" ry="60" fill="#04172a" stroke="#00d9ff" stroke-opacity=".7"/>
+    <ellipse rx="60" ry="22" fill="none" stroke="#00d9ff" stroke-opacity=".35"/>
+    <ellipse rx="22" ry="60" fill="none" stroke="#00d9ff" stroke-opacity=".35"/>
+    <path d="M-60 0H60M0-60V60" stroke="#00d9ff" stroke-opacity=".25"/>
+    <g fill="#fff">
+      <circle cx="0" cy="-118" r="5" fill="#00d9ff"/><circle cx="69" cy="-95" r="4.5" fill="#4d8bff"/><circle cx="112" cy="-36" r="4.5" fill="#ff3b5c"/>
+      <circle cx="112" cy="36" r="4.5" fill="#ff6b81"/><circle cx="69" cy="95" r="4.5" fill="#b07cff"/><circle cx="0" cy="118" r="4.5" fill="#39ff9f"/>
+      <circle cx="-69" cy="95" r="4.5" fill="#ffd84d"/><circle cx="-112" cy="36" r="4.5" fill="#ff8c42"/><circle cx="-112" cy="-36" r="4.5" fill="#2bd46f"/>
+      <circle cx="-69" cy="-95" r="5" fill="#f2c14e"/>
+    </g>
+    <g stroke="#00d9ff" stroke-opacity=".22">
+      <path d="M0-118L0-60M69-95L35-49M112-36L57-18M112 36L57 18M69 95L35 49M0 118L0 60M-69 95L-35 49M-112 36L-57 18M-112-36L-57-18M-69-95L-35-49"/>
+    </g>
+    <text y="6" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-weight="700" font-size="15" letter-spacing="3" fill="#bff3ff">YOU</text>
+  </g>
+  <!-- wordmark -->
+  <text x="80" y="150" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-weight="800" font-size="104" letter-spacing="10" fill="url(#title)">BUCS</text>
+  <text x="84" y="196" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-weight="600" font-size="22" letter-spacing="7" fill="#8fd4ef">UNIFIED COMMAND SYSTEM</text>
+  <text x="84" y="246" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="21" fill="#d8f3ff">Ten AI agents · live world intelligence · a core that defends itself</text>
+  <text x="84" y="278" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#6f9fb3">Runs on your own PC. Your data never leaves it.</text>
+  <g font-family="Consolas, Menlo, monospace" font-size="13" letter-spacing="2" fill="#39ff9f">
+    <circle cx="90" cy="318" r="4" fill="#39ff9f"/><text x="102" y="322">ALL SYSTEMS NOMINAL</text>
+  </g>
+</svg>
