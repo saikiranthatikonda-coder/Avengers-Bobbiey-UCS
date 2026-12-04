@@ -3147,8 +3147,27 @@ body.op-split.op-narrow .opd-grip, body.op-split.op-narrow .opd-hint { display: 
 /* measured at 1280 / 1024 / 390 px: chips and tab rows wrap instead of spilling past their card */
 .s98-tabs { display: flex; max-width: 100%; }
 .pv-files li { min-width: 0; } .pv-files button { overflow-wrap: anywhere; }
-.gm-chip { max-width: 100%; min-width: 0; overflow: hidden; }
+.gm-chip { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gm-actions { flex-wrap: wrap; justify-content: flex-end; }
 .sm-ctl { min-width: 0; flex: 0 1 auto !important; } .sm-ctl .ver-pill, .sm-ctl .ver-chip { min-width: 0; overflow: hidden; flex: 0 1 auto; white-space: nowrap; }
 .sm-ctl .ver-chip .vc-txt { min-width: 0; overflow: hidden; } .sm-ctl .ver-chip .vc-k, .sm-ctl .ver-chip .vc-v { overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1360px) { .sm-ctl .ver-chip .vc-hex { display: none; } .sm-ctl .ver-chip { padding: 0 .45rem; gap: .35rem; } }
+
+/* v9.8.1 · LAYOUT FIXES: header rows never push their buttons out of the card */
+.weather-head { flex-wrap: wrap; row-gap: 0.3rem; }
+.weather-head .mini-card-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.weather-meta { flex: 0 1 auto; min-width: 0; margin-left: auto; gap: 0.35rem; }
+.weather-update { white-space: nowrap; }
+.weather-meta .src-chip { min-width: 0; flex: 0 1 auto; }
+.weather-meta .ghost-btn { flex: 0 0 22px; }
+/* round icon buttons keep their size in any flex row */
+.ghost-btn.spin, .ghost-btn.ce-gbtn { flex-shrink: 0; }
+/* phones: status pills and diagnostics cards go two-up so their values stay readable */
+@media (max-width: 480px) {
+  .status-strip, .diag-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .diag-strip .strip-card { min-width: 0; }
+}
+/* world clocks: five equal tiles that tighten their type instead of overflowing a narrow panel */
+.world-clocks { grid-template-columns: repeat(5, minmax(0, 1fr)); container-type: inline-size; }
+.clock-mini { min-width: 0; overflow: hidden; }
+@container (max-width: 300px) { .clock-mini-time { font-size: 0.66rem; letter-spacing: 0.03em; } .clock-mini-city { letter-spacing: 0.12em; } }

@@ -3,7 +3,7 @@
 .im-host > .im-map, .im-host > .im-map.maplibregl-map { position: absolute; inset: 0; width: 100%; height: 100%; }   /* beats maplibre-gl.css position:relative */
 .im-map .maplibregl-canvas { outline: none; }
 .im-top { position: absolute; left: 6px; right: 6px; top: 6px; z-index: 3; pointer-events: none; }
-.im-modes { display: flex; gap: 3px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; padding-bottom: 2px; }
+.im-modes { display: flex; flex-wrap: wrap; gap: 3px; pointer-events: auto; padding-bottom: 2px; }
 .im-modes::-webkit-scrollbar { display: none; }
 .im-modes button, .im-ctl button, .rm-bar button, .dim-bar button {
   flex: none; font-family: var(--font-display, "Share Tech Mono", monospace); font-size: 0.5rem; letter-spacing: 0.12em;

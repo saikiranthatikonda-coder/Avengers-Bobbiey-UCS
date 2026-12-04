@@ -138,6 +138,6 @@ button.tm-m { background: transparent; color: inherit; font: inherit; text-align
 @media (prefers-reduced-motion: reduce) { .s98-drawer { animation: none; } }
 /* compact: the outbound list scrolls inside a shorter box, filter tabs stay on one line */
 #pv-card .pv-table { max-height: 150px; }
-#pv-filt { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: .25rem; }
+#pv-filt { flex-wrap: wrap; margin-bottom: .25rem; }
 #pv-filt .s98-tab { flex: 0 0 auto; }
 .pv-h .s98-tab { margin-left: auto; }

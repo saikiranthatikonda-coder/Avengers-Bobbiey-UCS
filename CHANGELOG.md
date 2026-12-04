@@ -5,6 +5,18 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-04 — v9.8.1 · Layout fixes: nothing spills out of its card
+- **Weather card:** the refresh button no longer gets squeezed or pushed out of the card. When space is tight, the header wraps the time and buttons onto their own line, and a long city name ends with "…".
+- **Privacy outbound filter:** the tabs wrap, so "LABELLED BY YOU" is visible instead of cut off at the edge.
+- **India and Telangana maps:** the map-style buttons wrap, so TODAY, TOPO, DARK and LIVE no longer sit hidden off the edge.
+- **World clocks:** the five tiles are equal width and no longer overflow a narrow side panel.
+- **Global map space-weather chip:** it ends with "…" instead of being cut mid-word, and the full reading is in its tooltip.
+- **Phones:**
+  - the BRAIN, TTS, VOICE and FEED status pills go two per row, so their values ("LOCAL", "OFF") stay readable;
+  - the CPU, memory, disk and network cards go two per row instead of overflowing.
+- Icon buttons (↻, ⌖) keep their size in any row.
+- Checked with a stricter scanner at 390, 1024, 1280, 1440, 1600 and 1920 px wide. The scanner flags any button that sticks out of its card, any squeezed icon, and any clipped label.
+
 ## 2026-12-03 — v9.8.0 · Screen Link, Radar v2, compact interactive sections
 - **New SCREEN LINK panel: put BUCS on a monitor or TV.** There are four ways to connect:
   - **Monitor on this PC:** detect attached screens and open a display window on any of them;

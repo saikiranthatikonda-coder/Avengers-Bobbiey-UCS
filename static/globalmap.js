@@ -276,7 +276,7 @@
     chip.innerHTML = `<i></i>Kp ${sp.kp.toFixed(1)} · ${esc(sp.kp_label.toUpperCase())}${g}`;
     chip.className = "gm-chip kp " + (sp.kp >= 7 ? "sev4" : sp.kp >= 5 ? "sev3" : sp.kp >= 4 ? "sev2" : "sev1");
     const w = sp.wind;
-    chip.title = `NOAA SWPC · Kp ${sp.kp} (${utc(sp.kp_time)})` + (w ? ` · solar wind ${w.speed_kms ?? "—"} km/s, Bt ${w.bt_nt ?? "—"} nT, Bz ${w.bz_nt ?? "—"} nT` : "");
+    chip.title = `Kp ${sp.kp.toFixed(1)} · ${sp.kp_label.toUpperCase()}${g} — NOAA SWPC · Kp ${sp.kp} (${utc(sp.kp_time)})` + (w ? ` · solar wind ${w.speed_kms ?? "—"} km/s, Bt ${w.bt_nt ?? "—"} nT, Bz ${w.bz_nt ?? "—"} nT` : "");
   }
   function renderBadge() {
     const L = Object.values(S.data.layers);
