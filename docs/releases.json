@@ -1,13 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "9.8.1",
-  "date": "2026-12-04",
-  "commit": "40eeb95",
+  "version": "9.8.2",
+  "date": "2026-12-05",
+  "commit": "93b3a92",
   "notes": [
-    "Layout fixes: the weather refresh button stays inside its card; tab strips and map buttons wrap instead of hiding; world clocks, map chips and phone layouts no longer overflow."
+    "Fix: fresh installs could not start after a third-party library update (opentelemetry-api 1.46.0). BUCS now pins the last working version. Also includes the 9.8.1 layout fixes."
   ],
-  "url": "releases/bucs-9.8.1.zip",
-  "sha256": "c02d74cda783c36654c94ad248e0b7a51ef7a6cadeb370aaa3c908cf86077f96",
-  "size": 1348596,
-  "sig": "cQNqVzvXFUkHZffy9Rd3P6xVF0eyQyFG_yRhu0EvO0XxIxxWtuyLs_voucXMKoa3eJqxYc-qAs694znO0-sqDw"
+  "url": "releases/bucs-9.8.2.zip",
+  "sha256": "cea0a89bcc10269de542df0036ecc1b46492ad8a6bee3ded29cdb923103a90c0",
+  "size": 1348909,
+  "sig": "V5unfQ0xJrbKqDxWgfMVDMoajn1jPNPpz6waTJPpY7mEFJ4TnvbQgX59k30SVkKJHxZyF1wT35jOL8TE4frhCA"
 }
