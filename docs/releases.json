@@ -1,13 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "9.8.2",
-  "date": "2026-12-05",
-  "commit": "93b3a92",
+  "version": "9.9.0",
+  "date": "2026-12-06",
+  "commit": "b76cb4e",
   "notes": [
-    "Fix: fresh installs could not start after a third-party library update (opentelemetry-api 1.46.0). BUCS now pins the last working version. Also includes the 9.8.1 layout fixes."
+    "Travel mode: tell BUCS where you're working from (search or GPS) and for how many days; weather, hazards, radar and maps follow you, and a new Surroundings panel shows live weather, air quality, nearby hospitals/pharmacies/police/fuel/ATMs/stations, hazards and local news."
   ],
-  "url": "releases/bucs-9.8.2.zip",
-  "sha256": "cea0a89bcc10269de542df0036ecc1b46492ad8a6bee3ded29cdb923103a90c0",
-  "size": 1348909,
-  "sig": "V5unfQ0xJrbKqDxWgfMVDMoajn1jPNPpz6waTJPpY7mEFJ4TnvbQgX59k30SVkKJHxZyF1wT35jOL8TE4frhCA"
+  "url": "releases/bucs-9.9.0.zip",
+  "sha256": "a6b192b6c3129034035cda58112aeb2a83ee22e9134e42e8f10b26fc66ddfd29",
+  "size": 1371737,
+  "sig": "cCydqta75wHWNgNi6C1jll4LUWuO8cgyEX1KIRwk9cVvZUcivlaPsd_GNAkLCCZjrQEZcQHpRxvH4X2bDVcHDA"
 }
