@@ -5,6 +5,28 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-06 — v9.9.0 · Travel mode: the dashboard follows you, and shows what's around you
+- **Why it's needed:** when you work from another town, the PC usually can't tell. Public-IP location follows your mobile carrier, which is often a city hundreds of km away, and Windows' location service falls back to the same guess (±50 km). Until now the dashboard kept showing your home city.
+- **New TRAVEL MODE · SURROUNDINGS panel:**
+  - **Setting the place:** type where you are (or use ⌖ GPS when the PC has a precise fix) and pick how many days, from 1 to 30.
+  - **What follows the trip:** the weather card, the location readout, disaster "near you" alerts, the surroundings radar, the fleet map and the AI's context all switch to the trip.
+  - **Changing or ending it:** +1 DAY / −1 DAY adjust the trip, END TRIP returns to automatic, and the trip also ends on its own when its days are up.
+  - **Now:** temperature, feels-like, humidity, wind, US AQI with PM2.5 and health advice, sunrise and sunset, UV, and local time and elevation.
+  - **Outlook:** a 4-day forecast with rain chance, UV and wind. Click a day for details plus umbrella, high-UV and heat tags.
+  - **Essentials nearby (5 km, nearest first):** hospitals and clinics, pharmacies, police, fuel, ATMs and banks, EV charging, and rail and bus stations, each with a map link.
+  - **Hazards within 500 km:** from the live disaster feeds (USGS, GDACS, NASA EONET and India's NDMA Sachet alerts).
+  - **Local news:** headlines that mention the place.
+- **Honest about sources:** every section names its source and fetch time, and one that can't be reached says so. A category that failed to load is never shown as "none nearby". Nearby places come from OpenStreetMap through Photon, then Nominatim, then Overpass, because these public map services are often busy. Slow lookups finish in the background while the rest of the panel shows right away.
+- **Voice:**
+  - "I'm in Vijayawada for 3 days" / "set my location to Goa for 2 days";
+  - "what's around me" / "nearest hospital" / "nearest ATM";
+  - "I'm back home".
+- **Privacy:**
+  - the trip is stored only in `.update/travel.json`, which is private;
+  - services receive the position rounded to about 1 km, and the news search receives only the place name;
+  - the dashboard's existing place-name lookup for browser GPS now also rounds the position before sending it;
+  - changing the location is commander-only, only possible from this PC, and audited.
+
 ## 2026-12-05 — v9.8.2 · Fresh installs work again
 - **Fix: new installs could fail to start.** `opentelemetry-api` 1.46.0 was released on 4 December and changed an interface that FastAPI 0.162 uses internally. Any install made after that, including the 9.8.1 installer builds and a fresh `pip install -r requirements.txt`, failed every request, so the dashboard never came up. BUCS now pins the last working version, 1.45.2, and a test keeps the pin in place until FastAPI is upgraded.
 - Existing installs that were already running are not affected: their installed packages did not change.

@@ -704,6 +704,14 @@ class Disaster:
 
     # -- location
     def location(self, lat=None, lon=None) -> dict | None:
+        t = self.state.get("travel")       # TRAVEL MODE (travel.py): while away, "near you" means the trip
+        try:
+            trip = t.active() if t is not None else None
+        except Exception:
+            trip = None
+        if trip:
+            return {"lat": float(trip["lat"]), "lon": float(trip["lon"]), "label": trip.get("name") or "travel",
+                    "source": "travel"}
         if self.home:           # the operator's saved home wins over every guess
             return {**self.home, "source": "saved home"}
         ll = _valid_ll(lat, lon)

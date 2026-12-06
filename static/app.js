@@ -1105,9 +1105,11 @@ async function initGeo() {
       if (isp) { isp.textContent = g.isp || "—"; isp.title = [g.isp, g.ip].filter(Boolean).join(" · "); }
       refreshWeather(true);
     }
+    if (g && g.source === "travel") return;   // TRAVEL MODE: the operator set the location; GPS must not override it
   } catch (e) {}
   detectLocation();   // refine with precise browser GPS if the user grants it
 }
+window.bucsReGeo = initGeo;   // travel.js re-centres the dashboard when a trip starts or ends
 function detectLocation() {
   if (!navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(async (pos) => {
@@ -1117,7 +1119,7 @@ function detectLocation() {
     // re-fetch weather for the detected coords
     refreshWeather(true);
     try {
-      const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`);
+      const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude.toFixed(2)}&longitude=${longitude.toFixed(2)}&localityLanguage=en`)   // rounded (~1 km) before it leaves the PC;
       const d = await r.json();
       const parts = [d.locality, d.principalSubdivision, d.countryName].filter(Boolean);
       if (parts.length) {
@@ -2572,7 +2574,7 @@ AlertSystem.init();
 
 const DASH_TARGETS = {
   threats: ".bs-threat", map: ".map-panel", agenda: "#agenda-list",
-  insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", audio: "#audio-mount", screens: "#screens-mount",
+  insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", audio: "#audio-mount", screens: "#screens-mount", travel: "#travel-mount",
   roster: "#avengers-panel", readiness: "#intel-readiness",
   computeruse: "#computeruse-mount", phone: "#phone-mount", disaster: "#disaster-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",

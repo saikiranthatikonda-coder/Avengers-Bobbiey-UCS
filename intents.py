@@ -429,6 +429,7 @@ VOICE_SECTIONS = {
     "zones": "zones", "time machine": "timemachine", "brief": "brief", "situation brief": "brief", "trips": "trips",
     "flights": "trips", "connections": "connections", "connections hub": "connections", "roster": "roster",
     "agents": "roster", "avengers": "roster", "insights": "insights", "readiness": "readiness",
+    "travel mode": "travel", "travel": "travel", "my trip location": "travel", "new location": "travel",
     "screen link": "screens", "screens": "screens", "displays": "screens", "digital screens": "screens",
     "audio link": "audio", "audio": "audio", "audio devices": "audio", "bluetooth": "audio", "headset": "audio",
     "radar": "radar", "situational awareness": "radar", "situation awareness": "radar", "surroundings": "radar",
@@ -588,6 +589,113 @@ async def i_screens(ctx, text, low):
     skipped = len(live) - n
     return _r(f"Showing {view} on {n} screen{'s' if n != 1 else ''}." + (f" {skipped} TV{'s' if skipped != 1 else ''} can't show the full dashboard." if skipped else ""),
               "jarvis", ui=ui, action={"name": "screens.view"})
+
+
+# ── v9.9 TRAVEL MODE · "I'm in Vijayawada for 3 days", "what's around me", "nearest hospital", "I'm back home"
+_TRV_SET = re.compile(r"^(?:jarvis[, ]+)?(?:i am|i'm|im|we are|we're)\s+(?:now\s+)?(?:in|at|working from|staying in|operating from)\s+"
+                      r"(?P<place>[a-z][a-z .'-]{1,40}?)(?:\s+for\s+(?P<n>\d{1,2}|a|one|two|three|four|five|six|seven|a few)\s+(?:days?|nights?))?$"
+                      r"|^(?:jarvis[, ]+)?(?:set|change|switch)\s+(?:my|the dashboard'?s?)\s+location\s+to\s+(?P<place2>[a-z][a-z .'-]{1,40}?)"
+                      r"(?:\s+for\s+(?P<n2>\d{1,2}|a|one|two|three|four|five|six|seven|a few)\s+days?)?$")
+_TRV_END = re.compile(r"\b(?:i'?m|i am|we'?re|we are)\s+back\s+home\b|\b(?:end|stop|turn off|exit)\s+(?:the\s+)?(?:travel mode|trip)\b")
+_TRV_ASK = re.compile(r"\bwhat'?s\s+(?:around|near)\s+(?:me|here|us)\b|\b(?:my|the)\s+surroundings\b"
+                      r"|\bnearest\s+(hospital|clinic|pharmacy|chemist|medical shop|police(?: station)?|petrol pump|fuel|atm|bank|ev charger|charging station|railway station|bus (?:stand|station))\b"
+                      r"|\bair quality (?:here|around me)\b|\bwhere am i\b")
+_TRV_NUM = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "a few": 3}
+_TRV_CAT = {"hospital": "medical", "clinic": "medical", "pharmacy": "pharmacy", "chemist": "pharmacy", "medical shop": "pharmacy",
+            "police": "police", "police station": "police", "petrol pump": "fuel", "fuel": "fuel", "atm": "cash", "bank": "cash",
+            "ev charger": "ev", "charging station": "ev", "railway station": "transit", "bus stand": "transit", "bus station": "transit"}
+_TRV_NOT_PLACES = {"home", "the office", "office", "a meeting", "the car", "trouble", "charge", "control", "the zone", "a call", "bed", "work"}
+
+
+async def _trv_geocode(q: str) -> dict | None:
+    import httpx
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=4.0)) as c:
+            r = await c.get("https://geocoding-api.open-meteo.com/v1/search", params={"name": q, "count": 1, "language": "en", "format": "json"})
+            p = (r.json().get("results") or [None])[0]
+    except Exception:
+        return None
+    if not p or p.get("latitude") is None:
+        return None
+    return {"name": ", ".join(x for x in (p.get("name"), p.get("admin1"), p.get("country")) if x)[:80], "lat": p["latitude"], "lon": p["longitude"]}
+
+
+async def i_travel(ctx, text, low):
+    clean = low.strip(" .!?")
+    eng = ctx.get("travel")
+    ui = [{"type": "dash-cmd", "target": "travel"}]
+    if _TRV_END.search(clean):
+        if eng is None or not eng.active():
+            return _r("Travel mode is already off; the dashboard uses its automatic location.", "jarvis", ui=ui, action={"name": "travel.end"})
+        eng.end()
+        await _trv_tell(ctx, eng)
+        return _r("Welcome back. Travel mode is off and the dashboard is back on its home location.", "jarvis", ui=ui, action={"name": "travel.end"})
+    m = _TRV_SET.search(clean)
+    if m and eng is not None:
+        place = (m.group("place") or m.group("place2") or "").strip()
+        if place in _TRV_NOT_PLACES:
+            return None
+        n = m.group("n") or m.group("n2")
+        days = int(n) if n and n.isdigit() else _TRV_NUM.get(n or "", 3)
+        hit = await (ctx.get("_geocode") or _trv_geocode)(place)
+        if not hit:
+            return _r(f"I couldn't find a place called {place}. Type it in TRAVEL MODE and pick it from the list.", "jarvis", ui=ui,
+                      action={"name": "travel.start"})
+        res = eng.start(hit["name"], hit["lat"], hit["lon"], days, "voice")
+        if not res.get("ok"):
+            return _r(res.get("error", "I couldn't switch the location."), "jarvis", ui=ui, action={"name": "travel.start"})
+        await _trv_tell(ctx, eng)
+        return _r(f"Travel mode on: {hit['name']} for {days} day{'s' if days != 1 else ''}. Weather, hazards and the radar now follow "
+                  f"you there, and I'm gathering what's around you.", "jarvis", ui=ui, action={"name": "travel.start"})
+    a = _TRV_ASK.search(clean)
+    if not a or eng is None:
+        return None
+    s = await eng.surroundings()
+    if not s.get("ok"):
+        return _r("I don't have a location yet. Tell me where you are, for example: I'm in Vijayawada for 3 days.", "jarvis", ui=ui,
+                  action={"name": "travel.brief"})
+    place = s["place"]["name"]
+    want = a.group(1)
+    ess = ((s.get("essentials") or {}).get("data") or {}).get("categories") or []
+    if want:
+        if not ess:
+            return _r(f"Nearby places are unavailable right now for {place}. Try again in a minute.", "jarvis", ui=ui, action={"name": "travel.brief"})
+        cat = next((c for c in ess if c["key"] == _TRV_CAT.get(want)), None)
+        if cat and cat.get("count") is None:
+            return _r(f"I couldn't load {want}s near {place} just now; the map service didn't answer. Ask me again in a couple of minutes.",
+                      "jarvis", ui=ui, action={"name": "travel.brief"})
+        if not cat or not cat["nearest"]:
+            return _r(f"No {want} is mapped within 5 km of {place} on OpenStreetMap.", "jarvis", ui=ui, action={"name": "travel.brief"})
+        p = cat["nearest"][0]
+        more = f" There are {cat['count']} within 5 km." if cat["count"] > 1 else ""
+        return _r(f"Nearest {want}: {p['name']}, about {p['km']} km away.{more} It's on the TRAVEL MODE panel with a map link.",
+                  "jarvis", ui=ui, action={"name": "travel.brief"})
+    bits = [f"You're set to {place}." if s.get("mode") == "travel" else f"You're at home, {place}."]
+    w = (s.get("weather") or {}).get("data")
+    if w and w.get("temp_c") is not None:
+        d0 = (w.get("days") or [{}])[0]
+        bits.append(f"It's {round(w['temp_c'])} degrees, feels like {round(w['feels_c'])}" +
+                    (f", {d0.get('rain_pct')}% chance of rain today" if d0.get("rain_pct") is not None else "") + ".")
+    aq = (s.get("air") or {}).get("data")
+    if aq and aq.get("us_aqi") is not None and aq.get("band"):
+        bits.append(f"Air quality index {round(aq['us_aqi'])}, {aq['band']['label'].lower()}.")
+    med = next((c for c in ess if c["key"] == "medical"), None)
+    if med and med["nearest"]:
+        bits.append(f"Nearest hospital or clinic: {med['nearest'][0]['name']}, about {med['nearest'][0]['km']} km.")
+    hz = s.get("hazards") or {}
+    if hz.get("status") == "ok":
+        bits.append(f"{hz['count']} active hazard{'s' if hz['count'] != 1 else ''} within {hz['radius_km']} km." if hz["count"] else
+                    f"No active hazards within {hz['radius_km']} km.")
+    return _r(" ".join(bits), "jarvis", ui=ui, action={"name": "travel.brief"})
+
+
+async def _trv_tell(ctx, eng) -> None:
+    hub = ctx.get("hub")
+    if hub:
+        try:
+            await hub.broadcast({"type": "travel", "trip": eng.public()})
+        except Exception:
+            pass
 
 
 async def i_audio(ctx, text, low):
@@ -1006,7 +1114,7 @@ async def i_dashboard(ctx, text, low):
 
 # order matters: actions that start with "open" (apps, sites) before dashboard
 # sections, specific questions before broad ones
-HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_audio, i_screens, i_ui, i_radar,
+HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_ui, i_radar,
             i_windows, i_browser, i_network, i_system, i_weather, i_calendar,
             i_inbox, i_sentinel, i_threats, i_news, i_privacy, i_memory, i_vision, i_missions, i_dashboard]
 

@@ -1051,6 +1051,12 @@ async def refresh_news():
 @app.get("/api/weather")
 async def weather(lat: float | None = None, lon: float | None = None, auto: bool = False):
     # the operator's saved location (WEATHER → LOCATION) wins over the detected one
+    tg = None if auto else _travel_geo()
+    if tg:
+        data = await state["weather"].get(lat=tg["lat"], lon=tg["lon"])
+        if data and not data.get("error"):
+            data = {**data, "city": tg["city"], "location_mode": "travel"}
+        return data or {"error": "unavailable"}
     loc = None if auto else (state["corestore"].data.get("weather_location") if state.get("corestore") else None)
     if loc:
         data = await state["weather"].get(lat=loc["lat"], lon=loc["lon"])
@@ -1197,9 +1203,20 @@ async def _resolve_geo() -> dict:
     return fallback
 
 
+def _travel_geo() -> dict | None:
+    t = state.get("travel")
+    try:
+        return t.geo() if t is not None else None
+    except Exception:
+        return None
+
+
 @app.get("/api/geo")
 async def geo_endpoint():
     import time as _t
+    tg = _travel_geo()              # TRAVEL MODE: the operator said where they are working from
+    if tg:
+        return tg
     if _geo_cache["data"] is None or _t.time() - _geo_cache["ts"] > 3600:
         _geo_cache["data"] = await _resolve_geo()
         _geo_cache["ts"] = _t.time()
@@ -2044,7 +2061,7 @@ def _exit_soon(reason: str) -> None:
 import importlib  # noqa: E402
 
 FEATURE_MODULES = ("disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
-                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions")
+                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel")
 _feature_ctx = {"state": state, "audit": lambda action, detail="": _audit(action, detail),
                 "commander": lambda: _commander(), "host_only": lambda request: _host_only(request)}
 for _name in FEATURE_MODULES:
@@ -2434,7 +2451,7 @@ async def fleet_endpoint():
     snap = state["fleet"].snapshot()
     # geo-locate nodes for the maps: the fleet site (host public-IP location),
     # with a small deterministic per-node offset so co-located nodes are visible
-    geo = _geo_cache["data"]
+    geo = _travel_geo() or _geo_cache["data"]
     if geo is None:
         geo = await _resolve_geo()
         _geo_cache["data"] = geo
