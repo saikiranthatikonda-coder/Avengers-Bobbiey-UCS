@@ -57,7 +57,7 @@ a.oi-src-name:hover, a.oi-src-name:focus-visible { text-decoration: underline; o
   font-size: 0.62rem; color: var(--text-dim); letter-spacing: 0.04em; }
 
 /* rows (every row links to its original item) */
-.oi-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 300px; overflow-y: auto; }
+.oi-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }   /* v9.10: full length, no inner scroll */
 .oi-li { display: flex; align-items: stretch; gap: 2px; min-width: 0; }
 .oi-li.fresh .oi-row { border-left-color: var(--success); }
 .oi-row { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.5rem; border-radius: 6px;
@@ -111,5 +111,5 @@ a.oi-row:hover, a.oi-row:focus-visible { outline: none; background: color-mix(in
 .oi-set-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .oi-set-msg { font-size: 0.7rem; color: var(--text-dim); }
 
-@media (max-width: 480px) { .oi-hero b { font-size: 1.4rem; } .oi-list { max-height: 260px; } }
+@media (max-width: 480px) { .oi-hero b { font-size: 1.4rem; } }
 @media (prefers-reduced-motion: reduce) { .st-pending .oi-dot { animation: none; } }

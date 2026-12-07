@@ -5,6 +5,23 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-07 — v9.10.0 · Pin your exact location everywhere, and full-height sections
+- **📌 Pin the location until you change it:** TRAVEL MODE now has a **PIN · UNTIL I CHANGE IT** choice next to the day counts. A pinned location never expires; END sets the dashboard back to automatic.
+- **Exact coordinates:** paste a position such as `18.5204, 73.8567` into the place box (copy it from any map app) to pin the exact spot. This is the fix for new areas the public place search doesn't know yet.
+- **Places you set are remembered:** they are kept only in the private `.update/travel.json`, so typing the name again finds them even when the public geocoder can't.
+- **The location you set is used everywhere:**
+  - the header, the weather card, disaster alerts, the radar and the fleet map (as before);
+  - **GLOBAL ACTIVITY MAP:** the YOU marker, 📍 MY LOCATION and ◎ TRACK THIS DASHBOARD go to the pinned spot, and the operator card says "📌 PINNED" with its source;
+  - **INDIA** and **TELANGANA** maps now show an amber **YOU** pin, and ◉ CITY flies to it.
+  - All of them move as soon as the location changes, from the panel, by voice or from another tab.
+- **No more wrong "detected" places:** a browser position that is only accurate to more than ±5 km (Wi-Fi/IP guesses on PCs without GPS, often 50 km off) no longer replaces the location. On the global map, a coarse browser fix never moves a location you pinned.
+- **Voice:** "pin my location to <place>" pins it until changed; "I'm in <place> for 3 days" still sets a trip.
+- **Full-height sections, no scrolling inside them:**
+  - sections now show at their full size by default;
+  - **↕** on a section's toolbar makes that one section compact (capped height, scrolls inside), and BUCS remembers your choice;
+  - only the long live feeds keep their own scroll: the event stream, the world news feed and the disaster alert list;
+  - the open-data lists and the orchestration list show in full.
+
 ## 2026-12-06 — v9.9.0 · Travel mode: the dashboard follows you, and shows what's around you
 - **Why it's needed:** when you work from another town, the PC usually can't tell. Public-IP location follows your mobile carrier, which is often a city hundreds of km away, and Windows' location service falls back to the same guess (±50 km). Until now the dashboard kept showing your home city.
 - **New TRAVEL MODE · SURROUNDINGS panel:**

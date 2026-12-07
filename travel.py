@@ -69,6 +69,34 @@ NOMINATIM_AMENITIES = {"medical": ["hospital", "clinic"], "pharmacy": ["pharmacy
 PHOTON_TAGS = {"medical": ["amenity:hospital", "amenity:clinic", "amenity:doctors"], "pharmacy": ["amenity:pharmacy"],
                "police": ["amenity:police"], "fuel": ["amenity:fuel"], "cash": ["amenity:atm", "amenity:bank"],
                "ev": ["amenity:charging_station"], "transit": ["railway:station", "amenity:bus_station"]}
+_COORDS = re.compile(r"^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$")
+RECENT_MAX = 8
+
+
+def _key(q: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", (q or "").lower())).strip()
+
+
+def place_lookup(q: str, recent: list | None = None) -> list[dict]:
+    """Exact coordinates ("17.38, 78.48"), or places you set before (kept only in the private trip file, so a new
+    development the public geocoders don't list yet can be found again by name). [] means: ask the geocoder."""
+    q = (q or "").strip()
+    m = _COORDS.match(q)
+    if m:
+        ll = _ll(m.group(1), m.group(2))
+        if ll:
+            return [{"name": f"{ll[0]:.5f}, {ll[1]:.5f}", "lat": ll[0], "lon": ll[1], "note": "exact coordinates you entered"}]
+    k = _key(q)
+    if len(k) < 3:
+        return []
+    out = []
+    for r in recent or []:
+        n = _key(r.get("name", ""))
+        if n and (n.startswith(k) or k in n) and _ll(r.get("lat"), r.get("lon")):
+            out.append({"name": r["name"], "lat": r["lat"], "lon": r["lon"], "note": "a place you set before"})
+    return out
+
+
 BG_WAIT = 6.0               # a slow section (nearby places) is awaited this long, then finishes in the background
 
 AQI_BANDS = [(50, "GOOD", "Air quality is good."),
@@ -284,6 +312,7 @@ class Travel:
         self.state = state if state is not None else {}
         self.store, self.now, self._fetch = store, now, fetch
         self.trip: dict | None = None
+        self.recent: list[dict] = []
         self.cache: dict[str, dict] = {}
         self._lock = asyncio.Lock()
         self._bg: dict[str, asyncio.Task] = {}
@@ -297,6 +326,7 @@ class Travel:
         try:
             d = json.loads(self.store.read_text(encoding="utf-8"))
             t = d.get("trip")
+            self.recent = [r for r in (d.get("recent") or []) if isinstance(r, dict) and _ll(r.get("lat"), r.get("lon"))][:RECENT_MAX]
             if isinstance(t, dict) and _ll(t.get("lat"), t.get("lon")):
                 self.trip = t
         except Exception:
@@ -306,12 +336,12 @@ class Travel:
         if not self.store:
             return
         self.store.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write_text(self.store, json.dumps({"trip": self.trip}, indent=1))
+        atomic_write_text(self.store, json.dumps({"trip": self.trip, "recent": self.recent}, indent=1))
 
     # ── trip
     def active(self) -> dict | None:
         t = self.trip
-        if t and self.now() >= float(t.get("until") or 0):
+        if t and t.get("until") is not None and self.now() >= float(t.get("until") or 0):
             self.trip, self.cache = None, {}
             self._save()
             return None
@@ -325,15 +355,18 @@ class Travel:
             days = float(days)
         except (TypeError, ValueError):
             return {"ok": False, "error": "days must be a number"}
-        if not 0 < days <= MAX_DAYS:
-            return {"ok": False, "error": f"a trip can last 1 to {MAX_DAYS} days"}
+        if not 0 <= days <= MAX_DAYS:      # 0 = pinned until changed
+            return {"ok": False, "error": f"a trip can last 1 to {MAX_DAYS} days (or 0 to pin it until you change it)"}
         name = _clean(name, 80) or f"{ll[0]:.2f}, {ll[1]:.2f}"
-        src = source if source in ("gps", "search", "voice") else "search"
+        src = source if source in ("gps", "search", "voice", "coords") else "search"
         now = self.now()
         self.trip = {"name": name, "lat": round(ll[0], 5), "lon": round(ll[1], 5), "source": src,
                      "accuracy_m": round(float(accuracy_m)) if isinstance(accuracy_m, (int, float)) and accuracy_m > 0 else None,
-                     "started": now, "until": now + days * 86400, "days": days}
+                     "started": now, "until": now + days * 86400 if days else None, "days": days, "pinned": not days}
         self.cache = {}
+        if not re.match(r"^-?\d", name):            # remember named places (not bare coordinates) for search
+            self.recent = [{"name": name, "lat": self.trip["lat"], "lon": self.trip["lon"]}] +                           [r for r in self.recent if _key(r.get("name", "")) != _key(name)]
+            self.recent = self.recent[:RECENT_MAX]
         self._save()
         return {"ok": True, "trip": self.public()}
 
@@ -341,6 +374,8 @@ class Travel:
         t = self.active()
         if not t:
             return {"ok": False, "error": "no trip is active"}
+        if t.get("until") is None:
+            return {"ok": False, "error": "this location is pinned until you change it; set it again with a number of days to make it a trip"}
         try:
             days = float(days)
         except (TypeError, ValueError):
@@ -363,8 +398,10 @@ class Travel:
         t = self.active()
         if not t:
             return None
+        if t.get("until") is None:
+            return {**t, "pinned": True, "left_s": None, "left_label": "pinned until you change it"}
         left = max(0.0, float(t["until"]) - self.now())
-        return {**t, "left_s": round(left), "left_label": self._left_label(left)}
+        return {**t, "pinned": False, "left_s": round(left), "left_label": self._left_label(left)}
 
     @staticmethod
     def _left_label(s: float) -> str:
@@ -631,13 +668,14 @@ def build_router(ctx) -> APIRouter:
             return bad
         t = get(st)
         name = req.name.strip()
-        if not name and req.source == "gps":
+        if not name and req.source in ("gps", "coords"):
             name = await t.resolve_name(req.lat, req.lon) or ""
         res = t.start(name, req.lat, req.lon, req.days, req.source, req.accuracy_m)
         if res.get("ok"):
             trip = res["trip"]
-            await _audit(ctx, "travel.start", f"{trip['name']} for {trip['days']:g} days ({trip['source']})")
-            await _changed(f"travel mode: {trip['name']} for {trip['days']:g} days")
+            span = "pinned until changed" if trip.get("pinned") else f"for {trip['days']:g} days"
+            await _audit(ctx, "travel.start", f"{trip['name']} {span} ({trip['source']})")
+            await _changed(f"location set: {trip['name']} {span}")
         return res
 
     @r.post("/api/travel/extend")

@@ -255,14 +255,20 @@
     } catch (e) { /* fleet optional */ }
   }
   async function locate() {
-    let lat = null, lon = null, how = "";
-    try { if (typeof userLat !== "undefined" && userLat != null && typeof userLon !== "undefined") { lat = userLat; lon = userLon; how = "dashboard location"; } } catch (e) { /* not exposed */ }
-    if (lat == null) {
-      try { const g = await getJSON("/api/geo"); if (g && g.lat != null) { lat = g.lat; lon = g.lon; how = g.source === "ip-geo" ? "public-IP geolocation" : "configured location"; } } catch (e) { /* none */ }
+    let lat = null, lon = null, how = "", pinned = null, g = null;
+    // a location the operator set (TRAVEL MODE · pinned or trip) beats every automatic guess
+    try { g = await getJSON("/api/geo"); } catch (e) { /* none */ }
+    if (g && g.source === "travel" && g.lat != null) {
+      lat = +g.lat; lon = +g.lon; pinned = (g.trip && g.trip.name) || g.city || "set location";
+      how = `set by you · ${pinned}${g.trip && g.trip.pinned ? " (pinned)" : g.trip ? " · " + g.trip.left_label : ""}`;
     }
+    if (lat == null) {
+      try { if (typeof userLat !== "undefined" && userLat != null && typeof userLon !== "undefined") { lat = userLat; lon = userLon; how = "dashboard location"; } } catch (e) { /* not exposed */ }
+    }
+    if (lat == null && g && g.lat != null) { lat = g.lat; lon = g.lon; how = g.source === "ip-geo" ? "public-IP geolocation (city-level)" : "configured location"; }
     if (lat == null) return;
-    if (!S.op || S.op.lat !== lat || S.op.lon !== lon) {
-      S.op = { lat, lon, how, p: proj ? proj([lon, lat]) : null };
+    if (!S.op || S.op.lat !== lat || S.op.lon !== lon || S.op.how !== how) {
+      S.op = { lat, lon, how, pinned, p: proj ? proj([lon, lat]) : null };
       invalidate(true); syncViews();
     }
   }
@@ -802,12 +808,12 @@
       h = `<div class="gm-card-h" style="--c:${S.accent}"><span>BUCS FLEET</span><em>${f.online}/${f.nodes.length} ONLINE</em></div>
         <h3>${esc(f.city || "Fleet site")}</h3>
         <dl>${f.nodes.slice(0, 8).map(n => row(esc((n.name || n.node_id || "node").toUpperCase()), `${esc(n.status)}${n.cpu != null ? ` · CPU ${Math.round(n.cpu)}%` : ""}`)).join("")}
-        ${row("LOCATION", "host public-IP geolocation (approximate)")}</dl>
+        ${row("LOCATION", S.op && S.op.pinned ? "the location you set (TRAVEL MODE)" : "host public-IP geolocation (approximate)")}</dl>
         <p class="gm-nosrc">SOURCE · BUCS fleet registry (/api/fleet node reports; no web page)</p>`;
     } else if (o.kind === "op") {
-      h = `<div class="gm-card-h" style="--c:#fff"><span>OPERATOR</span><em>YOU</em></div><h3>${ll(S.op.lat, S.op.lon)}</h3>
+      h = `<div class="gm-card-h" style="--c:#fff"><span>OPERATOR</span><em>${S.op.pinned ? "📌 PINNED" : "YOU"}</em></div><h3>${S.op.pinned ? esc(S.op.pinned) + " · " : ""}${ll(S.op.lat, S.op.lon)}</h3>
         <dl>${row("FROM", esc(S.op.how))}${row(`WITHIN ${NEAR_KM} KM`, nearCount() + " event(s)")}</dl>
-        <p class="gm-nosrc">SOURCE · this browser / this machine (location; no web page)</p>`;
+        <p class="gm-nosrc">SOURCE · ${S.op.pinned ? "TRAVEL MODE (the location you set on this PC)" : "this browser / this machine"} (location; no web page)</p>`;
     }
     openCard(h); invalidate(); satSel();
   }
@@ -868,15 +874,16 @@
         { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }));
     }
     let lat, lon, how, acc = null;
+    await locate();
+    if (S.op && S.op.pinned && (!pos || pos.coords.accuracy > 1000)) pos = null;   // a coarse browser guess must not move a location you set
     if (pos) { lat = pos.coords.latitude; lon = pos.coords.longitude; acc = Math.round(pos.coords.accuracy); how = `browser location · ±${acc.toLocaleString()} m`; }
     else {
-      await locate();
       if (!S.op) { msg.textContent = "location unavailable (permission declined and no IP location)"; if (btn) btn.classList.remove("busy"); return null; }
-      lat = S.op.lat; lon = S.op.lon; how = `${S.op.how} · city-level (allow location for exact)`;
+      lat = S.op.lat; lon = S.op.lon; how = S.op.pinned ? S.op.how : `${S.op.how} · city-level (allow location for exact)`;
     }
-    S.op = { lat, lon, how, acc, p: proj ? proj([lon, lat]) : null };
+    S.op = { lat, lon, how, acc, pinned: pos ? null : S.op && S.op.pinned, p: proj ? proj([lon, lat]) : null };
     invalidate(true); syncViews();
-    const precise = acc != null && acc < 3000;
+    const precise = (acc != null && acc < 3000) || !!S.op.pinned;
     if (S.mode === "sat") { satFly(lat, lon, precise ? 16.5 : 11); if (M && M._gmReady) setData("gm-dash", [pt(lon, lat)]); }
     else if (S.mode === "2d") zoomTo(lat, lon, precise ? 48 : 12);
     else if (G) G.pointOfView({ lat, lng: lon, altitude: precise ? 0.06 : 0.45 }, reduced ? 0 : 1600);
@@ -887,6 +894,11 @@
     return { lat, lon, how, acc };
   }
   $("#gm-me").addEventListener("click", myLocation);
+  // TRAVEL MODE changed (panel, voice or another tab): move the YOU pin, and the dashboard pin if it is showing
+  window.addEventListener("bucs-msg", e => {
+    const m = e.detail; if (!m || m.type !== "travel") return;
+    setTimeout(async () => { await locate(); if (dash) trackDashboard(); }, 400);
+  });
   // fly to a named place (voice: "show Tokyo on the map") — Open-Meteo geocoding, keyless
   async function flyToPlace(q) {
     q = String(q || "").trim(); if (!q) return null;
@@ -1532,11 +1544,12 @@
     if (!g || g.lat == null || !isFinite(+g.lat) || !isFinite(+g.lon)) { satInfo("◎ dashboard location unavailable (/api/geo returned no position)"); return; }
     const place = [g.city, g.region, g.country].filter(Boolean).join(", ") || ll(+g.lat, +g.lon);
     const how = g.source === "ip-geo" ? "IP-based, city-level · approximate (public-IP lookup of this host)"
+      : g.source === "travel" ? `set by you in TRAVEL MODE · ${g.trip && g.trip.pinned ? "pinned" : g.trip ? g.trip.left_label : ""} · ${(+g.lat).toFixed(4)}, ${(+g.lon).toFixed(4)}`
       : g.source === "default" ? "configured default city · NOT measured (IP lookup failed)" : "source: " + (g.source || "unknown");
     dash = { lat: +g.lat, lon: +g.lon, place, how };
     setData("gm-dash", [pt(dash.lon, dash.lat)]);
     satInfo(`◎ <b>${esc(place)}</b> · ${esc(how)}`);
-    satFly(dash.lat, dash.lon, g.source === "ip-geo" ? 10.5 : 9);   // city-level zoom: no false street precision
+    satFly(dash.lat, dash.lon, g.source === "travel" ? 15 : g.source === "ip-geo" ? 10.5 : 9);   // city-level zoom: no false street precision
   }
   function setOrbit(on) {
     orbitOn = !!on;

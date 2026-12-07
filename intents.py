@@ -594,7 +594,7 @@ async def i_screens(ctx, text, low):
 # ── v9.9 TRAVEL MODE · "I'm in Vijayawada for 3 days", "what's around me", "nearest hospital", "I'm back home"
 _TRV_SET = re.compile(r"^(?:jarvis[, ]+)?(?:i am|i'm|im|we are|we're)\s+(?:now\s+)?(?:in|at|working from|staying in|operating from)\s+"
                       r"(?P<place>[a-z][a-z .'-]{1,40}?)(?:\s+for\s+(?P<n>\d{1,2}|a|one|two|three|four|five|six|seven|a few)\s+(?:days?|nights?))?$"
-                      r"|^(?:jarvis[, ]+)?(?:set|change|switch)\s+(?:my|the dashboard'?s?)\s+location\s+to\s+(?P<place2>[a-z][a-z .'-]{1,40}?)"
+                      r"|^(?:jarvis[, ]+)?(?:set|change|switch|pin)\s+(?:my|the dashboard'?s?|the)\s+location\s+(?:to|at|as)\s+(?P<place2>[a-z][a-z .'-]{1,40}?)"
                       r"(?:\s+for\s+(?P<n2>\d{1,2}|a|one|two|three|four|five|six|seven|a few)\s+days?)?$")
 _TRV_END = re.compile(r"\b(?:i'?m|i am|we'?re|we are)\s+back\s+home\b|\b(?:end|stop|turn off|exit)\s+(?:the\s+)?(?:travel mode|trip)\b")
 _TRV_ASK = re.compile(r"\bwhat'?s\s+(?:around|near)\s+(?:me|here|us)\b|\b(?:my|the)\s+surroundings\b"
@@ -607,8 +607,12 @@ _TRV_CAT = {"hospital": "medical", "clinic": "medical", "pharmacy": "pharmacy", 
 _TRV_NOT_PLACES = {"home", "the office", "office", "a meeting", "the car", "trouble", "charge", "control", "the zone", "a call", "bed", "work"}
 
 
-async def _trv_geocode(q: str) -> dict | None:
+async def _trv_geocode(q: str, recent: list | None = None) -> dict | None:
     import httpx
+    from travel import place_lookup
+    known = place_lookup(q, recent)  # coordinates, or a place you set before (private trip file)
+    if known:
+        return known[0]
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=4.0)) as c:
             r = await c.get("https://geocoding-api.open-meteo.com/v1/search", params={"name": q, "count": 1, "language": "en", "format": "json"})
@@ -637,7 +641,9 @@ async def i_travel(ctx, text, low):
             return None
         n = m.group("n") or m.group("n2")
         days = int(n) if n and n.isdigit() else _TRV_NUM.get(n or "", 3)
-        hit = await (ctx.get("_geocode") or _trv_geocode)(place)
+        if not n and re.match(r"^(?:jarvis[, ]+)?pin\b", clean):
+            days = 0                 # "pin my location to …" = until changed
+        hit = await ctx["_geocode"](place) if ctx.get("_geocode") else await _trv_geocode(place, eng.recent)
         if not hit:
             return _r(f"I couldn't find a place called {place}. Type it in TRAVEL MODE and pick it from the list.", "jarvis", ui=ui,
                       action={"name": "travel.start"})
@@ -645,7 +651,8 @@ async def i_travel(ctx, text, low):
         if not res.get("ok"):
             return _r(res.get("error", "I couldn't switch the location."), "jarvis", ui=ui, action={"name": "travel.start"})
         await _trv_tell(ctx, eng)
-        return _r(f"Travel mode on: {hit['name']} for {days} day{'s' if days != 1 else ''}. Weather, hazards and the radar now follow "
+        span = "pinned until you change it" if not days else f"for {days} day{'s' if days != 1 else ''}"
+        return _r(f"Location set: {hit['name']}, {span}. Weather, hazards and the radar now follow "
                   f"you there, and I'm gathering what's around you.", "jarvis", ui=ui, action={"name": "travel.start"})
     a = _TRV_ASK.search(clean)
     if not a or eng is None:

@@ -1113,7 +1113,10 @@ window.bucsReGeo = initGeo;   // travel.js re-centres the dashboard when a trip 
 function detectLocation() {
   if (!navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(async (pos) => {
-    const { latitude, longitude } = pos.coords;
+    const { latitude, longitude, accuracy } = pos.coords;
+    // A PC without GPS gets a Wi-Fi/IP guess that can be 50 km off; it must not replace the IP city with a
+    // different wrong place. Pin the exact spot in TRAVEL MODE instead.
+    if (accuracy > 5000) { console.info(`browser location ignored: ±${Math.round(accuracy / 1000)} km is too coarse`); return; }
     userLat = latitude; userLon = longitude;
     updateLocation(null, `${latitude.toFixed(2)}°${latitude>=0?"N":"S"} · ${longitude.toFixed(2)}°${longitude>=0?"E":"W"}`);
     // re-fetch weather for the detected coords
@@ -5264,7 +5267,7 @@ const HARDWARE = {
 };
 const GEO = {
   api: "/api/geo",
-  source: "Static, hand-traced map outlines; the location pin comes from your public IP (ip-geo lookup) and the fleet nodes from /api/fleet.",
+  source: "Static, hand-traced map outlines; the location pin is the place you set in TRAVEL MODE (pinned or a trip), otherwise your public IP (ip-geo lookup); fleet nodes from /api/fleet.",
   stats: d => [["CITY", d.city], ["REGION", d.region], ["COUNTRY", d.country], ["ISP", d.isp], ["LAT/LON", `${_siNum(d.lat)}, ${_siNum(d.lon)}`], ["SOURCE", d.source]],
 };
 

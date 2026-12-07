@@ -1,6 +1,7 @@
 /* SECTION SHELL · v9.8 — compact, immersive dashboard sections.
    Wraps every major dashboard section below the top three columns in a light "shell":
-     · compact by default: tall sections are capped with smooth internal scrolling + a fade hint
+     · full height by default (v9.10): no scrolling inside a section unless you choose ↕ COMPACT for it;
+       only long feeds and logs inside a panel keep their own scroll
      · a small toolbar on each section: ↕ full height inline · ⤢ FOCUS (immersive overlay with
        ◀ ▶ / ←→ / swipe navigation, section index, Esc) · ▾ collapse to a one-line live summary
      · per-section state remembered in localStorage (wrapped in try/catch; works without it)
@@ -14,7 +15,8 @@
   "use strict";
   if (window.SectionShell) return;
 
-  const STORE_KEY = "bucs.sectionshell.v1";
+  const STORE_KEY = "bucs.sectionshell.v2";        // v2: full height by default; remembers the sections you made compact
+  const OLD_KEY = "bucs.sectionshell.v1";
   const EXCLUDE_ID = "globalmap-mount";            // the Global Activity Map keeps its full size
   const DEFAULT_CAP = 440;                         // px, compact height for tall sections
   // larger caps where a canvas / map would lose too much at the default height
@@ -31,15 +33,15 @@
   const clean = s => String(s || "").replace(/\s+/g, " ").replace(/ⓘ/g, "").trim();
 
   // ── persisted per-section state ───────────────────────────────────────────
-  let saved = { collapsed: [], tall: [] };
+  let saved = { collapsed: [], compact: [] };
   try {
-    const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { const o = JSON.parse(raw); if (o && typeof o === "object") saved = { collapsed: Array.isArray(o.collapsed) ? o.collapsed : [], tall: Array.isArray(o.tall) ? o.tall : [] }; }
+    const raw = localStorage.getItem(STORE_KEY) || localStorage.getItem(OLD_KEY);   // v1: keep only the collapsed list
+    if (raw) { const o = JSON.parse(raw); if (o && typeof o === "object") saved = { collapsed: Array.isArray(o.collapsed) ? o.collapsed : [], compact: Array.isArray(o.compact) ? o.compact : [] }; }
   } catch (e) { /* storage blocked or corrupt: start with defaults */ }
   function persist() {
     try {
-      const st = { collapsed: [], tall: [] };
-      for (const s of shells) { if (s.collapsed) st.collapsed.push(s.id); if (s.tall) st.tall.push(s.id); }
+      const st = { collapsed: [], compact: [] };
+      for (const s of shells) { if (s.collapsed) st.collapsed.push(s.id); if (!s.tall) st.compact.push(s.id); }
       localStorage.setItem(STORE_KEY, JSON.stringify(st));
     } catch (e) { /* storage unavailable: state just isn't remembered */ }
   }
@@ -92,7 +94,7 @@
       bar.className = "ss-bar";
       bar.setAttribute("role", "toolbar");
       bar.innerHTML = `<span class="ss-idx" aria-hidden="true"></span>
-        <button type="button" class="ss-b ss-tall" data-ss="tall" aria-pressed="false" title="Show this section at full height">↕</button>
+        <button type="button" class="ss-b ss-tall" data-ss="tall" aria-pressed="false" title="Compact: cap this section's height and scroll inside it">↕</button>
         <button type="button" class="ss-b ss-foc" data-ss="focus" title="Focus: open full screen (← → to move between sections, Esc to close)">⤢<span class="ss-bl"> FOCUS</span></button>
         <button type="button" class="ss-b ss-col" data-ss="collapse" aria-expanded="true" title="Collapse to a one-line summary">▾</button>`;
       const sum = document.createElement("button");
@@ -108,7 +110,7 @@
       shell.append(bar, sum, sec, more);
       sec.classList.add("ss-sec");
       sec.style.setProperty("--ss-cap", (CAPS[id] || DEFAULT_CAP) + "px");
-      const s = { id, shell, sec, bar, sum, more, collapsed: saved.collapsed.includes(id), tall: saved.tall.includes(id) };
+      const s = { id, shell, sec, bar, sum, more, collapsed: saved.collapsed.includes(id), tall: !saved.compact.includes(id) };
       shells.push(s); byId.set(id, s);
       if (sec.id && sec.id !== id) byId.set(sec.id, s);
       bar.addEventListener("click", e => {
@@ -184,8 +186,8 @@
     cb.setAttribute("aria-expanded", String(!s.collapsed));
     cb.title = s.collapsed ? "Expand this section" : "Collapse to a one-line summary";
     const tb = s.bar.querySelector(".ss-tall");
-    tb.setAttribute("aria-pressed", String(s.tall));
-    tb.title = s.tall ? "Back to compact height" : "Show this section at full height";
+    tb.setAttribute("aria-pressed", String(!s.tall));
+    tb.title = s.tall ? "Compact: cap this section's height and scroll inside it" : "Back to full height (no scrolling inside)";
     if (s.collapsed) paintSummary(s);
   }
   function paintSummary(s) {

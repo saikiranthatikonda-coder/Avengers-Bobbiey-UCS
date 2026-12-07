@@ -175,3 +175,11 @@
 .im-host:fullscreen .im-pop .maplibregl-popup-content, .im-fs .im-pop .maplibregl-popup-content { max-width: 320px; font-size: 0.72rem; }
 .im-compact .lt-panel { width: 200px; top: 34px; }
 .im-ctl button.im-lt.on, .rm-tog button[data-rt="me"].on { background: rgba(59,155,255,0.35); border-color: #3b9bff; color: #fff; box-shadow: 0 0 10px rgba(59,155,255,0.5); }
+
+/* v9.10 · YOU pin on the India / Telangana maps (the dashboard's location; amber when you set it in TRAVEL MODE) */
+.rm-you { display: flex; flex-direction: column; align-items: center; pointer-events: auto; cursor: default; }
+.rm-you b { font: 700 8px/1 var(--font-mono, monospace); letter-spacing: .12em; color: #fff; background: rgba(0,0,0,.72);
+  border: 1px solid #fff; border-radius: 3px; padding: 2px 4px; order: -1; margin-bottom: 2px; }
+.rm-you i { width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.25), 0 0 10px #fff; }
+.rm-you.set b { border-color: #ffb648; color: #ffd28a; }
+.rm-you.set i { background: #ffb648; box-shadow: 0 0 0 3px rgba(255,182,72,.3), 0 0 12px #ffb648; }

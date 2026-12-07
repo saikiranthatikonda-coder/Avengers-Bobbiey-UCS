@@ -137,6 +137,10 @@ def build_router(m) -> APIRouter:
         q = q.strip()[:60]
         if len(q) < 2:
             return {"ok": False, "error": "type at least 2 letters", "results": []}
+        from travel import get as travel_get, place_lookup
+        known = place_lookup(q, travel_get(state).recent)   # exact coordinates, or a place you set before
+        if known and known[0].get("note", "").startswith("exact"):
+            return {"ok": True, "source": "coordinates you entered", "results": known}
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=4.0)) as c:
                 res = await c.get("https://geocoding-api.open-meteo.com/v1/search",
@@ -144,11 +148,13 @@ def build_router(m) -> APIRouter:
                 res.raise_for_status()
                 rows = res.json().get("results") or []
         except Exception as e:
+            if known:
+                return {"ok": True, "source": "places you set before (place search unreachable)", "results": known}
             return {"ok": False, "error": f"place search unreachable ({type(e).__name__})", "results": []}
-        return {"ok": True, "source": "Open-Meteo geocoding", "results": [
-            {"name": ", ".join(x for x in (p.get("name"), p.get("admin1"), p.get("country")) if x)[:60],
-             "lat": p.get("latitude"), "lon": p.get("longitude")}
-            for p in rows if p.get("latitude") is not None and p.get("longitude") is not None]}
+        found = [{"name": ", ".join(x for x in (p.get("name"), p.get("admin1"), p.get("country")) if x)[:60],
+                  "lat": p.get("latitude"), "lon": p.get("longitude")}
+                 for p in rows if p.get("latitude") is not None and p.get("longitude") is not None]
+        return {"ok": True, "source": "Open-Meteo geocoding" + (" + places you set before" if known else ""), "results": known + found}
 
     # ── notes: edit in place, pin, reorder ────────────────────────
     @r.post("/api/notes/reorder")

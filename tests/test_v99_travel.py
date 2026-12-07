@@ -105,7 +105,8 @@ class Trip(unittest.TestCase):
         self.assertFalse(e.start("x", 200, 10)["ok"])
         self.assertFalse(e.start("x", 0, 0)["ok"])
         self.assertFalse(e.start("x", "nan", 10)["ok"])
-        self.assertFalse(e.start("x", *PUNE, days=0)["ok"])
+        self.assertTrue(e.start("x", *PUNE, days=0)["trip"]["pinned"])      # v9.10: 0 days = pinned until changed
+        self.assertFalse(e.start("x", *PUNE, days=-1)["ok"])
         self.assertFalse(e.start("x", *PUNE, days=T.MAX_DAYS + 1)["ok"])
         self.assertEqual(e.start("", *PUNE, days=1)["trip"]["name"], "18.52, 73.86")
         self.assertEqual(e.start("<b>x</b>" * 40, *PUNE)["trip"]["name"].__len__(), 80)

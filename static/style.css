@@ -1057,7 +1057,7 @@ body {
 .orch-chip { font-family: var(--font-mono); font-size: 0.55rem; color: var(--text-dim); border: 1px solid var(--panel-edge); border-radius: 3px; padding: 0.14rem 0.4rem; background: rgba(0,217,255,0.04); }
 .orch-chip b { color: var(--accent); font-weight: 600; }
 .orch-chip.hot b { color: var(--error); }
-.orch-list { display: flex; flex-direction: column; gap: 0.32rem; overflow-y: auto; max-height: 172px; }
+.orch-list { display: flex; flex-direction: column; gap: 0.32rem; }   /* v9.10: full length, no inner scroll */
 .orch-item { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; padding: 0.34rem 0.45rem; border: 1px solid var(--panel-edge); border-radius: 4px; background: rgba(6,18,31,0.5); }
 .orch-p { font-family: var(--font-display); font-size: 0.45rem; letter-spacing: 0.1em; padding: 0.14rem 0.32rem; border-radius: 3px; border: 1px solid; }
 .orch-p.p1 { color: var(--error); border-color: var(--error); }

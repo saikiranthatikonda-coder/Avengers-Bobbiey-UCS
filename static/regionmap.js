@@ -227,6 +227,29 @@
       }
     }
 
+    // YOU pin: the dashboard's location (/api/geo) — the place you set in TRAVEL MODE when there is one
+    let youMarker = null;
+    async function placeYou() {
+      if (!ctl || !ctl.ready) return;
+      let g = null;
+      try { const r = await fetch("/api/geo"); if (r.ok) g = await r.json(); } catch (e) { /* keep the old pin */ }
+      if (!g || g.lat == null || !isFinite(+g.lat) || !isFinite(+g.lon)) return;
+      const set = g.source === "travel", name = (g.trip && g.trip.name) || [g.city, g.region].filter(Boolean).join(", ") || "this dashboard";
+      if (set) Object.assign(R.cityHome, { lat: +g.lat, lon: +g.lon });   // ◉ CITY flies to the place you set
+      if (!youMarker) {
+        const el = document.createElement("div");
+        el.className = "rm-you";
+        el.innerHTML = "<i></i><b>YOU</b>";
+        youMarker = new maplibregl.Marker({ element: el, anchor: "bottom" });
+      }
+      const el = youMarker.getElement();
+      el.classList.toggle("set", set);
+      el.title = set ? `You · ${name} · set by you in TRAVEL MODE${g.trip && g.trip.pinned ? " (pinned)" : ""} · ${(+g.lat).toFixed(4)}, ${(+g.lon).toFixed(4)}`
+        : `This dashboard · ${name} · ${g.source === "ip-geo" ? "public-IP location, city-level (approximate)" : g.source || "location"}`;
+      youMarker.setLngLat([+g.lon, +g.lat]).addTo(ctl.map);
+    }
+    window.addEventListener("bucs-msg", e => { const m = e.detail; if (m && m.type === "travel") setTimeout(placeYou, 400); });
+
     async function load() {
       try {
         const r = await fetch(`/api/regionmap/${key}${airOn ? "?flights=1" : ""}`);
@@ -329,7 +352,7 @@
         });
         M.on("mouseenter", "rm-air", () => { M.getCanvas().style.cursor = "pointer"; });
         M.on("mouseleave", "rm-air", () => { M.getCanvas().style.cursor = ""; });
-        renderEvents(); paint();
+        renderEvents(); paint(); placeYou();
       });
       load();
       pollT = setInterval(() => { if (!document.hidden) load(); }, 5 * 60000);

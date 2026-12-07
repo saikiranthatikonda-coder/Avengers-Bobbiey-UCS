@@ -32,8 +32,8 @@
     </div>
     <div class="tv-loc">
       <form class="tv-search" id="tv-form" autocomplete="off">
-        <input id="tv-q" maxlength="60" placeholder="Where are you? e.g. Vijayawada, Goa, Bengaluru…" aria-label="Place you are working from" />
-        <select id="tv-days" aria-label="How many days">${[1, 2, 3, 4, 5, 7, 10, 14].map(d => `<option value="${d}" ${d === 3 ? "selected" : ""}>${d} DAY${d > 1 ? "S" : ""}</option>`).join("")}</select>
+        <input id="tv-q" maxlength="60" placeholder="Where are you? A place, or exact coordinates like 18.5204, 73.8567" aria-label="Place you are working from" />
+        <select id="tv-days" aria-label="How long">${[1, 2, 3, 4, 5, 7, 10, 14].map(d => `<option value="${d}" ${d === 3 ? "selected" : ""}>${d} DAY${d > 1 ? "S" : ""}</option>`).join("")}<option value="0">📌 PIN · UNTIL I CHANGE IT</option></select>
         <button class="cmd-btn" type="submit">FIND</button>
         <button class="cmd-btn" type="button" data-tv="gps" title="Ask this browser for its position (precise only if the PC has GPS or a Wi-Fi fix)">⌖ USE GPS</button>
       </form>
@@ -41,7 +41,7 @@
       <div class="tv-trip" id="tv-trip" hidden>
         <button class="cmd-btn" type="button" data-tv="extend">+1 DAY</button>
         <button class="cmd-btn" type="button" data-tv="shorten">−1 DAY</button>
-        <button class="cmd-btn tv-end" type="button" data-tv="end">END TRIP · BACK HOME</button>
+        <button class="cmd-btn tv-end" type="button" data-tv="end">END · BACK TO AUTOMATIC</button>
       </div>
     </div>
     <div class="tv-tiles" id="tv-tiles"></div>
@@ -71,12 +71,13 @@
   function renderHead() {
     const t = trip, p = data && data.place;
     $("#tv-trip").hidden = !t;
+    mount.querySelectorAll('[data-tv="extend"],[data-tv="shorten"]').forEach(b => { b.hidden = !!(t && t.pinned); });
     if (t) {
-      $("#tv-title").textContent = `TRAVELLING · ${t.name.toUpperCase()}`;
-      $("#tv-sub").textContent = `${t.left_label} · set by ${t.source === "gps" ? `GPS${t.accuracy_m ? ` (±${t.accuracy_m >= 1000 ? (t.accuracy_m / 1000).toFixed(1) + " km" : t.accuracy_m + " m"})` : ""}` : t.source} · weather, hazards, radar and maps follow this place`;
+      $("#tv-title").textContent = `${t.pinned ? "📌 PINNED" : "TRAVELLING"} · ${t.name.toUpperCase()}`;
+      $("#tv-sub").textContent = `${t.left_label} · set by ${t.source === "gps" ? `GPS${t.accuracy_m ? ` (±${t.accuracy_m >= 1000 ? (t.accuracy_m / 1000).toFixed(1) + " km" : t.accuracy_m + " m"})` : ""}` : t.source === "coords" ? "exact coordinates" : t.source} · ${(+t.lat).toFixed(4)}, ${(+t.lon).toFixed(4)} · weather, hazards, radar and every map follow this place`;
     } else {
       $("#tv-title").textContent = p ? `AT HOME · ${String(p.name).toUpperCase()}` : "WHERE ARE YOU WORKING FROM?";
-      $("#tv-sub").textContent = "Away for a few days? Find the place (or use GPS) and pick how long. BUCS switches back on its own.";
+      $("#tv-sub").textContent = "Not where the dashboard thinks? Search the place or paste exact coordinates, then pick days or 📌 PIN until you change it.";
     }
   }
 
@@ -175,7 +176,7 @@
     const r = await post("/api/travel/start", { days: +$("#tv-days").value, ...body });
     if (!r.ok) { say(r.error || "could not start the trip", "bad"); return; }
     trip = r.trip; results = []; $("#tv-results").innerHTML = ""; $("#tv-q").value = "";
-    say(`Travel mode on: ${r.trip.name} for ${r.trip.days} day${r.trip.days === 1 ? "" : "s"}. Gathering surroundings…`, "ok");
+    say(`Location set: ${r.trip.name}, ${r.trip.pinned ? "pinned until you change it" : `for ${r.trip.days} day${r.trip.days === 1 ? "" : "s"}`}. Gathering surroundings…`, "ok");
     try { window.bucsReGeo && window.bucsReGeo(); } catch (e) {}
     data = null; renderAll(); await load(true);
   }
@@ -187,13 +188,13 @@
     const r = await j("/api/weather/search?q=" + encodeURIComponent(q));
     results = r.results || [];
     $("#tv-results").innerHTML = r.ok === false ? `<div class="tv-empty bad">${esc(r.error)}</div>`
-      : results.length ? results.map((p, i) => `<button type="button" class="tv-pick" data-pick="${i}">📍 ${esc(p.name)} <small>${(+p.lat).toFixed(2)}, ${(+p.lon).toFixed(2)}</small><b>WORK FROM HERE</b></button>`).join("")
+      : results.length ? results.map((p, i) => `<button type="button" class="tv-pick" data-pick="${i}">📍 ${esc(p.name)} <small>${(+p.lat).toFixed(4)}, ${(+p.lon).toFixed(4)}${p.note ? " · " + esc(p.note) : ""}</small><b>WORK FROM HERE</b></button>`).join("")
       : '<div class="tv-empty">no place found with that name</div>';
   });
 
   mount.addEventListener("click", async (ev) => {
     const pick = ev.target.closest("[data-pick]"), b = ev.target.closest("[data-tv]"), day = ev.target.closest("[data-day]"), cat = ev.target.closest("[data-cat]"), tile = ev.target.closest("[data-tile]");
-    if (pick) { const p = results[+pick.dataset.pick]; if (p) await startTrip({ name: p.name, lat: p.lat, lon: p.lon, source: "search" }); return; }
+    if (pick) { const p = results[+pick.dataset.pick]; if (p) await startTrip({ name: /^exact/.test(p.note || "") ? "" : p.name, lat: p.lat, lon: p.lon, source: /^exact/.test(p.note || "") ? "coords" : "search" }); return; }
     if (day) { openDay = +day.dataset.day; renderDays(); return; }
     if (cat) { openCat = cat.dataset.cat; renderEssentials(); return; }
     if (tile) { const k = tile.dataset.tile; if (k === "air" && data && data.air && data.air.data && data.air.data.band) say(`Air: ${data.air.data.band.label}. ${data.air.data.band.advice}`); else if (k === "weather" || k === "sun") { openDay = 0; renderDays(); $("#tv-daysrow").scrollIntoView({ block: "nearest", behavior: "smooth" }); } return; }
@@ -226,8 +227,9 @@
   // another tab, the voice command or the trip expiring changes the location → follow it
   window.addEventListener("bucs-msg", (e) => {
     const m = e.detail; if (!m || m.type !== "travel") return;
-    const was = trip && trip.name; trip = m.trip || null;
-    if ((trip && trip.name) !== was) { try { window.bucsReGeo && window.bucsReGeo(); } catch (x) {} load(true); } else renderHead();
+    const key = t => t ? `${t.name}|${t.lat}|${t.lon}` : "";
+    const was = key(trip); trip = m.trip || null;
+    if (key(trip) !== was) { try { window.bucsReGeo && window.bucsReGeo(); } catch (x) {} load(true); } else renderHead();
   });
 
   try { new IntersectionObserver(es => { visible = es.some(x => x.isIntersecting); }).observe(mount); } catch (e) {}

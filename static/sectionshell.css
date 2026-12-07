@@ -5,8 +5,9 @@
 .ss-shell > .ss-sec { padding: 0 !important; margin: 0 !important; min-width: 0; }
 .ss-shell:has(> section[hidden]) { display: none; }
 
-/* compact by default: cap tall sections, scroll inside them */
-.ss-sec {
+/* v9.10: full height by default (no scrolling inside a section). ↕ COMPACT caps one section on request. */
+.ss-sec { border-radius: 14px; }
+.ss-shell:not(.ss-is-tall) > .ss-sec {
   max-height: var(--ss-cap, 440px);
   overflow-y: auto; overflow-x: hidden;
   overscroll-behavior-y: auto;
@@ -15,7 +16,7 @@
   scrollbar-color: color-mix(in srgb, var(--accent, #00d9ff) 40%, transparent) transparent;
   border-radius: 14px;
 }
-.ss-is-tall > .ss-sec { max-height: none; overflow: visible; }
+.ss-is-tall > .ss-sec { max-height: none; overflow: visible; }   /* the default */
 .ss-collapsed > .ss-sec { display: none; }
 
 /* fade hint + MORE chip when there is more content below */
