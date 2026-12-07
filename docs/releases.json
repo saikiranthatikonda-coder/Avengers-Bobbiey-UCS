@@ -1,13 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "9.10.0",
-  "date": "2026-12-07",
-  "commit": "fe4e8f8",
+  "version": "9.11.0",
+  "date": "2026-12-08",
+  "commit": "e296bc6",
   "notes": [
-    "Pin your location until you change it (exact coordinates supported); the global, India and Telangana maps show the YOU pin at the set location; coarse browser positions ignored; sections full height by default with no inner scrolling."
+    "The live link reconnects by itself after sleep, network drops and restarts; crashes relaunch BUCS automatically; new ALWAYS ON 24/7 switch keeps the PC awake and starts BUCS after a Windows restart."
   ],
-  "url": "releases/bucs-9.10.0.zip",
-  "sha256": "e65dc77b11ea72b5045db26913ce2cdda368bf6f21a1437ee3857e413878f281",
-  "size": 1375423,
-  "sig": "RT4TwZml9nfOfmxxuvDlazUHh18Pqo-BPCOjAw1PYdRVjBAY2AvR9dfQTXpsjl1AGBno6H7rWB9hqJBOePApDQ"
+  "url": "releases/bucs-9.11.0.zip",
+  "sha256": "02019b23759463d8498fa46c6458905751533c43099894ddf5080178cf8a3132",
+  "size": 1384382,
+  "sig": "QrbURt76GDoBHDl0YoO-JyxCB0QY4aLQldYARMy6te2rJIWl9ZKPyRJw1kzAnQzBNDiit_HgEHkEREsuQNu7DQ"
 }
