@@ -5,6 +5,35 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-08 — v9.11.0 · The live link heals itself, and BUCS runs 24/7 until you stop it
+- **Why the live link dropped on long runs:**
+  - **The server crashed and stayed down.** The Windows launcher (Start BUCS → run.ps1) only relaunched after updates. After any crash it stopped and waited for a key press.
+  - **A stale stop flag.** An old `.update/shutdown.flag` could be left behind. The next unexpected exit was then treated as "shut down from the dashboard", and the BUCS window closed on its own.
+  - **A slow tab was muted for good.** When a background tab fell 500 messages behind, the server unsubscribed it but kept its socket open. The tab stayed connected and received nothing.
+  - **The console froze the server.** Clicking inside the BUCS console window starts a text selection (Windows QuickEdit). Every log line then blocks until the selection ends, so the whole server hangs.
+  - **The PC went to sleep.** Windows logged the laptop sleeping on low battery several times in the past week, and BUCS stops while the PC sleeps.
+- **The launchers never give up:**
+  - Any unexpected exit (crash, out of memory, killed) relaunches the server. They wait 2 s, then longer after repeated quick failures, up to 60 s. This applies to run.ps1, start-jarvis.sh and the desktop app.
+  - Stop flags left from an earlier run are cleared at start.
+  - BUCS only stays stopped after the dashboard's ⏻ SHUT DOWN, Ctrl+C, or closing the BUCS window.
+- **The dashboard reconnects by itself, for as long as the tab is open:**
+  - **Retries:** they back off from 1 s to 10 s while BUCS is away, and retry at once when the network returns, the PC wakes or the tab is shown again.
+  - **Stalled or hung connections:** a socket that has gone quiet for 15 s is replaced (the server now sends a heartbeat every 5 s when there is nothing else to send). A connect that hangs is dropped after 8 s.
+  - **After a BUCS restart:** the panels re-read their data. If BUCS came back on a new version, the page reloads.
+  - **Background tabs:** the tab asks Chrome not to freeze it while it sits in the background.
+  - **The LIVE LINK LOST banner** shows the reconnect attempt, and the event stream logs one line per outage instead of one per retry.
+- **Server side:**
+  - A tab that falls behind loses only its oldest queued messages and stays subscribed.
+  - A send that can't finish in 30 s closes the socket, so the tab reconnects instead of hanging.
+  - QuickEdit is switched off for the BUCS console.
+- **New ALWAYS ON · 24/7 switch** (in the ⏻ power popover, host PC only):
+  - **Keeps the PC awake** while BUCS runs. The display may still turn off.
+  - **Starts BUCS again when you sign in to Windows**, from a small script in your Startup folder. Turning the switch off removes it.
+  - Closing the lid, the power button or a nearly empty battery still sleep the PC, so keep it plugged in. The dashboard reconnects after wake.
+  - The setting is kept in the private `.update/alwayson.json`.
+  - The power popover is now placed on the screen itself, so the header can't cut it off.
+- **Website:** new TRAVEL MODE, 📌 PINNED LOCATION, ALWAYS ON · 24/7 and FULL-SIZE PANELS cards in "What's running today", and the self-healing card mentions the automatic reconnect.
+
 ## 2026-12-07 — v9.10.0 · Pin your exact location everywhere, and full-height sections
 - **📌 Pin the location until you change it:** TRAVEL MODE now has a **PIN · UNTIL I CHANGE IT** choice next to the day counts. A pinned location never expires; END sets the dashboard back to automatic.
 - **Exact coordinates:** paste a position such as `18.5204, 73.8567` into the place box (copy it from any map app) to pin the exact spot. This is the fix for new areas the public place search doesn't know yet.

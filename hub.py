@@ -25,11 +25,17 @@ class Hub:
         self.recent.append(msg)
         if len(self.recent) > self.max_recent:
             self.recent = self.recent[-self.max_recent :]
-        dead = []
-        for q in self.subscribers:
+        for q in list(self.subscribers):
             try:
                 q.put_nowait(msg)
             except asyncio.QueueFull:
-                dead.append(q)
-        for q in dead:
-            self.unsubscribe(q)
+                # v9.11: a slow or frozen tab drops its OLDEST queued message. It used to be
+                # unsubscribed, which left its socket open but silent for good (LIVE LINK LOST)
+                try:
+                    q.get_nowait()
+                except asyncio.QueueEmpty:
+                    pass
+                try:
+                    q.put_nowait(msg)
+                except asyncio.QueueFull:
+                    pass

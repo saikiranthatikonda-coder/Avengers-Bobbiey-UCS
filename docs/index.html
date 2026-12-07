@@ -289,6 +289,10 @@ h1 .grad{background:linear-gradient(110deg,#c084fc,#818cf8 30%,#00d9ff 65%,#7ff7
 .live-card[data-v=zones] .lc-viz i{background:linear-gradient(180deg,#ff6b81,rgba(255,107,129,.08))}
 .live-card[data-v=tm] .lc-viz i{background:linear-gradient(180deg,#f2c14e,rgba(242,193,78,.08))}
 .live-card[data-v=grid] .lc-viz i{background:linear-gradient(180deg,#ffd84d,rgba(255,216,77,.08))}
+.live-card[data-v=travel] .lc-viz i{background:linear-gradient(180deg,#4dd8ff,rgba(77,216,255,.08))}
+.live-card[data-v=pin] .lc-viz i{background:linear-gradient(180deg,#ffb347,rgba(255,179,71,.08))}
+.live-card[data-v=always] .lc-viz i{background:linear-gradient(180deg,#50fa7b,rgba(80,250,123,.08))}
+.live-card[data-v=full] .lc-viz i{background:linear-gradient(180deg,#c3a6ff,rgba(195,166,255,.08))}
 .lc-k{font-family:var(--disp);font-size:.58rem;letter-spacing:.24em;color:var(--cy);margin-bottom:.35rem}
 .live-card h4{font-family:var(--disp);font-size:.98rem;letter-spacing:.04em;margin-bottom:.45rem}
 .live-card p{color:var(--dim);font-size:.88rem;line-height:1.55}
@@ -1120,13 +1124,13 @@ html.js-reveal .mbar.go i{transform:none}
       <article class="nf w6 wide-m reveal">
         <div class="nf-k">SELF-HEALING CORE</div>
         <h4>It notices, and it recovers</h4>
-        <p>Real health checks on every subsystem. Safe, reversible repairs happen on their own; anything deeper is proposed to you first.</p>
+        <p>Real health checks on every subsystem. Safe, reversible repairs happen on their own; anything deeper is proposed to you first. If the server stops, the launcher brings it back, and the dashboard reconnects without you touching it.</p>
         <div class="nf-vis short" aria-hidden="true">
           <svg viewBox="0 0 800 90" preserveAspectRatio="none">
             <path d="M0 45h800" stroke="rgba(80,250,123,.12)"/>
             <path class="hb-line" pathLength="100" d="M0 45h180l12-24 14 48 12-36 10 12h170l10-16 12 32 10-16h350"/>
           </svg>
-          <span class="hb-t">HEALTH CHECK · OK</span><span class="hb-r">subsystem restarted · recovered</span>
+          <span class="hb-t">HEALTH CHECK · OK</span><span class="hb-r">link lost · reconnected by itself</span>
         </div>
       </article>
     </div>
@@ -1312,6 +1316,34 @@ html.js-reveal .mbar.go i{transform:none}
         <h4>Your flight, your front door</h4>
         <p>Flights found in your own calendar and mail, tracked live on the globe. IP cameras can be armed for motion and alert you when you're away. No face recognition, ever.</p>
         <div class="lc-src"><span class="lc-dot"></span>LIVE · adsb.lol · your cameras</div>
+      </article>
+      <article class="live-card reveal" data-v="travel">
+        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="lc-k">TRAVEL MODE</div>
+        <h4>Operate from anywhere</h4>
+        <p>Working from a new place for a few days? Set it by search, GPS, voice or coordinates. Weather, disaster alerts, radar, the fleet and every map follow you, with a briefing on the new area: forecast, air quality, nearby essentials and local news.</p>
+        <div class="lc-src"><span class="lc-dot"></span>LIVE · Open-Meteo · OpenStreetMap · Google News</div>
+      </article>
+      <article class="live-card reveal" data-v="pin">
+        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="lc-k">📌 PINNED LOCATION</div>
+        <h4>Exactly where you are, until you change it</h4>
+        <p>Pin a place or paste exact coordinates from your phone and the whole dashboard uses it, with a YOU marker on the global, India and state maps. Rough guesses from Wi-Fi or IP can't move it. Your places stay on your PC.</p>
+        <div class="lc-src"><span class="lc-dot"></span>LIVE · stored only on your PC</div>
+      </article>
+      <article class="live-card reveal" data-v="always">
+        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="lc-k">ALWAYS ON · 24/7</div>
+        <h4>Runs until you shut it down</h4>
+        <p>The live link heals itself after sleep, network drops and restarts. If the server stops unexpectedly, BUCS relaunches it. Switch on ALWAYS ON and it also keeps the PC awake and starts again after a Windows restart. Only you shut it down.</p>
+        <div class="lc-src"><span class="lc-dot"></span>LIVE · measured on this PC</div>
+      </article>
+      <article class="live-card reveal" data-v="full">
+        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="lc-k">FULL-SIZE PANELS</div>
+        <h4>No boxes that scroll inside boxes</h4>
+        <p>Every section opens at full size, so you read it with one page scroll. Only the long live feeds keep their own scroll: the event stream, world news and disaster alerts. Want one panel shorter? One click makes it compact, and BUCS remembers.</p>
+        <div class="lc-src"><span class="lc-dot"></span>LIVE · every BUCS panel</div>
       </article>
     </div>
   </div>

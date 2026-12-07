@@ -389,8 +389,11 @@ class Launcher:
         log(f"BUCS v{read_text(self.home / 'VERSION', '?')} starting on http://{self.host}:{self.port} "
             f"(home {self.home}, python {sys.version.split()[0]})")
         opened = False
-        crashes: list[float] = []
+        quick_fails = 0
+        warned = False
         code = 0
+        for stale in ("shutdown.flag", "restart.flag"):      # left behind by an earlier run
+            (self.upd / stale).unlink(missing_ok=True)
         while True:
             server_log = self.home / "logs" / "server.log"
             rotate(server_log)
@@ -433,16 +436,24 @@ class Launcher:
             if self.stopping:
                 log("stopped")
                 break
-            # unexpected exit: relaunch unless it is crash-looping
-            crashes = [t for t in crashes if time.time() - t < 300] + [time.time()]
-            if len(crashes) <= 3 and time.time() - started > 20:
-                log("unexpected exit: relaunching")
-                time.sleep(2)
-                continue
-            log("BUCS stopped unexpectedly; see logs/server.log")
-            message_box(f"BUCS stopped unexpectedly.\n\nDetails: {server_log}")
-            code = 1
-            break
+            # v9.11: an unexpected exit always relaunches (BUCS only stops when you stop it),
+            # waiting longer after each quick failure: 2 s, 4 s, 8 s ... at most 60 s
+            quick_fails = 0 if time.time() - started > 120 else quick_fails + 1
+            wait = min(60, 2 ** max(1, quick_fails))
+            log(f"unexpected exit: relaunching in {wait}s")
+            if quick_fails >= 4 and not warned:
+                warned = True
+                threading.Thread(target=message_box, daemon=True, args=(
+                    "BUCS keeps stopping right after it starts. It will keep trying.\n\n"
+                    f"Details: {server_log}",)).start()
+            for _ in range(wait * 2):
+                if self.stopping:
+                    break
+                time.sleep(0.5)
+            if self.stopping:
+                log("stopped")
+                break
+            continue
         self.state_file.unlink(missing_ok=True)
         return code
 

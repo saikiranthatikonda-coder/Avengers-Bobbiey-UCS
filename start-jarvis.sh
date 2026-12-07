@@ -96,9 +96,15 @@ echo "[boot] Booting on http://$HOST:$PORT  (the dashboard opens automatically)"
 echo "[boot] Stop with Ctrl+C or the dashboard's shutdown button."
 
 # --- server loop: same contract as run.ps1 (in-app updates, shutdown, auto-rollback) ---
+# v9.11: an unexpected exit relaunches BUCS (2 s, then longer after quick failures, max 60 s).
+# It only stays stopped after the dashboard's shutdown button or Ctrl+C.
 export BUCS_LAUNCHER=1
 UPD=".update"
+mkdir -p "$UPD"
+rm -f "$UPD/shutdown.flag" "$UPD/restart.flag"     # left behind by an earlier run
+QUICK=0
 while true; do
+  STARTED=$(date +%s)
   ./.venv/bin/python -m uvicorn main:app --host "$HOST" --port "$PORT"
   RC=$?
   if [ -f "$UPD/restart.flag" ]; then
@@ -133,5 +139,10 @@ print(f"[boot] restored {v.get('from')}")
 PYCODE
     continue
   fi
-  exit $RC
+  # 0 = clean stop, 130 = Ctrl+C: you stopped it
+  if [ "$RC" -eq 0 ] || [ "$RC" -eq 130 ]; then exit $RC; fi
+  if [ $(( $(date +%s) - STARTED )) -gt 120 ]; then QUICK=0; else QUICK=$((QUICK + 1)); fi
+  WAIT=$(( 1 << (QUICK < 1 ? 1 : (QUICK > 6 ? 6 : QUICK)) )); [ "$WAIT" -gt 60 ] && WAIT=60
+  echo "[boot] The server stopped unexpectedly (exit code $RC). Restarting in ${WAIT}s - press Ctrl+C to stop for good."
+  sleep "$WAIT"
 done

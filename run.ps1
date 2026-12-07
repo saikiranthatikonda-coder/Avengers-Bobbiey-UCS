@@ -70,14 +70,24 @@ if ($host_ -eq "0.0.0.0") {
 # If an update was applied but the new version exits before it marks itself
 # healthy (.updateerify.json still present), the previous files are restored.
 $upd = Join-Path $PSScriptRoot ".update"
+# v9.11: any other exit (crash, out of memory, killed) relaunches BUCS, waiting a little
+# longer after each quick failure (2 s up to 60 s). BUCS only stays stopped when you stop it:
+# the dashboard's shutdown button, Ctrl+C, or closing this window.
 $env:BUCS_LAUNCHER = "1"     # self-healing may request a restart only when this loop will relaunch
+New-Item -ItemType Directory -Force $upd | Out-Null
+# flags left behind by an earlier run must never stop or restart this one
+Remove-Item (Join-Path $upd "shutdown.flag"), (Join-Path $upd "restart.flag") -Force -ErrorAction SilentlyContinue
+$quickFails = 0
 while ($true) {
+    $started = Get-Date
     & .\.venv\Scripts\python.exe -m uvicorn main:app --host $host_ --port $port
+    $code = $LASTEXITCODE
     $restartFlag  = Join-Path $upd "restart.flag"
     $shutdownFlag = Join-Path $upd "shutdown.flag"
     $verify       = Join-Path $upd "verify.json"
     if (Test-Path $restartFlag) {
         Remove-Item $restartFlag -Force
+        Remove-Item $shutdownFlag -Force -ErrorAction SilentlyContinue   # a restart wins over a stale stop
         Write-Host "[BUCS] Restarting into the updated version..." -ForegroundColor Cyan
         $req = $null
         if (Test-Path $verify) { $req = (Get-Content $verify -Raw | ConvertFrom-Json).requirements_changed }
@@ -97,5 +107,11 @@ while ($true) {
         Remove-Item $verify -Force
         continue
     }
-    break
+    # exit code 0 with no flag = a clean stop you asked for (Ctrl+C in this window)
+    if ($code -eq 0) { break }
+    $ran = ((Get-Date) - $started).TotalSeconds
+    if ($ran -gt 120) { $quickFails = 0 } else { $quickFails++ }
+    $wait = [int][Math]::Min(60, [Math]::Pow(2, [Math]::Max(1, $quickFails)))
+    Write-Host "[BUCS] The server stopped unexpectedly (exit code $code). Restarting in $wait s - close this window to stop BUCS for good." -ForegroundColor Yellow
+    Start-Sleep -Seconds $wait
 }

@@ -3520,26 +3520,60 @@ function initExtraInteractions() {
 initExtraInteractions();
 
 // ── websocket (self-healing) ─────────────────────────
+// v9.11: the link heals itself for as long as the tab is open. Retries back off from 1 s to
+// 10 s while BUCS is away, and jump the queue the moment the network returns, the PC wakes
+// or the tab is shown again. A stalled socket (no message, not even the 5 s heartbeat, for
+// 15 s) is replaced, a connect that hangs is abandoned after 8 s, and when BUCS itself was
+// restarted (new boot id) the panels re-read their data; a new version reloads the page.
 let ws = null;
 let wsLastMsg = 0;
 let wsReconnecting = false;
+let wsRetryTimer = null;
+let wsAttempt = 0;
+let wsBoot = null, wsVersion = null;
+window._bucsLink = { attempts: 0, reconnects: 0 };
 
-function scheduleReconnect(reason) {
+function scheduleReconnect(reason, now) {
   if (window._bucsStopping) return;    // shut down / updating: the overlay owns the screen
-  if (wsReconnecting) return;          // dedup: never stack reconnects
+  if (wsReconnecting && !now) return;  // dedup: never stack reconnects
   wsReconnecting = true;
   $("#status-pill").classList.add("offline");
   $("#status-text").textContent = "RECONNECTING";
   try { LinkState.down(); } catch (e) {}
-  try { if (ws) ws.close(); } catch (e) {}
-  setTimeout(() => { wsReconnecting = false; connect(); }, 1200);
+  const old = ws; ws = null;
+  try { if (old) old.close(); } catch (e) {}
+  clearTimeout(wsRetryTimer);
+  const base = Math.min(10000, 1000 * Math.pow(1.6, wsAttempt));
+  const delay = now ? 0 : Math.round(base);
+  wsAttempt++;
+  window._bucsLink.attempts = wsAttempt;
+  wsRetryTimer = setTimeout(() => { wsReconnecting = false; connect(); }, delay);
+}
+
+function linkUpNow(reason) {
+  // network back / PC awake / tab visible: don't wait out the back-off
+  if (window._bucsStopping) return;
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+    if (ws.readyState === WebSocket.OPEN && Date.now() - wsLastMsg > 15000) scheduleReconnect(reason + "-stale", true);
+    return;
+  }
+  scheduleReconnect(reason, true);
 }
 
 function connect() {
-  try { ws = new WebSocket(`ws://${location.host}/ws`); }
+  let sock;
+  try { sock = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`); }
   catch (e) { scheduleReconnect("ctor"); return; }
-  ws.onopen = () => {
+  ws = sock;
+  const opening = setTimeout(() => {          // a connect that hangs (half-awake network) is dropped
+    if (ws === sock && sock.readyState === WebSocket.CONNECTING) scheduleReconnect("connect-timeout");
+  }, 8000);
+  sock.onopen = () => {
+    if (ws !== sock) return;
+    clearTimeout(opening);
     wsLastMsg = Date.now();
+    if (wsAttempt) window._bucsLink.reconnects++;
+    wsAttempt = 0; window._bucsLink.attempts = 0;
     $("#status-pill").classList.remove("offline");
     $("#status-text").textContent = "ONLINE";
     try { LinkState.up(); } catch (e) {}
@@ -3553,26 +3587,57 @@ function connect() {
     }
     window._wsWasUp = true;
   };
-  ws.onclose = () => {
-    logEvent('<span class="tag">[net]</span> uplink lost — reconnecting', "warn");
+  sock.onclose = () => {
+    clearTimeout(opening);
+    if (ws !== sock) return;                 // an old socket closing late must not touch the new one
+    if (!wsAttempt) logEvent('<span class="tag">[net]</span> uplink lost — reconnecting automatically', "warn");  // once per outage
     scheduleReconnect("close");
   };
-  ws.onerror = () => { try { ws.close(); } catch (e) {} };  // → triggers onclose
-  ws.onmessage = (m) => {
+  sock.onerror = () => { try { sock.close(); } catch (e) {} };  // → triggers onclose
+  sock.onmessage = (m) => {
+    if (ws !== sock) return;
     wsLastMsg = Date.now();
-    try { handle(JSON.parse(m.data)); } catch (e) {}
+    let msg; try { msg = JSON.parse(m.data); } catch (e) { return; }
+    if (msg.type === "hb") return;           // keep-alive only
+    if (msg.type === "snapshot" && msg.boot) onServerBoot(msg.boot, msg.version);
+    try { handle(msg); } catch (e) {}
   };
 }
 
-// Watchdog: server pushes metrics every ~2s. If nothing arrives for 12s the
-// socket is half-dead (common under heavy CPU/disk load) — force a reconnect.
+function onServerBoot(boot, version) {
+  const first = wsBoot === null;
+  const restarted = !first && boot !== wsBoot;
+  wsBoot = boot;
+  if (first) { wsVersion = version || null; return; }
+  if (!restarted) return;
+  if (version && wsVersion && version !== wsVersion && !window._bucsStopping) {
+    logEvent(`<span class="tag">[sys]</span> BUCS restarted on v${escapeHTML(version)}: reloading the dashboard`);
+    setTimeout(() => location.reload(), 1500);
+    return;
+  }
+  logEvent('<span class="tag">[sys]</span> BUCS restarted and is back: refreshing the panels');
+  try { seedThreats(); refreshAiPerf(); refreshSocResponse(); refreshFooterHealth(); refreshHeal(); } catch (e) {}
+  try { window.bucsReGeo && window.bucsReGeo(); } catch (e) {}
+  try { window.dispatchEvent(new CustomEvent("bucs-reboot", { detail: { boot, version } })); } catch (e) {}
+}
+
+// Watchdog: the server sends something at least every 5 s (metrics or a heartbeat). Nothing
+// for 15 s = the socket is half-dead (sleep, network change, heavy load): replace it.
 setInterval(() => {
   if (!ws) return;
-  if (ws.readyState === WebSocket.OPEN && Date.now() - wsLastMsg > 12000) {
+  if (ws.readyState === WebSocket.OPEN && Date.now() - wsLastMsg > 15000) {
     logEvent('<span class="tag">[net]</span> link stalled — resetting', "warn");
-    scheduleReconnect("watchdog");
+    scheduleReconnect("watchdog", true);
   }
 }, 4000);
+window.addEventListener("online", () => linkUpNow("online"));
+window.addEventListener("focus", () => linkUpNow("focus"));
+window.addEventListener("pageshow", () => linkUpNow("pageshow"));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) linkUpNow("visible"); });
+document.addEventListener("resume", () => linkUpNow("resume"));          // tab unfrozen (Chrome)
+// a page holding a Web Lock is not frozen by Chrome's background-tab saver, so the live link
+// keeps flowing while the dashboard sits in another tab or behind other windows
+try { navigator.locks && navigator.locks.request("bucs-live-link-" + Date.now().toString(36) + "-" + Math.round(performance.now()), () => new Promise(() => {})); } catch (e) {}
 
 function handle(msg) {
   // v9.8: every live hub message is also a DOM event, so panel modules (livepulse.js, sections,
@@ -5525,7 +5590,19 @@ const PowerCtl = {
   open() {
     const pop = $("#power-pop"), b = $("#sys-power"); if (!pop || !b) return;
     pop.hidden = false; b.setAttribute("aria-expanded", "true"); b.classList.add("armed");
+    this.place();
+    try { AlwaysOnCtl.load(); } catch (e) {}
     setTimeout(() => $("#power-cancel")?.focus(), 0);
+  },
+  place() {
+    // the header clips overflow, so the popover sits on the viewport, under the power button
+    const pop = $("#power-pop"), b = $("#sys-power"); if (!pop || !b || pop.hidden) return;
+    const r = b.getBoundingClientRect(), w = pop.offsetWidth || 250;
+    const left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left + r.width / 2 - w / 2));
+    pop.classList.add("pp-fixed");
+    pop.style.top = Math.round(r.bottom + 10) + "px";
+    pop.style.left = Math.round(left) + "px";
+    pop.style.setProperty("--pp-arrow", Math.round(r.left + r.width / 2 - left) + "px");
   },
   close(refocus) {
     const pop = $("#power-pop"), b = $("#sys-power"); if (!pop || !b || pop.hidden) return;
@@ -5550,6 +5627,47 @@ $("#power-cancel")?.addEventListener("click", () => PowerCtl.close(true));
 $("#power-go")?.addEventListener("click", () => PowerCtl.go());
 document.addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest(".power-wrap")) PowerCtl.close(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") PowerCtl.close(true); });
+window.addEventListener("resize", () => PowerCtl.place());
+window.addEventListener("scroll", () => PowerCtl.place(), { passive: true });
+
+/* v9.11 ALWAYS ON · 24/7: keep the PC awake, start again after a restart (alwayson.py) */
+const AlwaysOnCtl = {
+  d: null,
+  render(d) {
+    if (!d) return; this.d = d;
+    const b = $("#ao-toggle"), v = $("#ao-state"), t = $("#ao-txt"); if (!b || !v || !t) return;
+    b.setAttribute("aria-checked", d.on ? "true" : "false");
+    v.textContent = d.on ? "ON" : "OFF";
+    const bits = [];
+    if (d.on) {
+      bits.push(d.keep_awake && d.keep_awake.active ? "Keeping the PC awake." : (d.keep_awake && d.keep_awake.supported ? "Asking the PC to stay awake…" : "This system can't be kept awake by BUCS."));
+      bits.push(d.autostart && d.autostart.installed ? "Starts again when you sign in." : "Start-at-sign-in isn't available for this install.");
+    } else {
+      bits.push("Keeps the PC awake and starts BUCS again after a restart.");
+    }
+    bits.push(d.auto_restart ? "Crashes restart BUCS automatically; it only stops when you shut it down."
+                             : "BUCS wasn't started from its shortcut, so a crash won't restart it.");
+    if (d.on) bits.push("Lid close or a low battery still sleeps the PC: keep it plugged in.");
+    t.textContent = bits.join(" ");
+    $("#sys-power")?.classList.toggle("always-on", !!d.on);
+    const pw = $("#sys-power"); if (pw) pw.title = d.on ? "Shut down BUCS (ALWAYS ON is on: runs 24/7 until you do)" : "Shut down BUCS";
+  },
+  async load() { try { this.render(await _getJSON("/api/system/alwayson")); } catch (e) {} },
+  async toggle() {
+    const b = $("#ao-toggle"); if (!b) return;
+    const want = b.getAttribute("aria-checked") !== "true";
+    b.disabled = true;
+    const r = await fetch("/api/system/alwayson", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ on: want }) })
+      .then(x => x.json()).catch(err => ({ ok: false, error: err.message }));
+    b.disabled = false;
+    if (r.ok === false) { logEvent(`<span class="tag">[sys]</span> ${escapeHTML(r.error || "ALWAYS ON could not be changed")}`, "warn"); return; }
+    this.render(r);
+  },
+};
+$("#ao-toggle")?.addEventListener("click", (e) => { e.stopPropagation(); AlwaysOnCtl.toggle(); });
+window.addEventListener("bucs-msg", (e) => { if (e.detail && e.detail.type === "alwayson") AlwaysOnCtl.render(e.detail); });
+window.addEventListener("bucs-reboot", () => AlwaysOnCtl.load());
+setTimeout(() => AlwaysOnCtl.load(), 0);
 
 /* mini system module: the two status tags reflect real state, not decoration */
 function refreshSysMod() {
@@ -5659,11 +5777,12 @@ const LinkState = {
   paint() {
     const t = $("#link-banner-txt"); if (!t || !this.since) return;
     const s = Math.round((Date.now() - this.since) / 1000);
-    t.textContent = `LIVE LINK LOST · values frozen since ${new Date(this.since).toLocaleTimeString()} (${s}s) · retrying`;
+    const n = (window._bucsLink && window._bucsLink.attempts) || 0;
+    t.textContent = `LIVE LINK LOST · values frozen since ${new Date(this.since).toLocaleTimeString()} (${s}s) · reconnecting automatically${n > 1 ? ` (attempt ${n})` : ""}`;
   },
 };
 setInterval(() => LinkState.paint(), 1000);
-$("#link-banner-retry")?.addEventListener("click", () => { try { scheduleReconnect("manual"); } catch (e) {} });
+$("#link-banner-retry")?.addEventListener("click", () => { try { scheduleReconnect("manual", true); } catch (e) {} });
 
 /* — AI PERFORMANCE: measured command outcomes, latency and route usage — */
 let _aiPerf = null;

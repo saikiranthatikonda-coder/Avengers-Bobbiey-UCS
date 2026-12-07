@@ -2061,7 +2061,7 @@ def _exit_soon(reason: str) -> None:
 import importlib  # noqa: E402
 
 FEATURE_MODULES = ("disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
-                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel")
+                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson")
 _feature_ctx = {"state": state, "audit": lambda action, detail="": _audit(action, detail),
                 "commander": lambda: _commander(), "host_only": lambda request: _host_only(request)}
 for _name in FEATURE_MODULES:
@@ -2795,6 +2795,19 @@ import coreedit
 app.include_router(coreedit.build_router(_sys.modules[__name__]))
 
 
+# live link: id of this server run (the tab notices restarts) and keep-alive timing
+BOOT_ID = f"{os.getpid()}-{int(time.time())}"
+WS_HEARTBEAT = 5.0
+WS_SEND_TIMEOUT = 30.0
+
+
+def _read_version() -> str:
+    try:
+        return (Path(__file__).parent / "VERSION").read_text(encoding="utf-8").strip()
+    except Exception:
+        return ""
+
+
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
     # same perimeter as HTTP: loopback trusted; remote needs the session
@@ -2819,17 +2832,32 @@ async def ws_endpoint(ws: WebSocket):
     await ws.accept()
     hub: Hub = state["hub"]
     q = hub.subscribe()
+
+    async def send(msg):
+        # a send that can't finish in 30 s means the other end is gone: close, the tab reconnects
+        await asyncio.wait_for(ws.send_json(msg), WS_SEND_TIMEOUT)
+
     try:
-        await ws.send_json({
+        await send({
             "type": "snapshot",
             "agents": [a.snapshot() for a in state["team"].values()],
+            "boot": BOOT_ID, "version": _read_version(),
         })
         for msg in hub.recent[-30:]:
-            await ws.send_json(msg)
+            await send(msg)
         while True:
-            msg = await q.get()
-            await ws.send_json(msg)
-    except WebSocketDisconnect:
+            try:
+                msg = await asyncio.wait_for(q.get(), WS_HEARTBEAT)
+            except asyncio.TimeoutError:
+                msg = {"type": "hb", "boot": BOOT_ID}      # quiet spell: prove the link is alive
+            await send(msg)
+    except (WebSocketDisconnect, asyncio.TimeoutError):
+        pass
+    except Exception:                               # closed mid-send, reset by the OS, …
         pass
     finally:
         hub.unsubscribe(q)
+        try:
+            await ws.close()
+        except Exception:
+            pass

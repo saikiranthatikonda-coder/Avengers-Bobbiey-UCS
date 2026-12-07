@@ -2919,7 +2919,7 @@ a.cmd-btn { display: inline-flex; align-items: center; text-decoration: none; }
   background: linear-gradient(160deg, rgba(30, 6, 12, 0.96), rgba(4, 10, 20, 0.97));
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 22px color-mix(in srgb, var(--error) 22%, transparent); }
 .power-pop[hidden] { display: none; }
-.power-pop::before { content: ''; position: absolute; top: -6px; left: 50%; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg);
+.power-pop::before { content: ''; position: absolute; top: -6px; left: var(--pp-arrow, 50%); width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg);
   background: rgba(30, 6, 12, 0.96); border-left: 1px solid color-mix(in srgb, var(--error) 55%, var(--panel-edge));
   border-top: 1px solid color-mix(in srgb, var(--error) 55%, var(--panel-edge)); }
 .pp-head { display: flex; align-items: center; gap: 0.45rem; font-family: var(--font-display); font-size: 0.62rem; font-weight: 700;
@@ -3171,3 +3171,19 @@ body.op-split.op-narrow .opd-grip, body.op-split.op-narrow .opd-hint { display: 
 .world-clocks { grid-template-columns: repeat(5, minmax(0, 1fr)); container-type: inline-size; }
 .clock-mini { min-width: 0; overflow: hidden; }
 @container (max-width: 300px) { .clock-mini-time { font-size: 0.66rem; letter-spacing: 0.03em; } .clock-mini-city { letter-spacing: 0.12em; } }
+
+/* v9.11 ALWAYS ON · 24/7 switch in the power popover */
+.pp-always { margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px solid var(--panel-edge); }
+.pp-ao { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.5rem; cursor: pointer;
+  font-family: var(--font-display); font-size: 0.55rem; font-weight: 700; letter-spacing: 0.16em; padding: 0.45rem 0.6rem;
+  background: transparent; color: var(--text-dim); border: 1px solid var(--panel-edge); border-radius: 6px; }
+.pp-ao:hover, .pp-ao:focus-visible { outline: none; color: var(--text); border-color: var(--accent); }
+.pp-ao-v { padding: 0.12rem 0.45rem; border-radius: 4px; border: 1px solid var(--panel-edge); }
+.pp-ao[aria-checked="true"] { color: var(--success); border-color: var(--success); }
+.pp-ao[aria-checked="true"] .pp-ao-v { background: var(--success); color: #031014; border-color: var(--success); }
+.pp-ao:disabled { opacity: 0.6; cursor: progress; }
+.pp-ao-txt { margin: 0.45rem 0 0; font-size: 0.68rem; line-height: 1.4; color: var(--text-dim); }
+.power-core.always-on .pc-arc { stroke: var(--success); }
+/* v9.11: the popover is placed against the viewport (PowerCtl.place) so the header's
+   overflow can't clip it; max-height + scroll only as a last resort on very short screens */
+.power-pop.pp-fixed { position: fixed; transform: none; z-index: 900; max-height: calc(100vh - 24px); overflow-y: auto; }
