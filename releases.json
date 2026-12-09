@@ -1,0 +1,13 @@
+{
+  "kind": "bucs-release",
+  "version": "9.12.0",
+  "date": "2026-12-09",
+  "commit": "e9037bf",
+  "notes": [
+    "Connected screens (second monitor, HDMI TV, cast) now show the full live dashboard; new CONTROL WITH TOUCHPAD drives a casted dashboard from the laptop's touchpad and keyboard."
+  ],
+  "url": "releases/bucs-9.12.0.zip",
+  "sha256": "f24cd40c45bcd77322937250dc0d06f3fd1e322e2a4d23730197990bde621180",
+  "size": 1391483,
+  "sig": "EUcgLckwP2OUEGpPaFVrev9ImCmKnOTajVqszhgvMQ2yLjYRIYGOxxVzEQhEiBf9LOMNvOl6CtgVfSRi-hR_DQ"
+}
