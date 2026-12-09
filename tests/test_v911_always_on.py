@@ -187,3 +187,41 @@ class LiveLinkWiring(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScreensShowTheDashboard(unittest.TestCase):
+    """v9.12: connected screens of this PC show the real dashboard; TVs keep the summary wall."""
+
+    def test_defaults(self):
+        import screens
+        self.assertEqual(list(screens.VIEWS)[0], "dashboard")
+        sys.path.insert(0, str(ROOT / "tests"))
+        from test_v98_screens import engine
+        e = engine()
+        local = e.hello(True, "127.0.0.1", "cast")["id"]
+        self.assertEqual(e.displays[local]["view"], "dashboard")
+        self.assertEqual(e._new("remote", "TV")["view"], "command")
+
+    def test_panel_and_iframe(self):
+        js = read("static/screenlink.js")
+        self.assertIn('localStorage.getItem("screens.view.v2") || "dashboard"', js)
+        self.assertIn("CONTROL WITH TOUCHPAD", js)
+        self.assertIn('src="/?screen=1"', read("static/display.js"))
+
+
+class TouchpadControl(unittest.TestCase):
+    """v9.12: the laptop's touchpad drives the cursor on a cast TV or display window."""
+
+    def test_receiver_accepts_only_the_two_private_channels(self):
+        js = read("static/screenremote.js")
+        self.assertIn("navigator.presentation && navigator.presentation.receiver", js)
+        self.assertIn("e.origin !== location.origin || !window.opener || e.source !== window.opener", js)
+        self.assertIn("m.bucsRemote !== 1", js)
+        self.assertIn('/static/screenremote.js', read("static/display.html"))
+
+    def test_controller_uses_pointer_lock(self):
+        js = read("static/screenlink.js")
+        for frag in ("requestPointerLock", 'data-sl="pad-cast"', 'data-sl="pad-win"', "cast.send(JSON.stringify(m))",
+                     "lastWin.postMessage(m, location.origin)", "e.stopImmediatePropagation()"):
+            self.assertIn(frag, js)
+        self.assertIn(".sl-pad", read("static/screenlink.css"))

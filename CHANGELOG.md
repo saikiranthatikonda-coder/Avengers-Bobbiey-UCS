@@ -5,6 +5,24 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-09 — v9.12.0 · Connected screens show the real, live dashboard, controlled from your touchpad
+- **Why screens showed something else:** SCREEN LINK started every screen on "Command centre", a summary wall (clock, weather, vitals, alerts, agents, headlines). The full dashboard was only an option further down the SHOW list.
+- **Now every screen of this PC opens the full, live dashboard.** This covers a second monitor, a projector, a TV on HDMI, the OPEN DISPLAY WINDOW button and CAST TO TV.
+  - It is the real dashboard, with the same live data, not a picture of it.
+  - On a monitor or HDMI TV you can click and type in it like the main window. Messages and IDENTIFY from the panel still appear on top.
+  - The summary walls (command centre, radar, alerts, vitals, agents, headlines) are still in each screen's SHOW list.
+  - A SHOW choice saved by an earlier version no longer keeps new screens on the summary wall.
+- **🖱 Control a casted screen from the laptop's touchpad:**
+  - **Turning it on:** while casting (or after OPEN DISPLAY WINDOW / SHOW HERE), press **🖱 CONTROL WITH TOUCHPAD** in SCREEN LINK, then click the overlay once to capture the touchpad.
+  - **Using it:** a cursor appears on the TV. You move it with the touchpad, tap or click to press buttons, use two fingers to scroll (inside lists, or the whole page), and press and drag to pan maps. Typing goes into the box you clicked, and Enter submits.
+  - **Stopping:** Esc gives the touchpad back to the laptop, and SEND ESC sends the Esc key to the TV. A SPEED slider sets the cursor speed, and BUCS remembers it.
+  - **Privacy:** the input travels only over the cast connection or between the dashboard and the window it opened. Nothing goes through the network, and a paired TV can't be controlled this way.
+- **Clearer instructions in the panel:**
+  - **CAST TO TV** shows the live dashboard on the TV; use 🖱 CONTROL WITH TOUCHPAD to work it from the laptop. Mirroring the tab (Chrome menu ⋮ → Cast… → Sources → Cast tab) also works.
+  - **WIRELESS DISPLAY:** DUPLICATE mirrors this screen exactly. EXTEND makes the TV a second screen, then DETECT SCREENS → SHOW HERE puts a live dashboard on it.
+  - **Paired smart TVs** keep a display-only wall, because their pairing pass can't control BUCS. For the full dashboard on a TV, open the BUCS address in the TV's browser and sign in with your password.
+- **Website:** new SCREEN LINK card in "What's running today".
+
 ## 2026-12-08 — v9.11.0 · The live link heals itself, and BUCS runs 24/7 until you stop it
 - **Why the live link dropped on long runs:**
   - **The server crashed and stayed down.** The Windows launcher (Start BUCS → run.ps1) only relaunched after updates. After any crash it stopped and waited for a key press.

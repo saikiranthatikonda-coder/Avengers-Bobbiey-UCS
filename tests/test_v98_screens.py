@@ -133,6 +133,8 @@ class Control(unittest.TestCase):
 
         e = engine(state={"sysmon": Sys(), "threats": Th(), "team": {"j": Ag()}})
         did = e.hello(True, "127.0.0.1", "window")["id"]
+        self.assertEqual(e.displays[did]["view"], "dashboard")   # v9.12: screens of this PC show the live dashboard
+        e.update(did, view="command")
         f = run(e.feed(e.touch(did)))
         self.assertEqual(f["vitals"]["cpu"], 12.0)
         self.assertEqual(f["threats"]["events"][0]["title"], "t")

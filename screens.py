@@ -44,13 +44,13 @@ ROOT = Path(__file__).resolve().parent
 STORE = ROOT / ".update" / "screens.json"
 COOKIE = "bucs_display"
 VIEWS = {
+    "dashboard": "Live dashboard · the full BUCS dashboard, usable on that screen (screens of this PC)",
     "command": "Command centre · clock, weather, vitals, alerts, agents, headlines",
     "radar": "Surroundings radar · live aircraft around this location",
     "alerts": "Alerts board · risk level and open incidents",
     "vitals": "System vitals · CPU, memory, disk, network",
     "agents": "Agent status wall",
     "news": "Headlines wall",
-    "dashboard": "Full dashboard (screens on this PC only)",
 }
 LOCAL_ONLY_VIEWS = {"dashboard"}
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"        # no 0/O, 1/I
@@ -100,7 +100,10 @@ class Screens:
 
     def _new(self, kind: str, name: str, ip: str = "") -> dict:
         did = secrets.token_hex(6)
-        d = {"id": did, "kind": kind, "name": (name or "Screen")[:40], "view": "command", "ip": ip,
+        # v9.12: a monitor, window or cast screen of this PC shows the real dashboard by default;
+        # a paired TV (display-only pass) can't, so it starts on the command centre
+        view = "command" if kind == "remote" else "dashboard"
+        d = {"id": did, "kind": kind, "name": (name or "Screen")[:40], "view": view, "ip": ip,
              "created": self.now(), "last_seen": self.now(), "message": None, "identify_until": 0}
         self.displays[did] = d
         return d

@@ -73,4 +73,10 @@ body.dp-idle .dp-fs { opacity: 0; }
 @keyframes dp-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes dp-pulse { 50% { opacity: .75; } }
 @media (prefers-reduced-motion: reduce) { .dp-ev, .dp-nw, .dp-msg { animation: none; } .dp-ident { animation: none; } .g-fg { transition: none; } }
+/* v9.12 touchpad control from the laptop (screenremote.js) */
+.dp-cursor { position: fixed; left: 0; top: 0; z-index: 60; width: 30px; height: 30px; pointer-events: none; will-change: transform;
+  filter: drop-shadow(0 0 6px rgba(0, 217, 255, .9)) drop-shadow(0 1px 2px #000); }
+.dp-cursor svg { width: 100%; height: 100%; fill: #fff; stroke: #003a55; stroke-width: 1.2; }
+.dp-remote-badge { position: fixed; left: 50%; top: 1.2vh; transform: translateX(-50%); z-index: 59; pointer-events: none; padding: .45em 1em;
+  border-radius: 999px; font: 600 12px/1 monospace; letter-spacing: .14em; color: #00d9ff; background: rgba(0, 20, 34, .85); border: 1px solid rgba(0, 217, 255, .5); }
 [hidden] { display: none !important; }

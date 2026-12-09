@@ -136,7 +136,7 @@
       [["cpu", v.cpu], ["mem", v.mem], ["down", v.net_down], ["up", v.net_up]].forEach(([k, x]) => { hist[k].push(+x || 0); if (hist[k].length > 100) hist[k].shift(); });
     }
     if (f.view === "dashboard") {
-      if (view !== "dashboard") { view = "dashboard"; root.innerHTML = `<iframe class="dp-iframe" src="/" title="BUCS dashboard"></iframe>`; }
+      if (view !== "dashboard") { view = "dashboard"; root.innerHTML = `<iframe class="dp-iframe" src="/?screen=1" title="BUCS dashboard" allow="fullscreen; camera; microphone; geolocation; clipboard-read; clipboard-write; screen-wake-lock; window-management"></iframe>`; }
       overlays(f); return;
     }
     const title = { command: "COMMAND CENTRE", radar: "SURROUNDINGS RADAR", alerts: "ALERTS BOARD", vitals: "SYSTEM VITALS", agents: "AGENT STATUS", news: "HEADLINES" }[f.view] || "DISPLAY";
