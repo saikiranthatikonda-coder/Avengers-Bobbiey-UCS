@@ -173,7 +173,7 @@ class LiveLinkWiring(unittest.TestCase):
         self.assertIn('"boot": BOOT_ID, "version": _read_version()', s)
         self.assertIn('{"type": "hb", "boot": BOOT_ID}', s)
         self.assertIn("asyncio.wait_for(ws.send_json(msg), WS_SEND_TIMEOUT)", s)
-        self.assertIn('"alwayson")', s)
+        self.assertIn('"alwayson", ', s)                  # registered in FEATURE_MODULES
 
     def test_dashboard_reconnects_by_itself(self):
         s = read("static/app.js")

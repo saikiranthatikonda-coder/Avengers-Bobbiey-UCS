@@ -5,6 +5,30 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-15 — v9.13.0 · MISSION SWARM, HORIZON and TRUTH ENGINE · a website that shows what you get
+- **MISSION SWARM · AI orchestration (new section).** Give the team one goal ("plan my next 24 hours", "am I exposed to anything right now?").
+  - JARVIS picks the specialists by fixed keyword rules and shows why each was chosen.
+  - Each specialist reads its own live domain at the same time: CAPTAIN the agenda, THOR the next 24 hours, BLACK WIDOW the headlines, DOOM threats and the security scan, HAWKEYE vitals, health and network, STARK the fleet and devices.
+  - Every fact gets a source id ([S1], [S2]…). Each agent answers from its facts only; VISION merges the answers into one recommendation that keeps the citations. Hover a citation to see the fact and its source.
+  - The run is drawn live as a graph and a log (hub message `swarm`). With no AI connected the team returns its facts unchanged and says so.
+  - Commander only, one mission at a time, audited. API: `GET /api/swarm`, `POST /api/swarm/run`.
+- **HORIZON · next 24 hours (new section).** Your agenda laid over the hourly forecast and air quality for where you are (a pinned or travel location first).
+  - One live strip: temperature, rain chance, US AQI, night, the best clear windows, sunrise, sunset, your events and a moving NOW line.
+  - Each event is checked against its own hours for rain, very high UV, unhealthy air, strong gusts, heat, cold and thunderstorms. Every flag shows the numbers it came from, using fixed thresholds listed under the strip.
+  - PLAN MY DAY asks the AI to advise from the measured facts only (labelled as AI); with no AI it shows the plain summary.
+  - Sources: Open-Meteo forecast and Open-Meteo Air Quality (CAMS). The position sent is rounded to 0.01°. API: `GET /api/horizon`, `GET /api/horizon/advice`.
+- **TRUTH ENGINE · live data accuracy (new section).** Audits every live feed through BUCS's own API, every 30 seconds while visible.
+  - Each feed is graded on the age of its last good reading against its refresh budget: fresh, aging (up to 3×), stale, down. Answer times are measured.
+  - Feeds you have not set up, and on-demand feeds nobody has opened yet, are listed but left out of the score.
+  - The TRUTH SCORE is plain arithmetic, shown under the gauge.
+  - The PC clock is checked against a public time reference (HTTP Date header, ±1 s), because every timestamp depends on it.
+  - API: `GET /api/truth`. The network probe now records when it last ran.
+- **Website.**
+  - New "Ask once" showcase right after the hero, with an illustration of each new section (labelled as illustrations).
+  - "Your first 10 minutes with BUCS" timeline, with an honest note on timings.
+  - Three new live cards, a value strip under pricing (₹1,499 ÷ 365 = ₹4.11 a day), and a small GET IT bar that appears after the hero, hides over pricing and downloads, and can be dismissed.
+  - The pricing list now says 10 agents (it still said 8). A NEW link in the hero and a v9.13 link in the menu.
+
 ## 2026-12-09 — v9.12.0 · Connected screens show the real, live dashboard, controlled from your touchpad
 - **Why screens showed something else:** SCREEN LINK started every screen on "Command centre", a summary wall (clock, weather, vitals, alerts, agents, headlines). The full dashboard was only an option further down the SHOW list.
 - **Now every screen of this PC opens the full, live dashboard.** This covers a second monitor, a projector, a TV on HDMI, the OPEN DISPLAY WINDOW button and CAST TO TV.

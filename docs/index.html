@@ -723,6 +723,93 @@ html.js-reveal .mbar.go i{transform:none}
   html.js-reveal .reveal:not(.in){opacity:1;transform:none}html.js-reveal .mbar i{transform:none}
   .sc-track{--sticky:0;height:auto}.sc-sticky{position:static;height:auto}
 }
+
+/* ═══ v9.13 · ORCHESTRA SHOWCASE · FIRST 10 MINUTES · VALUE · STICKY BUY ═══ */
+.hero{position:relative;isolation:isolate}
+.hero::after{content:"";position:absolute;inset:-20% -10% auto -10%;height:120%;z-index:-1;pointer-events:none;
+  background:radial-gradient(40% 35% at 20% 30%,rgba(0,217,255,.16),transparent 70%),radial-gradient(35% 30% at 80% 20%,rgba(139,124,248,.16),transparent 70%),radial-gradient(30% 30% at 60% 80%,rgba(255,179,92,.10),transparent 70%);
+  filter:blur(10px);animation:aurora 18s ease-in-out infinite alternate}
+@keyframes aurora{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(3%,-2%,0) scale(1.06)}100%{transform:translate3d(-3%,2%,0) scale(1.02)}}
+.hero-new{display:inline-flex;align-items:center;gap:.55rem;margin:0 0 .9rem;padding:.38rem .8rem .38rem .4rem;border-radius:999px;text-decoration:none;
+  border:1px solid rgba(0,217,255,.35);background:rgba(0,217,255,.06);color:var(--ink);font-size:.9rem;transition:border-color .25s,background .25s}
+.hero-new:hover{border-color:var(--cy);background:rgba(0,217,255,.12)}
+.hero-new b{font-family:var(--disp);font-size:.5rem;letter-spacing:.2em;padding:.25rem .5rem;border-radius:999px;background:linear-gradient(110deg,var(--cy),var(--vio));color:#02141c}
+.orch{padding:6.5rem 0 5rem;position:relative}
+.orch::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 50% at 50% 0%,rgba(0,217,255,.07),transparent 70%)}
+.orch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.2rem;margin-top:2.4rem}
+@media(max-width:1020px){.orch-grid{grid-template-columns:minmax(0,1fr)}}
+.oc{position:relative;border-radius:18px;padding:1.3rem 1.3rem 1.2rem;background:linear-gradient(180deg,rgba(14,22,38,.92),rgba(6,10,18,.92));
+  border:1px solid rgba(120,170,220,.16);overflow:hidden;transition:transform .35s,border-color .35s,box-shadow .35s}
+.oc:hover{transform:translateY(-4px);border-color:var(--oc,var(--cy));box-shadow:0 18px 50px -18px var(--oc,var(--cy))}
+.oc::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;padding:1px;
+  background:conic-gradient(from var(--ang,0deg),transparent 0 70%,var(--oc,var(--cy)) 85%,transparent 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:ocSpin 6s linear infinite;opacity:.7}
+@property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes ocSpin{to{--ang:360deg}}
+.oc-k{font-family:var(--disp);font-size:.55rem;letter-spacing:.3em;color:var(--oc,var(--cy))}
+.oc h3{font-family:var(--disp);font-size:1.05rem;letter-spacing:.06em;margin:.45rem 0 .5rem;line-height:1.3}
+.oc p{color:var(--dim);font-size:1rem;line-height:1.5}
+.oc ul{margin:.7rem 0 0;padding:0;list-style:none;font-size:.95rem}
+.oc li{padding:.2rem 0 .2rem 1.1rem;position:relative}
+.oc li::before{content:"";position:absolute;left:0;top:.62rem;width:6px;height:6px;border-radius:50%;background:var(--oc,var(--cy));box-shadow:0 0 8px var(--oc,var(--cy))}
+.oc-viz{height:190px;margin:-.2rem -.3rem .9rem;border-radius:12px;background:radial-gradient(circle at 50% 50%,rgba(0,217,255,.06),rgba(0,0,0,.35) 70%);border:1px solid rgba(120,170,220,.1);position:relative;overflow:hidden}
+.oc-viz svg{width:100%;height:100%;display:block}
+.oc-tag{position:absolute;right:.5rem;top:.35rem;padding:0 .3rem;border-radius:4px;background:rgba(0,0,0,.45);font-family:var(--mono);font-size:.62rem;color:rgba(160,190,220,.55)}
+/* swarm illustration */
+.sw-e{stroke:rgba(0,217,255,.5);stroke-width:1.4;stroke-dasharray:4 5;animation:swd 1s linear infinite}
+@keyframes swd{to{stroke-dashoffset:-18}}
+.sw-n{fill:#0a1422;stroke:rgba(0,217,255,.7);stroke-width:1.5}
+.sw-c{fill:#06202c;stroke:#00d9ff;stroke-width:2.5}
+.sw-halo{fill:#00d9ff;opacity:.18;transform-origin:150px 95px;animation:halo 2.4s ease-in-out infinite}
+@keyframes halo{50%{transform:scale(1.35);opacity:.05}}
+.sw-l{font:700 7px Orbitron,sans-serif;fill:#cfe9ff;letter-spacing:.06em}
+.sw-p{fill:#6ee7ff;filter:drop-shadow(0 0 4px #00d9ff)}
+.sw-goal{position:absolute;left:.6rem;top:1.6rem;right:.6rem;font-family:var(--mono);font-size:.72rem;color:#cfe9ff;padding:.3rem .5rem;border-radius:7px;border:1px solid rgba(0,217,255,.35);background:rgba(0,0,0,.45);white-space:nowrap;overflow:hidden}
+.sw-goal span{display:inline-block;overflow:hidden;vertical-align:bottom;white-space:nowrap;border-right:2px solid var(--cy);width:0;animation:type 3.2s steps(22) .6s forwards,caret .8s step-end infinite}
+@keyframes type{to{width:22ch}}@keyframes caret{50%{border-color:transparent}}
+/* horizon illustration */
+.hz-l{fill:none;stroke:#ffb35c;stroke-width:2.4;stroke-dasharray:600;stroke-dashoffset:600;filter:drop-shadow(0 0 4px rgba(255,179,92,.7))}
+.oc.in .hz-l,.oc:hover .hz-l{animation:draw 2.2s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.hz-now{stroke:#00d9ff;stroke-width:2;animation:blink 2s ease-in-out infinite}@keyframes blink{50%{opacity:.3}}
+.hz-t{font:9px 'Share Tech Mono',monospace;fill:#9fb6cf}
+/* truth illustration */
+.tr-arc{fill:none;stroke:#50fa7b;stroke-width:10;stroke-linecap:round;stroke-dasharray:0 302;transform:rotate(-90deg);transform-origin:95px 95px;filter:drop-shadow(0 0 6px #50fa7b)}
+.oc.in .tr-arc,.oc:hover .tr-arc{animation:fill 2s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes fill{to{stroke-dasharray:278 302}}
+.tr-row{font:9px 'Share Tech Mono',monospace;fill:#9fb6cf}
+/* first 10 minutes */
+.first10{margin-top:3.2rem;border-radius:18px;padding:1.6rem 1.4rem;border:1px solid rgba(120,170,220,.14);background:linear-gradient(90deg,rgba(0,217,255,.06),rgba(139,124,248,.06)),rgba(5,9,16,.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.f10-h{font-family:var(--disp);font-size:.62rem;letter-spacing:.32em;color:var(--cy);margin-bottom:1.1rem}
+.f10{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.8rem;position:relative}
+.f10::before{content:"";position:absolute;left:4%;right:4%;top:15px;height:2px;background:linear-gradient(90deg,var(--cy),var(--vio),var(--gold));opacity:.5}
+@media(max-width:900px){.f10{grid-template-columns:repeat(2,minmax(0,1fr))}.f10::before{display:none}}
+.f10 div{position:relative;padding-top:2.1rem}
+.f10 div::before{content:attr(data-t);position:absolute;top:0;left:0;font-family:var(--mono);font-size:.72rem;padding:.25rem .5rem;border-radius:999px;background:#07101c;border:1px solid var(--cy);color:var(--cy)}
+.f10 b{display:block;font-family:var(--disp);font-size:.7rem;letter-spacing:.08em;margin-bottom:.25rem}
+.f10 span{color:var(--dim);font-size:.92rem;line-height:1.4;display:block}
+.f10-note{margin-top:1rem;color:var(--dim);font-size:.85rem}
+.orch-cta{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;justify-content:center;margin-top:2.4rem}
+.orch-cta small{color:var(--dim);font-size:.9rem;width:100%;text-align:center}
+/* value math */
+.value-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:0 0 2rem}
+@media(max-width:820px){.value-strip{grid-template-columns:minmax(0,1fr)}}
+.vs{border-radius:14px;padding:1rem 1.1rem;border:1px solid rgba(120,170,220,.16);background:rgba(10,16,28,.7);text-align:center}
+.vs .n{font-family:var(--disp);font-weight:900;font-size:1.7rem;background:linear-gradient(110deg,var(--cy),var(--vio));-webkit-background-clip:text;background-clip:text;color:transparent}
+.vs .l{color:var(--dim);font-size:.95rem;margin-top:.2rem}
+/* sticky buy bar */
+.buybar{position:fixed;left:50%;bottom:1rem;transform:translate(-50%,160%);z-index:60;display:flex;align-items:center;gap:1rem;padding:.55rem .6rem .55rem 1.1rem;border-radius:999px;
+  background:rgba(6,12,22,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(0,217,255,.35);box-shadow:0 12px 40px rgba(0,0,0,.5),0 0 30px rgba(0,217,255,.15);transition:transform .5s cubic-bezier(.2,.8,.2,1);max-width:calc(100vw - 1.5rem)}
+.buybar.on{transform:translate(-50%,0)}
+.buybar .bb-t{font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.buybar .bb-t b{font-family:var(--disp);font-size:.62rem;letter-spacing:.2em;color:var(--cy);margin-right:.4rem}
+.buybar .btn{padding:.6rem 1.1rem;font-size:.58rem;white-space:nowrap;flex:0 0 auto}
+.buybar .bb-x{background:none;border:0;color:var(--dim);font-size:1.1rem;cursor:pointer;padding:0 .4rem}
+@media(max-width:560px){.buybar .bb-t span{display:none}}
+.live-card[data-v=swarm] .lc-viz i{background:linear-gradient(180deg,#6ee7ff,rgba(0,217,255,.08))}
+.live-card[data-v=horizon] .lc-viz i{background:linear-gradient(180deg,#ffb35c,rgba(255,179,92,.08))}
+.live-card[data-v=truth] .lc-viz i{background:linear-gradient(180deg,#50fa7b,rgba(80,250,123,.08))}
+@media(prefers-reduced-motion:reduce){.hero::after,.oc::after,.sw-e,.sw-halo,.hz-now{animation:none}.sw-goal span{animation:none;width:auto;border:0}.hz-l{stroke-dashoffset:0}.tr-arc{stroke-dasharray:278 302}.oc.in .hz-l,.oc.in .tr-arc{animation:none}}
 </style>
 </head>
 <body>
@@ -751,6 +838,7 @@ html.js-reveal .mbar.go i{transform:none}
 <nav id="nav">
   <a class="logo" href="#top" title="Stark Industries × Bobbiey"><span class="lg-terms"><span class="lg-stark">STARK INDUSTRIES</span> × <span class="lg-bob">BOBBIEY</span></span></a>
   <div class="nav-links">
+    <a href="#orchestra">v9.13</a>
     <a href="#new">NEW</a>
     <a href="#agents">AGENTS</a>
     <a href="#doom">DOOM</a>
@@ -765,6 +853,7 @@ html.js-reveal .mbar.go i{transform:none}
 <section class="hero" id="top">
   <div class="wrap hero-grid">
     <div>
+      <a class="hero-new" href="#orchestra"><b>NEW</b>Mission Swarm · Horizon · Truth Engine →</a>
       <div class="hero-tag"><span class="dot"></span>NOW AVAILABLE · BUILT IN HYDERABAD</div>
       <h1>The Interface Between <span class="grad">AI And Humans</span></h1>
       <p class="hero-sub">Ten AI agents, overseen by BOB and guarded by DOOM, in one command center on your own Windows PC, Mac or Linux machine. They operate your apps, take phone calls, watch the world live and improve themselves, and they act only with your approval.</p>
@@ -784,6 +873,102 @@ html.js-reveal .mbar.go i{transform:none}
       <div class="hero-core" id="hero-core" role="img" aria-label="Illustration: you at the centre with the ten BUCS agents around you; commands pulse out to an agent, answers pulse back, and agents hand work to each other"></div>
       <figcaption class="hero-legend hero-legend-ag"><span><b style="--c:#00d9ff"></b>JARVIS</span><span><b style="--c:#3b82f6"></b>CAPTAIN</span><span><b style="--c:#ff6b00"></b>STARK</span><span><b style="--c:#c74545"></b>WIDOW</span><span><b style="--c:#a78bfa"></b>HAWKEYE</span><span><b style="--c:#22c55e"></b>HULK</span><span><b style="--c:#facc15"></b>THOR</span><span><b style="--c:#e879f9"></b>VISION</span><span><b style="--c:#2bd46f"></b>DOOM</span><span><b style="--c:#f2c14e"></b>BOB</span></figcaption>
     </figure>
+  </div>
+</section>
+
+
+<!-- ═══ v9.13 · ORCHESTRA · what you get the moment you activate ═══ -->
+<section class="orch" id="orchestra">
+  <div class="wrap">
+    <div class="reveal" style="text-align:center">
+      <div class="eyebrow">— NEW IN v9.13 · INSIDE THE DASHBOARD</div>
+      <h2 class="sect">Ask once.<br><span class="grad">The whole team answers, with sources.</span></h2>
+      <p class="sect-sub" style="margin-left:auto;margin-right:auto">Three new command sections turn live data into decisions: a team of AI agents that splits one goal and works it in parallel, your next 24 hours read against the sky, and an engine that proves how fresh every number is.</p>
+    </div>
+    <div class="orch-grid">
+      <article class="oc reveal" style="--oc:#00d9ff">
+        <div class="oc-viz" aria-hidden="true">
+          <div class="sw-goal">› <span>Plan my next 24 hours</span></div>
+          <svg viewBox="0 0 300 190">
+            <circle class="sw-halo" cx="150" cy="95" r="30"/>
+            <g><line class="sw-e" x1="150" y1="95" x2="60" y2="70"/><line class="sw-e" x1="150" y1="95" x2="240" y2="70"/><line class="sw-e" x1="150" y1="95" x2="75" y2="150"/><line class="sw-e" x1="150" y1="95" x2="225" y2="150"/><line class="sw-e" x1="150" y1="95" x2="150" y2="170" style="stroke:#50fa7b"/></g>
+            <circle class="sw-p" r="3"><animateMotion dur="1.3s" repeatCount="indefinite" path="M60,70 L150,95"/></circle>
+            <circle class="sw-p" r="3"><animateMotion dur="1.7s" repeatCount="indefinite" path="M240,70 L150,95"/></circle>
+            <circle class="sw-p" r="3"><animateMotion dur="1.1s" repeatCount="indefinite" path="M75,150 L150,95"/></circle>
+            <circle class="sw-p" r="3"><animateMotion dur="1.5s" repeatCount="indefinite" path="M225,150 L150,95"/></circle>
+            <circle class="sw-c" cx="150" cy="95" r="19"/><text class="sw-l" x="150" y="98" text-anchor="middle">JARVIS</text>
+            <circle class="sw-n" cx="60" cy="70" r="15"/><text class="sw-l" x="60" y="73" text-anchor="middle">CAP</text>
+            <circle class="sw-n" cx="240" cy="70" r="15"/><text class="sw-l" x="240" y="73" text-anchor="middle">THOR</text>
+            <circle class="sw-n" cx="75" cy="150" r="15"/><text class="sw-l" x="75" y="153" text-anchor="middle">WIDOW</text>
+            <circle class="sw-n" cx="225" cy="150" r="15"/><text class="sw-l" x="225" y="153" text-anchor="middle">DOOM</text>
+            <circle class="sw-n" cx="150" cy="172" r="13" style="stroke:#50fa7b"/><text class="sw-l" x="150" y="175" text-anchor="middle">VISION</text>
+          </svg>
+          <span class="oc-tag">illustration</span>
+        </div>
+        <div class="oc-k">MISSION SWARM · AI ORCHESTRATION</div>
+        <h3>One goal. The whole team. One answer.</h3>
+        <p>Type what you want. JARVIS picks the specialists, each reads its own live data at the same moment, and VISION merges their answers into one recommendation you can check.</p>
+        <ul><li>Watch the agents work live, on a graph</li><li>Every claim cites the live fact behind it [S1]</li><li>No AI connected? You get the raw facts, never a guess</li></ul>
+      </article>
+      <article class="oc reveal" style="--oc:#ffb35c;--rd:120ms">
+        <div class="oc-viz" aria-hidden="true">
+          <svg viewBox="0 0 300 190" preserveAspectRatio="none">
+            <rect x="0" y="0" width="70" height="140" fill="rgba(40,60,140,.22)"/><rect x="235" y="0" width="65" height="140" fill="rgba(40,60,140,.22)"/>
+            <rect x="95" y="14" width="80" height="96" rx="6" fill="rgba(80,250,123,.08)" stroke="rgba(80,250,123,.5)" stroke-dasharray="4 3"/><text class="hz-t" x="100" y="26" style="fill:#50fa7b">CLEAR 4 H</text>
+            <path class="hz-l" d="M0,92 C40,88 70,70 110,52 S170,40 200,62 S260,96 300,90"/>
+            <g fill="rgba(77,160,255,.75)"><rect x="196" y="122" width="8" height="18" rx="2"/><rect x="206" y="114" width="8" height="26" rx="2"/><rect x="216" y="126" width="8" height="14" rx="2"/></g>
+            <rect x="0" y="143" width="120" height="6" fill="#50fa7b" opacity=".8"/><rect x="120" y="143" width="90" height="6" fill="#ffd23f" opacity=".8"/><rect x="210" y="143" width="90" height="6" fill="#ff8c42" opacity=".8"/>
+            <rect x="120" y="154" width="60" height="16" rx="4" fill="rgba(0,217,255,.25)" stroke="#00d9ff"/><text class="hz-t" x="124" y="165" style="fill:#e6f6ff">Team sync</text>
+            <rect x="200" y="154" width="54" height="16" rx="4" fill="rgba(255,90,90,.3)" stroke="#ff5a5a"/><text class="hz-t" x="204" y="165" style="fill:#ffd0d0">☂ Site visit</text>
+            <line class="hz-now" x1="84" x2="84" y1="4" y2="172"/><text class="hz-t" x="88" y="184" style="fill:#00d9ff">NOW</text>
+          </svg>
+          <span class="oc-tag">illustration</span>
+        </div>
+        <div class="oc-k" >HORIZON · NEXT 24 HOURS</div>
+        <h3>Your day, read against the sky.</h3>
+        <p>Your calendar laid over the hour-by-hour forecast and air quality for where you are. The meetings that will get rained on, the best clear window, sunrise and sunset, on one live strip.</p>
+        <ul><li>Every flag shows the numbers it came from</li><li>Follows TRAVEL MODE when you work from elsewhere</li><li>“Plan my day” turns the facts into advice</li></ul>
+      </article>
+      <article class="oc reveal" style="--oc:#50fa7b;--rd:240ms">
+        <div class="oc-viz" aria-hidden="true">
+          <svg viewBox="0 0 300 190">
+            <circle cx="95" cy="95" r="48" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="10"/>
+            <circle class="tr-arc" cx="95" cy="95" r="48"/>
+            <text x="95" y="96" text-anchor="middle" style="font:700 15px Orbitron,sans-serif;fill:#50fa7b">TRUST</text>
+            <text x="95" y="113" text-anchor="middle" class="tr-row" style="font-size:7px;letter-spacing:.2em">AUDITED</text>
+            <g><circle cx="168" cy="52" r="4" fill="#50fa7b"/><text class="tr-row" x="178" y="55">weather · fresh</text>
+            <circle cx="168" cy="74" r="4" fill="#50fa7b"/><text class="tr-row" x="178" y="77">earthquakes · fresh</text>
+            <circle cx="168" cy="96" r="4" fill="#ffd23f"/><text class="tr-row" x="178" y="99">headlines · aging</text>
+            <circle cx="168" cy="118" r="4" fill="#ff5555"/><text class="tr-row" x="178" y="121">aircraft · down</text>
+            <circle cx="168" cy="140" r="4" fill="#50fa7b"/><text class="tr-row" x="178" y="143">clock · in sync</text></g>
+          </svg>
+          <span class="oc-tag">illustration</span>
+        </div>
+        <div class="oc-k">TRUTH ENGINE · LIVE DATA ACCURACY</div>
+        <h3>Know exactly how true every number is.</h3>
+        <p>Over forty feeds and health checks audited every 30 seconds: how old each reading is against the refresh it should keep, whether it's failing, and whether your PC's clock is right. One score, with the arithmetic shown.</p>
+        <ul><li>Fresh · aging · stale · down, per feed</li><li>Clock drift checked against a public time source</li><li>Feeds you never connected are never counted</li></ul>
+      </article>
+    </div>
+
+    <div class="first10 reveal">
+      <div class="f10-h">YOUR FIRST 10 MINUTES WITH BUCS</div>
+      <div class="f10">
+        <div data-t="0:00"><b>INSTALL</b><span>Download, unzip, double-click Start BUCS. It sets itself up.</span></div>
+        <div data-t="0:02"><b>ACTIVATE</b><span>Paste your licence key. The full command center unlocks.</span></div>
+        <div data-t="0:03"><b>THE WORLD GOES LIVE</b><span>Disasters, sky, aircraft, markets and headlines stream in.</span></div>
+        <div data-t="0:05"><b>HORIZON READS YOUR DAY</b><span>Connect a calendar and see your next 24 hours against the forecast.</span></div>
+        <div data-t="0:07"><b>TRUTH ENGINE AUDITS</b><span>See which feeds are fresh, and prove your data is current.</span></div>
+        <div data-t="0:10"><b>LAUNCH A MISSION</b><span>Give the team a goal and watch ten agents answer as one.</span></div>
+      </div>
+      <p class="f10-note">Typical timings on a home broadband connection; your first launch also installs Python packages, which can take a few minutes more.</p>
+    </div>
+
+    <div class="orch-cta reveal">
+      <a class="btn primary" href="#pricing">GET BUCS PRO · ₹149/MONTH</a>
+      <a class="btn ghost" href="#inside">SEE EVERYTHING INSIDE</a>
+      <small>About ₹4 a day on the yearly plan. Runs on your own PC, Mac or Linux machine.</small>
+    </div>
   </div>
 </section>
 
@@ -1346,6 +1531,27 @@ html.js-reveal .mbar.go i{transform:none}
         <p>Every section opens at full size, so you read it with one page scroll. Only the long live feeds keep their own scroll: the event stream, world news and disaster alerts. Want one panel shorter? One click makes it compact, and BUCS remembers.</p>
         <div class="lc-src"><span class="lc-dot"></span>LIVE · every BUCS panel</div>
       </article>
+      <article class="live-card reveal" data-v="swarm">
+        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="lc-k">MISSION SWARM</div>
+        <h4>One goal, ten agents, one cited answer</h4>
+        <p>JARVIS splits your goal across the specialists; each reads its live domain (agenda, forecast, headlines, threats, vitals, devices) in parallel, and VISION merges the answers with a source on every fact.</p>
+        <div class="lc-src"><span class="lc-dot"></span>LIVE · your AI model · BUCS's own live feeds</div>
+      </article>
+      <article class="live-card reveal" data-v="horizon">
+        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="lc-k">HORIZON · NEXT 24 HOURS</div>
+        <h4>Your agenda against the forecast</h4>
+        <p>Hourly temperature, rain chance, air quality, UV and gusts laid under your events, with the best clear windows, wet spells, sunrise and sunset, and fixed thresholds you can read.</p>
+        <div class="lc-src"><span class="lc-dot"></span>LIVE · Open-Meteo · CAMS air quality · your calendar</div>
+      </article>
+      <article class="live-card reveal" data-v="truth">
+        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="lc-k">TRUTH ENGINE</div>
+        <h4>How fresh is every number?</h4>
+        <p>Every live feed graded fresh, aging, stale or down against its own refresh budget, answer times measured, and this PC's clock checked against a public time reference. One score, arithmetic shown.</p>
+        <div class="lc-src"><span class="lc-dot"></span>LIVE · BUCS's own API · public time reference</div>
+      </article>
       <article class="live-card reveal" data-v="screens">
         <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         <div class="lc-k">SCREEN LINK</div>
@@ -1568,13 +1774,20 @@ html.js-reveal .mbar.go i{transform:none}
       <p class="sect-sub">No tiers and no add-ons. One licence unlocks the complete command center on your machine. Pay over UPI, get your key by email, and you're live.</p>
     </div>
 
+    <div class="value-strip reveal">
+      <div class="vs"><div class="n">₹4.11</div><div class="l">a day on the yearly plan (₹1,499 ÷ 365)</div></div>
+      <div class="vs"><div class="n">10</div><div class="l">AI agents working for you, plus BOB and DOOM's oversight</div></div>
+      <div class="vs"><div class="n">40+</div><div class="l">live feeds and health checks, each audited by the Truth Engine</div></div>
+    </div>
+
     <div class="plan-wrap">
       <div class="price-card featured solo reveal">
         <div class="pc-badge">BUCS PRO</div>
         <div class="pc-name">BUCS Pro</div>
         <div class="pc-price">₹149<small>per month · or ₹1,499 for 12 months (save 16%)</small></div>
         <ul class="pc-feats">
-          <li>Command dashboard, HUD and 8-agent AI roster</li>
+          <li>Command dashboard, HUD and the 10-agent AI roster</li>
+          <li>NEW: Mission Swarm orchestration, Horizon (next 24 hours) and the Truth Engine</li>
           <li>Voice control, conversation mode and webcam vision</li>
           <li>LLM switch: Claude, OpenAI, Gemini, Groq, local Ollama, any model</li>
           <li>Google Calendar, Gmail and Tasks intelligence</li>
@@ -1862,5 +2075,29 @@ document.getElementById("pay-form").addEventListener("submit", (e) => {
 <script src="assets/bucs-download.js" defer></script>
 <script src="assets/bucs-stack.js" defer></script>
 <script src="assets/bucs-immersive.js" defer></script>
+
+<div class="buybar" id="buybar" role="complementary" aria-label="Get BUCS Pro">
+  <div class="bb-t"><b>BUCS PRO</b>₹149/month <span>· ₹1,499/year ≈ ₹4 a day</span></div>
+  <a class="btn primary" href="#pricing">GET IT</a>
+  <button class="bb-x" type="button" aria-label="Hide">✕</button>
+</div>
+<script>
+(function(){
+  var bar=document.getElementById("buybar"); if(!bar) return;
+  var hidden=false; try{hidden=sessionStorage.getItem("bucs.buybar")==="x"}catch(e){}
+  var hero=document.getElementById("top"), stop=[document.getElementById("pricing"),document.getElementById("get")];
+  var inHero=true, atBuy=false;
+  function upd(){ bar.classList.toggle("on", !hidden && !inHero && !atBuy); }
+  if("IntersectionObserver" in window){
+    new IntersectionObserver(function(es){ es.forEach(function(e){ inHero=e.isIntersecting; }); upd(); },{threshold:0.15}).observe(hero);
+    var vis=new Set();
+    var io=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting) vis.add(e.target); else vis.delete(e.target); }); atBuy=vis.size>0; upd(); },{threshold:0.05});
+    stop.forEach(function(s){ if(s) io.observe(s); });
+    var oc=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add("in"); oc.unobserve(e.target); } }); },{threshold:0.35});
+    document.querySelectorAll(".oc").forEach(function(el){ oc.observe(el); });
+  } else { document.querySelectorAll(".oc").forEach(function(el){ el.classList.add("in"); }); }
+  bar.querySelector(".bb-x").addEventListener("click",function(){ hidden=true; try{sessionStorage.setItem("bucs.buybar","x")}catch(e){} upd(); });
+})();
+</script>
 </body>
 </html>

@@ -53,6 +53,7 @@ class NetMonitor:
         self.last_latency_ms: float | None = None
         self.jitter_ms: float | None = None
         self.speed: dict | None = None               # last speed-test result
+        self.probed_at: float | None = None          # when the last probe finished (TRUTH ENGINE)
         self.testing = False
         self._lock = asyncio.Lock()
 
@@ -70,6 +71,7 @@ class NetMonitor:
             self.jitter_ms = round(statistics.pstdev(rtts), 1) if len(rtts) > 1 else 0.0
         else:
             self.last_latency_ms = None
+        self.probed_at = time.time()
         return self.snapshot()
 
     @property

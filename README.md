@@ -4,7 +4,7 @@
 
 **Your own JARVIS. Ten AI agents, live world intelligence and a core that defends itself, all on your PC.**
 
-[![Release](https://img.shields.io/badge/release-v9.12.0-00d9ff?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v9.13.0-00d9ff?style=flat-square)](CHANGELOG.md)
 [![Tests](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml/badge.svg)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 ![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-0b2236?style=flat-square)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-2bd46f?style=flat-square)
@@ -16,6 +16,29 @@
 </div>
 
 ## ✨ What it does
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 🐝 Mission Swarm
+Give the team one goal. Specialists read their live data in parallel and VISION merges one answer with a source on every fact.
+
+</td>
+<td width="33%" valign="top">
+
+### 🌅 Horizon
+Your next 24 hours: your agenda laid over the hourly forecast and air quality, with the clashes flagged.
+
+</td>
+<td width="33%" valign="top">
+
+### ✅ Truth Engine
+Every live feed graded fresh, aging, stale or down, with your PC's clock checked. One score, arithmetic shown.
+
+</td>
+</tr>
+</table>
 
 <table>
 <tr>
