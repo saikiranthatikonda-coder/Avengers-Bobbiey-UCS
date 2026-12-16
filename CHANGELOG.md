@@ -5,6 +5,22 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-16 — v9.14.0 · HYPERDRIVE voice computer control, AI FRONTIER, MODEL ARENA · a new look for the repo and site
+- **HYPERDRIVE · voice computer control (new section).** Inspired by the new wave of fast voice computer control (OpenAI Skydive and its open-source alternative Freefall), built on BUCS's own Computer Use safety gate.
+  - Talk (hold the mic orb, or Ctrl+Space) or type. Say "Hyperdrive, …" from anywhere in BUCS.
+  - Simple commands run instantly with no AI call and are timed per step: scrolling, common shortcuts (new tab, reopen tab, copy, paste, volume, show desktop…), `press ctrl+shift+t`, `type "…"`, `open notepad`, `go to github.com`, `search for X on youtube/github/wikipedia/hugging face/reddit/maps`, `wait 2 s`. Chain them with "then".
+  - Anything else becomes a supervised Computer Use task at PRECISE, FAST or FASTEST speed (settle time, screenshot size and actions per look tuned per tier).
+  - Every action passes the Computer Use gate. Typing followed by Enter, and other sends, wait 4 s with CANCEL and DO IT NOW. Sensitive steps (credentials, payments, deletes, installs) never run instantly; they go to the supervised agent. Protected combos such as ctrl+alt+delete are refused.
+  - STOP, Esc twice or a screen corner stops everything. Commander and this PC only. Live action stream, agent screen view and stats.
+- **AI FRONTIER · what changed in AI (new section).** AI moves daily; this keeps the dashboard in step.
+  - Rising AI repositories of the week (GitHub search on LLM, agents, computer use, MCP), the latest releases of the projects you watch (Ollama, llama.cpp, vLLM, Freefall, Claude Code, Codex by default; editable, up to 12), and trending Hugging Face models.
+  - Each item is tagged with the BUCS section it relates to by fixed keyword rules (HYPERDRIVE, MISSION SWARM, LOCAL AI, VISION…). NEW markers since your last look. GGUF models pull into your local Ollama in one click.
+  - A spam and unsafe-content filter. Each source keeps its last good list if it fails. Weekly brief by BLACK WIDOW (labelled AI). Keyless public APIs; state in `.update/frontier.json` (private).
+- **MODEL ARENA (new section).** One prompt to every connected model at once (Claude login, local Ollama, every provider you added to the LLM switch). Answers stream in side by side with measured time and length; you pick the best; a personal scoreboard stays on your PC (`.update/arena.json`, private).
+- **Repo and website.** New animated README banner and a social preview card (`docs/assets/og.png`, wired into og:/twitter: tags). New real screenshots of HYPERDRIVE, AI FRONTIER and the TRUTH ENGINE. README and FEATURES lead with the new sections. The website gets a v9.14 showcase ("Talk. It clicks."), three new live cards, and updated hero, menu and pricing lines.
+- Truth Engine rows give feed names more room.
+- Tests: `tests/test_v914_hyperdrive.py` (23 tests: parser, safety gate, countdown and cancel, agent hand-off, Frontier relevance, filter and fallbacks, Arena rounds and votes, wiring). No test drives the real mouse or keyboard.
+
 ## 2026-12-15 — v9.13.0 · MISSION SWARM, HORIZON and TRUTH ENGINE · a website that shows what you get
 - **MISSION SWARM · AI orchestration (new section).** Give the team one goal ("plan my next 24 hours", "am I exposed to anything right now?").
   - JARVIS picks the specialists by fixed keyword rules and shows why each was chosen.

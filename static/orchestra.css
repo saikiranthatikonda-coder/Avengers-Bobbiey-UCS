@@ -46,9 +46,9 @@
 .tr-pill b { font-size: 0.8rem; margin-right: 0.15rem; }
 .tr-clock { margin-top: 0.55rem; font-size: 0.74rem; } .tr-clock b { color: var(--accent); }
 .tr-formula { margin-top: 0.35rem; font-family: var(--font-mono, monospace); font-size: 0.66rem; color: var(--text-dim); }
-.tr-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 0.6rem 1rem; }
+.tr-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 0.6rem 1rem; }
 .tr-gh { font-family: var(--font-display); font-size: 0.48rem; letter-spacing: 0.24em; color: var(--text-dim); margin: 0.2rem 0 0.25rem; }
-.tr-r { display: grid; grid-template-columns: 10px minmax(0, 1fr) 70px 64px 52px; align-items: center; gap: 0.45rem; font-size: 0.72rem; padding: 0.18rem 0; border-bottom: 1px dashed rgba(255, 255, 255, 0.05); }
+.tr-r { display: grid; grid-template-columns: 10px minmax(0, 1fr) 56px 64px 66px; align-items: center; gap: 0.45rem; font-size: 0.72rem; padding: 0.18rem 0; border-bottom: 1px dashed rgba(255, 255, 255, 0.05); }
 .tr-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
 .tr-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tr-c { color: var(--text-dim); font-size: 0.62rem; }
 .tr-bar { position: relative; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }

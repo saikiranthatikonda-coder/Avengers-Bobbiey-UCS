@@ -106,6 +106,35 @@ def _cu_gate(ctx) -> str | None:
     return None
 
 
+_HD = re.compile(r"^(?:(?:hey |ok )?(?:jarvis|bucs)[, ]+)?hyper ?drive[,:]?\s+(.{2,600}?)[.!]?$", re.I)
+
+
+async def i_hyperdrive(ctx, text, low):
+    """v9.14 HYPERDRIVE: "hyperdrive, new tab then go to github.com". Instant commands run at once
+    (through the COMPUTER USE gate); anything else becomes a fast COMPUTER USE task."""
+    m = _HD.match(re.sub(r"\s+", " ", text).strip())
+    if not m:
+        return None
+    hd = ctx.get("hyperdrive")
+    if hd is None:
+        return _r("HYPERDRIVE isn't loaded on this install, sir.")
+    why = _cu_gate(ctx)
+    if why:
+        return _r(why.replace("Computer Use", "HYPERDRIVE"), action={"name": "hyperdrive.go", "ok": False})
+    res = await hd.go(m.group(1))
+    if not res.get("ok"):
+        return _r(res.get("error", "HYPERDRIVE refused that."), action={"name": "hyperdrive.go", "ok": False},
+                  ui=[{"type": "dash-cmd", "target": "hyperdrive"}])
+    if res.get("mode") == "countdown":
+        return _r(f"Doing it in {int(res['pending']['left'])} seconds. Say cancel or press CANCEL to stop it.",
+                  action={"name": "hyperdrive.countdown"}, ui=[{"type": "dash-cmd", "target": "hyperdrive"}])
+    if res.get("mode") == "agent":
+        return _r("On it. Sensitive steps will still pause for you, and STOP always works.",
+                  action={"name": "hyperdrive.agent"}, ui=[{"type": "dash-cmd", "target": "hyperdrive"}])
+    run = res.get("run") or {}
+    return _r(f"Done in {run.get('ms', 0):.0f} milliseconds.", action={"name": "hyperdrive.instant", "ok": True})
+
+
 async def i_computeruse(ctx, text, low):
     eng = ctx.get("computeruse")
     pending = ctx.get("computeruse_chat_pending")
@@ -1121,7 +1150,7 @@ async def i_dashboard(ctx, text, low):
 
 # order matters: actions that start with "open" (apps, sites) before dashboard
 # sections, specific questions before broad ones
-HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_ui, i_radar,
+HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_hyperdrive, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_ui, i_radar,
             i_windows, i_browser, i_network, i_system, i_weather, i_calendar,
             i_inbox, i_sentinel, i_threats, i_news, i_privacy, i_memory, i_vision, i_missions, i_dashboard]
 

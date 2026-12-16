@@ -4,6 +4,16 @@
 
 ## Everything inside BUCS
 
+### ⚡ AI at the speed of thought (v9.13 – v9.14)
+| Feature | What it does | Data / engine |
+|---|---|---|
+| **HYPERDRIVE** | Talk or type, it clicks. Simple commands (scroll, shortcuts, open app/site, search, type) run instantly with no AI call and are timed; anything else becomes a COMPUTER USE task at PRECISE, FAST or FASTEST speed. Hold the mic orb or Ctrl+Space; say "Hyperdrive, …" anywhere. | COMPUTER USE gate on every action: sends wait 4 s with CANCEL, sensitive steps go to supervised mode, secrets never typed |
+| **AI FRONTIER** | Rising AI repos of the week, latest releases of the projects you watch, trending models; NEW since your last look; each item tagged with the BUCS section it relates to; one-click Ollama pull for GGUF models; weekly brief by BLACK WIDOW | GitHub search + releases APIs, Hugging Face Hub API (keyless) |
+| **MODEL ARENA** | One prompt to every connected model at once; answers side by side with measured time; you vote; personal scoreboard | Claude login, Ollama, every LLM-switch provider |
+| **MISSION SWARM** | One goal → specialists read their live data in parallel → VISION merges one answer citing every fact | BUCS's own live feeds + your AI model |
+| **HORIZON** | Next 24 hours: agenda over hourly forecast, rain, UV, air quality, gusts; clear windows and clashes flagged | Open-Meteo forecast + CAMS air quality |
+| **TRUTH ENGINE** | Every feed graded fresh / aging / stale / down against its refresh budget; clock drift checked; one score with the arithmetic | BUCS's own API, public time reference |
+
 ### 🧠 Ten AI agents
 | Agent | Role | Wake word |
 |---|---|---|

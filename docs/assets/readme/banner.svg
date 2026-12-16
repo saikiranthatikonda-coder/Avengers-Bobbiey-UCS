@@ -1,44 +1,74 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="BUCS · Unified Command System">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" role="img" aria-label="BUCS · Unified Command System · Talk. It clicks. Ten AI agents on your own PC.">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="45%" r="75%">
-      <stop offset="0" stop-color="#0b2236"/><stop offset=".55" stop-color="#040c16"/><stop offset="1" stop-color="#01040a"/>
+    <radialGradient id="bg" cx="70%" cy="45%" r="85%">
+      <stop offset="0" stop-color="#0d2a44"/><stop offset=".5" stop-color="#050f1c"/><stop offset="1" stop-color="#01040a"/>
     </radialGradient>
     <linearGradient id="title" x1="0" x2="1">
       <stop offset="0" stop-color="#c084fc"/><stop offset=".5" stop-color="#00d9ff"/><stop offset="1" stop-color="#39ff9f"/>
     </linearGradient>
     <radialGradient id="core" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#00d9ff" stop-opacity=".55"/><stop offset=".6" stop-color="#00d9ff" stop-opacity=".08"/><stop offset="1" stop-color="#00d9ff" stop-opacity="0"/>
+      <stop offset="0" stop-color="#00d9ff" stop-opacity=".9"/><stop offset=".55" stop-color="#00d9ff" stop-opacity=".18"/><stop offset="1" stop-color="#00d9ff" stop-opacity="0"/>
     </radialGradient>
-    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".9" fill="#00d9ff" opacity=".13"/></pattern>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#0e3550" stroke-width=".6"/></pattern>
+    <style>
+      .t{font-family:"Segoe UI",Helvetica,Arial,sans-serif}
+      .orbit{transform-origin:1010px 200px;animation:spin 40s linear infinite}
+      .orbit2{transform-origin:1010px 200px;animation:spin 26s linear infinite reverse}
+      .pulse{animation:pulse 3s ease-in-out infinite;transform-origin:1010px 200px}
+      .dash{stroke-dasharray:4 7;animation:dash 1.2s linear infinite}
+      .blink{animation:blink 1.6s steps(2) infinite}
+      .pill{font-family:"Segoe UI",Helvetica,Arial,sans-serif;font-size:12.5px;font-weight:700;letter-spacing:1.6px}
+      @keyframes spin{to{transform:rotate(360deg)}}
+      @keyframes pulse{50%{transform:scale(1.18);opacity:.55}}
+      @keyframes dash{to{stroke-dashoffset:-22}}
+      @keyframes blink{50%{opacity:0}}
+    </style>
   </defs>
-  <rect width="1280" height="360" fill="url(#bg)"/>
-  <rect width="1280" height="360" fill="url(#dots)"/>
-  <!-- orbit core -->
-  <g transform="translate(1035 180)">
-    <circle r="150" fill="url(#core)"/>
-    <circle r="118" fill="none" stroke="#00d9ff" stroke-opacity=".18" stroke-dasharray="3 6"/>
-    <circle r="82" fill="none" stroke="#00d9ff" stroke-opacity=".28"/>
-    <ellipse rx="60" ry="60" fill="#04172a" stroke="#00d9ff" stroke-opacity=".7"/>
-    <ellipse rx="60" ry="22" fill="none" stroke="#00d9ff" stroke-opacity=".35"/>
-    <ellipse rx="22" ry="60" fill="none" stroke="#00d9ff" stroke-opacity=".35"/>
-    <path d="M-60 0H60M0-60V60" stroke="#00d9ff" stroke-opacity=".25"/>
-    <g fill="#fff">
-      <circle cx="0" cy="-118" r="5" fill="#00d9ff"/><circle cx="69" cy="-95" r="4.5" fill="#4d8bff"/><circle cx="112" cy="-36" r="4.5" fill="#ff3b5c"/>
-      <circle cx="112" cy="36" r="4.5" fill="#ff6b81"/><circle cx="69" cy="95" r="4.5" fill="#b07cff"/><circle cx="0" cy="118" r="4.5" fill="#39ff9f"/>
-      <circle cx="-69" cy="95" r="4.5" fill="#ffd84d"/><circle cx="-112" cy="36" r="4.5" fill="#ff8c42"/><circle cx="-112" cy="-36" r="4.5" fill="#2bd46f"/>
-      <circle cx="-69" cy="-95" r="5" fill="#f2c14e"/>
+  <rect width="1280" height="400" fill="url(#bg)"/>
+  <rect width="1280" height="400" fill="url(#grid)" opacity=".55"/>
+
+  <!-- agent constellation -->
+  <circle cx="1010" cy="200" r="150" fill="none" stroke="#123e5c" stroke-width="1"/>
+  <circle cx="1010" cy="200" r="95" fill="none" stroke="#123e5c" stroke-width="1"/>
+  <circle class="pulse" cx="1010" cy="200" r="70" fill="url(#core)"/>
+  <g class="orbit">
+    <g stroke="#00d9ff" stroke-width="1.2" opacity=".55" class="dash">
+      <line x1="1010" y1="200" x2="1160" y2="200"/><line x1="1010" y1="200" x2="935" y2="70"/><line x1="1010" y1="200" x2="935" y2="330"/>
+      <line x1="1010" y1="200" x2="1085" y2="70"/><line x1="1010" y1="200" x2="1085" y2="330"/><line x1="1010" y1="200" x2="860" y2="200"/>
     </g>
-    <g stroke="#00d9ff" stroke-opacity=".22">
-      <path d="M0-118L0-60M69-95L35-49M112-36L57-18M112 36L57 18M69 95L35 49M0 118L0 60M-69 95L-35 49M-112 36L-57 18M-112-36L-57-18M-69-95L-35-49"/>
-    </g>
-    <text y="6" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-weight="700" font-size="15" letter-spacing="3" fill="#bff3ff">YOU</text>
+    <circle cx="1160" cy="200" r="9" fill="#2bd46f"/><circle cx="935" cy="70" r="8" fill="#3b82f6"/><circle cx="935" cy="330" r="8" fill="#facc15"/>
+    <circle cx="1085" cy="70" r="8" fill="#ff6b00"/><circle cx="1085" cy="330" r="8" fill="#e879f9"/><circle cx="860" cy="200" r="9" fill="#f2c14e"/>
   </g>
-  <!-- wordmark -->
-  <text x="80" y="150" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-weight="800" font-size="104" letter-spacing="10" fill="url(#title)">BUCS</text>
-  <text x="84" y="196" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-weight="600" font-size="22" letter-spacing="7" fill="#8fd4ef">UNIFIED COMMAND SYSTEM</text>
-  <text x="84" y="246" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="21" fill="#d8f3ff">Ten AI agents · live world intelligence · a core that defends itself</text>
-  <text x="84" y="278" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#6f9fb3">Runs on your own PC. Your data never leaves it.</text>
-  <g font-family="Consolas, Menlo, monospace" font-size="13" letter-spacing="2" fill="#39ff9f">
-    <circle cx="90" cy="318" r="4" fill="#39ff9f"/><text x="102" y="322">ALL SYSTEMS NOMINAL</text>
+  <g class="orbit2">
+    <circle cx="1105" cy="200" r="6" fill="#c74545"/><circle cx="915" cy="200" r="6" fill="#a78bfa"/>
+    <circle cx="1010" cy="105" r="6" fill="#22c55e"/><circle cx="1010" cy="295" r="6" fill="#00d9ff"/>
+  </g>
+  <circle cx="1010" cy="200" r="30" fill="#04121e" stroke="#00d9ff" stroke-width="2.5"/>
+  <text class="t" x="1010" y="206" text-anchor="middle" font-weight="800" font-size="15" letter-spacing="3" fill="#bff3ff">YOU</text>
+
+  <!-- title -->
+  <text class="t" x="72" y="128" font-weight="800" font-size="100" letter-spacing="10" fill="url(#title)">BUCS</text>
+  <text class="t" x="76" y="168" font-weight="600" font-size="20" letter-spacing="7" fill="#8fd4ef">UNIFIED COMMAND SYSTEM</text>
+  <text class="t" x="76" y="216" font-weight="700" font-size="27" fill="#e8f7ff">Talk. It clicks. Ten AI agents act, with your approval.</text>
+  <text class="t" x="76" y="248" font-size="17" fill="#7fb0c6">Your own command center for the AI age: on your PC, any model, local-first by design.</text>
+
+  <!-- feature pills -->
+  <g transform="translate(76 276)">
+    <rect width="132" height="30" rx="15" fill="#00d9ff" fill-opacity=".12" stroke="#00d9ff"/><text class="pill" x="66" y="20" text-anchor="middle" fill="#7eeaff">⚡ HYPERDRIVE</text>
+    <rect x="142" width="158" height="30" rx="15" fill="#7c6cff" fill-opacity=".14" stroke="#7c6cff"/><text class="pill" x="221" y="20" text-anchor="middle" fill="#b9b0ff">MISSION SWARM</text>
+    <rect x="310" width="128" height="30" rx="15" fill="#ff4d8d" fill-opacity=".12" stroke="#ff4d8d"/><text class="pill" x="374" y="20" text-anchor="middle" fill="#ff9cc0">AI FRONTIER</text>
+    <rect x="448" width="138" height="30" rx="15" fill="#ffd23f" fill-opacity=".1" stroke="#ffd23f"/><text class="pill" x="517" y="20" text-anchor="middle" fill="#ffe58a">MODEL ARENA</text>
+    <rect x="596" width="116" height="30" rx="15" fill="#2bd46f" fill-opacity=".1" stroke="#2bd46f"/><text class="pill" x="654" y="20" text-anchor="middle" fill="#8af0b4">DOOM</text>
+  </g>
+  <g transform="translate(76 316)">
+    <rect width="118" height="30" rx="15" fill="#ffb347" fill-opacity=".1" stroke="#ffb347"/><text class="pill" x="59" y="20" text-anchor="middle" fill="#ffd08a">HORIZON</text>
+    <rect x="128" width="152" height="30" rx="15" fill="#39ff9f" fill-opacity=".1" stroke="#39ff9f"/><text class="pill" x="204" y="20" text-anchor="middle" fill="#9dffcf">TRUTH ENGINE</text>
+    <rect x="290" width="140" height="30" rx="15" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6"/><text class="pill" x="360" y="20" text-anchor="middle" fill="#9cc2ff">LIVE EARTH</text>
+    <rect x="440" width="146" height="30" rx="15" fill="#c74545" fill-opacity=".14" stroke="#c74545"/><text class="pill" x="513" y="20" text-anchor="middle" fill="#ff9a9a">OSINT THEATRE</text>
+    <rect x="596" width="116" height="30" rx="15" fill="#a78bfa" fill-opacity=".12" stroke="#a78bfa"/><text class="pill" x="654" y="20" text-anchor="middle" fill="#cdbbff">+40 MORE</text>
+  </g>
+
+  <g class="t" font-size="12" letter-spacing="2.5" fill="#5f8fa6">
+    <circle class="blink" cx="80" cy="374" r="4" fill="#39ff9f"/><text x="92" y="378">LIVE · WINDOWS · MACOS · LINUX · ANY MODEL: CLAUDE · OPENAI · GEMINI · OLLAMA</text>
   </g>
 </svg>

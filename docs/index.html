@@ -4,9 +4,19 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <script>document.documentElement.classList.add("js-reveal")</script>
-<title>BUCS · Stark Industries × Bobbiey — Unified Command System</title>
+<title>BUCS · Talk. It clicks. Ten AI agents on your PC — Unified Command System</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%2304060c%27/%3E%3Cpath d=%27M16 5l9 11-9 11-9-11z%27 fill=%27%2300d9ff%27/%3E%3C/svg%3E"/>
-<meta name="description" content="The next-generation AI-powered command center. Data, systems, cameras, sensors and AI — unified into one decision-making platform."/>
+<meta name="description" content="Your own AI command center: voice computer control (HYPERDRIVE), ten agents that work in parallel, live world intelligence and a self-defending core, on your Windows, Mac or Linux PC, with any model."/>
+<meta property="og:type" content="website"/>
+<meta property="og:title" content="BUCS · Talk. It clicks. Ten AI agents act, with your approval."/>
+<meta property="og:description" content="Voice computer control, Mission Swarm orchestration, AI Frontier and Model Arena: a command center for the AI age on your own PC, with any model."/>
+<meta property="og:url" content="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/"/>
+<meta property="og:image" content="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/assets/og.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:image" content="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/assets/og.png"/>
+<meta name="theme-color" content="#04060c"/>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -810,6 +820,49 @@ html.js-reveal .mbar.go i{transform:none}
 .live-card[data-v=horizon] .lc-viz i{background:linear-gradient(180deg,#ffb35c,rgba(255,179,92,.08))}
 .live-card[data-v=truth] .lc-viz i{background:linear-gradient(180deg,#50fa7b,rgba(80,250,123,.08))}
 @media(prefers-reduced-motion:reduce){.hero::after,.oc::after,.sw-e,.sw-halo,.hz-now{animation:none}.sw-goal span{animation:none;width:auto;border:0}.hz-l{stroke-dashoffset:0}.tr-arc{stroke-dasharray:278 302}.oc.in .hz-l,.oc.in .tr-arc{animation:none}}
+
+/* ═══ v9.14 · HYPERDRIVE SHOWCASE ═══ */
+.hyper{padding:6.5rem 0 4rem;position:relative;overflow:hidden}
+.hyper::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(50% 45% at 25% 10%,rgba(255,77,141,.10),transparent 70%),radial-gradient(45% 40% at 85% 30%,rgba(124,108,255,.12),transparent 70%)}
+.hy-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:3rem;align-items:center}
+@media(max-width:980px){.hy-grid{grid-template-columns:minmax(0,1fr)}}
+.hy-say{display:flex;flex-direction:column;gap:.6rem;margin:1.6rem 0}
+.hy-line{display:flex;align-items:center;gap:.8rem;font-family:var(--mono);font-size:1rem;padding:.65rem .9rem;border-radius:12px;border:1px solid rgba(120,170,220,.16);background:rgba(8,14,24,.8)}
+.hy-line q{quotes:none;color:#e8f6ff;flex:1}
+.hy-line q::before{content:"🎙 ";opacity:.8}
+.hy-line b{font-family:var(--disp);font-size:.55rem;letter-spacing:.16em;padding:.25rem .55rem;border-radius:999px;white-space:nowrap}
+.hy-i{color:#02141c;background:linear-gradient(110deg,#00d9ff,#6ee7ff)}
+.hy-c{color:#2b1600;background:linear-gradient(110deg,#ffb347,#ffd08a)}
+.hy-a{color:#fff;background:linear-gradient(110deg,#7c6cff,#c084fc)}
+.hy-r{color:#fff;background:linear-gradient(110deg,#ff4d4d,#ff7a7a)}
+.hy-shot{position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(0,217,255,.35);box-shadow:0 30px 80px -30px rgba(0,217,255,.45),0 0 0 1px rgba(255,255,255,.03);
+  transform:perspective(1400px) rotateY(-7deg) rotateX(3deg);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.hy-shot:hover{transform:perspective(1400px) rotateY(0) rotateX(0)}
+.hy-shot img{display:block;width:100%;height:auto}
+.hy-shot figcaption{position:absolute;left:.8rem;bottom:.7rem;font-family:var(--mono);font-size:.72rem;color:#cfe9ff;background:rgba(0,0,0,.6);padding:.2rem .55rem;border-radius:6px}
+.hy-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin-top:1rem}
+.hy-stat{border-radius:12px;padding:.8rem;border:1px solid rgba(120,170,220,.14);background:rgba(8,14,24,.7)}
+.hy-stat b{display:block;font-family:var(--disp);font-size:1.05rem;color:var(--cy)}
+.hy-stat span{color:var(--dim);font-size:.9rem}
+.hy-trio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.4rem;margin-top:3.4rem}
+@media(max-width:900px){.hy-trio{grid-template-columns:minmax(0,1fr)}}
+.hy-card{border-radius:18px;overflow:hidden;border:1px solid rgba(120,170,220,.16);background:linear-gradient(180deg,rgba(14,22,38,.92),rgba(6,10,18,.92));transition:transform .35s,border-color .35s,box-shadow .35s}
+.hy-card:hover{transform:translateY(-4px);border-color:var(--hc);box-shadow:0 18px 50px -18px var(--hc)}
+.hy-card img{display:block;width:100%;height:230px;object-fit:cover;object-position:top left;border-bottom:1px solid rgba(120,170,220,.12)}
+.hy-card .hb{padding:1.1rem 1.2rem 1.2rem}
+.hy-card .k{font-family:var(--disp);font-size:.55rem;letter-spacing:.28em;color:var(--hc)}
+.hy-card h3{font-family:var(--disp);font-size:1rem;letter-spacing:.05em;margin:.4rem 0 .45rem}
+.hy-card p{color:var(--dim);font-size:1rem;line-height:1.5}
+.hy-arena{display:flex;flex-direction:column;gap:.5rem;padding:1.1rem 1.2rem;height:230px;justify-content:center;border-bottom:1px solid rgba(120,170,220,.12);background:radial-gradient(circle at 70% 30%,rgba(255,210,63,.08),transparent 60%)}
+.hy-arow{display:grid;grid-template-columns:130px 1fr 60px;gap:.6rem;align-items:center;font-family:var(--mono);font-size:.85rem;color:#cfe9ff}
+.hy-arow i{display:block;height:9px;border-radius:5px;background:linear-gradient(90deg,#ffd23f,#ff8c42);transform-origin:left;transform:scaleX(0);transition:transform 1.4s cubic-bezier(.2,.8,.2,1)}
+.hy-card.in .hy-arow i,.hy-card:hover .hy-arow i{transform:scaleX(var(--w))}
+.hy-arow em{font-style:normal;color:var(--dim);text-align:right}
+.hy-atag{font-family:var(--mono);font-size:.7rem;color:rgba(160,190,220,.55);text-align:right}
+.live-card[data-v=hyper] .lc-viz i{background:linear-gradient(180deg,#ff4d8d,rgba(255,77,141,.08))}
+.live-card[data-v=frontier] .lc-viz i{background:linear-gradient(180deg,#c084fc,rgba(192,132,252,.08))}
+.live-card[data-v=arena] .lc-viz i{background:linear-gradient(180deg,#ffd23f,rgba(255,210,63,.08))}
+@media(prefers-reduced-motion:reduce){.hy-shot{transform:none}.hy-arow i{transform:scaleX(var(--w))}}
 </style>
 </head>
 <body>
@@ -838,7 +891,7 @@ html.js-reveal .mbar.go i{transform:none}
 <nav id="nav">
   <a class="logo" href="#top" title="Stark Industries × Bobbiey"><span class="lg-terms"><span class="lg-stark">STARK INDUSTRIES</span> × <span class="lg-bob">BOBBIEY</span></span></a>
   <div class="nav-links">
-    <a href="#orchestra">v9.13</a>
+    <a href="#hyper">v9.14</a>
     <a href="#new">NEW</a>
     <a href="#agents">AGENTS</a>
     <a href="#doom">DOOM</a>
@@ -853,7 +906,7 @@ html.js-reveal .mbar.go i{transform:none}
 <section class="hero" id="top">
   <div class="wrap hero-grid">
     <div>
-      <a class="hero-new" href="#orchestra"><b>NEW</b>Mission Swarm · Horizon · Truth Engine →</a>
+      <a class="hero-new" href="#hyper"><b>NEW</b>Hyperdrive · AI Frontier · Model Arena →</a>
       <div class="hero-tag"><span class="dot"></span>NOW AVAILABLE · BUILT IN HYDERABAD</div>
       <h1>The Interface Between <span class="grad">AI And Humans</span></h1>
       <p class="hero-sub">Ten AI agents, overseen by BOB and guarded by DOOM, in one command center on your own Windows PC, Mac or Linux machine. They operate your apps, take phone calls, watch the world live and improve themselves, and they act only with your approval.</p>
@@ -876,6 +929,55 @@ html.js-reveal .mbar.go i{transform:none}
   </div>
 </section>
 
+
+
+<!-- ═══ v9.14 · HYPERDRIVE · AI FRONTIER · MODEL ARENA ═══ -->
+<section class="hyper" id="hyper">
+  <div class="wrap">
+    <div class="hy-grid">
+      <div class="reveal">
+        <div class="eyebrow">— NEW IN v9.14 · HYPERDRIVE</div>
+        <h2 class="sect">Talk.<br><span class="grad">It clicks.</span></h2>
+        <p class="sect-sub">Voice computer control is the biggest leap in how people use computers this year. BUCS brings it to your own PC, with any model and the safety gate you already trust: simple commands run instantly with no AI wait, and anything bigger becomes a supervised agent run you can watch and stop.</p>
+        <div class="hy-say">
+          <div class="hy-line"><q>new tab then go to github.com</q><b class="hy-i">⚡ INSTANT</b></div>
+          <div class="hy-line"><q>search for qwen 4 on youtube</q><b class="hy-i">⚡ INSTANT</b></div>
+          <div class="hy-line"><q>type hello from BUCS then press enter</q><b class="hy-c">4 s · CANCEL</b></div>
+          <div class="hy-line"><q>sort my downloads folder by date</q><b class="hy-a">🧠 AI AGENT</b></div>
+          <div class="hy-line"><q>press ctrl+alt+delete</q><b class="hy-r">REFUSED</b></div>
+        </div>
+        <div class="hy-stats">
+          <div class="hy-stat"><b>0 AI CALLS</b><span>for instant commands: rules, not guesses</span></div>
+          <div class="hy-stat"><b>3 SPEEDS</b><span>precise · fast · fastest for agent runs</span></div>
+          <div class="hy-stat"><b>ESC ESC</b><span>or STOP or a screen corner ends it</span></div>
+        </div>
+      </div>
+      <figure class="hy-shot reveal" style="--rd:150ms">
+        <img src="assets/readme/hyperdrive.jpg" alt="The HYPERDRIVE panel in the BUCS dashboard: a mic orb, speed tiers, and a 4 second countdown with CANCEL before typing and pressing Enter" loading="lazy" width="1600" height="760">
+        <figcaption>real screenshot · the countdown before anything that submits</figcaption>
+      </figure>
+    </div>
+
+    <div class="hy-trio">
+      <article class="hy-card reveal" style="--hc:#c084fc">
+        <img src="assets/readme/frontier.jpg" alt="AI FRONTIER: rising AI repositories with the BUCS section each one relates to" loading="lazy" width="1600" height="815">
+        <div class="hb"><div class="k">AI FRONTIER · LIVE</div><h3>AI moves daily. So does your dashboard.</h3>
+        <p>The week's rising AI repos, the latest releases of the projects you watch, and trending models: each tagged with the part of BUCS it powers, NEW since your last look, and GGUF models one click from your local Ollama.</p></div>
+      </article>
+      <article class="hy-card reveal" style="--hc:#ffd23f;--rd:120ms">
+        <div class="hy-arena" aria-hidden="true">
+          <div class="hy-arow"><span>Claude</span><i style="--w:.92"></i><em>6 wins</em></div>
+          <div class="hy-arow"><span>Ollama · local</span><i style="--w:.62"></i><em>4 wins</em></div>
+          <div class="hy-arow"><span>Gemini</span><i style="--w:.45"></i><em>3 wins</em></div>
+          <div class="hy-arow"><span>OpenRouter</span><i style="--w:.2"></i><em>1 win</em></div>
+          <div class="hy-atag">illustration · your scoreboard fills with your own votes</div>
+        </div>
+        <div class="hb"><div class="k">MODEL ARENA</div><h3>Which AI is best for you? Find out.</h3>
+        <p>New models land every week. Send one prompt to every model you have, at the same moment, and see the answers side by side with their measured speed. You pick the winner; your scoreboard, not a leaderboard, decides.</p></div>
+      </article>
+    </div>
+  </div>
+</section>
 
 <!-- ═══ v9.13 · ORCHESTRA · what you get the moment you activate ═══ -->
 <section class="orch" id="orchestra">
@@ -1531,6 +1633,27 @@ html.js-reveal .mbar.go i{transform:none}
         <p>Every section opens at full size, so you read it with one page scroll. Only the long live feeds keep their own scroll: the event stream, world news and disaster alerts. Want one panel shorter? One click makes it compact, and BUCS remembers.</p>
         <div class="lc-src"><span class="lc-dot"></span>LIVE · every BUCS panel</div>
       </article>
+      <article class="live-card reveal" data-v="hyper">
+        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="lc-k">HYPERDRIVE</div>
+        <h4>Talk, it clicks</h4>
+        <p>Instant voice commands (shortcuts, scrolling, apps, sites, searches, typing) with no AI call, each timed; everything else becomes a fast, supervised Computer Use run. Sends wait 4 s with CANCEL.</p>
+        <div class="lc-src"><span class="lc-dot"></span>LIVE · your PC · the Computer Use safety gate</div>
+      </article>
+      <article class="live-card reveal" data-v="frontier">
+        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="lc-k">AI FRONTIER</div>
+        <h4>What changed in AI this week</h4>
+        <p>Rising AI repositories, releases of the projects you watch and trending models, each mapped to the BUCS section it relates to, with NEW markers and one-click Ollama pulls.</p>
+        <div class="lc-src"><span class="lc-dot"></span>LIVE · GitHub API · Hugging Face Hub</div>
+      </article>
+      <article class="live-card reveal" data-v="arena">
+        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="lc-k">MODEL ARENA</div>
+        <h4>Your models, your questions</h4>
+        <p>One prompt to every connected model at once, answers side by side with measured time to answer, your vote, and a personal scoreboard kept on your PC.</p>
+        <div class="lc-src"><span class="lc-dot"></span>LIVE · Claude · Ollama · any provider you add</div>
+      </article>
       <article class="live-card reveal" data-v="swarm">
         <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         <div class="lc-k">MISSION SWARM</div>
@@ -1787,7 +1910,8 @@ html.js-reveal .mbar.go i{transform:none}
         <div class="pc-price">₹149<small>per month · or ₹1,499 for 12 months (save 16%)</small></div>
         <ul class="pc-feats">
           <li>Command dashboard, HUD and the 10-agent AI roster</li>
-          <li>NEW: Mission Swarm orchestration, Horizon (next 24 hours) and the Truth Engine</li>
+          <li>NEW: HYPERDRIVE voice computer control, AI Frontier and Model Arena</li>
+          <li>Mission Swarm orchestration, Horizon (next 24 hours) and the Truth Engine</li>
           <li>Voice control, conversation mode and webcam vision</li>
           <li>LLM switch: Claude, OpenAI, Gemini, Groq, local Ollama, any model</li>
           <li>Google Calendar, Gmail and Tasks intelligence</li>
@@ -2094,8 +2218,8 @@ document.getElementById("pay-form").addEventListener("submit", (e) => {
     var io=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting) vis.add(e.target); else vis.delete(e.target); }); atBuy=vis.size>0; upd(); },{threshold:0.05});
     stop.forEach(function(s){ if(s) io.observe(s); });
     var oc=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add("in"); oc.unobserve(e.target); } }); },{threshold:0.35});
-    document.querySelectorAll(".oc").forEach(function(el){ oc.observe(el); });
-  } else { document.querySelectorAll(".oc").forEach(function(el){ el.classList.add("in"); }); }
+    document.querySelectorAll(".oc,.hy-card").forEach(function(el){ oc.observe(el); });
+  } else { document.querySelectorAll(".oc,.hy-card").forEach(function(el){ el.classList.add("in"); }); }
   bar.querySelector(".bb-x").addEventListener("click",function(){ hidden=true; try{sessionStorage.setItem("bucs.buybar","x")}catch(e){} upd(); });
 })();
 </script>
