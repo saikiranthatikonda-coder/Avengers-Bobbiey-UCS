@@ -1,13 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "9.13.0",
-  "date": "2026-12-15",
-  "commit": "64da529",
+  "version": "9.14.0",
+  "date": "2026-12-16",
+  "commit": "3f874fc",
   "notes": [
-    "Mission Swarm (one goal, the team in parallel, one cited answer), Horizon (your next 24 hours against the forecast and air quality) and Truth Engine (how fresh every live feed is). Website: new showcase, first-10-minutes timeline, value strip and buy bar."
+    "HYPERDRIVE voice computer control (instant commands, safety countdown, supervised AI tiers), AI FRONTIER (what changed in AI, mapped to your dashboard), MODEL ARENA (your models side by side). New look for the repo and website."
   ],
-  "url": "releases/bucs-9.13.0.zip",
-  "sha256": "1441d412d7bcac60fb617af381b4e4a41230d7ba33dc847a2a7d222ca40f39dc",
-  "size": 1419754,
-  "sig": "Lk_pj5GKsAxlAkAHYFGTTQLBIF4ACS60ZHELn5q0xSt_4-dR42etuI6heysuwdA4ifbYUEipIKOLYsdExYCPDA"
+  "url": "releases/bucs-9.14.0.zip",
+  "sha256": "9bb1b3a6aeb97de2906f8cea2269f7ca3702da53c3472b0de2e8b841f0beb894",
+  "size": 1449772,
+  "sig": "6gxIHK4TACgbJsewftUlk4xJFJlCTSQEE6rNr7_m8RsJxMjCO_L0UmXugOfjNZ8xhuVl15QO4vH-rjaLC-hcAg"
 }
