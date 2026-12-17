@@ -6,7 +6,7 @@
 
 **Your own command center for the AI age: voice computer control, a team of agents that works in parallel, live world intelligence and a core that defends itself, on your PC, with any model.**
 
-[![Release](https://img.shields.io/badge/release-v9.15.0-00d9ff?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v9.16.0-00d9ff?style=flat-square)](CHANGELOG.md)
 [![Tests](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml/badge.svg)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 ![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-0b2236?style=flat-square)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-2bd46f?style=flat-square)
@@ -17,6 +17,15 @@
 <img src="docs/assets/readme/dashboard.jpg" alt="The BUCS command dashboard" width="100%">
 
 </div>
+
+## ✦ New in v9.16: AI Lens and Routine Forge
+
+- **AI LENS.** Every section has a ✦ LENS button. One click and VISION explains what that panel shows right now: in short, what stands out, and the next step if the panel suggests one. It uses only the panel's on-screen text; with no AI connected it lists the readings and warnings word for word. Also from Ctrl+K: `explain osint`.
+- **ROUTINE FORGE.** Write a schedule the way you'd say it, e.g. `every weekday at 8am brief me` or `every 2 hours ask doom if anything new threatens me`. BUCS shows how it understood you before saving, then runs a sourced live briefing, an agent question or a Mission Swarm on time, and pushes the result to the ROUTINE INBOX. Routines never move the mouse or press keys.
+
+<p align="center"><img src="docs/assets/readme/forge.jpg" alt="ROUTINE FORGE: plain-English schedules, a 24-hour timeline and the routine inbox" width="88%"></p>
+
+<p align="center"><img src="docs/assets/readme/lens.jpg" alt="AI LENS explaining the Truth Engine panel from what it shows on screen" width="88%"></p>
 
 ## ⌘ New in v9.15: Command Nexus
 

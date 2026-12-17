@@ -17,6 +17,8 @@
     ["widow", "BLACK WIDOW", "#c74545"], ["hawkeye", "HAWKEYE", "#a78bfa"], ["hulk", "HULK", "#22c55e"],
     ["thor", "THOR", "#facc15"], ["vision", "VISION", "#e879f9"], ["doom", "DOOM", "#2bd46f"], ["bob", "BOB", "#f2c14e"]];
   const HD_VERB = /^(open|launch|go to|visit|search( for)?|scroll|press|type|new tab|close tab|reopen|copy|paste|volume|mute|play|pause|show desktop|wait|hyper ?drive)\b/i;
+  const FORGE_RX = /^(every|daily|each (day|morning|evening|night)|hourly|weekdays|on (mon|tue|wed|thu|fri|sat|sun))\b|\bevery (day|weekday|morning|evening|night|\d+ ?(min|minutes?|h|hours?))\b/i;
+  const LENS_RX = /^(explain|lens|what does|what's on|whats on|read me)\s+(the\s+)?/i;
   const SWARM_VERB = /^(plan|am i|should i|what should|brief me|how is|is it safe|prepare|summari[sz]e my|what's happening|whats happening)\b/i;
   const RECENT_KEY = "bucs.nexus.recent.v1";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -87,10 +89,17 @@
     }
     if (!raw) {
       recent().forEach(r => res.push({ ...r, hint: "RECENT", score: 1 }));
-      const FEATURED = ["hyperdrive-mount", "swarm-mount", "frontier-mount", "arena-mount", "truth-mount", "horizon-mount", "osint-mount", "disaster-mount"];
+      const FEATURED = ["hyperdrive-mount", "forge-mount", "swarm-mount", "frontier-mount", "arena-mount", "truth-mount", "horizon-mount", "osint-mount", "disaster-mount"];
       const all = sections(), rank = s => { const i = FEATURED.indexOf(s.id); return i < 0 ? 99 : i; };
       all.slice().sort((a, b) => rank(a) - rank(b)).slice(0, 8).forEach(s => res.push({ kind: "sec", id: s.id, label: s.title, kick: s.kick, hint: "SECTION", score: 0, plain: s.plain }));
       return res;
+    }
+    if (FORGE_RX.test(raw)) res.push({ kind: "forge", text: raw, label: `ROUTINE FORGE: ${raw}`, hint: "SCHEDULE IT", score: 190 });
+    if (LENS_RX.test(raw)) {
+      const q2 = raw.replace(LENS_RX, "").replace(/\s+(section|panel)$/i, "");
+      const best = sections().map(s => ({ s, sc: Math.max(score(q2, s.title), score(q2, s.kick || ""), score(q2, s.id.replace(/-(mount|row)$/, "").replace(/[-_]/g, " "))) }))
+        .filter(x => x.sc >= 20).sort((a, b) => b.sc - a.sc).slice(0, 3);
+      best.forEach((x, i) => res.push({ kind: "lens", id: x.s.id, label: `AI LENS: explain ${x.s.title}`, kick: x.s.kick, hint: "EXPLAIN", score: 230 - i * 10 }));
     }
     const oneWord = !/\s/.test(raw) && raw.length <= 14;
     sections().forEach(s => {
@@ -157,6 +166,18 @@
         remember({ k: "sw:" + it.text, kind: "swarm", text: it.text, label: `MISSION SWARM: ${it.text}` });
         if (!r.ok) say(`<b>Not started.</b> ${esc(r.error || "")}`, "bad");
         else { close(); goSection("swarm-mount"); }
+      } else if (it.kind === "lens") {
+        close();
+        if (window.Lens) window.Lens.explain(it.id); else goSection(it.id);
+      } else if (it.kind === "forge") {
+        say(`<span class="nx-spin"></span> ROUTINE FORGE is reading your schedule…`);
+        const r = await post("/api/forge", { text: it.text });
+        if (!r.ok) say(`<b>Not scheduled.</b> ${esc(r.error || "")}`, "bad");
+        else {
+          const nx = r.routine.next_run ? new Date(r.routine.next_run * 1000) : null;
+          say(`<b>Scheduled:</b> ${esc(r.routine.summary)}${nx ? `<br>First run ${esc(nx.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }))}. Pause or delete it on the ROUTINE FORGE panel.` : ""}`, "good");
+          window.dispatchEvent(new CustomEvent("bucs:forge-changed"));
+        }
       } else if (it.kind === "arena") {
         remember({ k: "ar:" + it.text, kind: "arena", text: it.text, label: `MODEL ARENA: ${it.text}` });
         post("/api/arena/run", { prompt: it.text }).then(r => { if (r && r.ok === false) console.warn("arena:", r.error); });
@@ -169,13 +190,14 @@
   // ── live pulse (empty box) — every number read from BUCS's own API ───────
   async function pulse() {
     pulseEl.innerHTML = `<span class="nx-p">reading live state…</span>`;
-    const [t, f, h, s] = await Promise.all([getj("/api/truth"), getj("/api/frontier"), getj("/api/hyperdrive"), getj("/api/swarm")]);
+    const [t, f, h, s, fg] = await Promise.all([getj("/api/truth"), getj("/api/frontier"), getj("/api/hyperdrive"), getj("/api/swarm"), getj("/api/forge")]);
     if (!open) return;
     const chip = (k, v, c, title) => `<span class="nx-p" style="--c:${c}" title="${esc(title)}"><b>${esc(v)}</b>${esc(k)}</span>`;
     const parts = [];
     if (t && t.score != null) parts.push(chip("truth score", t.score + "%", t.score >= 85 ? "var(--success)" : t.score >= 60 ? "var(--warn)" : "var(--error)", `${t.counted} live feeds graded; clock ${t.clock && t.clock.ok ? "in sync" : "unchecked"}`));
     if (f && f.ok) parts.push(chip("new in AI", f.new_count || 0, "#c084fc", "AI Frontier items since your last look"));
     if (h && h.stats) parts.push(chip("hyperdrive avg", h.stats.avg_ms != null ? Math.round(h.stats.avg_ms) + " ms" : "—", "var(--accent)", `${h.stats.instant} instant runs · ${h.stats.refused} refused`));
+    if (fg && fg.routines && !fg.locked) parts.push(chip("routines on", fg.routines.filter(r => r.enabled).length, "var(--success)", `${fg.results.length} results in the ROUTINE INBOX`));
     if (s && s.specialists) parts.push(chip("swarm agents ready", Object.keys(s.specialists).length, "#818cf8", "Specialists Mission Swarm can brief"));
     pulseEl.innerHTML = parts.length ? `<span class="nx-plabel">LIVE PULSE</span>` + parts.join("") : `<span class="nx-p">live state unavailable</span>`;
   }

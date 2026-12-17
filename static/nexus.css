@@ -34,6 +34,7 @@
 .nx-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); flex: none; }
 .nx-ico { width: 18px; text-align: center; flex: none; font-style: normal; color: var(--accent); font-size: .9rem; }
 .nx-ico.nx-sec::before { content: "⤢"; } .nx-ico.nx-hd::before { content: "⚡"; color: var(--stark); }
+.nx-ico.nx-lens::before { content: "✦"; color: #c084fc; } .nx-ico.nx-forge::before { content: "⟳"; color: var(--success); }
 .nx-ico.nx-swarm::before { content: "⬡"; color: #818cf8; } .nx-ico.nx-arena::before { content: "⚔"; color: var(--warn); }
 .nx-empty { padding: .9rem; color: var(--text-dim); font-family: var(--font-mono); font-size: .85rem; }
 .nx-out { margin: 0 .7rem .6rem; padding: .8rem .95rem; border-radius: 10px; border: 1px solid var(--panel-edge); background: color-mix(in srgb, var(--bg-deep, #000206) 60%, transparent);

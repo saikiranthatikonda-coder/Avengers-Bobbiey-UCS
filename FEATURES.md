@@ -4,9 +4,11 @@
 
 ## Everything inside BUCS
 
-### ⚡ AI at the speed of thought (v9.13 – v9.15)
+### ⚡ AI at the speed of thought (v9.13 – v9.16)
 | Feature | What it does | Data / engine |
 |---|---|---|
+| **AI LENS** | A ✦ LENS button on every section: VISION explains what the panel shows right now (in short, what stands out, next step). Uses only the panel's on-screen text; offline it lists readings and warnings word for word. Also `explain <section>` in Ctrl+K and **L** in focus view | The panel's own text; your selected model |
+| **ROUTINE FORGE** | Plain-English schedules ("every weekday at 8am brief me", "every 2 hours ask doom…", "on mondays at 9 plan my week"), parsed and shown before saving; runs a sourced live briefing, an agent question or a Mission Swarm on time; 24-hour timeline and a live ROUTINE INBOX. Device actions are refused | BUCS's own feeds (agenda, Open-Meteo, threats, Truth Engine, AI Frontier) |
 | **COMMAND NEXUS** | Ctrl+K (or /) anywhere: fuzzy-jump to any section by name (opens it in FOCUS view); send what you typed to HYPERDRIVE, MISSION SWARM or MODEL ARENA; ask any agent with `@name …` and read the answer inline; a live pulse (Truth score, new in AI, HYPERDRIVE speed, swarm readiness) when empty. Ranking is plain rules shown as hints | BUCS's own API; PC actions go through HYPERDRIVE's safety gate |
 | **HYPERDRIVE** | Talk or type, it clicks. Simple commands (scroll, shortcuts, open app/site, search, type) run instantly with no AI call and are timed; anything else becomes a COMPUTER USE task at PRECISE, FAST or FASTEST speed. Hold the mic orb or Ctrl+Space; say "Hyperdrive, …" anywhere. | COMPUTER USE gate on every action: sends wait 4 s with CANCEL, sensitive steps go to supervised mode, secrets never typed |
 | **AI FRONTIER** | Rising AI repos of the week, latest releases of the projects you watch, trending models; NEW since your last look; each item tagged with the BUCS section it relates to; one-click Ollama pull for GGUF models; weekly brief by BLACK WIDOW | GitHub search + releases APIs, Hugging Face Hub API (keyless) |

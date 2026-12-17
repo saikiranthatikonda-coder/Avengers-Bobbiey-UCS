@@ -861,6 +861,8 @@ html.js-reveal .mbar.go i{transform:none}
 .hy-card.in .hy-arow i,.hy-card:hover .hy-arow i{transform:scaleX(var(--w))}
 .hy-arow em{font-style:normal;color:var(--dim);text-align:right}
 .hy-atag{font-family:var(--mono);font-size:.7rem;color:rgba(160,190,220,.55);text-align:right}
+.live-card[data-v=lens] .lc-viz i{background:linear-gradient(180deg,#c084fc,rgba(192,132,252,.08))}
+.live-card[data-v=forge] .lc-viz i{background:linear-gradient(180deg,#50fa7b,rgba(80,250,123,.08))}
 .live-card[data-v=nexus] .lc-viz i{background:linear-gradient(180deg,#818cf8,rgba(129,140,248,.08))}
 .live-card[data-v=hyper] .lc-viz i{background:linear-gradient(180deg,#e879f9,rgba(255,77,141,.08))}
 .live-card[data-v=frontier] .lc-viz i{background:linear-gradient(180deg,#c084fc,rgba(192,132,252,.08))}
@@ -896,7 +898,7 @@ html.js-reveal .mbar.go i{transform:none}
 <nav id="nav">
   <a class="logo" href="#top" title="Stark Industries × Bobbiey"><span class="lg-terms"><span class="lg-stark">STARK INDUSTRIES</span> × <span class="lg-bob">BOBBIEY</span></span></a>
   <div class="nav-links">
-    <a href="#hyper">v9.15</a>
+    <a href="#hyper">v9.16</a>
     <a href="#new">NEW</a>
     <a href="#agents">AGENTS</a>
     <a href="#doom">DOOM</a>
@@ -911,7 +913,7 @@ html.js-reveal .mbar.go i{transform:none}
 <section class="hero" id="top">
   <div class="wrap hero-grid">
     <div>
-      <a class="hero-new" href="#hyper"><b>NEW</b>Command Nexus · Hyperdrive · AI Frontier · Model Arena →</a>
+      <a class="hero-new" href="#hyper"><b>NEW</b>AI Lens · Routine Forge · Command Nexus · Hyperdrive →</a>
       <div class="hero-tag"><span class="dot"></span>NOW AVAILABLE · BUILT IN HYDERABAD</div>
       <h1>The Interface Between <span class="grad">AI And Humans</span></h1>
       <p class="hero-sub">Ten AI agents, overseen by BOB and guarded by DOOM, in one command center on your own Windows PC, Mac or Linux machine. They operate your apps, take phone calls, watch the world live and improve themselves, and they act only with your approval.</p>
@@ -956,7 +958,7 @@ html.js-reveal .mbar.go i{transform:none}
           <div class="hy-stat"><b>3 SPEEDS</b><span>precise · fast · fastest for agent runs</span></div>
           <div class="hy-stat"><b>ESC ESC</b><span>or STOP or a screen corner ends it</span></div>
         </div>
-        <p class="hy-nexus"><kbd>Ctrl</kbd><kbd>K</kbd> <b>COMMAND NEXUS</b> · one box for every section, every agent and every one of these commands.</p>
+        <p class="hy-nexus"><kbd>Ctrl</kbd><kbd>K</kbd> <b>COMMAND NEXUS</b> · one box for every section, every agent and every one of these commands. <b>✦ AI LENS</b> explains any panel in one click; <b>⟳ ROUTINE FORGE</b> runs briefings on your schedule.</p>
       </div>
       <figure class="hy-shot reveal" style="--rd:150ms">
         <img src="assets/readme/hyperdrive.jpg" alt="The HYPERDRIVE panel in the BUCS dashboard: a mic orb, speed tiers, and a 4 second countdown with CANCEL before typing and pressing Enter" loading="lazy" width="1600" height="760">
@@ -1638,6 +1640,20 @@ html.js-reveal .mbar.go i{transform:none}
         <h4>No boxes that scroll inside boxes</h4>
         <p>Every section opens at full size, so you read it with one page scroll. Only the long live feeds keep their own scroll: the event stream, world news and disaster alerts. Want one panel shorter? One click makes it compact, and BUCS remembers.</p>
         <div class="lc-src"><span class="lc-dot"></span>LIVE · every BUCS panel</div>
+      </article>
+      <article class="live-card reveal" data-v="lens">
+        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="lc-k">AI LENS</div>
+        <h4>Any panel, explained</h4>
+        <p>Every section has a ✦ LENS button. One click and VISION reads exactly what that panel shows and tells you what it means, what stands out and what to do. With no AI connected it still lists the readings and warnings, word for word.</p>
+        <div class="lc-src"><span class="lc-dot"></span>LIVE · only what the panel shows</div>
+      </article>
+      <article class="live-card reveal" data-v="forge">
+        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="lc-k">ROUTINE FORGE</div>
+        <h4>Say it once, it keeps running</h4>
+        <p>"Every weekday at 8am brief me." "Every 2 hours ask DOOM if anything new threatens me." BUCS shows how it understood you, then briefs you, asks an agent or runs a mission on time, with sources. It never touches your mouse or keyboard.</p>
+        <div class="lc-src"><span class="lc-dot"></span>LIVE · your feeds · results pushed to every screen</div>
       </article>
       <article class="live-card reveal" data-v="nexus">
         <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>

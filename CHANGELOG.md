@@ -5,6 +5,19 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-17 — v9.16.0 · AI LENS on every section · ROUTINE FORGE (AI on a schedule, in plain English)
+- **AI LENS (new, on every section).** Each section frame has a ✦ LENS button (also **L** in focus view, and `explain <section>` in Ctrl+K).
+  - VISION reads exactly the text the section is showing and answers: *in short*, what stands out, and a next step only if the panel itself suggests one. The model is told to use only that text, so it can't add numbers that aren't there.
+  - With no AI connected it still works: it lists the panel's readings and warnings word for word and says no AI was used. Zero counts ("0 down") and long explanations are not treated as warnings. Panels that load when scrolled into view are given a few seconds to fill first; if one is still loading, LENS says so.
+  - Identical panel text within 90 s reuses the last answer. Commander only.
+- **ROUTINE FORGE (new section).** Write a schedule the way you'd say it: `every weekday at 8am brief me`, `every day at 7:30 pm ask captain what's left for tomorrow`, `every 2 hours ask doom if anything new threatens me`, `on mondays at 9 plan my week`.
+  - A live preview shows how BUCS understood the sentence (schedule → job) before you save. Also from Ctrl+K: type a sentence starting with "every…".
+  - Three jobs: a live briefing from BUCS's own feeds (agenda, the next 24 hours from Open-Meteo, threats and security scan, Truth Engine, new AI releases), every line with its source and merged by the AI when one is connected; a question to any agent; or a full Mission Swarm.
+  - Results land in the ROUTINE INBOX and are pushed live to every open dashboard. A 24-hour timeline shows every upcoming run. Pause, run now or delete any routine.
+  - Safety: routines never move the mouse or press keys; sentences like "open…", "send…", "buy…", "delete…" are refused and pointed to HYPERDRIVE. Shortest repeat 15 minutes, up to 12 routines; runs missed while BUCS was off are not replayed in a burst. Stored in `.update/forge.json` (private, gitignored). Commander only.
+- **COMMAND NEXUS** gains LENS and FORGE actions, a "routines on" chip in the live pulse, and ROUTINE FORGE among the featured sections.
+- Tests: `tests/test_v916_lens_forge.py` (extraction, strict AI prompt, offline honesty, caching, plain-English parsing and refusals, next-run maths, scheduler firing once, pause, restart without bursts, limits, wiring, design tokens).
+
 ## 2026-12-17 — v9.15.0 · COMMAND NEXUS · one design language across dashboard, site and repo · section audit
 - **COMMAND NEXUS (new).** Press Ctrl+K (⌘K, or "/") anywhere in the dashboard, or the ⌕ COMMAND button.
   - Fuzzy-jump to any of the 40+ sections by its name line or title; it opens in FOCUS view. A single word ranks sections first; letters spread far apart don't count as a match.
