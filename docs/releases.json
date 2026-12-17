@@ -1,13 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "9.14.0",
-  "date": "2026-12-16",
-  "commit": "3f874fc",
+  "version": "9.15.0",
+  "date": "2026-12-17",
+  "commit": "a022a4e",
   "notes": [
-    "HYPERDRIVE voice computer control (instant commands, safety countdown, supervised AI tiers), AI FRONTIER (what changed in AI, mapped to your dashboard), MODEL ARENA (your models side by side). New look for the repo and website."
+    "COMMAND NEXUS: Ctrl+K to any section, agent or action with a live pulse. One design language: the dashboard's palette and fonts across every section, the website and the repo. Fix: offline replies no longer quote internal context. Section audit."
   ],
-  "url": "releases/bucs-9.14.0.zip",
-  "sha256": "9bb1b3a6aeb97de2906f8cea2269f7ca3702da53c3472b0de2e8b841f0beb894",
-  "size": 1449772,
-  "sig": "6gxIHK4TACgbJsewftUlk4xJFJlCTSQEE6rNr7_m8RsJxMjCO_L0UmXugOfjNZ8xhuVl15QO4vH-rjaLC-hcAg"
+  "url": "releases/bucs-9.15.0.zip",
+  "sha256": "60cb1ff24c8923a17664d348f34d3e9900f3fc919d5adc70981917854608d27d",
+  "size": 1460771,
+  "sig": "ke_VpGlWt1VS13L8GYL2aWz6J9t078y63izpz6_X0KP5aaLGMpF9DYgpyR3cdU-aEvZgi_5nyzx_hi3WHL5MAg"
 }
