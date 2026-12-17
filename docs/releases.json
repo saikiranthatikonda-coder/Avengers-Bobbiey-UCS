@@ -1,13 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "9.15.0",
+  "version": "9.16.0",
   "date": "2026-12-17",
-  "commit": "a022a4e",
+  "commit": "676126e",
   "notes": [
-    "COMMAND NEXUS: Ctrl+K to any section, agent or action with a live pulse. One design language: the dashboard's palette and fonts across every section, the website and the repo. Fix: offline replies no longer quote internal context. Section audit."
+    "AI LENS explains any section in one click; ROUTINE FORGE runs AI briefings, agent questions and missions on a plain-English schedule."
   ],
-  "url": "releases/bucs-9.15.0.zip",
-  "sha256": "60cb1ff24c8923a17664d348f34d3e9900f3fc919d5adc70981917854608d27d",
-  "size": 1460771,
-  "sig": "ke_VpGlWt1VS13L8GYL2aWz6J9t078y63izpz6_X0KP5aaLGMpF9DYgpyR3cdU-aEvZgi_5nyzx_hi3WHL5MAg"
+  "url": "releases/bucs-9.16.0.zip",
+  "sha256": "12273b383793ce5477d3d1958d8b365793c239d03c9a09c6cf490d42ba3aca5b",
+  "size": 1483504,
+  "sig": "Xyu6lAvlLpWWfiH01wMgr9T-fEX34FiXBZWO8F-8VFskvKIIJDe79AMIGygp7VPa395fqww8dFDU_sLQemtdBg"
 }
