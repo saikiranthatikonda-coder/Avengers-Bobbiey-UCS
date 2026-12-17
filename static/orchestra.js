@@ -47,12 +47,12 @@
       const lo = Math.min(...temps) - 1, hi = Math.max(...temps) + 1, Y = v => top + ch - ((v - lo) / (hi - lo || 1)) * ch;
       const bw = W / H.length;
       let s = `<svg viewBox="0 0 ${W} ${top + ch + rainH + aqH + evH + 34}" class="hz-svg" preserveAspectRatio="none" role="img" aria-label="Next 24 hours: temperature, rain, air quality and your events">`;
-      s += `<defs><linearGradient id="hzT" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffb347" stop-opacity=".55"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></linearGradient></defs>`;
+      s += `<defs><linearGradient id="hzT" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--warn)" stop-opacity=".55"/><stop offset="1" stop-color="var(--warn)" stop-opacity="0"/></linearGradient></defs>`;
       H.forEach((h, i) => { if (!h.day) s += `<rect x="${i * bw}" y="0" width="${bw + 0.5}" height="${top + ch + rainH}" fill="rgba(40,60,140,.18)"/>`; });
       (d.clear_windows || []).forEach(c => s += `<rect x="${X(c.from)}" y="2" width="${X(c.to) - X(c.from)}" height="${top + ch - 2}" rx="6" fill="rgba(43,212,111,.10)" stroke="rgba(43,212,111,.45)" stroke-dasharray="4 3"/><text x="${X(c.from) + 6}" y="13" class="hz-lbl hz-g">CLEAR ${c.hours} H</text>`);
       const pts = H.filter(h => h.temp != null).map(h => `${X(h.t + 1800).toFixed(1)},${Y(h.temp).toFixed(1)}`);
       s += `<path d="M${pts[0].split(",")[0]},${top + ch} L${pts.join(" L")} L${pts[pts.length - 1].split(",")[0]},${top + ch} Z" fill="url(#hzT)"/>`;
-      s += `<polyline points="${pts.join(" ")}" fill="none" stroke="#ffb347" stroke-width="2.2" class="hz-line"/>`;
+      s += `<polyline points="${pts.join(" ")}" fill="none" stroke="var(--warn)" stroke-width="2.2" class="hz-line"/>`;
       H.forEach((h, i) => { if (i % 3 === 0 && h.temp != null) s += `<text x="${X(h.t + 1800)}" y="${Y(h.temp) - 6}" class="hz-lbl" text-anchor="middle">${Math.round(h.temp)}°</text>`; });
       const ry = top + ch;
       H.forEach((h, i) => {
@@ -68,14 +68,14 @@
       const ey = ay + aqH + 4;
       (d.events || []).forEach(e => {
         const x = Math.max(0, X(e.start_ts)), w = Math.max(6, Math.min(W, X(e.end_ts)) - x), bad = (e.flags || []).length;
-        s += `<g><rect x="${x}" y="${ey}" width="${w}" height="${evH}" rx="4" fill="${bad ? "rgba(255,90,90,.35)" : "rgba(0,217,255,.28)"}" stroke="${bad ? "#ff5a5a" : "var(--accent)"}"/><text x="${x + 4}" y="${ey + 12.5}" class="hz-lbl hz-ev">${esc((bad ? (e.flags[0].icon + " ") : "") + e.title).slice(0, Math.max(3, Math.floor(w / 6.2)))}</text><title>${esc(e.title)} · ${hm(e.start_ts)}${bad ? " · " + esc(e.flags.map(f => f.text).join("; ")) : ""}</title></g>`;
+        s += `<g><rect x="${x}" y="${ey}" width="${w}" height="${evH}" rx="4" fill="${bad ? "rgba(255,90,90,.35)" : "rgba(0,217,255,.28)"}" stroke="${bad ? "var(--error)" : "var(--accent)"}"/><text x="${x + 4}" y="${ey + 12.5}" class="hz-lbl hz-ev">${esc((bad ? (e.flags[0].icon + " ") : "") + e.title).slice(0, Math.max(3, Math.floor(w / 6.2)))}</text><title>${esc(e.title)} · ${hm(e.start_ts)}${bad ? " · " + esc(e.flags.map(f => f.text).join("; ")) : ""}</title></g>`;
       });
       const ty = ey + evH + 14;
       H.forEach((h, i) => { if (i % 3 === 0) s += `<text x="${X(h.t)}" y="${ty}" class="hz-lbl hz-dim">${hh(h.t)}</text>`; });
-      (d.sun || []).forEach(x => s += `<line x1="${X(x.t)}" x2="${X(x.t)}" y1="0" y2="${ry + rainH}" stroke="#ffd23f" stroke-dasharray="2 3" opacity=".7"/><text x="${X(x.t) + 3}" y="${ty + 12}" class="hz-lbl hz-sun">${x.kind === "sunrise" ? "☀↑" : "☀↓"} ${hm(x.t)}</text>`);
+      (d.sun || []).forEach(x => s += `<line x1="${X(x.t)}" x2="${X(x.t)}" y1="0" y2="${ry + rainH}" stroke="var(--warn)" stroke-dasharray="2 3" opacity=".7"/><text x="${X(x.t) + 3}" y="${ty + 12}" class="hz-lbl hz-sun">${x.kind === "sunrise" ? "☀↑" : "☀↓"} ${hm(x.t)}</text>`);
       const nx = X(Date.now() / 1000);
       s += `<line x1="${nx}" x2="${nx}" y1="0" y2="${ey + evH}" stroke="var(--accent)" stroke-width="2" class="hz-now"/><text x="${nx + 4}" y="${ty + 12}" class="hz-lbl hz-nowt">NOW</text>`;
-      s += `</svg><div class="hz-legend"><span><i style="background:#ffb347"></i>temperature</span><span><i style="background:rgba(77,160,255,.8)"></i>rain chance</span><span><i style="background:linear-gradient(90deg,#2bd46f,#ffd23f,#ff8c42,#ff3b3b)"></i>air quality (US AQI)</span><span><i style="background:rgba(43,212,111,.4)"></i>best clear window</span><span><i style="background:rgba(40,60,140,.5)"></i>night</span></div>`;
+      s += `</svg><div class="hz-legend"><span><i style="background:var(--warn)"></i>temperature</span><span><i style="background:rgba(77,160,255,.8)"></i>rain chance</span><span><i style="background:linear-gradient(90deg,#2bd46f,#ffd23f,#ff8c42,#ff3b3b)"></i>air quality (US AQI)</span><span><i style="background:rgba(43,212,111,.4)"></i>best clear window</span><span><i style="background:rgba(40,60,140,.5)"></i>night</span></div>`;
       return s;
     }
 
@@ -136,12 +136,12 @@
       <div class="ft-note">Each feed is graded on the age of its last good reading against the refresh budget it should keep: <b>fresh</b> within it, <b>aging</b> up to 3×, <b>stale</b> beyond, <b>down</b> failing now. Feeds you have not set up, and on-demand feeds nobody has opened yet (pending), are left out of the score. Read through BUCS's own API, exactly as the dashboard sees them.</div>
     </div>`;
     const $ = id => mount.querySelector("#" + id);
-    const COL = { fresh: "#2bd46f", aging: "#ffd23f", stale: "#ff8c42", down: "#ff3b3b", pending: "#8aa0b8", "not set up": "#56606c" };
+    const COL = { fresh: "var(--success)", aging: "var(--warn)", stale: "var(--stark)", down: "var(--error)", pending: "#8aa0b8", "not set up": "#56606c" };
     let data = null;
 
     function gauge(score) {
       const R = 54, C = 2 * Math.PI * R, v = score == null ? 0 : score / 100;
-      const col = score == null ? "#56606c" : score >= 85 ? "#2bd46f" : score >= 60 ? "#ffd23f" : "#ff5a5a";
+      const col = score == null ? "#56606c" : score >= 85 ? "var(--success)" : score >= 60 ? "var(--warn)" : "var(--error)";
       return `<svg viewBox="0 0 140 140" class="tr-svg"><circle cx="70" cy="70" r="${R}" class="tr-track"/>
         <circle cx="70" cy="70" r="${R}" class="tr-arc" stroke="${col}" stroke-dasharray="${(C * v).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 70 70)" style="filter:drop-shadow(0 0 6px ${col})"/>
         <text x="70" y="70" text-anchor="middle" class="tr-num" fill="${col}">${score == null ? "—" : score}<tspan class="tr-pct">${score == null ? "" : "%"}</tspan></text>

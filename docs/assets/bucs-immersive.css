@@ -19,7 +19,7 @@ html.imm-on h2.sect,html.imm-on .sect-sub,html.imm-on .eyebrow,html.imm-on .hero
 html.imm-on .vision-narrative p,html.imm-on .why-quote,html.imm-on .founder p,html.imm-on .phase p,html.imm-on .phase h4,html.imm-on .walk p,
 html.imm-on .sc-layers span,html.imm-on .console-note,html.imm-on .const-hint,html.imm-on .hero-legend,html.imm-on .hero-dl-hint,html.imm-on .dl-meta{
   text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 10px rgba(0,0,0,.8),0 2px 24px rgba(0,0,0,.8)}
-html.imm-on .sect-sub,html.imm-on .hero-sub{color:#b4c6db}
+html.imm-on .sect-sub,html.imm-on .hero-sub{color:#c8e6ff}
 /* gradient-clipped text must not get a shadow (it would show through the transparent glyphs) */
 html.imm-on .grad,html.imm-on .dg,html.imm-on .launch h2 span{text-shadow:none}
 html.imm-on .prob,html.imm-on .why-card,html.imm-on .cap,html.imm-on .nf,html.imm-on .agent-detail,html.imm-on .console,
@@ -44,7 +44,7 @@ html.imm-on .imm-hud{display:flex}
 .imm-where b{color:var(--ink);font-weight:400}
 .imm-where .you{color:var(--dm2)}
 .imm-alt{color:var(--cy)}
-.imm-attr{font-size:.58rem;color:#8aa2bd;opacity:.9}
+.imm-attr{font-size:.58rem;color:#6b94b4;opacity:.9}
 .imm-hud.collapsed .imm-hide{display:none}
 @media(max-width:560px){
   .imm-hud{left:16px;right:16px;bottom:12px;max-width:none;padding:.5rem .6rem .45rem;font-size:.62rem}
@@ -140,7 +140,7 @@ html.doom-mode .logo,html.doom-mode h1 .grad{filter:drop-shadow(0 0 18px rgba(43
 .hf-l{display:grid;grid-template-columns:5.2rem minmax(0,1fr);gap:.8rem;align-items:baseline}
 .hf-l .who{font-family:var(--disp);font-size:.48rem;letter-spacing:.18em;text-align:right;color:var(--c,var(--dim))}
 .hf-l .t{font-size:.98rem;line-height:1.45;color:var(--ink)}
-.hf-l.ai .t{color:#a9c4dd;border-left:2px solid var(--c);padding-left:.75rem}
+.hf-l.ai .t{color:#c8e6ff;border-left:2px solid var(--c);padding-left:.75rem}
 .hf-l.sys .t{font-family:var(--mono);font-size:.74rem;color:var(--c)}
 @media(max-width:560px){.hf-l{grid-template-columns:minmax(0,1fr);gap:.15rem}.hf-l .who{text-align:left}}
 .hf-note{font-family:var(--mono);font-size:.7rem;color:var(--dim);padding:0 1.1rem 1rem}
@@ -169,7 +169,7 @@ html.doom-mode .logo,html.doom-mode h1 .grad{filter:drop-shadow(0 0 18px rgba(43
 .orb-badge{display:inline-block;font-family:var(--disp);font-size:.46rem;letter-spacing:.2em;color:var(--gold);border:1px solid rgba(255,179,92,.45);border-radius:999px;padding:.15rem .55rem;margin-left:.4rem;vertical-align:middle}
 
 /* footer additions */
-footer .tm{flex-basis:100%;font-family:var(--mono);font-size:.62rem;color:#6f86a1;line-height:1.55;margin-top:.4rem}
+footer .tm{flex-basis:100%;font-family:var(--mono);font-size:.62rem;color:#6b94b4;line-height:1.55;margin-top:.4rem}
 
 @media (prefers-reduced-motion:reduce){.de-ring,.de-eye{animation:none}}
 

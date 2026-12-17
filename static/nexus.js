@@ -1,0 +1,243 @@
+/* COMMAND NEXUS · v9.15 — one keystroke to anything in BUCS.
+   Ctrl+K (⌘K on a Mac) or "/" opens it. Type to:
+     · jump to any section (fuzzy match on its live title) — opens it in FOCUS view
+     · ⚡ run it with HYPERDRIVE (the server's Computer Use gate decides; a countdown opens the
+       HYPERDRIVE panel so CANCEL is on screen)
+     · 🐝 give it to MISSION SWARM · ⚔ fight it out in MODEL ARENA
+     · 🧠 ask JARVIS, or any agent with "@widow …" — the answer appears right here
+   Empty box: a LIVE PULSE read from BUCS's own APIs (Truth score, AI Frontier news, HYPERDRIVE
+   stats). Ranking is plain rules, shown as hints; nothing is guessed. Recent picks are kept in
+   localStorage on this PC only. */
+(function () {
+  "use strict";
+  if (window.Nexus) return;
+
+  const AGENTS = [   // id, label, colour — same identities and colours as agents.py
+    ["jarvis", "JARVIS", "#00d9ff"], ["captain", "CAPTAIN", "#3b82f6"], ["stark", "STARK", "#ff6b00"],
+    ["widow", "BLACK WIDOW", "#c74545"], ["hawkeye", "HAWKEYE", "#a78bfa"], ["hulk", "HULK", "#22c55e"],
+    ["thor", "THOR", "#facc15"], ["vision", "VISION", "#e879f9"], ["doom", "DOOM", "#2bd46f"], ["bob", "BOB", "#f2c14e"]];
+  const HD_VERB = /^(open|launch|go to|visit|search( for)?|scroll|press|type|new tab|close tab|reopen|copy|paste|volume|mute|play|pause|show desktop|wait|hyper ?drive)\b/i;
+  const SWARM_VERB = /^(plan|am i|should i|what should|brief me|how is|is it safe|prepare|summari[sz]e my|what's happening|whats happening)\b/i;
+  const RECENT_KEY = "bucs.nexus.recent.v1";
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const post = (u, b) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b || {}) })
+    .then(async r => { let j = {}; try { j = await r.json(); } catch (e) {} if (!r.ok && j.ok === undefined) j.ok = false; return j; });
+  const getj = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+
+  let root, inp, list, out, pulseEl, items = [], sel = 0, open = false, prevFocus = null, busy = false;
+
+  // ── fuzzy scoring: contiguous > word-start > subsequence ─────────────────
+  function score(q, text) {
+    q = q.toLowerCase().trim(); const t = text.toLowerCase();
+    if (!q) return 0;
+    const i = t.indexOf(q);
+    if (i === 0) return 100;
+    if (i > 0) return (/[\s·:\-/]/.test(t[i - 1]) ? 85 : 70) - Math.min(i, 20) * 0.3;
+    let ti = 0, hits = 0, starts = 0, first = -1;
+    for (const ch of q) {
+      if (ch === " ") continue;
+      const f = t.indexOf(ch, ti); if (f < 0) return 0;
+      if (first < 0) first = f;
+      if (f === 0 || /[\s·:\-/]/.test(t[f - 1])) starts++;
+      hits++; ti = f + 1;
+    }
+    const gaps = (ti - first) - hits;              // letters skipped between matches
+    return Math.max(0, 20 + starts * 6 + hits - gaps * 1.5);
+  }
+
+  function sections() {
+    const out = [];
+    const kicker = id => {           // the section's name line, e.g. "TRUTH ENGINE · LIVE DATA ACCURACY"
+      const el = document.getElementById(id); if (!el) return "";
+      const k = el.querySelector(".eyebrow, .bs-kicker, [class*='-kicker'], [class*='-eyebrow'], .hd-k, .fr-k, .ar-k, .tr-k, .sw-k, .hz-k");
+      const line = (k ? k.textContent : (el.innerText || "").split("\n").find(x => x.trim().length > 2) || "").replace(/\s+/g, " ").trim();
+      return line.slice(0, 90);
+    };
+    try { (window.SectionShell ? window.SectionShell.list() : []).forEach(s => out.push({ id: s.id, title: s.title, kick: kicker(s.el || s.id) })); } catch (e) {}
+    const have = new Set(out.map(s => s.id));
+    // the top columns are not shelled: offer them by their panel titles
+    document.querySelectorAll("main .panel[id], main section[id]").forEach(el => {
+      if (have.has(el.id) || el.closest(".ss-shell")) return;
+      const t = el.querySelector(".panel-title, .bs-title, h2, h3");
+      const title = t ? t.textContent.replace(/\s+/g, " ").replace(/ⓘ/g, "").trim() : "";
+      if (title && el.offsetParent !== null) { out.push({ id: el.id, title, plain: true, kick: "" }); have.add(el.id); }
+    });
+    return out;
+  }
+
+  function recent() { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]").slice(0, 5); } catch (e) { return []; } }
+  function remember(entry) {
+    try {
+      const r = recent().filter(x => x.k !== entry.k);
+      r.unshift(entry); localStorage.setItem(RECENT_KEY, JSON.stringify(r.slice(0, 6)));
+    } catch (e) {}
+  }
+
+  // ── build the result list ────────────────────────────────────────────────
+  function compute(q) {
+    const res = [];
+    const raw = q.trim();
+    const at = raw.match(/^@(\w+)\s*(.*)$/);
+    if (at) {
+      const a = AGENTS.find(x => x[0].startsWith(at[1].toLowerCase()) || x[1].toLowerCase().replace(/\s/g, "").startsWith(at[1].toLowerCase()));
+      if (a) res.push({ kind: "ask", agent: a, text: at[2], label: at[2] ? `Ask ${a[1]}: “${at[2]}”` : `Ask ${a[1]}… (type your question)`, hint: "AGENT", score: 200 });
+      AGENTS.filter(x => x !== a && x[0].startsWith(at[1].toLowerCase())).forEach(x =>
+        res.push({ kind: "ask", agent: x, text: at[2], label: `Ask ${x[1]}${at[2] ? `: “${at[2]}”` : "…"}`, hint: "AGENT", score: 150 }));
+      return res;
+    }
+    if (!raw) {
+      recent().forEach(r => res.push({ ...r, hint: "RECENT", score: 1 }));
+      const FEATURED = ["hyperdrive-mount", "swarm-mount", "frontier-mount", "arena-mount", "truth-mount", "horizon-mount", "osint-mount", "disaster-mount"];
+      const all = sections(), rank = s => { const i = FEATURED.indexOf(s.id); return i < 0 ? 99 : i; };
+      all.slice().sort((a, b) => rank(a) - rank(b)).slice(0, 8).forEach(s => res.push({ kind: "sec", id: s.id, label: s.title, kick: s.kick, hint: "SECTION", score: 0, plain: s.plain }));
+      return res;
+    }
+    const oneWord = !/\s/.test(raw) && raw.length <= 14;
+    sections().forEach(s => {
+      const words = s.id.replace(/-(mount|row)$/, "").replace(/[-_]/g, " ");
+      let sc = Math.max(score(raw, s.title), score(raw, s.kick || "") * 0.95, score(raw, words) * 0.95);
+      if (sc >= 24 && oneWord) sc += 45;   // a single word is usually a place to go, not a question
+      if (sc < 12) sc = 0;              // a single word is usually a place to go, not a question
+      if (sc > 0) res.push({ kind: "sec", id: s.id, label: s.title, kick: s.kick, hint: "SECTION", score: sc, plain: s.plain });
+    });
+    const hdBoost = HD_VERB.test(raw) ? 120 : 8, swBoost = SWARM_VERB.test(raw) ? 110 : 6;
+    res.push({ kind: "hd", text: raw.replace(/^hyper ?drive[,:]?\s*/i, ""), label: `HYPERDRIVE: ${raw}`, hint: HD_VERB.test(raw) ? "DOES IT" : "PC ACTION", score: hdBoost });
+    res.push({ kind: "ask", agent: AGENTS[0], text: raw, label: `Ask JARVIS: “${raw}”`, hint: "ANSWER HERE", score: 60 });
+    res.push({ kind: "swarm", text: raw, label: `MISSION SWARM: ${raw}`, hint: "TEAM + SOURCES", score: swBoost });
+    res.push({ kind: "arena", text: raw, label: `MODEL ARENA: ${raw}`, hint: "ALL MODELS", score: 4 });
+    return res.sort((a, b) => b.score - a.score).slice(0, 12);
+  }
+
+  function render() {
+    items = compute(inp.value);
+    sel = Math.min(sel, Math.max(0, items.length - 1));
+    list.innerHTML = items.map((it, i) => {
+      const dot = it.agent ? `<i class="nx-dot" style="--c:${it.agent[2]}"></i>` : `<i class="nx-ico nx-${it.kind}"></i>`;
+      return `<li role="option" id="nx-o${i}" aria-selected="${i === sel}" class="nx-it${i === sel ? " on" : ""}" data-i="${i}">${dot}<span class="nx-l">${esc(it.label)}${it.kick && it.kick.toUpperCase() !== String(it.label).toUpperCase() ? `<small>${esc(it.kick)}</small>` : ""}</span><b class="nx-h">${esc(it.hint)}</b></li>`;
+    }).join("") || `<li class="nx-empty">Nothing matches. Press Enter to ask JARVIS.</li>`;
+    inp.setAttribute("aria-activedescendant", items.length ? "nx-o" + sel : "");
+    const on = list.querySelector(".on"); if (on) on.scrollIntoView({ block: "nearest" });
+    pulseEl.hidden = !!inp.value.trim();
+  }
+
+  // ── actions ──────────────────────────────────────────────────────────────
+  function say(html, cls) { out.hidden = false; out.className = "nx-out " + (cls || ""); out.innerHTML = html; }
+  function goSection(id, plain) {
+    close();
+    const ok = !plain && window.SectionShell && window.SectionShell.focus(id);
+    if (!ok) {
+      const el = document.getElementById(id);
+      if (el) { el.scrollIntoView({ block: "start", behavior: "smooth" }); el.classList.remove("nx-flash"); void el.offsetWidth; el.classList.add("nx-flash"); }
+    }
+  }
+  async function run(it) {
+    if (!it || busy) return;
+    if (it.kind === "sec") { remember({ k: "sec:" + it.id, kind: "sec", id: it.id, label: it.label, plain: it.plain }); return goSection(it.id, it.plain); }
+    if (it.kind === "ask" && !it.text) { inp.value = "@" + it.agent[0] + " "; inp.focus(); return render(); }
+    busy = true; root.classList.add("busy");
+    try {
+      if (it.kind === "hd") {
+        say(`<span class="nx-spin"></span> HYPERDRIVE is checking “${esc(it.text)}” against the safety gate…`);
+        const r = await post("/api/hyperdrive/go", { text: it.text });
+        remember({ k: "hd:" + it.text, kind: "hd", text: it.text, label: `HYPERDRIVE: ${it.text}` });
+        if (!r.ok && r.mode === "instant" && r.run) { const bad = (r.run.steps || []).find(x => !x.ok); say(`<b>A step failed.</b> ${esc(bad ? bad.action + ": " + bad.result : "see the HYPERDRIVE panel")}`, "bad"); }
+        else if (!r.ok) say(`<b>Not done.</b> ${esc(r.error || r.status || "refused")}`, "bad");
+        else if (r.mode === "countdown") { say(`<b>Waiting for you:</b> this sends or submits, so it waits ${r.pending && r.pending.deadline ? Math.max(1, Math.round(r.pending.deadline - Date.now() / 1000)) : 4} s. CANCEL is on the HYPERDRIVE panel.`, "warn"); setTimeout(() => goSection("hyperdrive-mount"), 500); }
+        else if (r.mode === "agent") { say(`<b>On it.</b> This needs the AI, so it runs as a supervised Computer Use task. Watch it on the HYPERDRIVE panel.`); setTimeout(() => goSection("hyperdrive-mount"), 700); }
+        else { const ms = r.run && r.run.ms != null ? Math.round(r.run.ms) : null; say(`<b>Done${ms != null ? ` in ${ms} ms` : ""}.</b> ${esc((r.run && (r.run.actions || []).join(" → ")) || "")}`, "good"); }
+      } else if (it.kind === "ask") {
+        say(`<span class="nx-spin"></span> <b style="color:${it.agent[2]}">${it.agent[1]}</b> is thinking…`);
+        const r = await post("/api/ask", { prompt: it.text, agent: it.agent[0] });
+        remember({ k: "ask:" + it.agent[0] + it.text, kind: "ask", agent: it.agent, text: it.text, label: `Ask ${it.agent[1]}: “${it.text}”` });
+        const who = AGENTS.find(a => a[1] === String(r.agent || "").toUpperCase()) || it.agent;
+        if (r.error && !r.reply) say(`<b>Couldn't answer.</b> ${esc(r.error)}`, "bad");
+        else say(`<div class="nx-who" style="--c:${who[2]}">${esc(who[1])}</div><div class="nx-ans">${esc(r.reply || "(no reply)")}</div>`, "ans");
+      } else if (it.kind === "swarm") {
+        const r = await post("/api/swarm/run", { goal: it.text });
+        remember({ k: "sw:" + it.text, kind: "swarm", text: it.text, label: `MISSION SWARM: ${it.text}` });
+        if (!r.ok) say(`<b>Not started.</b> ${esc(r.error || "")}`, "bad");
+        else { close(); goSection("swarm-mount"); }
+      } else if (it.kind === "arena") {
+        remember({ k: "ar:" + it.text, kind: "arena", text: it.text, label: `MODEL ARENA: ${it.text}` });
+        post("/api/arena/run", { prompt: it.text }).then(r => { if (r && r.ok === false) console.warn("arena:", r.error); });
+        close(); goSection("arena-mount");
+      }
+    } catch (e) { say(`<b>Failed:</b> ${esc(e.message)}`, "bad"); }
+    finally { busy = false; root && root.classList.remove("busy"); }
+  }
+
+  // ── live pulse (empty box) — every number read from BUCS's own API ───────
+  async function pulse() {
+    pulseEl.innerHTML = `<span class="nx-p">reading live state…</span>`;
+    const [t, f, h, s] = await Promise.all([getj("/api/truth"), getj("/api/frontier"), getj("/api/hyperdrive"), getj("/api/swarm")]);
+    if (!open) return;
+    const chip = (k, v, c, title) => `<span class="nx-p" style="--c:${c}" title="${esc(title)}"><b>${esc(v)}</b>${esc(k)}</span>`;
+    const parts = [];
+    if (t && t.score != null) parts.push(chip("truth score", t.score + "%", t.score >= 85 ? "var(--success)" : t.score >= 60 ? "var(--warn)" : "var(--error)", `${t.counted} live feeds graded; clock ${t.clock && t.clock.ok ? "in sync" : "unchecked"}`));
+    if (f && f.ok) parts.push(chip("new in AI", f.new_count || 0, "#c084fc", "AI Frontier items since your last look"));
+    if (h && h.stats) parts.push(chip("hyperdrive avg", h.stats.avg_ms != null ? Math.round(h.stats.avg_ms) + " ms" : "—", "var(--accent)", `${h.stats.instant} instant runs · ${h.stats.refused} refused`));
+    if (s && s.specialists) parts.push(chip("swarm agents ready", Object.keys(s.specialists).length, "#818cf8", "Specialists Mission Swarm can brief"));
+    pulseEl.innerHTML = parts.length ? `<span class="nx-plabel">LIVE PULSE</span>` + parts.join("") : `<span class="nx-p">live state unavailable</span>`;
+  }
+
+  // ── open / close ─────────────────────────────────────────────────────────
+  function build() {
+    root = document.createElement("div");
+    root.id = "nexus"; root.hidden = true;
+    root.innerHTML = `<div class="nx-back" data-x="1"></div>
+      <div class="nx-box" role="dialog" aria-modal="true" aria-label="Command Nexus">
+        <div class="nx-top"><span class="nx-brand">COMMAND NEXUS</span><input id="nx-in" type="text" autocomplete="off" spellcheck="false"
+          role="combobox" aria-expanded="true" aria-controls="nx-list" placeholder="Jump to a section, or say what to do…  (@widow to ask an agent)"><kbd>ESC</kbd></div>
+        <div class="nx-pulse" id="nx-pulse"></div>
+        <ul class="nx-list" id="nx-list" role="listbox"></ul>
+        <div class="nx-out" id="nx-out" hidden aria-live="polite"></div>
+        <div class="nx-foot"><span><kbd>↑</kbd><kbd>↓</kbd> choose</span><span><kbd>↵</kbd> run</span><span><kbd>@</kbd> agent</span><span>⚡ PC actions pass the Computer Use safety gate</span></div>
+      </div>`;
+    document.body.append(root);
+    inp = root.querySelector("#nx-in"); list = root.querySelector("#nx-list"); out = root.querySelector("#nx-out"); pulseEl = root.querySelector("#nx-pulse");
+    inp.addEventListener("input", () => { sel = 0; out.hidden = true; render(); });
+    inp.addEventListener("keydown", e => {
+      if (e.key === "ArrowDown") { e.preventDefault(); sel = (sel + 1) % Math.max(1, items.length); render(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); sel = (sel - 1 + items.length) % Math.max(1, items.length); render(); }
+      else if (e.key === "Enter") { e.preventDefault(); run(items[sel] || (inp.value.trim() && { kind: "ask", agent: AGENTS[0], text: inp.value.trim() })); }
+      else if (e.key === "Escape") { e.preventDefault(); close(); }
+      else if (e.key === "Tab") e.preventDefault();
+    });
+    list.addEventListener("mousemove", e => { const li = e.target.closest(".nx-it"); if (li && +li.dataset.i !== sel) { sel = +li.dataset.i; render(); } });
+    list.addEventListener("click", e => { const li = e.target.closest(".nx-it"); if (li) run(items[+li.dataset.i]); });
+    root.addEventListener("click", e => { if (e.target.dataset.x) close(); });
+  }
+  function show(prefill) {
+    if (!root) build();
+    if (open) { inp.focus(); return; }
+    prevFocus = document.activeElement; open = true; root.hidden = false; out.hidden = true;
+    inp.value = prefill || ""; sel = 0; render(); pulse();
+    requestAnimationFrame(() => { root.classList.add("in"); inp.focus(); });
+  }
+  function close() {
+    if (!open) return;
+    open = false; root.classList.remove("in"); root.hidden = true;
+    try { if (prevFocus && prevFocus.isConnected) prevFocus.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  document.addEventListener("keydown", e => {
+    const k = (e.key || "").toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && k === "k") { e.preventDefault(); open ? close() : show(); return; }
+    if (k === "/" && !open && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault(); show();
+    }
+  });
+  // a small launcher in the header area for mouse users
+  function launcher() {
+    if (document.getElementById("nx-launch")) return;
+    const b = document.createElement("button");
+    b.id = "nx-launch"; b.type = "button"; b.title = "Command Nexus (Ctrl+K)";
+    b.innerHTML = `<span>⌕</span> COMMAND <kbd>Ctrl K</kbd>`;
+    b.addEventListener("click", () => show());
+    document.body.append(b);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", launcher, { once: true }); else launcher();
+  window.Nexus = { open: show, close, _score: score };
+})();

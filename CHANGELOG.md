@@ -5,6 +5,21 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-17 — v9.15.0 · COMMAND NEXUS · one design language across dashboard, site and repo · section audit
+- **COMMAND NEXUS (new).** Press Ctrl+K (⌘K, or "/") anywhere in the dashboard, or the ⌕ COMMAND button.
+  - Fuzzy-jump to any of the 40+ sections by its name line or title; it opens in FOCUS view. A single word ranks sections first; letters spread far apart don't count as a match.
+  - What you type can go to HYPERDRIVE (the server's Computer Use gate decides; a countdown opens the HYPERDRIVE panel so CANCEL is on screen), MISSION SWARM, MODEL ARENA, or any agent (`@widow …`), whose answer appears inline in the agent's colour.
+  - Hints are plain rules: "open / go to / search / press / type…" → HYPERDRIVE first; "plan / am I / brief me…" → MISSION SWARM first.
+  - Empty box: a LIVE PULSE (Truth score, new in AI, HYPERDRIVE average, swarm readiness), every number read from BUCS's own API. Recent picks stay in this browser only.
+  - Built only from the dashboard's design tokens, so it follows the JARVIS, STARK, STEALTH and DOOMSDAY themes.
+- **One design language.** The dashboard's palette and fonts are now the palette and fonts everywhere.
+  - HYPERDRIVE, AI FRONTIER, MODEL ARENA, MISSION SWARM, HORIZON and the TRUTH ENGINE use the dashboard's theme variables (accent, Stark accent, warn, success, error, text) instead of fixed colours, so they change with the theme like the older panels. The air-quality strip keeps the official US EPA colours.
+  - The website uses the dashboard's exact background, text, dim text, accents, title gradient and status colours (73 colours remapped); agent colours match agents.py. The README banner wordmark and the social preview card use the dashboard's title gradient.
+- **Fix: offline replies no longer quote internal context.** With no AI model connected, the local fallback answered "You said: [LIVE TELEMETRY …" because agents put live context ahead of the question. It now strips that context first (telemetry, dashboard facts, team memory and the private commander profile, which could otherwise have been repeated back).
+- **Section audit.** Every dashboard section was loaded in a clean browser: no script errors, no failing calls. All 124 GET endpoints answered; the only non-OK replies are deliberate (search with no text, unpaired screen). Fixed the dashboard's missing favicon (404).
+- **Installers.** v9.14's desktop installers were not published because GitHub had no Apple Silicon runner free for 15 minutes; this release rebuilds all platforms.
+- Tests: `tests/test_v915_nexus.py` (context stripping and no leaks, palette conformance for dashboard and site, Nexus wiring and safe endpoints, agent colours, fuzzy ranking).
+
 ## 2026-12-16 — v9.14.0 · HYPERDRIVE voice computer control, AI FRONTIER, MODEL ARENA · a new look for the repo and site
 - **HYPERDRIVE · voice computer control (new section).** Inspired by the new wave of fast voice computer control (OpenAI Skydive and its open-source alternative Freefall), built on BUCS's own Computer Use safety gate.
   - Talk (hold the mic orb, or Ctrl+Space) or type. Say "Hyperdrive, …" from anywhere in BUCS.

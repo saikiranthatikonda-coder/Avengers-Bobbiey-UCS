@@ -4,7 +4,7 @@
       <stop offset="0" stop-color="#0d2a44"/><stop offset=".5" stop-color="#050f1c"/><stop offset="1" stop-color="#01040a"/>
     </radialGradient>
     <linearGradient id="title" x1="0" x2="1">
-      <stop offset="0" stop-color="#c084fc"/><stop offset=".5" stop-color="#00d9ff"/><stop offset="1" stop-color="#39ff9f"/>
+      <stop offset="0" stop-color="#c084fc"/><stop offset=".3" stop-color="#818cf8"/><stop offset=".65" stop-color="#00d9ff"/><stop offset="1" stop-color="#4dffff"/>
     </linearGradient>
     <radialGradient id="core" cx="50%" cy="50%" r="50%">
       <stop offset="0" stop-color="#00d9ff" stop-opacity=".9"/><stop offset=".55" stop-color="#00d9ff" stop-opacity=".18"/><stop offset="1" stop-color="#00d9ff" stop-opacity="0"/>
@@ -44,7 +44,7 @@
     <circle cx="1010" cy="105" r="6" fill="#22c55e"/><circle cx="1010" cy="295" r="6" fill="#00d9ff"/>
   </g>
   <circle cx="1010" cy="200" r="30" fill="#04121e" stroke="#00d9ff" stroke-width="2.5"/>
-  <text class="t" x="1010" y="206" text-anchor="middle" font-weight="800" font-size="15" letter-spacing="3" fill="#bff3ff">YOU</text>
+  <text class="t" x="1010" y="206" text-anchor="middle" font-weight="800" font-size="15" letter-spacing="3" fill="#c8e6ff">YOU</text>
 
   <!-- title -->
   <text class="t" x="72" y="128" font-weight="800" font-size="100" letter-spacing="10" fill="url(#title)">BUCS</text>
@@ -54,21 +54,21 @@
 
   <!-- feature pills -->
   <g transform="translate(76 276)">
-    <rect width="132" height="30" rx="15" fill="#00d9ff" fill-opacity=".12" stroke="#00d9ff"/><text class="pill" x="66" y="20" text-anchor="middle" fill="#7eeaff">⚡ HYPERDRIVE</text>
-    <rect x="142" width="158" height="30" rx="15" fill="#7c6cff" fill-opacity=".14" stroke="#7c6cff"/><text class="pill" x="221" y="20" text-anchor="middle" fill="#b9b0ff">MISSION SWARM</text>
-    <rect x="310" width="128" height="30" rx="15" fill="#ff4d8d" fill-opacity=".12" stroke="#ff4d8d"/><text class="pill" x="374" y="20" text-anchor="middle" fill="#ff9cc0">AI FRONTIER</text>
-    <rect x="448" width="138" height="30" rx="15" fill="#ffd23f" fill-opacity=".1" stroke="#ffd23f"/><text class="pill" x="517" y="20" text-anchor="middle" fill="#ffe58a">MODEL ARENA</text>
+    <rect width="132" height="30" rx="15" fill="#00d9ff" fill-opacity=".12" stroke="#00d9ff"/><text class="pill" x="66" y="20" text-anchor="middle" fill="#4dffff">⚡ HYPERDRIVE</text>
+    <rect x="142" width="158" height="30" rx="15" fill="#818cf8" fill-opacity=".14" stroke="#818cf8"/><text class="pill" x="221" y="20" text-anchor="middle" fill="#818cf8">MISSION SWARM</text>
+    <rect x="310" width="128" height="30" rx="15" fill="#e879f9" fill-opacity=".12" stroke="#e879f9"/><text class="pill" x="374" y="20" text-anchor="middle" fill="#e879f9">AI FRONTIER</text>
+    <rect x="448" width="138" height="30" rx="15" fill="#facc15" fill-opacity=".1" stroke="#facc15"/><text class="pill" x="517" y="20" text-anchor="middle" fill="#ffe58a">MODEL ARENA</text>
     <rect x="596" width="116" height="30" rx="15" fill="#2bd46f" fill-opacity=".1" stroke="#2bd46f"/><text class="pill" x="654" y="20" text-anchor="middle" fill="#8af0b4">DOOM</text>
   </g>
   <g transform="translate(76 316)">
-    <rect width="118" height="30" rx="15" fill="#ffb347" fill-opacity=".1" stroke="#ffb347"/><text class="pill" x="59" y="20" text-anchor="middle" fill="#ffd08a">HORIZON</text>
-    <rect x="128" width="152" height="30" rx="15" fill="#39ff9f" fill-opacity=".1" stroke="#39ff9f"/><text class="pill" x="204" y="20" text-anchor="middle" fill="#9dffcf">TRUTH ENGINE</text>
+    <rect width="118" height="30" rx="15" fill="#ffb86c" fill-opacity=".1" stroke="#ffb86c"/><text class="pill" x="59" y="20" text-anchor="middle" fill="#ffd08a">HORIZON</text>
+    <rect x="128" width="152" height="30" rx="15" fill="#50fa7b" fill-opacity=".1" stroke="#50fa7b"/><text class="pill" x="204" y="20" text-anchor="middle" fill="#9dffcf">TRUTH ENGINE</text>
     <rect x="290" width="140" height="30" rx="15" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6"/><text class="pill" x="360" y="20" text-anchor="middle" fill="#9cc2ff">LIVE EARTH</text>
     <rect x="440" width="146" height="30" rx="15" fill="#c74545" fill-opacity=".14" stroke="#c74545"/><text class="pill" x="513" y="20" text-anchor="middle" fill="#ff9a9a">OSINT THEATRE</text>
     <rect x="596" width="116" height="30" rx="15" fill="#a78bfa" fill-opacity=".12" stroke="#a78bfa"/><text class="pill" x="654" y="20" text-anchor="middle" fill="#cdbbff">+40 MORE</text>
   </g>
 
   <g class="t" font-size="12" letter-spacing="2.5" fill="#5f8fa6">
-    <circle class="blink" cx="80" cy="374" r="4" fill="#39ff9f"/><text x="92" y="378">LIVE · WINDOWS · MACOS · LINUX · ANY MODEL: CLAUDE · OPENAI · GEMINI · OLLAMA</text>
+    <circle class="blink" cx="80" cy="374" r="4" fill="#50fa7b"/><text x="92" y="378">LIVE · WINDOWS · MACOS · LINUX · ANY MODEL: CLAUDE · OPENAI · GEMINI · OLLAMA</text>
   </g>
 </svg>

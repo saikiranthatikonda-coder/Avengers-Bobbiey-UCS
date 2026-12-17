@@ -1,6 +1,7 @@
 """Templated fallback brain that produces contextual, varied responses using
 real-time system data. No LLM required — used when the `claude` CLI is
 unavailable, and for the cheap periodic ticks of every agent."""
+import re
 
 import os
 import platform
@@ -57,6 +58,31 @@ class LocalBrain:
         self._hulk_step = 0
         self._vision_step = 0
 
+    # ── the operator's words, without the context the agents prepend ──
+    _CTX_BLOCKS = (
+        re.compile(r"\[COMMANDER CONTEXT.*?\[END COMMANDER CONTEXT\]\s*", re.S),
+        re.compile(r"\[DASHBOARD FACTS.*?\n\]\s*", re.S),
+        re.compile(r"^\[LIVE TELEMETRY[^\n]*\n?", re.M),
+        re.compile(r"TEAM MEMORY \(.*?\n\n", re.S),
+    )
+
+    @classmethod
+    def user_text(cls, prompt: str) -> str:
+        """Agents send ctx + question (telemetry, the private commander profile, dashboard
+        facts, team memory). Offline routines must match and quote only the question, never
+        the context (v9.15: the fallback was echoing "[LIVE TELEMETRY …" and could echo the
+        private profile)."""
+        t = prompt or ""
+        for rx in cls._CTX_BLOCKS:
+            t = rx.sub("", t)
+        t = t.strip()
+        if t.startswith("[") or "TEAM MEMORY" in t or "COMMANDER CONTEXT" in t:
+            lines = [x for x in t.splitlines() if x.strip()]
+            t = lines[-1].strip() if lines else ""      # the question is always appended last
+            if t.startswith("[") and t.endswith("]"):
+                t = ""
+        return t
+
     # ── public API ─────────────────────────────────────────────
     def for_agent(self, agent: str, prompt: str = "") -> str:
         fn = {
@@ -74,6 +100,7 @@ class LocalBrain:
         # telemetry-quoting agents must not read 0% before the first sample
         if agent in ("stark", "hulk", "hawkeye") and "cpu" not in self._m():
             return "Telemetry warming up — first readings in a moment, sir."
+        prompt = self.user_text(prompt)
         try:
             return fn(prompt)
         except Exception as e:

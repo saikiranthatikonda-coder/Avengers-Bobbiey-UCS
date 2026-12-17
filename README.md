@@ -6,7 +6,7 @@
 
 **Your own command center for the AI age: voice computer control, a team of agents that works in parallel, live world intelligence and a core that defends itself, on your PC, with any model.**
 
-[![Release](https://img.shields.io/badge/release-v9.14.0-00d9ff?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v9.15.0-00d9ff?style=flat-square)](CHANGELOG.md)
 [![Tests](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml/badge.svg)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 ![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-0b2236?style=flat-square)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-2bd46f?style=flat-square)
@@ -17,6 +17,12 @@
 <img src="docs/assets/readme/dashboard.jpg" alt="The BUCS command dashboard" width="100%">
 
 </div>
+
+## ⌘ New in v9.15: Command Nexus
+
+Press **Ctrl+K** anywhere. One box reaches every one of 40+ sections by name, hands what you type to HYPERDRIVE, MISSION SWARM or MODEL ARENA, or asks any agent (`@widow …`) and shows the answer right there. Empty, it opens on a live pulse read from BUCS's own API.
+
+<p align="center"><img src="docs/assets/readme/nexus.jpg" alt="COMMAND NEXUS: Ctrl+K palette with a live pulse and the flagship sections" width="72%"></p>
 
 ## ⚡ New in v9.14: AI at the speed of thought
 
