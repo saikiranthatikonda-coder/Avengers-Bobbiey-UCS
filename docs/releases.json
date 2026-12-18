@@ -1,13 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "9.16.0",
-  "date": "2026-12-17",
-  "commit": "676126e",
+  "version": "9.17.0",
+  "date": "2026-12-18",
+  "commit": "a3e9058",
   "notes": [
-    "AI LENS explains any section in one click; ROUTINE FORGE runs AI briefings, agent questions and missions on a plain-English schedule."
+    "AGENT MIND: see what the agents know and trace every request. Every agent now knows your location, connected accounts, the answering AI, mic state and all sections, and answers the question first. Fixes: location now updates everywhere after you move it; agenda no longer says 'not connected' when events exist. Muted-mic alert. Agents can read 7 more sections; voice navigation to them."
   ],
-  "url": "releases/bucs-9.16.0.zip",
-  "sha256": "12273b383793ce5477d3d1958d8b365793c239d03c9a09c6cf490d42ba3aca5b",
-  "size": 1483504,
-  "sig": "Xyu6lAvlLpWWfiH01wMgr9T-fEX34FiXBZWO8F-8VFskvKIIJDe79AMIGygp7VPa395fqww8dFDU_sLQemtdBg"
+  "url": "releases/bucs-9.17.0.zip",
+  "sha256": "2fbfdf837fc308090a77a30a2dff0360adcc97eb1f9ddd308c5c08193cd9c347",
+  "size": 1499763,
+  "sig": "4dgMngJfci5mHsUrbBoLOPYJkp4nNSCvxUdy6U84gKtIYFtC0L6m5-IdbbajNjwFPHmmu6eFiPkIYAMGfjSACA"
 }
