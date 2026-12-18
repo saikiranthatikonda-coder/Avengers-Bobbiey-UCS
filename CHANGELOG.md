@@ -5,6 +5,9 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-18 — v9.18.1 · website: DOOM mask redrawn
+- The DOOM section's emblem is redrawn to match the classic look: a bright green hood around a riveted steel faceplate, a scowling V-shaped brow over deep-set, slanted, glowing green eyes, a long angular nose, curved cheekbones, a grim slit mouth with a short grille, a chin plate and a neck collar. It is an original vector drawing in the site's own palette, not a copy of any existing artwork.
+
 ## 2026-12-18 — v9.18.0 · GOOGLE 3D EARTH · STREET VIEW · GPS-FIRST location · dashboard × agents website
 - **GOOGLE 3D EARTH (new, optional key).** The Global Activity Map's satellite view gains 🛰 GOOGLE 3D: Google's photorealistic 3D tiles (the same 3D data Google Earth uses) rendered with CesiumJS. Google does not allow Google Earth itself to be embedded; this is the official route.
   - One-card setup: enable the Map Tiles API (and Maps Embed API for Street View), create a key restricted to the dashboard's address, paste it. BUCS checks it with Google first (presenting the dashboard's own address, so restricted keys pass) and stores it in `.update/earth.json` (private, gitignored). It is sent only to the commander's dashboard, because Google's tiles are fetched by the browser. ⚿ REMOVE KEY deletes it.

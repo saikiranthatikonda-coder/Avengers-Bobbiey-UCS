@@ -1217,19 +1217,47 @@ html.js-reveal .mbar.go i{transform:none}
             </g>
             <!-- DOOM's iron mask: hood, faceplate, brow, eye slits, nose ridge, riveted cheeks, mouth grille, chin -->
             <g class="de-mask" transform="translate(120 122) scale(.8) translate(-120 -141)">
-              <path d="M120 6C58 6 28 50 26 118C24 176 20 232 6 276H234C220 232 216 176 214 118C212 50 182 6 120 6Z" fill="url(#de-hood)" stroke="#1f8a4c" stroke-width="2.5"/>
-              <path d="M40 150C46 210 60 246 78 270M200 150C194 210 180 246 162 270" fill="none" stroke="#2bd46f" stroke-opacity=".14" stroke-width="2"/>
-              <path d="M120 28C78 28 56 60 54 110C52 160 60 212 84 240H156C180 212 188 160 186 110C184 60 162 28 120 28Z" fill="#0a110d"/>
-              <path d="M120 38C86 38 68 64 66 106L64 150C64 180 72 206 92 224L106 234H134L148 224C168 206 176 180 176 150L174 106C172 64 154 38 120 38Z" fill="url(#de-iron)" stroke="url(#de-edge)" stroke-width="3"/>
-              <path d="M120 40V94" stroke="#2bd46f" stroke-opacity=".2" stroke-width="1.5"/>
-              <path d="M70 102L112 93L120 98L128 93L170 102L168 112L128 105L120 110L112 105L72 112Z" fill="#1a2620" stroke="#1f8a4c" stroke-width="1.5"/>
-              <path class="de-eye" d="M80 116L110 111V122L82 126Z M160 116L130 111V122L158 126Z" fill="#2bd46f"/>
-              <path d="M114 108L120 103L126 108V168L120 175L114 168Z" fill="#3a4a40" stroke="#1f8a4c" stroke-width="1.2"/>
-              <path d="M82 132L104 140V176L90 198M158 132L136 140V176L150 198" fill="none" stroke="#2bd46f" stroke-opacity=".28" stroke-width="1.5"/>
-              <g fill="#2bd46f" fill-opacity=".65"><circle cx="76" cy="140" r="2.6"/><circle cx="76" cy="168" r="2.6"/><circle cx="164" cy="140" r="2.6"/><circle cx="164" cy="168" r="2.6"/><circle cx="96" cy="212" r="2.2"/><circle cx="144" cy="212" r="2.2"/></g>
-              <path d="M98 184H142L137 205H103Z" fill="#0a110d" stroke="#1f8a4c" stroke-width="1.5"/>
-              <g stroke="#2bd46f" stroke-opacity=".75" stroke-width="2.4" stroke-linecap="round"><path d="M108 188V201M114 188V202M120 188V202M126 188V202M132 188V201"/></g>
-              <path d="M100 216L120 224L140 216" fill="none" stroke="#1f8a4c" stroke-width="2"/>
+              <defs>
+                <linearGradient id="dm-steel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0b2540"/><stop offset=".22" stop-color="#6b94b4"/><stop offset=".5" stop-color="#c8e6ff"/><stop offset=".78" stop-color="#6b94b4"/><stop offset="1" stop-color="#0b2540"/></linearGradient>
+                <linearGradient id="dm-nose" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6b94b4"/><stop offset=".45" stop-color="#ffffff"/><stop offset="1" stop-color="#6b94b4"/></linearGradient>
+                <filter id="dm-glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              </defs>
+              <!-- hood -->
+              <path d="M120 2C68 10 32 54 28 122C25 178 22 228 6 276H234C218 228 215 178 212 122C208 54 172 10 120 2Z" fill="#1f8a4c"/>
+              <path d="M120 2C78 12 44 52 38 116C46 70 78 28 120 16Z" fill="#2bd46f" fill-opacity=".55"/>
+              <path d="M212 122C215 178 218 228 234 276H206C200 230 196 180 196 128Z" fill="#0c1410" fill-opacity=".45"/>
+              <path d="M120 26C80 26 58 58 56 110C54 162 62 214 88 246H152C178 214 186 162 184 110C182 58 160 26 120 26Z" fill="#0c1410"/>
+              <!-- neck collar -->
+              <path d="M90 226H150L158 264H82Z" fill="#6b94b4" stroke="#0b2540" stroke-width="1.5"/>
+              <path d="M96 238H144M92 250H148" stroke="#0b2540" stroke-width="1.2"/>
+              <!-- faceplate -->
+              <path d="M120 38C92 38 74 56 70 92L66 140L69 180L84 209L102 228H138L156 209L171 180L174 140L170 92C166 56 148 38 120 38Z" fill="url(#dm-steel)" stroke="#0b2540" stroke-width="2"/>
+              <path d="M70 92L66 140L69 180L84 209L96 220L88 176L80 132Z M170 92L174 140L171 180L156 209L144 220L152 176L160 132Z" fill="#0b2540" fill-opacity=".38"/>
+              <path d="M120 40V96" stroke="#0b2540" stroke-opacity=".55" stroke-width="1.4"/>
+              <path d="M76 78C90 70 104 68 120 68C136 68 150 70 164 78" fill="none" stroke="#0b2540" stroke-opacity=".5" stroke-width="1.4"/>
+              <!-- brow -->
+              <path d="M67 95L106 103L120 113L134 103L173 95L173 108L136 116L120 126L104 116L67 108Z" fill="#6b94b4" stroke="#0b2540" stroke-width="1.6"/>
+              <!-- eye sockets + glowing eyes -->
+              <path d="M72 110L104 118L114 130L102 140L78 134Z M168 110L136 118L126 130L138 140L162 134Z" fill="#02060d"/>
+              <g class="de-eye" filter="url(#dm-glow)"><ellipse cx="96" cy="128" rx="8" ry="4.4" transform="rotate(16 96 128)" fill="#2bd46f"/><ellipse cx="144" cy="128" rx="8" ry="4.4" transform="rotate(-16 144 128)" fill="#2bd46f"/><ellipse cx="96" cy="128" rx="2.8" ry="1.7" fill="#c8e6ff"/><ellipse cx="144" cy="128" rx="2.8" ry="1.7" fill="#c8e6ff"/></g>
+              <!-- nose -->
+              <path d="M120 122L129 156L124 167H116L111 156Z" fill="url(#dm-nose)" stroke="#0b2540" stroke-width="1.6"/>
+              <path d="M113 163L120 168L127 163" fill="none" stroke="#0b2540" stroke-width="1.6"/>
+              <!-- cheek plates -->
+              <path d="M80 138C82 156 86 170 97 184M160 138C158 156 154 170 143 184M110 160L102 183M130 160L138 183M68 146L80 156M172 146L160 156" fill="none" stroke="#0b2540" stroke-width="2" stroke-linecap="round"/>
+              <!-- mouth grille -->
+              <path d="M98 190Q120 185 142 190L139 199Q120 195 101 199Z" fill="#02060d" stroke="#0b2540" stroke-width="1.5"/>
+              <g stroke="#6b94b4" stroke-width="2.4" stroke-linecap="round"><path d="M111 190V196M117 189V195M123 189V195M129 190V196"/></g>
+              <!-- chin plate -->
+              <path d="M103 207H137L132 223H108Z" fill="#6b94b4" stroke="#0b2540" stroke-width="1.5"/>
+              <!-- rivets -->
+              <g fill="#c8e6ff" stroke="#0b2540" stroke-width=".8">
+                <circle cx="120" cy="48" r="1.9"/><circle cx="120" cy="62" r="1.9"/><circle cx="120" cy="76" r="1.9"/>
+                <circle cx="76" cy="101" r="1.9"/><circle cx="92" cy="104" r="1.9"/><circle cx="148" cy="104" r="1.9"/><circle cx="164" cy="101" r="1.9"/>
+                <circle cx="73" cy="138" r="1.9"/><circle cx="75" cy="158" r="1.9"/><circle cx="167" cy="138" r="1.9"/><circle cx="165" cy="158" r="1.9"/>
+                <circle cx="84" cy="88" r="1.9"/><circle cx="156" cy="88" r="1.9"/>
+                <circle cx="112" cy="215" r="1.9"/><circle cx="128" cy="215" r="1.9"/>
+              </g>
             </g>
           </svg>
         </button>
