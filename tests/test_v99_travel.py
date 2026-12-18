@@ -362,7 +362,7 @@ class Wiring(unittest.TestCase):
             self.assertIn("_gate(request)", src[i:i + 300])
         app = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn("latitude.toFixed(2)", app)             # GPS rounded before reverse geocoding
-        self.assertIn('g.source === "travel"', app)          # browser GPS never overrides a trip
+        self.assertIn('g.mode === "manual"', app)          # a trip switches to manual: browser GPS never overrides it (v9.18)
 
 
 class IsolatedHttp(unittest.TestCase):

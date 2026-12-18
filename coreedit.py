@@ -135,6 +135,11 @@ def build_router(m) -> APIRouter:
     async def _location_moved(loc):
         """One location everywhere (v9.17): a place set here also moves an active TRAVEL MODE trip
         (it would otherwise win silently), and every open screen re-reads its location."""
+        try:                                    # v9.18: choosing a place yourself stops GPS overriding it
+            import devicefix
+            devicefix.set_mode(state, "manual" if loc else "gps")
+        except Exception:
+            pass
         t = state.get("travel")
         try:
             trip = t.active() if (t is not None and loc) else None

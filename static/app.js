@@ -1105,9 +1105,42 @@ async function initGeo() {
       if (isp) { isp.textContent = g.isp || "—"; isp.title = [g.isp, g.ip].filter(Boolean).join(" · "); }
       refreshWeather(true);
     }
-    if (g && (g.source === "travel" || g.source === "set")) return;   // the operator set the location; GPS must not override it
+    locChip(g);
+    if (g && g.mode === "manual") return;   // v9.18: the operator chose a place; GPS waits until "use my GPS"
   } catch (e) {}
-  detectLocation();   // refine with precise browser GPS if the user grants it
+  detectLocation();   // GPS FIRST: this device's own position
+}
+// v9.18 · GPS FIRST chip next to LOCATION: shows what decides the location; one click switches
+function locChip(g) {
+  const lv = $("#location-value"); if (!lv) return;
+  let chip = document.getElementById("loc-chip");
+  if (!chip) {
+    chip = document.createElement("button"); chip.id = "loc-chip"; chip.type = "button"; chip.className = "loc-chip";
+    lv.parentElement.appendChild(chip);
+    chip.addEventListener("click", async () => {
+      if (chip.dataset.mode === "manual") {
+        await fetch("/api/geo/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "gps" }) });
+        initGeo(); window.dispatchEvent(new CustomEvent("bucs:location-changed"));
+      } else if (typeof execDashCmd === "function") execDashCmd({ target: "travel" });
+      else { const t = document.querySelector("#travel-mount"); if (t) t.scrollIntoView({ behavior: "smooth" }); }
+    });
+  }
+  const manual = g && g.mode === "manual";
+  chip.dataset.mode = manual ? "manual" : "gps";
+  if (manual) {
+    chip.textContent = "📍 USE MY GPS";
+    chip.title = "You chose this place (TRAVEL MODE or the weather card). Click to go back to this device's own GPS position.";
+  } else if (g && g.source === "gps") {
+    const mine = !!window._ownFix;
+    chip.textContent = `📍 ${mine || !g.device ? "" : g.device.toUpperCase() + " "}GPS${g.accuracy_m ? " ±" + (g.accuracy_m >= 1000 ? (g.accuracy_m / 1000).toFixed(1) + " km" : g.accuracy_m + " m") : ""}`;
+    chip.title = (mine ? "This device's own GPS position." : `The newest GPS position, reported by your ${g.device || "other device"}${g.age_s != null ? " " + Math.round(g.age_s / 60) + " min ago" : ""}; this screen hasn't shared its own.`)
+      + " Click to use a different place (TRAVEL MODE).";
+  } else {
+    chip.textContent = window.isSecureContext ? "📍 LOCATING…" : "📍 APPROX";
+    chip.title = window.isSecureContext
+      ? "Waiting for this device to share its position (allow location when the browser asks). Click to use a different place."
+      : "Browsers only share GPS over https or on this PC itself (http://127.0.0.1). This screen shows the PC's network location.";
+  }
 }
 window.bucsReGeo = initGeo;   // travel.js re-centres the dashboard when a trip starts or ends
 // v9.17: a location set anywhere (TRAVEL MODE, the weather card, voice, another screen) moves every panel here too
@@ -1118,7 +1151,7 @@ window.addEventListener("bucs-msg", e => {
   window._reGeoT = setTimeout(() => { initGeo(); window.dispatchEvent(new CustomEvent("bucs:location-changed")); }, 300);
 });
 function detectLocation() {
-  if (!navigator.geolocation) return;
+  if (!navigator.geolocation || !window.isSecureContext) { locChip(window._geo || null); return; }
   navigator.geolocation.getCurrentPosition(async (pos) => {
     const { latitude, longitude, accuracy } = pos.coords;
     // A PC without GPS gets a Wi-Fi/IP guess that can be 50 km off; it must not replace the IP city with a
@@ -1137,12 +1170,35 @@ function detectLocation() {
         weatherCity = (d.locality || d.principalSubdivision || "your area").toUpperCase();
         const wc = $("#weather-city");
         if (wc) wc.textContent = `${weatherCity} · WEATHER`;
+        window._fixName = parts.join(", ");
       }
     } catch (e) {}
+    reportFix(latitude, longitude, accuracy, window._fixName || "");
   }, (err) => {
     console.warn("geolocation denied/unavailable:", err && err.message);
-  }, { timeout: 8000, maximumAge: 60_000 });
+    const c = document.getElementById("loc-chip");
+    if (c && c.dataset.mode !== "manual" && !(window._geo && window._geo.source === "gps")) { c.textContent = "📍 APPROX"; c.title = "Location permission was declined or no fix: showing the network location. Allow location for this site to use the device's GPS."; }
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60_000 });
 }
+// v9.18: tell BUCS where this device is, so agents, weather, Horizon and alerts use it too (moved >100 m or every 10 min)
+async function reportFix(lat, lon, acc, name) {
+  const last = window._lastFix;
+  const moved = !last || Math.hypot((lat - last.lat) * 111000, (lon - last.lon) * 111000 * Math.cos(lat * Math.PI / 180)) > 100;
+  if (!moved && Date.now() - last.t < 600000) return;
+  window._lastFix = { lat, lon, t: Date.now() };
+  try {
+    const r = await (await fetch("/api/geo/device", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lat, lon, accuracy: acc, name, device: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "phone" : "computer" }) })).json();
+    window._ownFix = true;
+    if (r && r.used) {
+      locChip({ source: "gps", accuracy_m: Math.round(acc), mode: "gps" });
+      window._geo = Object.assign({}, window._geo || {}, { lat, lon, source: "gps" });
+      window.dispatchEvent(new CustomEvent("bucs:location-changed"));
+    }
+  } catch (e) { /* offline: this screen still shows its own position */ }
+}
+window.addEventListener("bucs:device-fix", e => { const d = e.detail || {}; if (d.lat != null) reportFix(d.lat, d.lon, d.accuracy, window._fixName || ""); });
+window.addEventListener("bucs-msg", e => { const m = e.detail || {}; if (m.type === "location") { clearTimeout(window._reGeoT2); window._reGeoT2 = setTimeout(() => initGeo(), 400); } });
 initGeo();
 
 // ── agenda + inbox ───────────────────────────────────

@@ -704,6 +704,14 @@ class Disaster:
 
     # -- location
     def location(self, lat=None, lon=None) -> dict | None:
+        try:                    # v9.18 GPS FIRST: where the device opening the dashboard actually is
+            import devicefix
+            f = devicefix.winning(self.state)
+        except Exception:
+            f = None
+        if f:
+            return {"lat": float(f["lat"]), "lon": float(f["lon"]), "label": f.get("name") or "your GPS position",
+                    "source": "device GPS"}
         t = self.state.get("travel")       # TRAVEL MODE (travel.py): while away, "near you" means the trip
         try:
             trip = t.active() if t is not None else None

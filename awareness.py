@@ -45,7 +45,8 @@ def _location(state) -> str:
         h = None
     if not h:
         return "Location: not known yet."
-    how = {"travel": "set by the operator in TRAVEL MODE" + (" (pinned)" if h.get("pinned") else ""),
+    how = {"gps": "this device's own GPS" + (f" (±{h['accuracy_m']} m)" if h.get("accuracy_m") else ""),
+           "travel": "set by the operator in TRAVEL MODE" + (" (pinned)" if h.get("pinned") else ""),
            "set": "set by the operator on the dashboard"}.get(h.get("source"), "detected from the network (approximate)")
     return f"Location: {h.get('name') or 'unnamed place'}, {how}."
 

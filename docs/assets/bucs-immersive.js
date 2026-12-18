@@ -191,6 +191,8 @@
     const host = $("#imm-map"), root = document.documentElement, alt = $("#imm-alt");
     const orbitSec = $("#orbit");
     let W = innerWidth, H = innerHeight;
+    // v9.18 phones: lighter rendering (no 3D terrain, ≤1.5× pixels) and a globe placed where it can be seen
+    const mobile = matchMedia("(pointer: coarse)").matches || Math.min(W, H) < 700;
     const z0 = () => clamp(Math.log2(Math.min(W, H) / 512) + 1.05, 0.2, 2.6); // whole globe in view
     const Z1 = 17.4;
     const START_LON = -62, START_LAT = 18; // the globe turns toward the target while you scroll
@@ -216,7 +218,7 @@
     try {
       map = new ml.Map({
         container: host, style, interactive: false, attributionControl: false,
-        pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        pixelRatio: Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2),
         center: [wrapLon(target.lon + START_LON), START_LAT], zoom: z0(), pitch: 0, bearing: 0,
         maxPitch: 75, renderWorldCopies: false, fadeDuration: 200, maxTileCacheSize: 400,
       });
@@ -224,7 +226,10 @@
     // tile hiccups are expected on flaky networks; keep them out of the console
     map.on("error", () => {});
     let alive = false;
-    const failT = setTimeout(() => { if (!alive) teardown(); }, 20000);
+    // slow mobile networks can take well over 20 s to finish every tile: show the globe as soon as the first
+    // imagery tile is in, and only give up (falling back to the still Earth image) after a minute
+    const failT = setTimeout(() => { if (!alive) teardown(); }, mobile ? 60000 : 30000);
+    map.on("data", (e) => { if (!alive && e.sourceId === "imagery" && e.tile) ready(); });
     function teardown() {
       try { map.remove(); } catch (e) { /* already gone */ }
       root.classList.remove("imm-on"); host.classList.remove("on");
@@ -271,7 +276,7 @@
       if (k < 1) zoom = Math.max(z0(), zoom - Math.sin(Math.PI * k) * Math.max(0, zoom - 4));
       const pitch = clamp(62 * smooth(0.4, 1, t) + S.py * 6, 0, 72);
       const bearing = -28 * smooth(0.45, 1, t) - S.extra * 22 + S.px * 9;
-      return { lon, lat, zoom, pitch, bearing, shift: (W < H ? 0.42 : 0.6) * (1 - rise) };
+      return { lon, lat, zoom, pitch, bearing, shift: (W < H ? 0.17 : 0.6) * (1 - rise) };
     }
     function frame(now) {
       raf = 0;
@@ -288,7 +293,7 @@
       host.style.transform = c.shift > 0.001 ? `translate3d(0,${(c.shift * H).toFixed(1)}px,0)` : "";
       try { map.jumpTo({ center: [c.lon, c.lat], zoom: c.zoom, pitch: c.pitch, bearing: c.bearing }); } catch (e) { /* map gone */ }
       // terrain only when it adds something (close-up), with hysteresis
-      if (!terrainOn && c.zoom > 9.5) { try { map.setTerrain({ source: "dem", exaggeration: 1.25 }); terrainOn = true; } catch (e) { terrainOn = true; } }
+      if (!terrainOn && !mobile && c.zoom > 9.5) { try { map.setTerrain({ source: "dem", exaggeration: 1.25 }); terrainOn = true; } catch (e) { terrainOn = true; } }
       else if (terrainOn && c.zoom < 8.5) { try { map.setTerrain(null); } catch (e) { /* ignore */ } terrainOn = false; }
       if (alt) {
         const mpp = 156543.03 * Math.cos(c.lat * Math.PI / 180) / Math.pow(2, c.zoom);
@@ -302,12 +307,14 @@
     }
     function kick() { if (!raf && !document.hidden && alive) raf = requestAnimationFrame(frame); }
 
-    map.once("load", () => {
+    function ready() {
+      if (alive) return;
       alive = true; clearTimeout(failT);
       measure(); readScroll();
       host.classList.add("on"); root.classList.add("imm-on");
       kick();
-    });
+    }
+    map.once("load", ready);
     addEventListener("scroll", () => { readScroll(); kick(); }, { passive: true });
     addEventListener("resize", () => { measure(); readScroll(); kick(); }, { passive: true });
     // layout changes (fonts, the sticky showcase) move the anchor: re-measure occasionally

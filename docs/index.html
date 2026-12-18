@@ -22,6 +22,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/bucs-immersive.css">
 <link rel="stylesheet" href="assets/bucs-mind.css">
+<link rel="stylesheet" href="assets/bucs-dash.css">
 <style>
 /* ═══════════════════════════════════════════════════════
    AVENGERS × BOBBIEY · Website
@@ -893,6 +894,7 @@ html.js-reveal .mbar.go i{transform:none}
 <div class="bg-glow a"></div>
 <div class="bg-glow b"></div>
 <div class="grid-layer"></div>
+<div id="imm-earth" aria-hidden="true"></div>
 <div id="imm-map" aria-hidden="true"></div>
 <div id="imm-scrim" aria-hidden="true"></div>
 <div id="doom-tint" aria-hidden="true"></div>
@@ -901,7 +903,8 @@ html.js-reveal .mbar.go i{transform:none}
 <nav id="nav">
   <a class="logo" href="#top" title="Stark Industries × Bobbiey"><span class="lg-terms"><span class="lg-stark">STARK INDUSTRIES</span> × <span class="lg-bob">BOBBIEY</span></span></a>
   <div class="nav-links">
-    <a href="#mind">v9.17</a>
+    <a href="#dashboard">DASHBOARD</a>
+    <a href="#mind">v9.18</a>
     <a href="#new">NEW</a>
     <a href="#agents">AGENTS</a>
     <a href="#doom">DOOM</a>
@@ -916,10 +919,10 @@ html.js-reveal .mbar.go i{transform:none}
 <section class="hero" id="top">
   <div class="wrap hero-grid">
     <div>
-      <a class="hero-new" href="#mind"><b>NEW</b>Agent Mind · AI Lens · Routine Forge · Hyperdrive →</a>
+      <a class="hero-new" href="#dashboard"><b>NEW</b>Google 3D Earth · GPS-first location · Agent Mind →</a>
       <div class="hero-tag"><span class="dot"></span>NOW AVAILABLE · BUILT IN HYDERABAD</div>
       <h1>The Interface Between <span class="grad">AI And Humans</span></h1>
-      <p class="hero-sub">Ten AI agents, overseen by BOB and guarded by DOOM, in one command center on your own Windows PC, Mac or Linux machine. They operate your apps, take phone calls, watch the world live and improve themselves, and they act only with your approval.</p>
+      <p class="hero-sub">A live command dashboard with 40+ sections (your world on a 3D Earth, security, agenda, devices and the newest AI) and ten AI agents that read, explain and run every one of them. On your own Windows PC, Mac or Linux machine, overseen by BOB, guarded by DOOM, acting only with your approval.</p>
       <div class="cta-row">
         <a class="btn primary" id="hero-dl" href="#get">GET BUCS</a>
         <a class="btn ghost" href="#console">WATCH IT WORK</a>
@@ -927,7 +930,7 @@ html.js-reveal .mbar.go i{transform:none}
       <p class="hero-dl-hint" id="hero-dl-hint">Windows · macOS · Linux · <a href="#get">all downloads</a></p>
       <div class="hero-stats">
         <div class="hstat"><div class="n">10</div><div class="l">AI AGENTS</div></div>
-        <div class="hstat"><div class="n">3</div><div class="l">WINDOWS · MACOS · LINUX</div></div>
+        <div class="hstat"><div class="n">40+</div><div class="l">LIVE DASHBOARD SECTIONS</div></div>
         <div class="hstat"><div class="n">100%</div><div class="l">LOCAL AI OPTION</div></div>
       </div>
     </div>
@@ -942,6 +945,24 @@ html.js-reveal .mbar.go i{transform:none}
 
 
 <!-- ═══ v9.14 · HYPERDRIVE · AI FRONTIER · MODEL ARENA ═══ -->
+<!-- ═══ v9.18 · THE DASHBOARD × THE AGENTS ═══ -->
+<section class="dashx" id="dashboard">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">— ONE DASHBOARD · TEN AGENTS</div>
+      <h2 class="sect">A dashboard that thinks.<br><span class="grad">Agents that see all of it.</span></h2>
+      <p class="sect-sub">BUCS is a full live dashboard first: a 3D Earth with your real GPS position, threats, agenda, devices and the newest AI, all on one screen. Every section is wired to the agents, so whatever you can see, they can read, explain and act on, and they answer in seconds.</p>
+    </div>
+    <div class="da-wrap" id="dash-agents"></div>
+    <div class="da-pillars">
+      <div class="da-p reveal"><b>SEE EVERYTHING</b><span>40+ live sections, each with its source and time. Ctrl+K jumps to any of them.</span></div>
+      <div class="da-p reveal"><b>ASK ANYTHING</b><span>Voice or text. The right agent answers from the section's live data, not a guess.</span></div>
+      <div class="da-p reveal"><b>ACT SAFELY</b><span>Agents can open, explain, schedule and control your PC, and DOOM's gate checks every action.</span></div>
+    </div>
+    <div class="console-note">The lines show the agent that leads each section, from how BUCS routes questions. Every agent can read every section.</div>
+  </div>
+</section>
+
 <!-- ═══ v9.17 · AGENT MIND (interactive, scripted demo) ═══ -->
 <section class="mind" id="mind">
   <div class="wrap">
@@ -1187,19 +1208,29 @@ html.js-reveal .mbar.go i{transform:none}
               <linearGradient id="de-iron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4a40"/><stop offset=".55" stop-color="#1a2620"/><stop offset="1" stop-color="#0c1410"/></linearGradient>
               <linearGradient id="de-edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2bd46f"/><stop offset="1" stop-color="#1f8a4c"/></linearGradient>
               <radialGradient id="de-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2bd46f" stop-opacity=".35"/><stop offset="1" stop-color="#2bd46f" stop-opacity="0"/></radialGradient>
+              <linearGradient id="de-hood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2620"/><stop offset="1" stop-color="#0c1410"/></linearGradient>
             </defs>
             <circle cx="120" cy="120" r="112" fill="url(#de-glow)"/>
             <g class="de-ring" fill="none" stroke="#2bd46f" stroke-opacity=".55">
-              <circle cx="120" cy="120" r="104" stroke-dasharray="2 7"/>
-              <path d="M120 10a110 110 0 0 1 95 55" stroke-width="2"/><path d="M120 230a110 110 0 0 1-95-55" stroke-width="2"/>
+              <circle cx="120" cy="120" r="110" stroke-dasharray="2 7"/>
+              <path d="M120 8a112 112 0 0 1 97 56" stroke-width="2"/><path d="M120 232a112 112 0 0 1-97-56" stroke-width="2"/>
             </g>
-            <path d="M120 36L182 66 192 128 160 190 120 206 80 190 48 128 58 66Z" fill="url(#de-iron)" stroke="url(#de-edge)" stroke-width="3"/>
-            <path d="M120 36L120 206M58 66L120 98 182 66M48 128L120 98 192 128" fill="none" stroke="#2bd46f" stroke-opacity=".18"/>
-            <path d="M64 104L120 92 176 104 172 124 120 116 68 124Z" fill="#0a110d" stroke="#1f8a4c" stroke-width="1.5"/>
-            <path class="de-eye" d="M78 108L110 102 108 112 82 116Z M162 108L130 102 132 112 158 116Z" fill="#2bd46f"/>
-            <g stroke="#2bd46f" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"><path d="M104 146V176M114 148V182M126 148V182M136 146V176"/></g>
-            <path d="M92 140L120 134 148 140" fill="none" stroke="#1f8a4c" stroke-width="2"/>
-            <circle cx="120" cy="64" r="5" fill="#2bd46f"/>
+            <!-- DOOM's iron mask: hood, faceplate, brow, eye slits, nose ridge, riveted cheeks, mouth grille, chin -->
+            <g class="de-mask" transform="translate(120 122) scale(.8) translate(-120 -141)">
+              <path d="M120 6C58 6 28 50 26 118C24 176 20 232 6 276H234C220 232 216 176 214 118C212 50 182 6 120 6Z" fill="url(#de-hood)" stroke="#1f8a4c" stroke-width="2.5"/>
+              <path d="M40 150C46 210 60 246 78 270M200 150C194 210 180 246 162 270" fill="none" stroke="#2bd46f" stroke-opacity=".14" stroke-width="2"/>
+              <path d="M120 28C78 28 56 60 54 110C52 160 60 212 84 240H156C180 212 188 160 186 110C184 60 162 28 120 28Z" fill="#0a110d"/>
+              <path d="M120 38C86 38 68 64 66 106L64 150C64 180 72 206 92 224L106 234H134L148 224C168 206 176 180 176 150L174 106C172 64 154 38 120 38Z" fill="url(#de-iron)" stroke="url(#de-edge)" stroke-width="3"/>
+              <path d="M120 40V94" stroke="#2bd46f" stroke-opacity=".2" stroke-width="1.5"/>
+              <path d="M70 102L112 93L120 98L128 93L170 102L168 112L128 105L120 110L112 105L72 112Z" fill="#1a2620" stroke="#1f8a4c" stroke-width="1.5"/>
+              <path class="de-eye" d="M80 116L110 111V122L82 126Z M160 116L130 111V122L158 126Z" fill="#2bd46f"/>
+              <path d="M114 108L120 103L126 108V168L120 175L114 168Z" fill="#3a4a40" stroke="#1f8a4c" stroke-width="1.2"/>
+              <path d="M82 132L104 140V176L90 198M158 132L136 140V176L150 198" fill="none" stroke="#2bd46f" stroke-opacity=".28" stroke-width="1.5"/>
+              <g fill="#2bd46f" fill-opacity=".65"><circle cx="76" cy="140" r="2.6"/><circle cx="76" cy="168" r="2.6"/><circle cx="164" cy="140" r="2.6"/><circle cx="164" cy="168" r="2.6"/><circle cx="96" cy="212" r="2.2"/><circle cx="144" cy="212" r="2.2"/></g>
+              <path d="M98 184H142L137 205H103Z" fill="#0a110d" stroke="#1f8a4c" stroke-width="1.5"/>
+              <g stroke="#2bd46f" stroke-opacity=".75" stroke-width="2.4" stroke-linecap="round"><path d="M108 188V201M114 188V202M120 188V202M126 188V202M132 188V201"/></g>
+              <path d="M100 216L120 224L140 216" fill="none" stroke="#1f8a4c" stroke-width="2"/>
+            </g>
           </svg>
         </button>
         <div class="doom-id">
@@ -2249,6 +2280,7 @@ document.getElementById("pay-form").addEventListener("submit", (e) => {
 <script src="assets/bucs-fx.js" defer></script>
 <script src="assets/bucs-download.js" defer></script>
 <script src="assets/bucs-mind.js" defer></script>
+<script src="assets/bucs-dash.js" defer></script>
 <script src="assets/bucs-stack.js" defer></script>
 <script src="assets/bucs-immersive.js" defer></script>
 

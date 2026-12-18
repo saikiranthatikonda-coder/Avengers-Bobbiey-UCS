@@ -1214,21 +1214,31 @@ def _travel_geo() -> dict | None:
 @app.get("/api/geo")
 async def geo_endpoint():
     import time as _t
-    tg = _travel_geo()              # TRAVEL MODE: the operator said where they are working from
-    if tg:
-        return tg
+    import devicefix
+    mode = devicefix.mode(state)
     if _geo_cache["data"] is None or _t.time() - _geo_cache["ts"] > 3600:
         _geo_cache["data"] = await _resolve_geo()
         _geo_cache["ts"] = _t.time()
         state["geo"] = _geo_cache["data"]       # the detected location, for travel.dashboard_location()
+    f = devicefix.winning(state)    # v9.18 GPS FIRST: where the device opening the dashboard is
+    if f:
+        parts = [p.strip() for p in str(f.get("name") or "").split(",") if p.strip()]
+        det = _geo_cache["data"] or {}
+        return {"city": parts[0] if parts else None, "region": parts[1] if len(parts) > 2 else None,
+                "country": parts[-1] if len(parts) > 1 else None, "lat": f["lat"], "lon": f["lon"],
+                "accuracy_m": f.get("accuracy"), "device": f.get("device") or None, "age_s": round(_t.time() - f["ts"]),
+                "isp": det.get("isp"), "ip": det.get("ip"), "source": "gps", "mode": mode}
+    tg = _travel_geo()              # TRAVEL MODE: the operator said where they are working from
+    if tg:
+        return dict(tg, mode=mode)
     loc = (state["corestore"].data.get("weather_location") if state.get("corestore") else None)
     if isinstance(loc, dict) and loc.get("lat") is not None:   # the place set on the weather card: one location everywhere
         parts = [p.strip() for p in str(loc.get("name") or "").split(",") if p.strip()]
         det = _geo_cache["data"] or {}
         return {"city": parts[0] if parts else None, "region": parts[1] if len(parts) > 2 else None,
                 "country": parts[-1] if len(parts) > 1 else None, "lat": loc["lat"], "lon": loc["lon"],
-                "isp": det.get("isp"), "ip": det.get("ip"), "source": "set"}
-    return _geo_cache["data"]
+                "isp": det.get("isp"), "ip": det.get("ip"), "source": "set", "mode": mode}
+    return dict(_geo_cache["data"] or {}, mode=mode) if _geo_cache["data"] else _geo_cache["data"]
 
 
 # ── fleet token + human-friendly pairing code ───────────────────
@@ -2069,7 +2079,7 @@ def _exit_soon(reason: str) -> None:
 import importlib  # noqa: E402
 
 FEATURE_MODULES = ("disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
-                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness")
+                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix")
 state["app"] = app            # v9.17: section readers (dashboard_context) need the ASGI app for live snapshots
 _feature_ctx = {"state": state, "app": app, "audit": lambda action, detail="": _audit(action, detail),
                 "commander": lambda: _commander(), "host_only": lambda request: _host_only(request)}

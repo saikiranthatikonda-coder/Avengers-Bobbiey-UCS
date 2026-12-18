@@ -4,9 +4,12 @@
 
 ## Everything inside BUCS
 
-### ⚡ AI at the speed of thought (v9.13 – v9.17)
+### ⚡ AI at the speed of thought (v9.13 – v9.18)
 | Feature | What it does | Data / engine |
 |---|---|---|
+| **GOOGLE 3D EARTH** | 🛰 GOOGLE 3D mode in the Global Activity Map: photorealistic 3D cities with tilt and fly-to; one-card setup for your own key (checked with Google before saving); ✕ BACK TO EARTH returns to the keyless globe at the same spot | Google Map Tiles API in CesiumJS; key in `.update/earth.json` |
+| **STREET VIEW · LOCATE ME** | 👁 Street View at the map centre (embedded with your key, or opens Google Maps without one); 📍 LOCATE ME flies to this device's own GPS position | Google Maps Embed API; the browser's location service |
+| **GPS FIRST** | Each screen shows where its own device is; the newest good fix also drives the agents, weather, Horizon and disaster alerts. A place you choose wins until 📍 USE MY GPS. Fixes coarser than 5 km are ignored | Browser location (https or this PC); fixes kept in memory only |
 | **AGENT MIND** | What every agent knows before answering (location and how it was set, connected accounts, the answering AI, microphone state, 40+ readable sections) and a live trace of each request: agent, sections read, time to first word and to done. Voice: "take me to agent mind" | `/api/awareness`; the real-time engine's own timings |
 | **Basic awareness** | A short block of live facts given to every agent on every request, with an answer-first rule (no unrelated dashboard filler). Agents can now read Truth Engine, Horizon, Mission Swarm, HYPERDRIVE, AI Frontier, Model Arena and Routine Forge | BUCS's own state; slow readers warm in the background |
 | **AI LENS** | A ✦ LENS button on every section: VISION explains what the panel shows right now (in short, what stands out, next step). Uses only the panel's on-screen text; offline it lists readings and warnings word for word. Also `explain <section>` in Ctrl+K and **L** in focus view | The panel's own text; your selected model |

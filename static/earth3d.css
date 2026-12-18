@@ -1,0 +1,35 @@
+/* v9.18 · Google 3D / Street View overlay on the Global Activity Map · core dashboard tokens */
+.e3-ov{position:absolute;inset:0;z-index:6;background:#000206;display:flex;flex-direction:column}
+.e3-ov[hidden]{display:none}
+.e3-view{position:relative;flex:1;min-height:0}
+.e3-view .cesium-viewer,.e3-view .cesium-widget{width:100%;height:100%}
+.e3-view .cesium-viewer-bottom{z-index:2}
+.e3-bar{position:absolute;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;z-index:3;pointer-events:none}
+.e3-bar>*{pointer-events:auto}
+.e3-x{margin-left:auto}
+.e3-tag{font:700 .55rem/1 var(--font-display,Orbitron,sans-serif);letter-spacing:.2em;color:var(--accent,#00d9ff);padding:.45rem .6rem;border-radius:8px;border:1px solid color-mix(in srgb,var(--accent,#00d9ff) 45%,transparent);background:rgba(0,2,6,.75)}
+.e3-msg{position:absolute;left:10px;bottom:34px;z-index:3;max-width:min(560px,calc(100% - 20px));font:.72rem/1.35 var(--font-mono,monospace);color:var(--text,#c8e6ff);background:rgba(0,2,6,.82);border-radius:8px;padding:0}
+.e3-msg:not(:empty){padding:.45rem .65rem;border:1px solid var(--panel-edge,#0d3a5a)}
+.e3-msg.ok{color:var(--success,#50fa7b)} .e3-msg.warn{color:var(--warn,#ffb86c)} .e3-msg.bad{color:var(--error,#ff5555)}
+.e3-mode{white-space:nowrap}
+.e3-setup{position:absolute;inset:0;overflow:auto;padding:3.4rem 1.4rem 1.4rem;display:flex;flex-direction:column;gap:.55rem;max-width:760px;margin:0 auto;color:var(--text,#c8e6ff)}
+.e3-k{font:700 .55rem/1.2 var(--font-display,Orbitron,sans-serif);letter-spacing:.22em;color:var(--accent,#00d9ff)}
+.e3-setup h4{font:700 1.15rem/1.25 var(--font-display,Orbitron,sans-serif);letter-spacing:.04em;margin:0}
+.e3-setup p,.e3-setup li{font:500 .95rem/1.45 var(--font-body,Rajdhani,sans-serif);color:var(--text-dim,#6b94b4)}
+.e3-setup ol{margin:0;padding-left:1.2rem;display:flex;flex-direction:column;gap:.25rem}
+.e3-setup b{color:var(--text,#c8e6ff)}
+.e3-setup code{font:.78rem var(--font-mono,monospace);color:var(--accent,#00d9ff);overflow-wrap:anywhere}
+.e3-form{display:flex;gap:.45rem;align-items:center;max-width:520px}
+.e3-form input{flex:1;min-width:0;background:rgba(0,0,0,.4);border:1px solid var(--panel-edge-bright,#1f6fa8);border-radius:8px;padding:.55rem .7rem;color:var(--text,#c8e6ff);font:.85rem var(--font-mono,monospace)}
+.e3-note{font-size:.85rem!important}
+.e3-sv{position:absolute;inset:0;z-index:7;background:#000206;display:flex;flex-direction:column}
+.e3-sv[hidden]{display:none}
+.e3-sv-bar{display:flex;justify-content:space-between;align-items:center;padding:.45rem .6rem}
+.e3-sv iframe{flex:1;border:0;width:100%}
+/* v9.18 · GPS FIRST chip beside LOCATION */
+.loc-chip{margin-left:.4rem;font:700 .46rem/1 var(--font-display,Orbitron,sans-serif);letter-spacing:.14em;padding:.22rem .4rem;border-radius:6px;cursor:pointer;color:var(--accent,#00d9ff);background:transparent;border:1px solid color-mix(in srgb,var(--accent,#00d9ff) 45%,transparent);white-space:nowrap;vertical-align:middle}
+.loc-chip:hover{background:color-mix(in srgb,var(--accent,#00d9ff) 14%,transparent)}
+.loc-chip[data-mode=manual]{color:var(--warn,#ffb86c);border-color:color-mix(in srgb,var(--warn,#ffb86c) 50%,transparent)}
+.e3-bar .gm-btn{font-size:.6rem;padding:.35rem .55rem;letter-spacing:.06em;line-height:1.1}
+.e3-ov.e3-nokey .e3-bar [data-e3="me"],.e3-ov.e3-nokey .e3-bar [data-e3="sv"],.e3-ov.e3-nokey .e3-bar [data-e3="tilt"],.e3-ov.e3-nokey .e3-bar [data-e3="forget"]{display:none}
+.e3-ov.e3-nokey .e3-setup{padding-top:3.6rem}

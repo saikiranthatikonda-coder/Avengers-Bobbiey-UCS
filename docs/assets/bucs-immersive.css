@@ -4,6 +4,13 @@
 :root{--dm:#1f8a4c;--dm2:#2bd46f;--steel:#0c1410;--dm-edge:rgba(43,212,111,.22);--dm-edge2:rgba(43,212,111,.45)}
 
 /* ── background map + scrim ── */
+/* v9.18 · still Earth behind the live globe: what phones see while the 3D globe loads, or when it can't run
+   (reduce-motion on, no WebGL, offline CDN). Fades out once the live globe is up. */
+#imm-earth{position:fixed;left:50%;bottom:0;z-index:0;pointer-events:none;width:min(118vw,980px);aspect-ratio:1;
+  transform:translate(-50%,34%);background:url(earth.webp) center/contain no-repeat;opacity:.85;transition:opacity 1.6s ease;
+  -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 62%,transparent 71%);mask-image:radial-gradient(circle at 50% 50%,#000 62%,transparent 71%)}
+@media(max-width:700px){#imm-earth{width:135vw;transform:translate(-50%,22%)}}
+html.imm-on #imm-earth{opacity:0}
 #imm-map{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity 1.6s ease}
 #imm-map.on{opacity:1}
 #imm-map canvas{outline:none}

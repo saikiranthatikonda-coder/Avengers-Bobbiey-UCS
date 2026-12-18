@@ -67,7 +67,7 @@ class OneLocation(unittest.TestCase):
     def test_screens_refresh_when_the_place_changes(self):
         app = read("static/app.js")
         self.assertIn("bucs:location-changed", app)
-        self.assertRegex(app, r'source === "set"|"set"\]\.includes|\["travel", "set"\]')
+        self.assertIn('g.mode === "manual"', app)          # v9.18: a chosen place pauses GPS (GPS first otherwise)
         self.assertIn("bucs:location-changed", read("static/orchestra.js"))
         self.assertIn("bucs:location-changed", read("static/mind.js"))
         ce = read("coreedit.py")
@@ -183,7 +183,7 @@ class AwarenessBlock(unittest.TestCase):
     def test_wired_into_both_reply_paths(self):
         self.assertIn("awareness.block(self.state)", read("realtime.py"))
         self.assertIn("awareness.block(", read("agents.py"))
-        self.assertIn('"awareness")', read("main.py"))
+        self.assertIn('"awareness"', read("main.py"))
 
     def test_never_raises(self):
         class Bad:

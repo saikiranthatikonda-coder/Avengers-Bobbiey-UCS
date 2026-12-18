@@ -10,7 +10,7 @@
     thor: "#facc15", vision: "#e879f9", doom: "#2bd46f", bob: "#f2c14e" };
   const NAME = { jarvis: "JARVIS", captain: "CAPTAIN", stark: "STARK", widow: "BLACK WIDOW", hawkeye: "HAWKEYE", hulk: "HULK",
     thor: "THOR", vision: "VISION", doom: "DOOM", bob: "BOB" };
-  const SRC = { travel: "TRAVEL MODE", set: "SET ON DASHBOARD" };
+  const SRC = { gps: "DEVICE GPS", travel: "TRAVEL MODE", set: "SET ON DASHBOARD" };
   mount.innerHTML = `
   <div class="bs-card ft-card mi-card">
     <div class="ft-head">
@@ -75,7 +75,7 @@
     const row = (k, v, tag, cls) => `<div class="mi-f ${cls || ""}"><span class="mi-fk">${k}</span><span class="mi-fv">${v}</span>${tag ? `<span class="mi-tag">${tag}</span>` : ""}</div>`;
     const L = facts.location;
     let h = row("LOCATION", L && L.name ? esc(L.name) : L ? "set (details for the commander)" : "not known yet",
-      L ? esc(SRC[L.source] || "DETECTED") + (L.pinned && L.source === "travel" ? " · PINNED" : "") : "", L && L.source !== "travel" && L.source !== "set" ? "warn" : "");
+      L ? esc(SRC[L.source] || "DETECTED") + (L.pinned && L.source === "travel" ? " · PINNED" : "") : "", L && !["travel", "set", "gps"].includes(L.source) ? "warn" : "");
     h += row("AGENDA", esc(facts.agenda || "—"), "");
     h += row("BRAIN", esc(facts.brain || "—"), "", /offline/i.test(facts.brain || "") ? "warn" : "");
     if (facts.mic) h += row("MICROPHONE", esc(facts.mic.text), facts.mic.state === "ok" ? "" : facts.mic.state.toUpperCase(), facts.mic.state === "ok" ? "" : "bad");

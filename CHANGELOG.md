@@ -5,6 +5,23 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-18 — v9.18.0 · GOOGLE 3D EARTH · STREET VIEW · GPS-FIRST location · dashboard × agents website
+- **GOOGLE 3D EARTH (new, optional key).** The Global Activity Map's satellite view gains 🛰 GOOGLE 3D: Google's photorealistic 3D tiles (the same 3D data Google Earth uses) rendered with CesiumJS. Google does not allow Google Earth itself to be embedded; this is the official route.
+  - One-card setup: enable the Map Tiles API (and Maps Embed API for Street View), create a key restricted to the dashboard's address, paste it. BUCS checks it with Google first (presenting the dashboard's own address, so restricted keys pass) and stores it in `.update/earth.json` (private, gitignored). It is sent only to the commander's dashboard, because Google's tiles are fetched by the browser. ⚿ REMOVE KEY deletes it.
+  - Opens where the map is looking, with ◢ TILT and ✕ BACK TO EARTH (returns to the keyless globe at the same spot). Google's logo and data credits stay on screen. No Cesium ion account is used.
+  - Without a key nothing changes: 🌍 EARTH, TODAY (NASA's daily pass) and ◉ LIVE (newest geostationary frame, radar, nearby webcams) are all keyless.
+- **👁 STREET VIEW** at the map centre: embedded with your key, or Google Maps' own Street View in a new tab without one.
+- **📍 LOCATE ME** on the satellite view and in Google 3D: this device's own GPS position with its accuracy, marked YOU.
+- **GPS FIRST.** The dashboard now shows where the device opening it actually is.
+  - Each screen asks its own browser for a high-accuracy position and shows it. The newest good fix is reported to BUCS (only when it moves more than 100 m or every 10 minutes), so the agents, weather, Horizon and disaster alerts use it too. Fixes coarser than 5 km are ignored; fixes are kept in memory only.
+  - A place you choose (a TRAVEL MODE trip or pin, or the weather card) wins until you press **📍 USE MY GPS** next to LOCATION, or end the trip. The choice is remembered across restarts (`.update/location.json`).
+  - A chip beside LOCATION says what decides it: your GPS with its accuracy, another device's GPS, a place you chose, or the approximate network location. Browsers only share GPS over https or on the PC itself; screens opened over plain http on the network say so.
+- **Website.**
+  - The site now leads with the dashboard: "a live command dashboard with 40+ sections and ten AI agents that read, explain and run every one of them". New **THE DASHBOARD × THE AGENTS** section: 30 live sections in five groups wired to the agent that leads each one (from how BUCS routes questions); hover or tap an agent or a section to light the links and see something to ask.
+  - The DOOM section's emblem is now a proper DOOM mask: hood, iron faceplate, heavy brow, glowing eye slits, nose ridge, riveted cheeks, mouth grille and chin.
+  - **Fix: the Earth didn't show on phones.** It was pushed to the bottom edge behind the hero text, and on a slow mobile connection it gave up after 20 seconds. Now it sits where it can be seen and appears as soon as the first imagery arrives. Phones get lighter rendering (no 3D terrain, fewer pixels) and a minute to load. A still Earth image shows while it loads, and whenever 3D can't run (reduce motion on, no WebGL, offline).
+- Tests: `tests/test_v918_earth_gps.py` (GPS precedence, manual override and restart, coarse/invalid/stale fixes, every consumer, key format and Google's answers, referrer handling, key privacy, wiring, palettes, website sections, DOOM mask, mobile globe, live-server GPS and key flows).
+
 ## 2026-12-18 — v9.17.0 · AGENT MIND · basic awareness for every agent · one location everywhere
 - **Basic awareness (all agents, every request).** A compact block of facts that are true right now is put in front of every answer, on both reply paths:
   - where the dashboard is set to be, and how (TRAVEL MODE, set on the dashboard, or detected);

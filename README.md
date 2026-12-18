@@ -6,7 +6,7 @@
 
 **Your own command center for the AI age: voice computer control, a team of agents that works in parallel, live world intelligence and a core that defends itself, on your PC, with any model.**
 
-[![Release](https://img.shields.io/badge/release-v9.17.0-00d9ff?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v9.18.0-00d9ff?style=flat-square)](CHANGELOG.md)
 [![Tests](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml/badge.svg)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 ![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-0b2236?style=flat-square)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-2bd46f?style=flat-square)
@@ -17,6 +17,12 @@
 <img src="docs/assets/readme/dashboard.jpg" alt="The BUCS command dashboard" width="100%">
 
 </div>
+
+## 🛰 New in v9.18: Google 3D Earth, GPS-first location
+
+- **Google 3D Earth.** The Global Activity Map gains a 🛰 GOOGLE 3D mode: Google's photorealistic 3D cities (the same 3D data Google Earth uses) with your own free Google Cloud key, set up in one card. Without a key, the keyless 🌍 EARTH, TODAY (NASA's pass from today) and ◉ LIVE (newest weather-satellite frame, radar, nearby webcams) modes work as before.
+- **👁 Street View** at any spot on the map, and **📍 Locate me**: your device's own GPS position, drawn on whichever map is showing.
+- **GPS first.** The dashboard shows where the device opening it actually is. That fix also feeds the agents, weather, Horizon and disaster alerts. Choose a place yourself (Travel Mode or the weather card) and it wins until you press **📍 USE MY GPS**.
 
 ## ◉ New in v9.17: Agent Mind, one location everywhere
 

@@ -64,7 +64,7 @@ def clock_block(state: dict | None = None, location: bool = True) -> str:
             here = dashboard_location(state)
         except Exception:
             here = None
-        how = {"travel": "set in TRAVEL MODE", "set": "set on the dashboard"}.get((here or {}).get("source"), "detected")
+        how = {"gps": "this device's GPS", "travel": "set in TRAVEL MODE", "set": "set on the dashboard"}.get((here or {}).get("source"), "detected")
         loc = f" · operator location: {(here or {}).get('name') or getattr(w, 'city', '?')} ({how})"
         latest = None
         for result, _ in list(getattr(w, "_stale", {}).values()):

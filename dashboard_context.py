@@ -412,7 +412,7 @@ async def r_weather(state, q, cmd):
     if here and here.get("name"):
         latest = {**latest, "city": here["name"]}
     return {"source": "Open-Meteo (/api/weather)", "as_of": _ts(latest.get("fetched_at")) or _now_s(),
-            "location_source": {"travel": "TRAVEL MODE", "set": "set on the dashboard"}.get((here or {}).get("source"), "detected"),
+            "location_source": {"gps": "this device's GPS", "travel": "TRAVEL MODE", "set": "set on the dashboard"}.get((here or {}).get("source"), "detected"),
             **_pick(latest, ("city", "temp_c", "feels_c", "label", "humidity", "wind_kmh", "precip_mm",
                              "uv", "high_c", "low_c", "sunrise", "sunset")),
             "forecast": [(_pick(d, ("day", "date", "high_c", "low_c", "label", "rain_pct")) if isinstance(d, dict) else d)

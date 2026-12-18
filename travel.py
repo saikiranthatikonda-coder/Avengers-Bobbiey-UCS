@@ -311,7 +311,15 @@ def dashboard_location(state: dict | None) -> dict | None:
     """Where BUCS thinks you are: ONE rule for every panel and every agent (v9.17).
     1. TRAVEL MODE (a trip or a pin)  2. the place set on the weather card  3. the detected location.
     Returns {lat, lon, name, source: travel|set|<detected source>, pinned} or None."""
-    st = state or {}
+    st = state if state is not None else {}
+    try:                                       # v9.18: GPS first, this device's own fix
+        import devicefix
+        f = devicefix.winning(st)
+    except Exception:
+        f = None
+    if f:
+        return {"lat": f["lat"], "lon": f["lon"], "name": f.get("name") or "", "source": "gps", "pinned": False,
+                "accuracy_m": f.get("accuracy")}
     t = st.get("travel")
     try:
         trip = t.active() if t is not None else None
@@ -696,6 +704,11 @@ def build_router(ctx) -> APIRouter:
             name = await t.resolve_name(req.lat, req.lon) or ""
         res = t.start(name, req.lat, req.lon, req.days, req.source, req.accuracy_m)
         if res.get("ok"):
+            try:                                # v9.18: a trip or pin you chose wins over GPS until "use my GPS"
+                import devicefix
+                devicefix.set_mode(st, "manual")
+            except Exception:
+                pass
             trip = res["trip"]
             span = "pinned until changed" if trip.get("pinned") else f"for {trip['days']:g} days"
             await _audit(ctx, "travel.start", f"{trip['name']} {span} ({trip['source']})")
@@ -719,6 +732,11 @@ def build_router(ctx) -> APIRouter:
         if bad:
             return bad
         res = get(st).end()
+        try:
+            import devicefix
+            devicefix.set_mode(st, "gps")
+        except Exception:
+            pass
         if res["ended"]:
             await _audit(ctx, "travel.end", "back home")
             await _changed("travel mode ended: back to the home location")
