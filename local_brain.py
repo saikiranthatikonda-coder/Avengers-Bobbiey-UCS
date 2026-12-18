@@ -63,6 +63,8 @@ class LocalBrain:
         re.compile(r"\[COMMANDER CONTEXT.*?\[END COMMANDER CONTEXT\]\s*", re.S),
         re.compile(r"\[DASHBOARD FACTS.*?\n\]\s*", re.S),
         re.compile(r"^\[LIVE TELEMETRY[^\n]*\n?", re.M),
+        re.compile(r"\[BUCS AWARENESS —.*?\]\n?", re.S),          # v9.17
+        re.compile(r"^\[NOW — [^\n]*\]\n?", re.M),
         re.compile(r"TEAM MEMORY \(.*?\n\n", re.S),
     )
 

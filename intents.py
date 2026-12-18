@@ -464,6 +464,10 @@ VOICE_SECTIONS = {
     "radar": "radar", "situational awareness": "radar", "situation awareness": "radar", "surroundings": "radar",
     "security agent": "secagent", "evolution": "evolution", "computer use": "computeruse", "phone": "phone",
     "privacy": "privacy", "sentinel": "sentinel", "ai control center": "agentos", "control center": "agentos",
+    "hyperdrive": "hyperdrive", "hyper drive": "hyperdrive", "routine forge": "forge", "routines": "forge", "forge": "forge",
+    "ai frontier": "frontier", "frontier": "frontier", "model arena": "arena", "arena": "arena",
+    "mission swarm": "swarm", "swarm": "swarm", "horizon": "horizon", "next 24 hours": "horizon",
+    "truth engine": "truth", "truth": "truth", "agent mind": "mind", "mind": "mind",
     "top": "top", "bottom": "bottom", "end": "bottom",
 }
 
@@ -545,6 +549,12 @@ async def i_ui(ctx, text, low):
             return _r("Scrolling.", ui=[{"type": "ui", "action": "scroll", "to": sec}], action={"name": "dashboard.scroll", "target": sec})
         return _r(f"Here's the {m.group(1).strip()}.", ui=[{"type": "dash-cmd", "target": sec}],
                   action={"name": "dashboard.open", "target": sec})
+    # v9.17 · "explain the threat matrix", "what does the truth engine show?" → AI LENS on that section
+    m = re.search(r"^(?:explain|lens|read me|walk me through)\s+(?:the\s+)?(.+?)(?:\s+(?:section|panel))?\??$", low) \
+        or re.search(r"^what does (?:the\s+)?(.+?)(?:\s+(?:section|panel))?\s+(?:show|say|mean)\??$", low)
+    if m and sec and sec not in ("top", "bottom") and section_in(m.group(1)):
+        return _r(f"Reading the {m.group(1).strip()} for you.", ui=[{"type": "ui", "action": "lens", "target": sec}],
+                  action={"name": "dashboard.lens", "target": sec})
     if re.search(r"^(?:next|following) (?:section|panel)$|^(?:go|scroll|move) to the next (?:section|panel)$", low):
         return _r("Next section.", ui=[{"type": "ui", "action": "section", "dir": 1}], action={"name": "dashboard.section", "target": "next"})
     if re.search(r"^(?:previous|last|prior) (?:section|panel)$|^(?:go|scroll|move) (?:back )?to the previous (?:section|panel)$", low):
@@ -983,8 +993,10 @@ async def i_calendar(ctx, text, low):
             and re.search(r"\b(what|how many|next|today|do i have|upcoming|any)\b", low)):
         return None
     snap = agenda.snapshot(); intel = snap.get("intel", {}); evs = snap.get("events") or []
-    if snap.get("source") != "google":
-        return _r("Google Calendar isn't connected yet, sir. Click G on the dashboard to sign in once.", "captain")
+    connected = snap.get("source") == "google" or bool(snap.get("sources"))
+    if not connected and not evs:      # v9.17: events added in BUCS and non-Google calendars count too
+        return _r("No calendar is connected and nothing is on your BUCS agenda, sir. Connect one in the Connections Hub, "
+                  "or tell me an event to add.", "captain")
     if not evs:
         return _r("Your calendar is clear, sir. No upcoming meetings.", "captain")
     nxt = evs[0]
@@ -1000,8 +1012,8 @@ async def i_inbox(ctx, text, low):
     if not (agenda and re.search(r"\b(inbox|email|emails|mail)\b", low)):
         return None
     snap = agenda.snapshot(); mails = snap.get("emails") or []
-    if snap.get("source") != "google":
-        return _r("Gmail isn't connected yet, sir. Click G on the dashboard to sign in once.", "thor")
+    if snap.get("source") != "google" and not mails and not any(s for s in (snap.get("sources") or []) if s != "local"):
+        return _r("No mailbox is connected yet, sir. Connect Gmail or Outlook in the Connections Hub.", "thor")
     if not mails:
         return _r("Inbox is clear, sir.", "thor")
     prio = [m for m in mails if m.get("priority") == "priority"]

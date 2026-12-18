@@ -712,6 +712,14 @@ class Disaster:
         if trip:
             return {"lat": float(trip["lat"]), "lon": float(trip["lon"]), "label": trip.get("name") or "travel",
                     "source": "travel"}
+        try:                    # the place set on the weather card (one location everywhere, v9.17)
+            from travel import dashboard_location
+            here = dashboard_location(self.state)
+        except Exception:
+            here = None
+        if here and here.get("source") == "set":
+            return {"lat": float(here["lat"]), "lon": float(here["lon"]), "label": here.get("name") or "set location",
+                    "source": "set on the dashboard"}
         if self.home:           # the operator's saved home wins over every guess
             return {**self.home, "source": "saved home"}
         ll = _valid_ll(lat, lon)

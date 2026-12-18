@@ -5,6 +5,26 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-18 — v9.17.0 · AGENT MIND · basic awareness for every agent · one location everywhere
+- **Basic awareness (all agents, every request).** A compact block of facts that are true right now is put in front of every answer, on both reply paths:
+  - where the dashboard is set to be, and how (TRAVEL MODE, set on the dashboard, or detected);
+  - which calendar and mail accounts are connected, how many events are in view (including events added in BUCS itself), open tasks;
+  - which AI is answering, and whether the microphone is actually sending sound;
+  - every section the agents can read, open ("take me to …") or explain ("explain …"), and what they can do (ROUTINE FORGE, Mission Swarm, Model Arena, HYPERDRIVE with its safety gate);
+  - an answer-discipline rule: answer the question first, and don't add unrelated dashboard facts (system load, mission-board items, sightings) unless they are urgent and relevant. Never say a service is not connected when it is.
+  - Observers get no agenda details. The offline fallback strips the block, so it is never repeated back.
+- **Fix: "your calendar isn't connected" when it was.** Events added in BUCS, ICS and Outlook calendars now count. The agenda answer only says nothing is connected when there is truly nothing; the inbox answer likewise.
+- **Fix: location didn't update after moving it.** There is now one rule for where you are (TRAVEL MODE → the place set on the weather card → the detected location), used by the header, weather, Horizon, disaster alerts, the agents' clock line and their weather reader.
+  - Setting a place on the weather card while a trip is active moves the trip with it (it used to win silently).
+  - Every open screen re-reads its location the moment it changes, from any screen or by voice. GPS no longer overrides a place you set.
+  - The agents' weather is fetched for that place; a reading from somewhere else is never quoted.
+- **Agents can read 7 more sections:** Truth Engine, Horizon, Mission Swarm, HYPERDRIVE, AI Frontier, Model Arena, Routine Forge. The slow ones (a cold Truth audit, GitHub for AI Frontier) keep running in the background, and the latest result is served from then on.
+- **Voice:** "take me to" HYPERDRIVE, Routine Forge, AI Frontier, Model Arena, Mission Swarm, Horizon, Truth Engine and Agent Mind. "Explain the truth engine" / "what does the OSINT panel show" opens AI LENS on that section.
+- **AGENT MIND (new section).** What the team knows right now, plus a constellation of every readable section that lights up as an answer reads them, and a live trace of each request (agent, sections read, time to first word and to done, or "no AI call" for instant answers). Built from the real-time engine's own events; nothing estimated.
+- **Muted-microphone warning.** Eight seconds of exact silence from the mic (muted in Windows or by the laptop's mic key) raises an alert saying so, instead of voice commands silently failing.
+- **Website.** New interactive AGENT MIND demo: pick or type a request and watch it reach an agent, light up the sections it reads and stream the answer. It is labelled as scripted examples. Also a scroll-progress HUD and an AGENT MIND live card.
+- Tests: `tests/test_v917_awareness.py` (location priority and propagation, trip moving, agenda honesty, new readers and routing, voice targets and LENS intent, awareness content, privacy and discipline, muted mic, panel wiring, palette, website demo, one live-server flow).
+
 ## 2026-12-17 — v9.16.0 · AI LENS on every section · ROUTINE FORGE (AI on a schedule, in plain English)
 - **AI LENS (new, on every section).** Each section frame has a ✦ LENS button (also **L** in focus view, and `explain <section>` in Ctrl+K).
   - VISION reads exactly the text the section is showing and answers: *in short*, what stands out, and a next step only if the panel itself suggests one. The model is told to use only that text, so it can't add numbers that aren't there.

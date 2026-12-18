@@ -1220,6 +1220,14 @@ async def geo_endpoint():
     if _geo_cache["data"] is None or _t.time() - _geo_cache["ts"] > 3600:
         _geo_cache["data"] = await _resolve_geo()
         _geo_cache["ts"] = _t.time()
+        state["geo"] = _geo_cache["data"]       # the detected location, for travel.dashboard_location()
+    loc = (state["corestore"].data.get("weather_location") if state.get("corestore") else None)
+    if isinstance(loc, dict) and loc.get("lat") is not None:   # the place set on the weather card: one location everywhere
+        parts = [p.strip() for p in str(loc.get("name") or "").split(",") if p.strip()]
+        det = _geo_cache["data"] or {}
+        return {"city": parts[0] if parts else None, "region": parts[1] if len(parts) > 2 else None,
+                "country": parts[-1] if len(parts) > 1 else None, "lat": loc["lat"], "lon": loc["lon"],
+                "isp": det.get("isp"), "ip": det.get("ip"), "source": "set"}
     return _geo_cache["data"]
 
 
@@ -2061,7 +2069,8 @@ def _exit_soon(reason: str) -> None:
 import importlib  # noqa: E402
 
 FEATURE_MODULES = ("disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
-                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge")
+                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness")
+state["app"] = app            # v9.17: section readers (dashboard_context) need the ASGI app for live snapshots
 _feature_ctx = {"state": state, "app": app, "audit": lambda action, detail="": _audit(action, detail),
                 "commander": lambda: _commander(), "host_only": lambda request: _host_only(request)}
 for _name in FEATURE_MODULES:
@@ -2454,7 +2463,7 @@ async def fleet_endpoint():
     geo = _travel_geo() or _geo_cache["data"]
     if geo is None:
         geo = await _resolve_geo()
-        _geo_cache["data"] = geo
+        _geo_cache["data"] = state["geo"] = geo
         import time as _t
         _geo_cache["ts"] = _t.time()
     base_lat = geo.get("lat") or 17.385

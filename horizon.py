@@ -246,7 +246,7 @@ class Horizon:
                     suns.append({"kind": kind, "t": t})
         place = g.get("city") or g.get("name") or ""
         return {"ok": True, "generated": now, "fetched_at": fetched, "stale_note": err, "place": place,
-                "pinned": g.get("source") == "travel", "hours": hours, "sun": suns, **res,
+                "pinned": g.get("source") in ("travel", "set"), "hours": hours, "sun": suns, **res,
                 "air_available": aq is not None, "agenda_source": (w["agenda"].get("source") or ""),
                 "thresholds": THRESHOLDS, "comfort": COMFORT,
                 "sources": [{"name": "Open-Meteo forecast", "url": "https://open-meteo.com/"},

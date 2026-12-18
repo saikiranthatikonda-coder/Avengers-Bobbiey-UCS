@@ -320,7 +320,7 @@
         st.micAt = t; st.trigger = typeof m.trigger === "number" ? m.trigger : st.trigger;
         push("mic", +m.peak, 60e3); dirty("mic"); break;
       case "voice":
-        if (m.event && !["heard", "routed", "unrouted", "handsfree", "engaged", "summon", "mic-quiet"].includes(m.event)) { st.voice = m.event === "speak" ? "speaking" : m.event; st.voiceAt = t; dirty("mic"); }
+        if (m.event && !["heard", "routed", "unrouted", "handsfree", "engaged", "summon", "mic-quiet", "mic-silent"].includes(m.event)) { st.voice = m.event === "speak" ? "speaking" : m.event; st.voiceAt = t; dirty("mic"); }
         break;
     }
     request();

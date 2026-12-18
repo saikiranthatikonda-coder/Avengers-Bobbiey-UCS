@@ -178,7 +178,7 @@ class ForgeScheduler(unittest.TestCase):
 class Wiring(unittest.TestCase):
     def test_registered_and_mounted(self):
         m = read("main.py")
-        self.assertRegex(m, r'"arena", "lens", "forge"\)')
+        self.assertRegex(m, r'"arena", "lens", "forge"[,)]')
         self.assertIn('"app": app', m)
         h = read("static/index.html")
         for s in ('id="forge-mount"', "/static/forge.js", "/static/forge.css"):

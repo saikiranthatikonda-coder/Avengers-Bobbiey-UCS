@@ -21,6 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/bucs-immersive.css">
+<link rel="stylesheet" href="assets/bucs-mind.css">
 <style>
 /* ═══════════════════════════════════════════════════════
    AVENGERS × BOBBIEY · Website
@@ -861,6 +862,7 @@ html.js-reveal .mbar.go i{transform:none}
 .hy-card.in .hy-arow i,.hy-card:hover .hy-arow i{transform:scaleX(var(--w))}
 .hy-arow em{font-style:normal;color:var(--dim);text-align:right}
 .hy-atag{font-family:var(--mono);font-size:.7rem;color:rgba(160,190,220,.55);text-align:right}
+.live-card[data-v=mind] .lc-viz i{background:linear-gradient(180deg,#4dffff,rgba(77,255,255,.08))}
 .live-card[data-v=lens] .lc-viz i{background:linear-gradient(180deg,#c084fc,rgba(192,132,252,.08))}
 .live-card[data-v=forge] .lc-viz i{background:linear-gradient(180deg,#50fa7b,rgba(80,250,123,.08))}
 .live-card[data-v=nexus] .lc-viz i{background:linear-gradient(180deg,#818cf8,rgba(129,140,248,.08))}
@@ -895,10 +897,11 @@ html.js-reveal .mbar.go i{transform:none}
 <div id="imm-scrim" aria-hidden="true"></div>
 <div id="doom-tint" aria-hidden="true"></div>
 
+<div id="hud-progress" aria-hidden="true"></div>
 <nav id="nav">
   <a class="logo" href="#top" title="Stark Industries × Bobbiey"><span class="lg-terms"><span class="lg-stark">STARK INDUSTRIES</span> × <span class="lg-bob">BOBBIEY</span></span></a>
   <div class="nav-links">
-    <a href="#hyper">v9.16</a>
+    <a href="#mind">v9.17</a>
     <a href="#new">NEW</a>
     <a href="#agents">AGENTS</a>
     <a href="#doom">DOOM</a>
@@ -913,7 +916,7 @@ html.js-reveal .mbar.go i{transform:none}
 <section class="hero" id="top">
   <div class="wrap hero-grid">
     <div>
-      <a class="hero-new" href="#hyper"><b>NEW</b>AI Lens · Routine Forge · Command Nexus · Hyperdrive →</a>
+      <a class="hero-new" href="#mind"><b>NEW</b>Agent Mind · AI Lens · Routine Forge · Hyperdrive →</a>
       <div class="hero-tag"><span class="dot"></span>NOW AVAILABLE · BUILT IN HYDERABAD</div>
       <h1>The Interface Between <span class="grad">AI And Humans</span></h1>
       <p class="hero-sub">Ten AI agents, overseen by BOB and guarded by DOOM, in one command center on your own Windows PC, Mac or Linux machine. They operate your apps, take phone calls, watch the world live and improve themselves, and they act only with your approval.</p>
@@ -939,6 +942,18 @@ html.js-reveal .mbar.go i{transform:none}
 
 
 <!-- ═══ v9.14 · HYPERDRIVE · AI FRONTIER · MODEL ARENA ═══ -->
+<!-- ═══ v9.17 · AGENT MIND (interactive, scripted demo) ═══ -->
+<section class="mind" id="mind">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">— NEW IN v9.17 · AGENT MIND</div>
+      <h2 class="sect">It knows your whole dashboard.<br><span class="grad">Watch it think.</span></h2>
+      <p class="sect-sub">Every BUCS agent starts each answer from the same live facts: where you are, what's connected, which brain is answering, and 40+ sections it can read, open or explain. Ask something and watch the request reach an agent, light up the sections it reads, and come back as an answer.</p>
+    </div>
+    <div class="md-grid" id="mind-demo"></div>
+  </div>
+</section>
+
 <section class="hyper" id="hyper">
   <div class="wrap">
     <div class="hy-grid">
@@ -1641,6 +1656,13 @@ html.js-reveal .mbar.go i{transform:none}
         <p>Every section opens at full size, so you read it with one page scroll. Only the long live feeds keep their own scroll: the event stream, world news and disaster alerts. Want one panel shorter? One click makes it compact, and BUCS remembers.</p>
         <div class="lc-src"><span class="lc-dot"></span>LIVE · every BUCS panel</div>
       </article>
+      <article class="live-card reveal" data-v="mind">
+        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="lc-k">AGENT MIND</div>
+        <h4>See what the team knows</h4>
+        <p>Your location (and how it was set), connected accounts, the answering brain, the microphone and every section, all on one panel, plus a live trace of each request: the agent that took it, the sections it read and how long it took.</p>
+        <div class="lc-src"><span class="lc-dot"></span>LIVE · measured by the real-time engine</div>
+      </article>
       <article class="live-card reveal" data-v="lens">
         <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         <div class="lc-k">AI LENS</div>
@@ -2226,6 +2248,7 @@ document.getElementById("pay-form").addEventListener("submit", (e) => {
 <script src="assets/bucs-hero.js" defer></script>
 <script src="assets/bucs-fx.js" defer></script>
 <script src="assets/bucs-download.js" defer></script>
+<script src="assets/bucs-mind.js" defer></script>
 <script src="assets/bucs-stack.js" defer></script>
 <script src="assets/bucs-immersive.js" defer></script>
 

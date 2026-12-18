@@ -115,6 +115,7 @@ def build_router(m) -> APIRouter:
             if "weather_location" in patch:
                 loc = s.set_weather_location(patch["weather_location"])
                 done.append(f"weather location → {loc['name'] if loc else 'automatic'}")
+                await _location_moved(loc)
             if "news" in patch:
                 n = patch["news"] if isinstance(patch["news"], dict) else {}
                 s.set_news(disabled=n.get("disabled"), custom=n.get("custom"), known=source_names())
@@ -130,6 +131,22 @@ def build_router(m) -> APIRouter:
             asyncio.create_task(state["news"].fetch_open())       # re-read with the new selection
         await m._sync("prefs")
         return {"ok": True, "prefs": await prefs_get()}
+
+    async def _location_moved(loc):
+        """One location everywhere (v9.17): a place set here also moves an active TRAVEL MODE trip
+        (it would otherwise win silently), and every open screen re-reads its location."""
+        t = state.get("travel")
+        try:
+            trip = t.active() if (t is not None and loc) else None
+            if trip:
+                left = 0 if trip.get("pinned") or not trip.get("until") else max(0.05, (trip["until"] - t.now()) / 86400)
+                t.start(loc["name"], loc["lat"], loc["lon"], left, "search")
+        except Exception:
+            pass
+        try:
+            await state["hub"].broadcast({"type": "travel", "trip": t.public() if t is not None else None, "moved": True})
+        except Exception:
+            pass
 
     @r.get("/api/weather/search")
     async def weather_search(q: str = ""):

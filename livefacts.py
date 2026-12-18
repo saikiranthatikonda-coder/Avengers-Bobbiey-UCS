@@ -59,9 +59,18 @@ def clock_block(state: dict | None = None, location: bool = True) -> str:
     loc = ""
     w = (state or {}).get("weather") if location else None
     if w is not None:
-        loc = f" · operator location: {getattr(w, 'city', '?')}"
+        try:
+            from travel import dashboard_location
+            here = dashboard_location(state)
+        except Exception:
+            here = None
+        how = {"travel": "set in TRAVEL MODE", "set": "set on the dashboard"}.get((here or {}).get("source"), "detected")
+        loc = f" · operator location: {(here or {}).get('name') or getattr(w, 'city', '?')} ({how})"
         latest = None
         for result, _ in list(getattr(w, "_stale", {}).values()):
+            if here and result.get("lat") is not None and (abs(float(result["lat"]) - float(here["lat"])) > 0.05
+                                                           or abs(float(result["lon"]) - float(here["lon"])) > 0.05):
+                continue                         # weather measured somewhere else is not weather here
             if not latest or result.get("fetched_at", 0) > latest.get("fetched_at", 0):
                 latest = result
         if latest and time.time() - latest.get("fetched_at", 0) < 3 * 3600:

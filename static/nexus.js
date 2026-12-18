@@ -89,7 +89,7 @@
     }
     if (!raw) {
       recent().forEach(r => res.push({ ...r, hint: "RECENT", score: 1 }));
-      const FEATURED = ["hyperdrive-mount", "forge-mount", "swarm-mount", "frontier-mount", "arena-mount", "truth-mount", "horizon-mount", "osint-mount", "disaster-mount"];
+      const FEATURED = ["hyperdrive-mount", "mind-mount", "forge-mount", "swarm-mount", "frontier-mount", "arena-mount", "truth-mount", "horizon-mount", "osint-mount", "disaster-mount"];
       const all = sections(), rank = s => { const i = FEATURED.indexOf(s.id); return i < 0 ? 99 : i; };
       all.slice().sort((a, b) => rank(a) - rank(b)).slice(0, 8).forEach(s => res.push({ kind: "sec", id: s.id, label: s.title, kick: s.kick, hint: "SECTION", score: 0, plain: s.plain }));
       return res;

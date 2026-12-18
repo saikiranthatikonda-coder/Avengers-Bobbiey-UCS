@@ -4,9 +4,11 @@
 
 ## Everything inside BUCS
 
-### ⚡ AI at the speed of thought (v9.13 – v9.16)
+### ⚡ AI at the speed of thought (v9.13 – v9.17)
 | Feature | What it does | Data / engine |
 |---|---|---|
+| **AGENT MIND** | What every agent knows before answering (location and how it was set, connected accounts, the answering AI, microphone state, 40+ readable sections) and a live trace of each request: agent, sections read, time to first word and to done. Voice: "take me to agent mind" | `/api/awareness`; the real-time engine's own timings |
+| **Basic awareness** | A short block of live facts given to every agent on every request, with an answer-first rule (no unrelated dashboard filler). Agents can now read Truth Engine, Horizon, Mission Swarm, HYPERDRIVE, AI Frontier, Model Arena and Routine Forge | BUCS's own state; slow readers warm in the background |
 | **AI LENS** | A ✦ LENS button on every section: VISION explains what the panel shows right now (in short, what stands out, next step). Uses only the panel's on-screen text; offline it lists readings and warnings word for word. Also `explain <section>` in Ctrl+K and **L** in focus view | The panel's own text; your selected model |
 | **ROUTINE FORGE** | Plain-English schedules ("every weekday at 8am brief me", "every 2 hours ask doom…", "on mondays at 9 plan my week"), parsed and shown before saving; runs a sourced live briefing, an agent question or a Mission Swarm on time; 24-hour timeline and a live ROUTINE INBOX. Device actions are refused | BUCS's own feeds (agenda, Open-Meteo, threats, Truth Engine, AI Frontier) |
 | **COMMAND NEXUS** | Ctrl+K (or /) anywhere: fuzzy-jump to any section by name (opens it in FOCUS view); send what you typed to HYPERDRIVE, MISSION SWARM or MODEL ARENA; ask any agent with `@name …` and read the answer inline; a live pulse (Truth score, new in AI, HYPERDRIVE speed, swarm readiness) when empty. Ranking is plain rules shown as hints | BUCS's own API; PC actions go through HYPERDRIVE's safety gate |

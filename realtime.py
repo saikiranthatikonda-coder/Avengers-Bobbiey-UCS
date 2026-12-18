@@ -332,6 +332,12 @@ class Engine:
             cmd.mark("grounded_ms")
         except Exception:
             pass
+        # v9.17: basic awareness (location, what's connected, brain, mic, every section) on every request
+        try:
+            import awareness
+            prompt = awareness.block(self.state) + prompt
+        except Exception:
+            pass
         # live dashboard sections the question is about (threats, map, cyber analyst, computer use…)
         try:
             import dashboard_context

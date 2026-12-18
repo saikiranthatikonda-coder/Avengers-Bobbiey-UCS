@@ -370,9 +370,13 @@ async def r_productivity(state, q, cmd):
 async def r_agenda(state, q, cmd):
     ag = _need(state, "agenda")
     s = ag.snapshot()
-    connected = s.get("source") in ("google", "connected")
+    # v9.17: any connected account counts (Google, Outlook, ICS links…), and events added in BUCS itself are real
+    # agenda items. Before, only Google counted and the agents said "no calendar" while events were on screen.
+    connected = s.get("source") in ("google", "connected") or bool(s.get("sources"))
+    local_n = s.get("local_events") or 0
     out = {"source": "agenda (every connected calendar, mailbox and task list · /api/agenda)", "as_of": _now_s(),
            "connected": connected, "connected_sources": s.get("sources") or [], "events_today": s.get("events_today"),
+           "events_added_in_bucs": local_n,
            "events": [{**_pick(e, ("title", "minutes_until", "duration_min", "location", "calendar", "organizer",
                                    "attendee_count", "response")), "start": (e.get("start_iso") or "")[:16]}
                       for e in (s.get("events") or [])[:6]],
@@ -382,25 +386,33 @@ async def r_agenda(state, q, cmd):
            "recent_changes": [{"what": c["text"], "from": c["source"], "at": _ts(c["ts"])} for c in (s.get("changes") or [])[:6]],
            "tasks": [(_pick(t, ("title", "due", "status")) if isinstance(t, dict) else str(t))
                      for t in (s.get("tasks") or [])[:6]]}
-    if not connected:
-        out["note"] = "No calendar or mail account is connected (CONNECTIONS HUB on the dashboard); no calendar data exists."
+    if not connected and (s.get("events") or local_n or s.get("tasks")):
+        out["note"] = ("No calendar account is connected, but these events and tasks were added in BUCS itself: they are "
+                       "the operator's real agenda. Answer from them.")
+    elif not connected:
+        out["note"] = ("No calendar or mail account is connected (CONNECTIONS HUB) and no events were added in BUCS, "
+                       "so the agenda is empty. Say so in one sentence and offer to add an event.")
     return out
 
 
 async def r_weather(state, q, cmd):
     w = _need(state, "weather")
+    try:
+        from travel import dashboard_location
+        here = dashboard_location(state)
+    except Exception:
+        here = None
     latest = None
-    for result, _ in list(getattr(w, "_stale", {}).values()):
-        if not latest or result.get("fetched_at", 0) > latest.get("fetched_at", 0):
-            latest = result
-    if not latest or time.time() - latest.get("fetched_at", 0) > 1800:
-        try:
-            latest = await w.get() or latest
-        except Exception:
-            pass
+    try:                                         # the weather of the place the dashboard is set to (v9.17)
+        latest = await (w.get(lat=here["lat"], lon=here["lon"]) if here else w.get())
+    except Exception:
+        latest = None
     if not latest or latest.get("error"):
         raise Unavailable("weather not fetched yet")
+    if here and here.get("name"):
+        latest = {**latest, "city": here["name"]}
     return {"source": "Open-Meteo (/api/weather)", "as_of": _ts(latest.get("fetched_at")) or _now_s(),
+            "location_source": {"travel": "TRAVEL MODE", "set": "set on the dashboard"}.get((here or {}).get("source"), "detected"),
             **_pick(latest, ("city", "temp_c", "feels_c", "label", "humidity", "wind_kmh", "precip_mm",
                              "uv", "high_c", "low_c", "sunrise", "sunset")),
             "forecast": [(_pick(d, ("day", "date", "high_c", "low_c", "label", "rain_pct")) if isinstance(d, dict) else d)
@@ -892,6 +904,121 @@ async def r_regions(state, q, cmd):
     return out
 
 
+
+# ── v9.13 – v9.16 sections (v9.17: the agents can read these too) ─────────────
+def _app(state):
+    a = state.get("app")
+    if a is None:
+        raise Unavailable("dashboard app not bound yet")
+    return a
+
+
+_WARM: dict = {}
+
+
+async def _warm(key: str, make, wait: float = 0.9):
+    """Slow snapshots (a cold Truth audit, GitHub for AI Frontier) keep running in the background after the
+    reader's time budget; the latest finished result is served from then on."""
+    task = _WARM.get(key + ":task")
+    if task is None or task.done():
+        if task is not None and task.done() and not task.cancelled() and task.exception() is None:
+            _WARM[key] = (time.time(), task.result())
+        if key not in _WARM or time.time() - _WARM[key][0] > 120:
+            task = _WARM[key + ":task"] = asyncio.ensure_future(make())
+    if key in _WARM and (task is None or not task.done()):
+        return _WARM[key][1]
+    try:
+        res = await asyncio.wait_for(asyncio.shield(task), wait)
+        _WARM[key] = (time.time(), res)
+        return res
+    except asyncio.TimeoutError:
+        if key in _WARM:
+            return _WARM[key][1]
+        raise Unavailable("first read is still running; ask again in a few seconds")
+
+
+async def r_truth(state, q, cmd):
+    import truth
+    app = _app(state)
+    t = await _warm("truth", lambda: truth.get(state).snapshot(app))
+    return {"source": "TRUTH ENGINE (/api/truth)", "as_of": _now_s(), "score_pct": t.get("score"),
+            "feeds_counted": t.get("counted"), "by_grade": t.get("by_grade"),
+            "clock_in_sync": (t.get("clock") or {}).get("ok"),
+            "not_fresh": [(_pick(r, ("name", "grade", "age_s")) if isinstance(r, dict) else r)
+                          for r in (t.get("feeds") or []) if isinstance(r, dict) and r.get("grade") in ("stale", "down", "aging")][:6]}
+
+
+async def r_horizon(state, q, cmd):
+    import horizon
+    h = await horizon.get(state).snapshot(_app(state))
+    if not h.get("ok"):
+        raise Unavailable(h.get("error") or "horizon unavailable")
+    return {"source": "HORIZON · NEXT 24 HOURS (Open-Meteo × your agenda)", "as_of": _ts(h.get("fetched_at")) or _now_s(),
+            "place": h.get("place"), "summary": (h.get("summary") or [])[:6],
+            "day_flags": [f.get("text") for f in (h.get("day_flags") or [])[:4] if isinstance(f, dict)],
+            "event_flags": [{"event": (e.get("title") or "")[:60], "flags": [f.get("text") for f in e.get("flags") or []]}
+                            for e in (h.get("events") or [])[:5] if e.get("flags")] if cmd else []}
+
+
+async def r_swarm(state, q, cmd):
+    import swarm
+    d = swarm.get(state).public()
+    run = (d.get("runs") or [None])[0]
+    out = {"source": "MISSION SWARM (/api/swarm)", "as_of": _now_s(), "busy": d.get("busy"),
+           "specialists": [v["label"] for v in (d.get("specialists") or {}).values()]}
+    if run and cmd:
+        out["last_mission"] = {"goal": run.get("goal"), "status": run.get("status"), "answer": (run.get("answer") or "")[:500],
+                               "at": _ts(run.get("started"))}
+    return out
+
+
+async def r_hyperdrive(state, q, cmd):
+    h = state.get("hyperdrive")
+    if h is None:
+        return {"source": "HYPERDRIVE (/api/hyperdrive)", "as_of": _now_s(), "used": False,
+                "note": "No HYPERDRIVE command has been given since BUCS started. It runs simple commands instantly with "
+                        "no AI call and hands anything else to the supervised Computer Use engine."}
+    d = h.snapshot()
+    st = d.get("stats") or {}
+    out = {"source": "HYPERDRIVE (/api/hyperdrive)", "as_of": _now_s(), "speed_tier": d.get("tier"), "busy": d.get("busy"),
+           "waiting_for_confirmation": bool(d.get("pending")), "avg_action_ms": st.get("avg_ms"),
+           "instant_runs": st.get("instant"), "refused": st.get("refused"), "agent_runs": st.get("agent"),
+           "engine": d.get("engine") if isinstance(d.get("engine"), str) else (d.get("engine") or {}).get("state")}
+    if cmd:
+        out["recent"] = [{"said": (r.get("text") or "")[:80], "mode": r.get("mode"), "ok": r.get("ok"), "ms": r.get("ms")}
+                         for r in (d.get("runs") or [])[:4]]
+    return out
+
+
+async def r_frontier(state, q, cmd):
+    import frontier
+    f = await _warm("frontier", lambda: frontier.get(state).snapshot())
+    new = [it for k in ("releases", "models", "repos") for it in ((f.get(k) or {}).get("items") or []) if it.get("new")]
+    return {"source": "AI FRONTIER (GitHub, Hugging Face)", "as_of": _ts(f.get("generated")) or _now_s(),
+            "new_since_last_look": f.get("new_count"),
+            "new_items": [(f"{it['repo']} {it.get('tag', '')}".strip() if it.get("repo") else it.get("name")) for it in new[:6]],
+            "busiest_sections": [k for k, _ in (f.get("by_section") or [])[:4]]}
+
+
+async def r_arena(state, q, cmd):
+    import arena
+    d = arena.get(state).snapshot()
+    return {"source": "MODEL ARENA (/api/arena)", "as_of": _now_s(),
+            "models_available": [c["name"] for c in d.get("contenders") or [] if c.get("available")],
+            "scoreboard": [_pick(b, ("name", "wins", "rounds", "avg_ms")) for b in (d.get("board") or [])[:5]]}
+
+
+async def r_forge(state, q, cmd):
+    import forge
+    d = forge.get(state).snapshot()
+    out = {"source": "ROUTINE FORGE (/api/forge)", "as_of": _now_s(),
+           "routines": [{"what": r["summary"], "on": r["enabled"], "next": _ts(r.get("next_run")) if r.get("enabled") else None}
+                        for r in d.get("routines") or []] if cmd else len(d.get("routines") or [])}
+    if cmd and d.get("results"):
+        r0 = d["results"][0]
+        out["last_result"] = {"routine": r0.get("summary"), "at": _ts(r0.get("ts")), "text": (r0.get("text") or "")[:400]}
+    return out
+
 SECTIONS: dict[str, tuple[str, object, str]] = {
     "incidents": ("Watch Zones & Incidents", r_incidents,
                   r"\b(incidents?|correlat\w*|watch zones?|zones?|geofence|near (my )?home|near (the )?office|cable (cut|damage)|"
@@ -971,6 +1098,17 @@ SECTIONS: dict[str, tuple[str, object, str]] = {
     "brain": ("Active brain / model", r_brain,
               r"\b(brain|which (model|llm|ai)|what model|active model|llm|ollama|claude|local model|conversation mode)\b"),
     "roadmap": ("Roadmap", r_roadmap, r"\b(roadmap|product evolution|which phase|version progress)\b"),
+    "truth": ("Truth Engine · live data accuracy", r_truth,
+              r"\b(truth (engine|score)|data (accuracy|freshness)|stale feeds?|can i trust|feeds? (fresh|stale|down))\b"),
+    "horizon": ("Horizon · next 24 hours", r_horizon,
+                r"\b(horizon|next 24 hours|tonight|tomorrow morning|umbrella|uv|air quality today|comfort(able)?)\b"),
+    "swarm": ("Mission Swarm", r_swarm, r"\b(mission swarm|swarm|last mission|mission (result|answer|status))\b"),
+    "hyperdrive": ("HYPERDRIVE · voice computer control", r_hyperdrive,
+                   r"\b(hyper ?drive|computer control|how fast (are|were) (you|the actions)|speed tier|last (pc )?action)\b"),
+    "frontier": ("AI Frontier · what changed in AI", r_frontier,
+                 r"\b(ai frontier|frontier|new (ai )?(models?|releases?|repos?)|new in ai|latest (in )?ai|ai news|trending models?)\b"),
+    "arena": ("Model Arena", r_arena, r"\b(model arena|arena|scoreboard|which model (is|was) (best|fastest)|compare models?)\b"),
+    "forge": ("Routine Forge · scheduled AI", r_forge, r"\b(routines?|routine forge|forge|scheduled (briefings?|jobs?)|inbox of routines)\b"),
     "openintel": ("Open intelligence (open data)", r_openintel,
                   r"\b(air quality|aqi|pm2\.?5|pollution|launch(es)?|rockets?|spacex|asteroids?|near[- ]earth|neos?|iss|"
                   r"space station|exchange rates?|fx|forex|currenc(y|ies)|usd|inr|eur|arxiv|papers?|"

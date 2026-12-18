@@ -1105,11 +1105,18 @@ async function initGeo() {
       if (isp) { isp.textContent = g.isp || "—"; isp.title = [g.isp, g.ip].filter(Boolean).join(" · "); }
       refreshWeather(true);
     }
-    if (g && g.source === "travel") return;   // TRAVEL MODE: the operator set the location; GPS must not override it
+    if (g && (g.source === "travel" || g.source === "set")) return;   // the operator set the location; GPS must not override it
   } catch (e) {}
   detectLocation();   // refine with precise browser GPS if the user grants it
 }
 window.bucsReGeo = initGeo;   // travel.js re-centres the dashboard when a trip starts or ends
+// v9.17: a location set anywhere (TRAVEL MODE, the weather card, voice, another screen) moves every panel here too
+window.addEventListener("bucs-msg", e => {
+  const m = e.detail || {};
+  if (m.type !== "travel") return;
+  clearTimeout(window._reGeoT);
+  window._reGeoT = setTimeout(() => { initGeo(); window.dispatchEvent(new CustomEvent("bucs:location-changed")); }, 300);
+});
 function detectLocation() {
   if (!navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(async (pos) => {
@@ -2579,7 +2586,7 @@ const DASH_TARGETS = {
   threats: ".bs-threat", map: ".map-panel", agenda: "#agenda-list",
   insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", audio: "#audio-mount", screens: "#screens-mount", travel: "#travel-mount",
   roster: "#avengers-panel", readiness: "#intel-readiness",
-  computeruse: "#computeruse-mount", hyperdrive: "#hyperdrive-mount", frontier: "#frontier-mount", arena: "#arena-mount", swarm: "#swarm-mount", horizon: "#horizon-mount", truth: "#truth-mount", phone: "#phone-mount", disaster: "#disaster-mount",
+  computeruse: "#computeruse-mount", hyperdrive: "#hyperdrive-mount", forge: "#forge-mount", mind: "#mind-mount", frontier: "#frontier-mount", arena: "#arena-mount", swarm: "#swarm-mount", horizon: "#horizon-mount", truth: "#truth-mount", phone: "#phone-mount", disaster: "#disaster-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",
   agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", osint: "#osint-mount", mesh: "#mesh-mount", incidents: "#incidents-mount", zones: "#incidents-mount", timemachine: "#timemachine-mount", brief: "#brief-mount", trips: "#brief-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount", india: ".india-panel", telangana: ".telangana-panel",
 };
@@ -3743,6 +3750,8 @@ function handle(msg) {
       if (msg.event === "unrouted")   setHeard(msg.text, msg.hint || "no wake word — start with “Hey Jarvis…” or double-clap");
       if (msg.event === "handsfree")  { ConversationMode.set(ConversationMode.on !== false, msg);
                                         if (msg.note) logEvent(`<span class="tag">[voice]</span> conversation · ${escapeHTML(msg.note)}`); }
+      if (msg.event === "mic-silent") { setHeard(null, "🎙 mic is MUTED (pure silence): press the laptop's mic key or unmute it in Windows");
+                                        AlertSystem.raise({ severity: "warning", title: "Microphone is muted: voice commands can't be heard", detail: msg.hint, source: "voice loop · 8 s of exact silence" }); }
       if (msg.event === "mic-quiet")  { setHeard(null, "🎙 mic very quiet: raise input volume to 80–100%");
                                         AlertSystem.raise({ severity: "warning", title: "Microphone too quiet for voice commands", detail: msg.hint, source: "voice loop · last utterance peaks " + (msg.peaks || []).join(", ") + " of 32768" }); }
       if (msg.event === "summon")     { JarvisSummon.open(); logEvent(`<span class="tag">[voice]</span> 👏👏 double clap — JARVIS summoned`); }

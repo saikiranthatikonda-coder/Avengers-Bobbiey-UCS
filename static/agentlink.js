@@ -156,6 +156,11 @@
         fullscreen(m);
       } else if (m.action === "section") {
         stepSection(m.dir > 0 ? 1 : -1);
+      } else if (m.action === "lens") {                  // v9.17: "explain the truth engine" → AI LENS on that section
+        const sel = (typeof DASH_TARGETS !== "undefined" && DASH_TARGETS[m.target]) || ("#" + m.target + "-mount");   // eslint-disable-line no-undef
+        const el = document.querySelector(sel), sh = el && el.closest(".ss-shell");
+        if (window.Lens && (sh || el)) window.Lens.explain(sh ? sh.dataset.ssId : el.id);
+        else log(`no section called ${esc(m.target)}`, "warn");
       }
     } catch (e) { log(`dashboard command failed: ${esc(e.message)}`, "warn"); }
     setTimeout(() => report(true), 1800);

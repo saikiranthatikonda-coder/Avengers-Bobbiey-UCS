@@ -106,6 +106,7 @@
     });
     load();
     timer = setInterval(() => { if (vis(mount)) load(); }, 300000);
+    window.addEventListener("bucs:location-changed", () => load());     // the place moved: re-read the next 24 hours
     setInterval(() => { if (data && data.ok && vis(mount)) $("hz-strip").innerHTML = strip(data); }, 60000);   // move NOW
     window.addEventListener("bucs-reboot", load);
   })();

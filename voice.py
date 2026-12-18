@@ -411,6 +411,19 @@ class VoiceLoop:
                             self.noise_rms = 0.97 * self.noise_rms + 0.03 * min(rms, self.noise_rms * 3)
                         threshold = fixed_thr or max(120.0, self.noise_rms * 4.5)
                         now_t = time.time()
+                        # v9.17: a muted mic (Windows mute or the laptop's mic key) delivers exact zeros; say so
+                        if peak > 0:
+                            self._silent_since = None
+                        elif getattr(self, "_silent_since", None) is None:
+                            self._silent_since = now_t
+                        elif now_t - self._silent_since > 8 and now_t - getattr(self, "_silent_hint_t", 0.0) > 600:
+                            self._silent_hint_t = now_t
+                            await self.hub.broadcast({"type": "voice", "event": "mic-silent",
+                                                      "hint": "Your microphone is delivering pure silence: it is muted in "
+                                                              "Windows or by the laptop's mic key. Press the mic key or "
+                                                              "unmute it in Settings > System > Sound > Input."})
+                            await self.hub.broadcast({"type": "log", "level": "warn", "msg": "microphone is muted (pure "
+                                                      "silence for 8 s): press the laptop's mic key or unmute it in Windows"})
                         self._lvl_peak = max(getattr(self, "_lvl_peak", 0.0), peak)
                         if now_t - getattr(self, "_lvl_t", 0.0) > 0.25:
                             self._lvl_t = now_t

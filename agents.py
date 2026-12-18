@@ -108,6 +108,11 @@ class Avenger:
                 ctx = ""
         ctx = self._live_telemetry() + self._commander_context(prompt) + ctx
         ctx = await self._dashboard_facts(prompt) + ctx
+        try:                                                    # v9.17: basic awareness on the legacy path too
+            import awareness, dashboard_context
+            ctx = awareness.block(dashboard_context.bound_state()) + ctx
+        except Exception:
+            pass
         reply = await self.brain.think(ctx + prompt, system=self.system_prompt,
                                        agent=self.name, fast=True)
         self.history.append({"q": prompt, "a": reply, "ts": time.time()})

@@ -6,7 +6,7 @@
 
 **Your own command center for the AI age: voice computer control, a team of agents that works in parallel, live world intelligence and a core that defends itself, on your PC, with any model.**
 
-[![Release](https://img.shields.io/badge/release-v9.16.0-00d9ff?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v9.17.0-00d9ff?style=flat-square)](CHANGELOG.md)
 [![Tests](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml/badge.svg)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 ![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-0b2236?style=flat-square)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-2bd46f?style=flat-square)
@@ -17,6 +17,15 @@
 <img src="docs/assets/readme/dashboard.jpg" alt="The BUCS command dashboard" width="100%">
 
 </div>
+
+## ◉ New in v9.17: Agent Mind, one location everywhere
+
+- **Every agent knows the basics before it answers:** where you are and how that was set, which calendars and mailboxes are connected (events added in BUCS count too), which AI is answering, whether the microphone is really sending sound, and every section it can read, open or explain. They're told to answer the question first, with no unrelated filler.
+- **AGENT MIND (new section).** See exactly what the team knows, plus a live trace of each request: which agent took it, which sections it read, and the measured time to first word and to done.
+- **One location everywhere.** A place set on the weather card or in Travel Mode now moves the header, weather, Horizon, disaster alerts and the agents together, and every open screen updates straight away.
+- **Muted-mic warning.** If Windows or the laptop's mic key has muted the microphone, BUCS says so instead of silently hearing nothing.
+
+<p align="center"><img src="docs/assets/readme/mind.jpg" alt="AGENT MIND: what the agents know right now and a live trace of each request" width="88%"></p>
 
 ## ✦ New in v9.16: AI Lens and Routine Forge
 

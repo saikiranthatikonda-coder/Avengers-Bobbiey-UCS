@@ -306,6 +306,30 @@ def parse_news(xml_text: str, limit: int = 6) -> list[dict]:
     return out
 
 
+
+def dashboard_location(state: dict | None) -> dict | None:
+    """Where BUCS thinks you are: ONE rule for every panel and every agent (v9.17).
+    1. TRAVEL MODE (a trip or a pin)  2. the place set on the weather card  3. the detected location.
+    Returns {lat, lon, name, source: travel|set|<detected source>, pinned} or None."""
+    st = state or {}
+    t = st.get("travel")
+    try:
+        trip = t.active() if t is not None else None
+    except Exception:
+        trip = None
+    if trip:
+        return {"lat": trip["lat"], "lon": trip["lon"], "name": trip.get("name") or "", "source": "travel",
+                "pinned": bool(trip.get("pinned"))}
+    cs = st.get("corestore")
+    loc = (getattr(cs, "data", None) or {}).get("weather_location") if cs is not None else None
+    if isinstance(loc, dict) and loc.get("lat") is not None and loc.get("lon") is not None:
+        return {"lat": loc["lat"], "lon": loc["lon"], "name": loc.get("name") or "", "source": "set", "pinned": True}
+    g = st.get("geo")
+    if isinstance(g, dict) and g.get("lat") is not None and g.get("lon") is not None:
+        name = ", ".join(x for x in (g.get("city"), g.get("region"), g.get("country")) if x)
+        return {"lat": g["lat"], "lon": g["lon"], "name": name, "source": g.get("source") or "detected", "pinned": False}
+    return None
+
 class Travel:
     def __init__(self, state: dict | None = None, store: Path | None = STORE,
                  now: Callable[[], float] = time.time, fetch: Fetcher | None = None) -> None:
