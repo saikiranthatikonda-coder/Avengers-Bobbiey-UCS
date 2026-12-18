@@ -1,0 +1,13 @@
+{
+  "kind": "bucs-release",
+  "version": "9.18.1",
+  "date": "2026-12-18",
+  "commit": "2721ee0",
+  "notes": [
+    "Website: the DOOM mask is redrawn in the classic style (green hood, riveted steel faceplate, scowling brow, glowing green eyes)."
+  ],
+  "url": "releases/bucs-9.18.1.zip",
+  "sha256": "6f103b8a4b16c663a414a95b7c4dd4943b73e7e0d5cc8b6fe4d2fa9226070268",
+  "size": 1515409,
+  "sig": "3C8ntWdqsmYx_-7uqdc1NkilSKpaSYc-h_qAB4yed4RxBdVfVnnKxNMt5vtZLcEuycriQwDKY-Qt_v1wbQ0GBA"
+}
