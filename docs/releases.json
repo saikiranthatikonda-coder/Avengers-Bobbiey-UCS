@@ -1,13 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "9.18.0",
+  "version": "9.18.1",
   "date": "2026-12-18",
-  "commit": "903828c",
+  "commit": "2721ee0",
   "notes": [
-    "GOOGLE 3D EARTH: Google's photorealistic 3D cities in the Global Activity Map with your own key, plus Street View and Locate Me. GPS FIRST: the dashboard shows where the device opening it actually is, and the agents, weather, Horizon and alerts follow; a place you choose wins until 'Use my GPS'. Website leads with the dashboard, new DOOM mask, and the Earth now shows on phones."
+    "Website: the DOOM mask is redrawn in the classic style (green hood, riveted steel faceplate, scowling brow, glowing green eyes)."
   ],
-  "url": "releases/bucs-9.18.0.zip",
-  "sha256": "f9fb20fb80990f1267673eb7adfd423690008a6f96b7a8eff9cb1d7b9641494a",
-  "size": 1515198,
-  "sig": "5ofvWJIPudStI_3qr0ES09ZnfM6qdCiLaaS1SBUbggRGl-tdgY7sMHHtvLpXirHoBPnpOAcFpSODcU6wYLPsAg"
+  "url": "releases/bucs-9.18.1.zip",
+  "sha256": "6f103b8a4b16c663a414a95b7c4dd4943b73e7e0d5cc8b6fe4d2fa9226070268",
+  "size": 1515409,
+  "sig": "3C8ntWdqsmYx_-7uqdc1NkilSKpaSYc-h_qAB4yed4RxBdVfVnnKxNMt5vtZLcEuycriQwDKY-Qt_v1wbQ0GBA"
 }
