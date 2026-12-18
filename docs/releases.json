@@ -1,13 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "9.17.0",
+  "version": "9.18.0",
   "date": "2026-12-18",
-  "commit": "a3e9058",
+  "commit": "903828c",
   "notes": [
-    "AGENT MIND: see what the agents know and trace every request. Every agent now knows your location, connected accounts, the answering AI, mic state and all sections, and answers the question first. Fixes: location now updates everywhere after you move it; agenda no longer says 'not connected' when events exist. Muted-mic alert. Agents can read 7 more sections; voice navigation to them."
+    "GOOGLE 3D EARTH: Google's photorealistic 3D cities in the Global Activity Map with your own key, plus Street View and Locate Me. GPS FIRST: the dashboard shows where the device opening it actually is, and the agents, weather, Horizon and alerts follow; a place you choose wins until 'Use my GPS'. Website leads with the dashboard, new DOOM mask, and the Earth now shows on phones."
   ],
-  "url": "releases/bucs-9.17.0.zip",
-  "sha256": "2fbfdf837fc308090a77a30a2dff0360adcc97eb1f9ddd308c5c08193cd9c347",
-  "size": 1499763,
-  "sig": "4dgMngJfci5mHsUrbBoLOPYJkp4nNSCvxUdy6U84gKtIYFtC0L6m5-IdbbajNjwFPHmmu6eFiPkIYAMGfjSACA"
+  "url": "releases/bucs-9.18.0.zip",
+  "sha256": "f9fb20fb80990f1267673eb7adfd423690008a6f96b7a8eff9cb1d7b9641494a",
+  "size": 1515198,
+  "sig": "5ofvWJIPudStI_3qr0ES09ZnfM6qdCiLaaS1SBUbggRGl-tdgY7sMHHtvLpXirHoBPnpOAcFpSODcU6wYLPsAg"
 }
