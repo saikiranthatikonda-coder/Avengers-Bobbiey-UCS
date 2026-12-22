@@ -1,13 +1,15 @@
 {
   "kind": "bucs-release",
-  "version": "9.18.1",
-  "date": "2026-12-18",
-  "commit": "2721ee0",
+  "version": "9.19.0",
+  "date": "2026-12-22",
+  "commit": "18bfd74",
   "notes": [
-    "Website: the DOOM mask is redrawn in the classic style (green hood, riveted steel faceplate, scowling brow, glowing green eyes)."
+    "SIDEKICK: an always-on-top window you talk to while it uses the mouse and keyboard",
+    "Agents remember the conversation, search and read the web, and carry multi-step requests through (Claude brain)",
+    "BUCS waits while you think, stays quiet while you speak and stops when you interrupt"
   ],
-  "url": "releases/bucs-9.18.1.zip",
-  "sha256": "6f103b8a4b16c663a414a95b7c4dd4943b73e7e0d5cc8b6fe4d2fa9226070268",
-  "size": 1515409,
-  "sig": "3C8ntWdqsmYx_-7uqdc1NkilSKpaSYc-h_qAB4yed4RxBdVfVnnKxNMt5vtZLcEuycriQwDKY-Qt_v1wbQ0GBA"
+  "url": "releases/bucs-9.19.0.zip",
+  "sha256": "0ecba75a62d1f2c4fe515abb44db52fac7b4d0231f8d6594a40f0a7e701761e9",
+  "size": 1545425,
+  "sig": "u6exacXrvBzl4IHqztHGGYVjolNbuu5u7WJFp4N1ZZlSFAmCvCIGIeCLiRuwNo69MO7kCHaxMZiqNKbRx1SSBQ"
 }
