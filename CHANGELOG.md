@@ -5,6 +5,20 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-22 — v9.19.0 · SIDEKICK · agents that finish the job · real turn-taking · new DOOM mask
+- **SIDEKICK (new).** A small always-on-top window outside the browser, opened with ⧉ SIDEKICK or by voice ("open sidekick", "pop out"). It shows what BUCS heard, its reply and the current step, with YES / NO, STOP, HAND BACK, LIVE CONTROL and MIC.
+  - While LIVE CONTROL is on, a spoken request starts using the mouse and keyboard without a separate confirmation, and plain commands ("new tab", "scroll down") run with no AI call. Closing the window, or losing contact for 4 seconds, turns it off.
+  - Talk to a running task: corrections reach its next step; "pause", "continue", "take over" and "stop" work by voice. BUCS says when it needs something and when it is done.
+  - The window is hidden from the agent's screenshots, never takes keyboard focus, and the agent's pointer and typing are refused inside it, so the AI cannot press its own YES.
+- **Agents finish the job (TALK, new).** Chat agents used to run with every tool off and saw three exchanges cut to 70-90 characters. They now see up to 14 full exchanges and have tools: web search, public page reading, every live section, calendar, weather, approved folders, memory, devices, plugins, dashboard commands and the PC. Needs the Claude brain; other brains keep the previous behaviour with the longer memory.
+  - Requests with several steps ("open notepad and write …") are no longer cut short by the instant command that matched the first step.
+  - Actions after reading outside text (web, mail, news, files) always ask first (opening a dashboard section or scrolling is not an action). Agents can never open SIDEKICK or switch LIVE CONTROL themselves. The question is written by BUCS from the real arguments. Pages open only from search results, pages already read, or addresses you gave; private and local addresses are refused, on redirects too. A spoken yes can approve a send, never a payment, delete or credential.
+- **Turn-taking (rebuilt).**
+  - BUCS no longer starts talking while you are speaking, and an interruption works at normal volume (the old bar was fixed at 900, above ordinary speech). It stops at once, checks the words, and carries on if it only heard itself or a noise.
+  - A sentence that stops mid-thought waits for the rest; words added right after a request join it. Requests can be 25 seconds long (was 11). Unclear speech gets "Say it again?" instead of silence. "On it, sir" is said only when an answer is slow.
+- **Website:** SIDEKICK section; the DOOM mask is redrawn as a close-up with chrome plates, hard shadows, riveted eye frames, a wedge nose, an open mouth grille and a riveted chin (original artwork).
+- Tests: `tests/test_v919_talk.py`.
+
 ## 2026-12-18 — v9.18.1 · website: DOOM mask redrawn
 - The DOOM section's emblem is redrawn to match the classic look: a bright green hood around a riveted steel faceplate, a scowling V-shaped brow over deep-set, slanted, glowing green eyes, a long angular nose, curved cheekbones, a grim slit mouth with a short grille, a chin plate and a neck collar. It is an original vector drawing in the site's own palette, not a copy of any existing artwork.
 

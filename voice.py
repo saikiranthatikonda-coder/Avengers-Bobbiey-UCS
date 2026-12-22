@@ -18,6 +18,8 @@ import re
 import time
 from collections import deque
 
+import turntaking
+
 # Whisper's well-known phantom outputs on noise/silence (trained on subtitles).
 # Ignored when they are the WHOLE utterance — never filtered inside a sentence.
 PHANTOMS = {"thank you", "thanks", "thank you very much", "thanks for watching", "you",
@@ -244,6 +246,13 @@ class VoiceLoop:
         self.diag: deque = deque(maxlen=30)      # per-utterance diagnostics (/api/voice/diagnostics)
         self.echo_rms = 0.0                      # learned level of our own voice in the mic
         self.barge_ins = 0
+        self.false_barges = 0
+        self.merged = 0
+        self.barge = turntaking.BargeDetector()
+        self._mic_on = False                     # someone is speaking right now
+        self._stt_busy = False                   # …or their words are being transcribed
+        self._open: dict | None = None           # the request being collected: text, agent, cmd, ended
+        self._reply_t = 0.0                      # when the last reply ended (a live conversation)
         self.status = "starting"                 # starting · loading model · listening · error: …
         # v9.7 AUDIO LINK: the microphone to listen with (None = Windows default). audiodevices.py
         # sets it when you pick a device or a Bluetooth headset connects; the loop re-opens the mic.
@@ -310,7 +319,7 @@ class VoiceLoop:
         # v9.6: 0.7 s trailing silence ends an utterance (was 1.0 s: every command waited a full
         # second after the last word before Whisper even started)
         end_silence_chunks = int(os.getenv("JARVIS_END_SILENCE_MS", "700")) // 50
-        max_utterance_chunks = 220 # 11 s cap per utterance
+        max_utterance_chunks = 500 # v9.19: 25 s (was 11: long requests were cut in half)
         min_utterance_chunks = 8   # 0.4 s floor (reject blips)
         preroll_chunks = 6         # 300 ms pre-roll captured before speech onset
 
@@ -351,7 +360,9 @@ class VoiceLoop:
                 self._peaks = []
                 with stream_cm as stream:
                     buffer: list = []
-                    barge = 0
+                    barged = False
+                    was_muted = False
+                    started = 0.0
                     preroll: deque = deque(maxlen=preroll_chunks)
                     in_speech = False
                     silence_count = 0
@@ -382,26 +393,29 @@ class VoiceLoop:
                                                                 self.noise_rms, time.time()):
                                     await self.engine.cancel(reason="double clap (barge-in)")
                                     self.muted = False
-                                    barge = 0
                                     continue
                                 if self._conversation():
                                     self.echo_rms = 0.95 * self.echo_rms + 0.05 * min(b_rms, 4000)
-                                    bar = max(900.0, self.echo_rms * 3.5)
-                                    barge = barge + 1 if b_rms > bar else 0
-                                    if barge >= 6:                  # 0.3 s of loud speech
+                                    if not was_muted:
+                                        self.barge.start()
+                                    was_muted = True
+                                    if self.barge.feed(b_rms, self.noise_rms):
+                                        # v9.19: go quiet at once, then check the words. Our own echo or a
+                                        # noise resumes the reply; real speech takes over.
                                         self.barge_ins += 1
-                                        await self.engine.cancel(reason="operator spoke (barge-in)")
-                                        self.muted = False
+                                        self._quiet()
+                                        self.muted = was_muted = False
                                         in_speech, silence_count = True, 0
+                                        barged, started = True, time.time() - 0.3
+                                        self._mic_on = True
                                         buffer = list(preroll)        # keep the words that interrupted
-                                        barge = 0
                                         await self.hub.broadcast({"type": "voice", "event": "listening"})
                                         continue
                             buffer = []
                             in_speech = False
                             silence_count = 0
                             continue
-                        barge = 0
+                        was_muted = False
 
                         samples = pkt[:, 0]
                         f32 = samples.astype(np.float32)
@@ -433,7 +447,9 @@ class VoiceLoop:
                             self._lvl_peak = 0.0
 
                         if self.clap and self.clap.feed(peak, rms, self.noise_rms, time.time()):
-                            buffer, in_speech, silence_count = [], False, 0
+                            buffer, in_speech, silence_count, barged = [], False, 0, False
+                            self._mic_on = False
+                            self._floor(False)
                             preroll.clear()
                             await self._summon()
                             continue
@@ -443,19 +459,24 @@ class VoiceLoop:
                             if rms < threshold:
                                 silence_count += 1
                                 if silence_count >= end_silence_chunks:
-                                    self._enqueue(buffer, stt, np, min_utterance_chunks)
-                                    buffer, in_speech, silence_count = [], False, 0
+                                    self._enqueue(buffer, stt, np, min_utterance_chunks,
+                                                  {"start": started, "end": now_t - 0.7, "barge": barged, "cut": False})
+                                    buffer, in_speech, silence_count, barged = [], False, 0, False
                                     preroll.clear()
                             else:
                                 silence_count = 0
                             if len(buffer) >= max_utterance_chunks:
-                                self._enqueue(buffer, stt, np, min_utterance_chunks)
-                                buffer, in_speech, silence_count = [], False, 0
+                                self._enqueue(buffer, stt, np, min_utterance_chunks,
+                                              {"start": started, "end": now_t, "barge": barged, "cut": True})
+                                buffer, in_speech, silence_count, barged = [], False, 0, False
                                 preroll.clear()
                         else:
                             preroll.append(samples)
                             if rms > threshold:
                                 in_speech = True
+                                started = now_t
+                                self._mic_on = True
+                                self._floor(True)                   # BUCS starts nothing new while you speak
                                 buffer = list(preroll) + [samples]  # prepend pre-roll
                                 silence_count = 0
                                 await self.hub.broadcast({"type": "voice", "event": "listening"})
@@ -531,26 +552,33 @@ class VoiceLoop:
                                          "using the Windows default microphone"})
         await self.hub.broadcast({"type": "audio-devices", "msg": f"{label[:60]} unavailable"})
 
-    def _enqueue(self, buffer, stt, np, min_chunks) -> None:
+    def _enqueue(self, buffer, stt, np, min_chunks, meta=None) -> None:
         q = getattr(self, "_utt_q", None)
         if q is None:                                   # not running (tests): process inline
-            asyncio.create_task(self._finish(buffer, stt, np, min_chunks))
+            asyncio.create_task(self._finish(buffer, stt, np, min_chunks, meta))
             return
-        while q.qsize() >= 2:                           # real-time: stale phrases are dropped
+        while q.qsize() >= 4:                           # real-time: only a real backlog is dropped (v9.19: was 2)
             try:
                 q.get_nowait()
                 self.dropped_stale = getattr(self, "dropped_stale", 0) + 1
             except asyncio.QueueEmpty:
                 break
-        q.put_nowait((list(buffer), stt, np, min_chunks))
+        q.put_nowait((list(buffer), stt, np, min_chunks, meta))
+        self._mic_on = False
 
     async def _stt_worker(self) -> None:
         while True:
-            buffer, stt, np, min_chunks = await self._utt_q.get()
+            buffer, stt, np, min_chunks, meta = await self._utt_q.get()
+            self._stt_busy = True
             try:
-                await self._finish(buffer, stt, np, min_chunks)
+                await self._finish(buffer, stt, np, min_chunks, meta)
             except Exception as e:
                 await self.hub.broadcast({"type": "log", "level": "warn", "msg": f"voice worker: {e}"})
+            finally:
+                self._stt_busy = False
+                if not self.hearing:
+                    if self._open is None or self._open.get("cmd") is not None:
+                        self._floor(False)
 
     async def _hub_listener(self) -> None:
         q = self.hub.subscribe()
@@ -564,13 +592,52 @@ class VoiceLoop:
                     self.muted = True
                 elif ev == "idle":
                     self.muted = False
+                    self._reply_t = time.time()
         except Exception:
             pass
         finally:
             self.hub.unsubscribe(q)
 
-    async def _finish(self, buffer, stt, np, min_chunks) -> None:
+    @property
+    def hearing(self) -> bool:
+        q = getattr(self, "_utt_q", None)
+        return self._mic_on or self._stt_busy or bool(q is not None and not q.empty())
+
+    def _awaited(self, text: str) -> bool:
+        """A plain yes / no that BUCS is waiting for ("okay" alone is otherwise treated as noise)."""
+        if self.engine is None:
+            return False
+        import talk
+        st = self.engine.state
+        ctl = getattr(talk.cu(st), "ctl", None) if talk.cu_active(st) else None
+        return bool((st.get("talk_pending") or getattr(ctl, "pending", None)) and (talk.YES.match(text or "") or talk.NO.match(text or "")))
+
+    def _tts(self):
+        return self.engine.state.get("tts") if self.engine is not None else None
+
+    def _floor(self, operator: bool) -> None:
+        """The operator holds the floor: speech that is ready waits; released, it plays."""
+        t = self._tts()
+        if t is not None and hasattr(t, "hold"):
+            t.hold() if operator and self._conversation() else t.release()
+
+    def _quiet(self) -> None:
+        t = self._tts()
+        if t is not None and hasattr(t, "interrupt"):
+            t.interrupt()
+
+    def _false_alarm(self, meta) -> None:
+        """What stopped BUCS was not a request: carry on speaking from the interrupted sentence."""
+        if meta and meta.get("barge"):
+            self.false_barges += 1
+            self.barge.verdict(False)
+            t = self._tts()
+            if t is not None and hasattr(t, "resume"):
+                t.resume()
+
+    async def _finish(self, buffer, stt, np, min_chunks, meta=None) -> None:
         if len(buffer) < min_chunks:
+            self._false_alarm(meta)
             await self.hub.broadcast({"type": "voice", "event": "idle"})
             return
         audio = np.concatenate(buffer).astype("float32") / 32768.0
@@ -599,12 +666,14 @@ class VoiceLoop:
         loop = asyncio.get_running_loop()
         t_stt = time.perf_counter()
         try:
+            self._doubt = False
             text = await loop.run_in_executor(None, self._transcribe, stt, audio)
         except Exception as e:
             await self.hub.broadcast({
                 "type": "log", "level": "warn",
                 "msg": f"transcribe error: {e}",
             })
+            self._false_alarm(meta)
             await self.hub.broadcast({"type": "voice", "event": "idle"})
             return
 
@@ -614,8 +683,10 @@ class VoiceLoop:
                  "noise_rms": round(self.noise_rms), "model": getattr(self, "model_name", "?"),
                  "outcome": ""}
         self.diag.append(entry)
-        if not text or len(text) < 2 or is_phantom(text, seconds):
+        if not text or len(text) < 2 or (is_phantom(text, seconds) and not self._awaited(text)):
             entry["outcome"] = "ignored (empty / phantom)"
+            self._false_alarm(meta)
+            await self._unclear(seconds, meta)
             await self.hub.broadcast({"type": "voice", "event": "idle"})
             return
         if _dictation_holding():
@@ -625,6 +696,22 @@ class VoiceLoop:
             await self.hub.broadcast({"type": "voice", "event": "idle"})
             return
 
+        # v9.19: BUCS hearing itself is never a command
+        t = self._tts()
+        recent = getattr(t, "recent", None)
+        if isinstance(recent, list) and recent:
+            barge = bool(meta and meta.get("barge"))
+            near = [s for ts, s in recent if barge or (meta and meta["start"] - ts < 0.8)]
+            from intents import is_cancel as _stop
+            if near and not _stop(text) and turntaking.is_echo(text, near[-4:], barge):
+                entry["outcome"] = "ignored (BUCS's own voice)"
+                self._false_alarm(meta)
+                await self.hub.broadcast({"type": "voice", "event": "idle"})
+                return
+        if meta and meta.get("barge"):
+            self.barge.verdict(True)
+            await self.engine.cancel(reason="operator spoke (barge-in)")
+
         await self.hub.broadcast({"type": "voice", "event": "heard", "text": text,
                                   "level": getattr(self, "last_level", None),
                                   "seconds": seconds, "stt_ms": entry["stt_ms"]})
@@ -632,7 +719,8 @@ class VoiceLoop:
         # "stop" / "cancel" / "never mind" need no wake word while BUCS is busy
         if self.engine is not None:
             from intents import is_cancel
-            if is_cancel(text) and (self.engine.active or getattr(self.engine.state.get("tts"), "speaking", False)):
+            import talk
+            if is_cancel(text) and (self.engine.active or talk.cu_active(self.engine.state) or getattr(self.engine.state.get("tts"), "speaking", False)):
                 entry["outcome"] = "cancel"
                 await self.engine.submit(text, source="voice")
                 return
@@ -653,7 +741,7 @@ class VoiceLoop:
                     await self.engine.summon(ckey, source="voice")
                 return
             if self._conversation() and self.hf_enabled:
-                await self._handsfree(text, entry)
+                await self._handsfree(text, entry, meta)
                 return
 
         # CONVERSATION OFF (strict, v8.5.1): only a sentence that STARTS with a wake phrase
@@ -856,7 +944,7 @@ class VoiceLoop:
                 return key, low[m.end():].strip()
         return None, ""
 
-    async def _handsfree(self, text: str, entry: dict) -> None:
+    async def _handsfree(self, text: str, entry: dict, meta=None) -> None:
         now = time.time()
         if not self.hf_asleep and self.hf_idle_min and now - self.hf_last > self.hf_idle_min * 60:
             self.hf_asleep = True                               # long silence → pause itself
@@ -903,7 +991,62 @@ class VoiceLoop:
             return
         entry["outcome"] = f"→ {agent} (hands-free{', named' if key else ''})"
         await self.hub.broadcast({"type": "voice", "event": "routed", "agent": agent, "command": req})
-        await self.engine.submit(req, source="voice", agent=agent, on_done=lambda c: self._hf_touch())
+        await self._turn(req, agent, meta, named=bool(key))
+
+    # ── one thought = one request (v9.19) ─────────────────────────
+    PAUSE_S = 1.8                                # how long an unfinished sentence may pause
+    REJOIN_S = 2.0                               # words this soon after a request belong to it
+
+    async def _turn(self, req: str, agent: str, meta=None, named: bool = False) -> None:
+        """Collect a request that arrives in pieces, then submit it once.
+        · it ends mid-sentence ("open the notes and…") → wait for the rest
+        · more words follow before any answer began → the two become one request"""
+        now = time.time()
+        meta = meta or {"start": now, "end": now, "cut": False}
+        op = self._open
+        if op is not None and not named:
+            c = op.get("cmd")
+            waiting = c is None
+            early = c is not None and c.id in self.engine.active and not c.path and "first_speech_ms" not in c.marks \
+                and not c.reply and not c.tools
+            if (waiting or early) and meta["start"] - op["end"] < (self.PAUSE_S + 1.5 if waiting else self.REJOIN_S):
+                if early:
+                    await self.engine.cancel(c.id, reason="you kept talking")
+                req, agent = turntaking.join(op["text"], req), op["agent"]
+                self.merged += 1
+                await self.hub.broadcast({"type": "voice", "event": "merged", "text": req})
+        elif op is not None and op.get("cmd") is None:       # another agent was named: the open piece goes out alone
+            await self._send(op)
+        op = self._open = {"text": req, "agent": agent, "end": meta["end"], "cmd": None}
+        if turntaking.unfinished(req) or meta.get("cut"):
+            asyncio.create_task(self._send_later(op))
+            await self.hub.broadcast({"type": "voice", "event": "waiting", "text": req})
+            return
+        await self._send(op)
+
+    async def _send_later(self, op: dict) -> None:
+        deadline = time.time() + 12
+        while self._open is op and op["cmd"] is None and time.time() < deadline:
+            if not self.hearing and time.time() - op["end"] > self.PAUSE_S:
+                break
+            await asyncio.sleep(0.1)
+        if self._open is op and op["cmd"] is None:
+            await self._send(op)
+
+    async def _send(self, op: dict) -> None:
+        op["cmd"] = await self.engine.submit(op["text"], source="voice", agent=op["agent"], on_done=lambda c: self._hf_touch())
+        if not self._mic_on:
+            self._floor(False)
+
+    async def _unclear(self, seconds: float, meta) -> None:
+        """Real speech in a live conversation that Whisper itself doubts: ask, instead of silence."""
+        now = time.time()
+        if not getattr(self, "_doubt", False) or seconds < 1.2 or not self._conversation() or self.hf_asleep or (meta or {}).get("barge") \
+                or now - max(self._reply_t, self.hf_last) > 30 or now - getattr(self, "_sorry_t", 0.0) < 20:
+            return
+        self._sorry_t = now
+        await self.hub.broadcast({"type": "voice", "event": "unclear"})
+        await self._hf_say("Sorry, I didn't catch that. Say it again?")
 
     def _hf_touch(self) -> None:
         self.hf_last = time.time()                              # idle timer counts from the last reply
@@ -912,8 +1055,8 @@ class VoiceLoop:
         tts = self.engine.state.get("tts") if self.engine is not None else None
         try:
             r = tts.say(line, channel="conversation") if tts is not None else None
-            if asyncio.iscoroutine(r):
-                await r
+            if asyncio.iscoroutine(r):                          # never wait here: the listener would stall
+                asyncio.create_task(r)
         except Exception:
             pass
 
@@ -986,6 +1129,7 @@ class VoiceLoop:
                 "mic_peaks": list(getattr(self, "_peaks", [])),
                 "noise_rms": round(self.noise_rms),
                 "echo_rms": round(self.echo_rms), "barge_ins": self.barge_ins,
+                "false_barge_ins": self.false_barges, "merged": self.merged, "barge_bar": round(self.barge.bar(self.noise_rms)),
                 "dropped_stale": getattr(self, "dropped_stale", 0),
                 "conversation_mode": self._conversation(), "status": self.status,
                 "utterances": list(self.diag)[::-1]}
@@ -1020,8 +1164,7 @@ class VoiceLoop:
                 except Exception:
                     pass
 
-    @staticmethod
-    def _transcribe(stt, audio) -> str:
+    def _transcribe(self, stt, audio) -> str:
         # Accuracy-first decode (operator request, 2026-09-30): beam search 5
         # with a short hint + hotwords; temperature fallback rescues low-
         # confidence segments. On the Core Ultra 9 CPU a 2-4 s command decodes
@@ -1048,7 +1191,11 @@ class VoiceLoop:
             segments, _info = stt.transcribe(audio, hotwords=HOTWORDS, **kw)
         except TypeError:          # older faster-whisper without `hotwords`
             segments, _info = stt.transcribe(audio, **kw)
-        return " ".join(s.text for s in segments if VoiceLoop._confident(s)).strip()
+        segments = list(segments)
+        out = " ".join(s.text for s in segments if VoiceLoop._confident(s)).strip()
+        # words were there but Whisper doubted them (not silence): worth asking about
+        self._doubt = not out and any(getattr(s, "no_speech_prob", 1.0) < 0.3 and len(s.text.split()) >= 3 for s in segments)
+        return out
 
     @staticmethod
     def _confident(seg) -> bool:

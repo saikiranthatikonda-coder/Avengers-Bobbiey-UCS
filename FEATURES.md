@@ -4,9 +4,12 @@
 
 ## Everything inside BUCS
 
-### ⚡ AI at the speed of thought (v9.13 – v9.18)
+### ⚡ AI at the speed of thought (v9.13 – v9.19)
 | Feature | What it does | Data / engine |
 |---|---|---|
+| **SIDEKICK** | ⧉ Always-on-top window outside the browser: live conversation, current step, YES / NO, STOP, LIVE CONTROL, mic. Hidden from the agent's screenshots; the agent's pointer is refused inside it; takes no keyboard focus | `sidekick.py` + `sidekick_app.py` (Tk, own process), Computer Use gate |
+| **TALK** | Agents act inside the conversation: web search, page reading, live sections, files, memory, devices, dashboard commands, the PC. Up to 14 exchanges of real context | `talk.py`: loopback MCP server with a one-turn token for the Claude CLI |
+| **TURN-TAKING** | Waits for unfinished sentences, joins split requests, stays silent while you speak, interrupts at normal volume, resumes after a false alarm, ignores its own voice | `turntaking.py`, local Whisper |
 | **GOOGLE 3D EARTH** | 🛰 GOOGLE 3D mode in the Global Activity Map: photorealistic 3D cities with tilt and fly-to; one-card setup for your own key (checked with Google before saving); ✕ BACK TO EARTH returns to the keyless globe at the same spot | Google Map Tiles API in CesiumJS; key in `.update/earth.json` |
 | **STREET VIEW · LOCATE ME** | 👁 Street View at the map centre (embedded with your key, or opens Google Maps without one); 📍 LOCATE ME flies to this device's own GPS position | Google Maps Embed API; the browser's location service |
 | **GPS FIRST** | Each screen shows where its own device is; the newest good fix also drives the agents, weather, Horizon and disaster alerts. A place you choose wins until 📍 USE MY GPS. Fixes coarser than 5 km are ignored | Browser location (https or this PC); fixes kept in memory only |

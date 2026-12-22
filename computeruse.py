@@ -709,6 +709,7 @@ class Engine:
         inp, wd = self.inp, self.watchdog
         if inp is None:
             raise core.ActionError("input backend unavailable")
+        self._sidekick_guard(a, frame)
         try:
             wd.agent_busy.set()
             import pyautogui
@@ -720,6 +721,16 @@ class Engine:
             await asyncio.sleep(0.05)
             wd.rebase()
             wd.agent_busy.clear()
+
+    def _sidekick_guard(self, a: dict, frame) -> None:
+        """v9.19: the agent never touches BUCS's own pop-up (it holds YES and STOP)."""
+        import sidekick
+        pts = [frame.to_screen(a[x], a[y]) for x, y in (("x", "y"), ("x2", "y2")) if x in a] if frame is not None else []
+        if not pts and a["type"] in ("mouse_down", "mouse_up", "scroll") and self.inp is not None:
+            pts = [self.inp.cursor()]
+        why = sidekick.blocks(self.state, a, pts)
+        if why:
+            raise core.ActionError(why)
 
     async def _finish(self, status: str, summary: str = "", error: str = "") -> None:
         t = self.task

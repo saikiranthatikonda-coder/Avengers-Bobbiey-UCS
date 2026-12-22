@@ -6,6 +6,7 @@ import queue
 import shutil
 import subprocess
 import threading
+import time
 
 OS = platform.system()   # "Windows" | "Darwin" | "Linux"
 
@@ -61,7 +62,58 @@ class TTSPlayer:
         self._out_rescan = False
         self._sd_playing = False
         self._cancelled = False
+        # v9.19 TURN-TAKING: while the operator holds the floor nothing new starts playing
+        self.floor = threading.Event()
+        self.floor.set()
+        self.held_since = 0.0
+        self._gen = 0                              # bumped by cancel(): anything older is dropped
+        self._now: tuple | None = None             # the item playing now
+        self._cut: list = []                       # speech interrupt() stopped, for resume()
+        self.recent: list = []                     # (time, text) spoken lately, to recognise our own echo
         self._load_pref()
+
+    HOLD_MAX_S = 20.0
+
+    @property
+    def held(self) -> bool:
+        return not self.floor.is_set()
+
+    def hold(self) -> None:
+        """The operator is speaking: finish nothing new until release()."""
+        if self.floor.is_set():
+            self.held_since = time.time()
+            self.floor.clear()
+
+    def release(self) -> None:
+        self.floor.set()
+
+    def interrupt(self) -> bool:
+        """Stop talking at once but remember what was left, in case it was not the operator after all."""
+        rest = [self._now] if self._now is not None else []
+        while not self.q.empty():
+            try:
+                item = self.q.get_nowait()
+            except queue.Empty:
+                break
+            if item is not None:
+                rest.append(item)
+        self.hold()
+        was = self.cancel()
+        self._cut = rest
+        return was or bool(rest)
+
+    def resume(self) -> None:
+        """It was our own echo or a noise: say the rest, before anything queued since."""
+        rest, self._cut = self._cut, []
+        later = []
+        while not self.q.empty():
+            try:
+                later.append(self.q.get_nowait())
+            except queue.Empty:
+                break
+        for item in rest + later:
+            self.q.put(item)
+        self.release()
 
     # ── operator audio preference (persists across restarts) ──────
     _PREF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "audio_pref.json")
@@ -101,7 +153,7 @@ class TTSPlayer:
             while not self.q.empty():
                 item = self.q.get_nowait()
                 if item and item[1] and self.loop and not item[1].done():
-                    self.loop.call_soon_threadsafe(item[1].set_result, True)
+                    self.loop.call_soon_threadsafe(self._settle, item[1])
         except Exception:
             pass
 
@@ -371,6 +423,11 @@ class TTSPlayer:
     def cancel(self) -> bool:
         """Barge-in: stop speaking now and drop anything queued."""
         was = self.speaking or not self.q.empty()
+        self._gen += 1
+        cut, self._cut = self._cut, []
+        for item in cut:                           # interrupted for good: free whoever waits on it
+            if self.loop and item[1] and not item[1].done():
+                self.loop.call_soon_threadsafe(self._settle, item[1])
         self._cancelled = True
         self._drain()
         if self._sd_playing:                       # a reply playing on a chosen device
@@ -461,6 +518,17 @@ class TTSPlayer:
             on_start = item[2] if len(item) > 2 else None
             self.speaking_channel = item[3] if len(item) > 3 else "ambient"
             voice = item[4] if len(item) > 4 else None
+            gen = self._gen
+            while not self.floor.wait(0.2):       # the operator has the floor
+                if gen != self._gen or time.time() - self.held_since > self.HOLD_MAX_S:
+                    self.floor.set() if gen == self._gen else None
+                    break
+            if gen != self._gen:                  # cancelled while waiting: never say it
+                if self.loop and fut and not fut.done():
+                    self.loop.call_soon_threadsafe(self._settle, fut)
+                continue
+            self._now = item
+            self.recent = [r for r in self.recent if time.time() - r[0] < 30][-12:] + [(time.time(), text)]
             self.speaking = True
             if on_start and self.loop:            # real playback start (latency metric)
                 self.loop.call_soon_threadsafe(on_start)
@@ -471,10 +539,18 @@ class TTSPlayer:
                 print(f"tts play error: {e}")
             finally:
                 self.speaking = False
-                if self.q.empty():
+                self._now = None
+                if self.recent:                   # stamp the end, so an echo right after it is recognised
+                    self.recent[-1] = (time.time(), text)
+                if self.q.empty() or self.held:
                     self._emit("idle")
                 if self.loop and fut and not fut.done():
-                    self.loop.call_soon_threadsafe(fut.set_result, True)
+                    self.loop.call_soon_threadsafe(self._settle, fut)
+
+    @staticmethod
+    def _settle(fut) -> None:
+        if not fut.done():
+            fut.set_result(True)
 
     async def say(self, text: str, on_start=None, channel: str = "ambient", voice: str | None = None) -> None:
         """channel: "conversation" for replies to the operator (always voiced

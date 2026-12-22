@@ -1,0 +1,262 @@
+"""SIDEKICK · the pop-up that leaves the dashboard (v9.19).
+
+A small always-on-top window (sidekick_app.py, plain Tk, its own process) that stays over every
+app: it shows what BUCS hears, says and does, and carries STOP, YES / NO and LIVE CONTROL. While it
+is open with LIVE CONTROL on, a spoken request may drive the mouse and keyboard straight away;
+closing it (or losing contact for 4 s) turns that off again.
+
+The window is invisible to BUCS's own screenshots (WDA_EXCLUDEFROMCAPTURE) and never takes the
+keyboard focus, and the agent's pointer is refused inside it: the AI cannot press its own YES.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+import talk
+
+ROOT = Path(__file__).parent
+
+
+def get(state) -> dict:
+    return state.setdefault("sidekick", {"live": False, "beat": 0.0, "rect": None, "focused": False, "proc": None, "close": False, "dodge": 0,
+                                         "voice": "idle", "heard": "", "reply": "", "agent": "", "level": 0, "doing": ""})
+
+
+def is_open(state) -> bool:
+    return time.time() - get(state)["beat"] < 4
+
+
+def blocks(state, action: dict, points: list[tuple[int, int]]) -> str | None:
+    """Why this agent action must not run now (it would land on SIDEKICK), else None."""
+    s = state.get("sidekick")
+    if not s or time.time() - s["beat"] > 4:
+        return None
+    if action["type"] in ("type", "key", "hold_key") and s["focused"]:
+        return "the operator is typing in the SIDEKICK window; wait a moment and try again"
+    r = s["rect"]
+    if r and any(r[0] - 4 <= x <= r[0] + r[2] + 4 and r[1] - 4 <= y <= r[1] + r[3] + 4 for x, y in points):
+        s["dodge"] += 1                                  # the window moves to another corner
+        return "BUCS's own SIDEKICK window covers that point; it is moving away now, so try the same action again"
+    return None
+
+
+def on_event(s: dict, m: dict) -> None:
+    """Fold hub messages into the few lines the window shows."""
+    t = m.get("type")
+    if t == "mic":
+        s["level"] = min(100, round(float(m.get("rms", 0)) / max(1.0, float(m.get("trigger", 120))) * 50))
+    elif t == "voice":
+        ev = m.get("event")
+        if ev in ("listening", "processing", "idle", "waiting"):
+            s["voice"] = ev
+        elif ev == "speak":
+            s["voice"] = "speaking"
+        elif ev in ("heard", "merged"):
+            s["heard"] = str(m.get("text", ""))[:300]
+        elif ev == "unclear":
+            s["heard"] = "(I didn't catch that)"
+    elif t == "cmd":
+        st = m.get("stage")
+        if st == "received" and m.get("text"):
+            s.update(heard=str(m["text"])[:300], reply="", doing="thinking", agent=str(m.get("agent") or ""))
+        elif st == "delta":
+            s["reply"] = (s["reply"] + str(m.get("text", "")))[-700:]
+        elif st in ("done", "failed", "cancelled"):
+            s.update(doing="", agent=str(m.get("agent") or s["agent"]))
+            if m.get("reply"):
+                s["reply"] = str(m["reply"])[:700]
+    elif t == "talk":
+        if m.get("event") == "tool":
+            s["doing"] = str(m.get("tool", "")).replace("_", " ")
+        elif m.get("event") == "update":
+            s["reply"] = str(m.get("text", ""))[:700]
+
+
+def pending(state) -> dict | None:
+    e = talk.cu(state)
+    if talk.cu_active(state) and getattr(e, "ctl", None) and e.ctl.pending:
+        p = e.ctl.pending
+        if p.get("kind") == "question":
+            return {"id": "cu", "kind": "question", "text": str(p.get("question", ""))[:400]}
+        return {"id": "cu", "kind": "approval", "text": f"{p.get('action')} · {p.get('reason')}"[:400]}
+    p = state.get("talk_pending")
+    if p and time.time() - p["ts"] < talk.PENDING_S:
+        return {"id": p["id"], "kind": "approval", "text": p["desc"][:400]}
+    hd = state.get("hyperdrive")
+    if hd is not None and getattr(hd, "pending", None):
+        q = hd._pend_pub()
+        return {"id": q["id"], "kind": "countdown", "text": " → ".join(q["actions"])[:400], "left": q["left"]}
+    return None
+
+
+def view(state) -> dict:
+    s = get(state)
+    v = state.get("voice")
+    return {**{k: s[k] for k in ("voice", "heard", "reply", "agent", "level", "doing", "live", "dodge", "close")},
+            "pending": pending(state), "computer": talk.cu_status(state), "asleep": bool(getattr(v, "hf_asleep", False)),
+            "mic": str(getattr(v, "status", "off"))}
+
+
+class Beat(BaseModel):
+    rect: list[int] | None = None
+    focused: bool = False
+
+
+class Say(BaseModel):
+    text: str
+
+
+class Decide(BaseModel):
+    id: str
+    yes: bool
+    text: str = ""
+
+
+class Flag(BaseModel):
+    on: bool
+
+
+def launch(state, port: str) -> dict:
+    s = get(state)
+    if is_open(state) or (s["proc"] is not None and s["proc"].poll() is None):
+        return {"ok": True, "already": True}
+    try:
+        import tkinter  # noqa: F401
+    except ImportError:
+        return {"ok": False, "error": ("this installed copy is older than SIDEKICK: download the latest BUCS installer once and run it (your data stays)"
+                                       if os.name == "nt" or sys.platform == "darwin" else "install the window toolkit first: sudo apt install python3-tk")}
+    exe = Path(sys.executable)
+    pyw = exe.with_name("pythonw.exe")
+    s.update(live=True, close=False)
+    s["proc"] = subprocess.Popen([str(pyw if os.name == "nt" and pyw.exists() else exe), str(ROOT / "sidekick_app.py"), str(int(port))],
+                                 cwd=str(ROOT), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return {"ok": True}
+
+
+def close(state) -> None:
+    get(state).update(live=False, close=True)
+
+
+def build_router(ctx) -> APIRouter:
+    r = APIRouter()
+    st = ctx["state"]
+
+    def guard(request: Request):
+        if not ctx["host_only"](request):
+            return JSONResponse({"ok": False, "error": "SIDEKICK works only on this PC"}, status_code=403)
+        if not ctx["commander"]():
+            return JSONResponse({"ok": False, "error": "commander only"}, status_code=403)
+        return None
+
+    @r.get("/api/sidekick")
+    async def sk_get():
+        return {"ok": True, "open": is_open(st), "live": talk.live(st)}
+
+    @r.post("/api/sidekick/open")
+    async def sk_open(request: Request):
+        g = guard(request)
+        if g:
+            return g
+        await ctx["audit"]("sidekick.open", "live control on")
+        return launch(st, st.get("talk_port") or str(request.url.port or 8765))
+
+    @r.post("/api/sidekick/close")
+    async def sk_close(request: Request):
+        if not ctx["host_only"](request):
+            return JSONResponse({"ok": False, "error": "SIDEKICK works only on this PC"}, status_code=403)
+        close(st)
+        return {"ok": True}
+
+    @r.post("/api/sidekick/beat")
+    async def sk_beat(b: Beat, request: Request):
+        g = guard(request)
+        if g:
+            return g
+        get(st).update(beat=time.time(), rect=b.rect if b.rect and len(b.rect) == 4 else None, focused=b.focused)
+        return view(st)
+
+    @r.post("/api/sidekick/live")
+    async def sk_live(f: Flag, request: Request):
+        g = guard(request)
+        if g:
+            return g
+        get(st)["live"] = f.on
+        await ctx["audit"]("sidekick.live", "on" if f.on else "off")
+        return {"ok": True, "live": f.on}
+
+    @r.post("/api/sidekick/listen")
+    async def sk_listen(f: Flag, request: Request):
+        g = guard(request)
+        v = st.get("voice")
+        if g or v is None:
+            return g or {"ok": False, "error": "voice is not running"}
+        return await v.set_handsfree(asleep=not f.on)
+
+    @r.post("/api/sidekick/say")
+    async def sk_say(s: Say, request: Request):
+        g = guard(request)
+        if g:
+            return g
+        text = s.text.strip()[:600]
+        if not text:
+            return {"ok": False, "error": "empty"}
+        c = await st["engine"].submit(text, source="text", host=True, speak=True)
+        return {"ok": True, "id": c.id}
+
+    @r.post("/api/sidekick/decide")
+    async def sk_decide(d: Decide, request: Request):
+        g = guard(request)
+        if g:
+            return g
+        if d.id == "cu":
+            e = talk.cu(st)
+            return (e.reply(d.text) if d.text else e.decide("approve" if d.yes else "deny")) if e else {"ok": False}
+        hd = st.get("hyperdrive")
+        if hd is not None and getattr(hd, "pending", None) and hd.pending["id"] == d.id:
+            return hd.decide(d.id, now=d.yes)
+        p = st.get("talk_pending")
+        if not p or p["id"] != d.id:
+            return {"ok": False, "error": "nothing is waiting"}
+        c = await st["engine"].submit("yes" if d.yes else "no", source="text", host=True, speak=True)
+        return {"ok": True, "id": c.id}
+
+    @r.post("/api/sidekick/stop")
+    async def sk_stop(request: Request):                     # stopping is always allowed
+        hit = talk.stop_all(st)
+        n = await st["engine"].cancel(reason="SIDEKICK stop") if st.get("engine") else 0
+        return {"ok": True, "stopped": bool(hit or n)}
+
+    @r.post("/api/sidekick/resume")
+    async def sk_resume(request: Request):
+        g = guard(request)
+        e = talk.cu(st)
+        return g or (e.control("resume", "SIDEKICK") if e else {"ok": False})
+
+    return r
+
+
+async def start(ctx) -> None:
+    st = ctx["state"]
+    s = get(st)
+    q = st["hub"].subscribe()
+    try:
+        while True:
+            try:
+                on_event(s, await q.get())
+            except (TypeError, ValueError, KeyError):
+                pass
+    finally:
+        st["hub"].unsubscribe(q)
+        if s["proc"] is not None and s["proc"].poll() is None:
+            s["proc"].terminate()

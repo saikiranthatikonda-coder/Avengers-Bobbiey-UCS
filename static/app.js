@@ -3802,6 +3802,9 @@ function handle(msg) {
       if (msg.event === "routed")     { setHeard(null, `→ ${(msg.agent || "").toUpperCase()}`); logEvent(`<span class="tag">[voice]</span> → ${escapeHTML(msg.agent)} · ${escapeHTML(msg.command)}`); }
       if (msg.event === "speak")      { setVoiceState("speaking"); setPill("#sp-voice", "SPEAKING", "ok"); logEvent(`<span class="tag">[voice]</span> ◉ ${escapeHTML(msg.text || "")}`); }
       if (msg.event === "idle")       { setVoiceState("idle"); setPill("#sp-voice", "READY", "ok"); }
+      if (msg.event === "waiting")    { setVoiceState("listening"); setHeard(msg.text + " …", "go on, I'm listening"); setPill("#sp-voice", "GO ON…", "ok"); }
+      if (msg.event === "merged")     setHeard(msg.text, "");
+      if (msg.event === "unclear")    setHeard(null, "I didn't catch that: say it again");
       if (msg.event === "engaged")    OrbEngage.on(msg.seconds);
       if (msg.event === "unrouted")   setHeard(msg.text, msg.hint || "no wake word — start with “Hey Jarvis…” or double-clap");
       if (msg.event === "handsfree")  { ConversationMode.set(ConversationMode.on !== false, msg);

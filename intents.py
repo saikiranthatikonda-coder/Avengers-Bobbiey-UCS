@@ -15,6 +15,7 @@ messages, e.g. dash-cmd) · action (dict, audited) · slow (bool: the engine
 acknowledges instantly before running) · run (async callable for slow work).
 """
 
+import os
 import re
 import time
 from datetime import datetime
@@ -133,6 +134,29 @@ async def i_hyperdrive(ctx, text, low):
                   action={"name": "hyperdrive.agent"}, ui=[{"type": "dash-cmd", "target": "hyperdrive"}])
     run = res.get("run") or {}
     return _r(f"Done in {run.get('ms', 0):.0f} milliseconds.", action={"name": "hyperdrive.instant", "ok": True})
+
+
+_SK = r"(?:the |your )?(?:side ?kick|pop ?-?up|floating window|mini window)"
+_SK_OPEN = re.compile(rf"\b(?:open|show|start|launch|bring up|turn on|give me) {_SK}\b|\b(?:pop out|come out)(?: of the dashboard)?\b|"
+                      r"\blive control on\b|\bturn on live control\b")
+_SK_CLOSE = re.compile(rf"\b(?:close|hide|dismiss|turn off) {_SK}\b|\blive control off\b|\bturn off live control\b")
+
+
+async def i_sidekick(ctx, text, low):
+    """v9.19: "open sidekick" / "pop out" → the always-on-top window with live control."""
+    if _SK_CLOSE.search(low):
+        import sidekick
+        sidekick.close(ctx)
+        return _r("Sidekick closed. Live control is off.", action={"name": "sidekick.close"})
+    if not _SK_OPEN.search(low):
+        return None
+    why = _cu_gate(ctx)
+    if why:
+        return _r(why.replace("Computer Use", "Sidekick"), action={"name": "sidekick.open", "ok": False})
+    import sidekick
+    r = sidekick.launch(ctx, ctx.get("talk_port") or os.getenv("JARVIS_PORT", "8765"))
+    return _r("Sidekick is up. Tell me what to do on this PC." if r.get("ok") else r["error"],
+              action={"name": "sidekick.open", "ok": bool(r.get("ok"))})
 
 
 async def i_computeruse(ctx, text, low):
@@ -1162,7 +1186,7 @@ async def i_dashboard(ctx, text, low):
 
 # order matters: actions that start with "open" (apps, sites) before dashboard
 # sections, specific questions before broad ones
-HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_hyperdrive, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_ui, i_radar,
+HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_sidekick, i_hyperdrive, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_ui, i_radar,
             i_windows, i_browser, i_network, i_system, i_weather, i_calendar,
             i_inbox, i_sentinel, i_threats, i_news, i_privacy, i_memory, i_vision, i_missions, i_dashboard]
 

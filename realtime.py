@@ -79,6 +79,9 @@ class Command:
     reply: str = ""
     error: str = ""
     marks: dict = field(default_factory=dict)   # stage → ms since created
+    speak: bool = False                  # replies to this command are spoken
+    note: str = ""                       # what happened just before (an approved step), for the agent only
+    tools: list = field(default_factory=list)
     task: asyncio.Task | None = None
     done: asyncio.Event = field(default_factory=asyncio.Event)
 
@@ -133,7 +136,7 @@ class SentenceChunker:
 
 
 class Engine:
-    def __init__(self, state: dict, context_turns: int = 8) -> None:
+    def __init__(self, state: dict, context_turns: int = 14) -> None:
         self.state = state
         self.active: dict[str, Command] = {}
         self.recent: deque = deque(maxlen=40)
@@ -168,9 +171,10 @@ class Engine:
         # older one (people interrupt each other); running work is not touched
         tts = self.state.get("tts")
         if source in SPOKEN_SOURCES and tts is not None and hasattr(tts, "cancel"):
-            busy = getattr(tts, "speaking", False) or (hasattr(tts, "q") and not tts.q.empty())
+            busy = getattr(tts, "speaking", False) or getattr(tts, "held", False) is True or (hasattr(tts, "q") and not tts.q.empty())
             if busy:
                 tts.cancel()
+        cmd.speak = bool(speak)
         self.active[cmd.id] = cmd
         cmd.task = asyncio.create_task(self._run(cmd, speak, on_done))
         if wait:
@@ -232,7 +236,8 @@ class Engine:
             if not cmd.text:
                 return await self._finish(cmd, "done")
             if intents.is_cancel(cmd.text):
-                n = await self.cancel(reason=f"{cmd.source}: {cmd.text}")
+                import talk
+                n = int(talk.stop_all(self.state)) + await self.cancel(reason=f"{cmd.source}: {cmd.text}")
                 cmd.path, cmd.intent, cmd.handled_by = "control", "cancel", "jarvis"
                 cmd.reply = "Standing down." if n else "Nothing to stop, sir."
                 return await self._finish(cmd, "done")
@@ -241,8 +246,28 @@ class Engine:
             # and a request addressed to one is answered by that agent under its own limits
             # (allowed sections / tools), never by the operator fast path
             member = self._custom_member(cmd)
+            # v9.19: a yes / no BUCS is waiting for, or a correction to the running computer task
+            import talk
+            got = await talk.on_operator(self.state, cmd) if member is None else None
+            if got is None and member is None:
+                got = await talk.instant(self.state, cmd)
+            if got and "say" in got:
+                cmd.path, cmd.intent, cmd.handled_by, cmd.reply = "fast", "talk", cmd.agent or "jarvis", got["say"]
+                await self._emit(cmd, "routed", route="fast", intent=cmd.intent)
+                await self._agent_reply(cmd.handled_by, cmd.text, cmd.reply)
+                if speak:
+                    await self._say(cmd.reply, cmd)
+                return await self._finish(cmd, "done")
+            if got:
+                cmd.note = got["note"]
             t = time.perf_counter()
-            res = None if member is not None else await intents.match(self.state, cmd.text)
+            # v9.19: an instant command answers one-step requests only; with tools on, the agent
+            # carries a request with several steps through to the end
+            able = member is None and talk.available(self.state, (self.state.get("team") or {}).get(cmd.agent or "jarvis"))
+            res = None if member is not None or cmd.note or (able and talk.compound(cmd.text)) else \
+                await intents.match(self.state, cmd.text)
+            if res and able and talk.missed(cmd.text, res):
+                res = None
             cmd.marks["route_ms"] = round((time.perf_counter() - t) * 1000, 2)
             if res:
                 await self._fast(cmd, res, speak)
@@ -314,19 +339,25 @@ class Engine:
         await self._emit(cmd, "routed", route="agent", agent=target)
         if delegated and target != "jarvis":
             await self._emit(cmd, "handoff", **{"from": "jarvis", "to": target})
+        import talk
+        tools = talk.available(self.state, agent)
         if speak and cmd.source == "voice":
-            await self._say(self._ack_phrase(), cmd)          # sub-second audible ack
+            asyncio.create_task(self._late_ack(cmd))          # v9.19: only when the answer is slow
 
         prompt = ACTION_HONESTY + cmd.text
+        if tools:
+            prompt = talk.RULES + cmd.note + cmd.text
+        elif cmd.note:
+            prompt = ACTION_HONESTY + cmd.note + cmd.text
         if cmd.source in ("voice", "clap") or (self.conversation_mode() and cmd.source != "api"):
             prompt = SPOKEN_STYLE + prompt
-        if self.context:
-            ctx = " | ".join(f"Q:{q[:70]} A:{a[:90]}" for q, a, _ in list(self.context)[-3:])
-            prompt = f"(recent conversation: {ctx}) New request: {prompt}"
+        prompt = talk.history(self.context) + prompt
+        outside = False                              # did text from outside BUCS reach this prompt?
         # real date/time/location always; live news/Wikipedia/prices for time-sensitive questions
         try:
             import livefacts
             if livefacts.is_time_sensitive(cmd.text):
+                outside = True
                 await self._emit(cmd, "grounding", sources="live")
             prompt = await livefacts.ground(self.state, cmd.text) + prompt
             cmd.mark("grounded_ms")
@@ -346,6 +377,7 @@ class Engine:
                 allow=(agent.sections_allowed                      # custom agents: their sections only
                        if isinstance(getattr(agent, "sections_allowed", None), frozenset) else None))
             if facts:
+                outside = True
                 await self._emit(cmd, "grounding", sources="dashboard",
                                  sections=dashboard_context.LAST.get("sections", []))
                 prompt = facts + prompt
@@ -369,7 +401,15 @@ class Engine:
                     await self._say(sentence, cmd)
 
         await self._emit(cmd, "thinking", agent=target)
-        reply, path = await agent.handle_stream(prompt, on_delta=on_delta)
+        turn = talk.open_turn(self.state, cmd, target, tainted=outside) if tools else None
+        var = talk.TURN.set(turn)
+        try:
+            reply, path = await agent.handle_stream(prompt, on_delta=on_delta)
+        finally:
+            talk.TURN.reset(var)
+            talk.close_turn(turn)
+            if turn is not None:
+                cmd.tools = list(turn.used)
         if pending["buf"]:
             await self._emit(cmd, "delta", text=pending["buf"])
         if speak:
@@ -402,6 +442,14 @@ class Engine:
 
     def _ack_phrase(self) -> str:
         return self._ACKS[self.totals["commands"] % len(self._ACKS)]
+
+    async def _late_ack(self, cmd: Command, after: float = 2.5) -> None:
+        """A short "one moment" only when nothing has been said yet, and never over the operator."""
+        await asyncio.sleep(after)
+        tts = self.state.get("tts")
+        if cmd.done.is_set() or cmd.reply or cmd.error or getattr(tts, "held", False):
+            return
+        await self._say(self._ack_phrase(), cmd)
 
     async def _say(self, text: str, cmd: Command) -> None:
         tts = self.state.get("tts")

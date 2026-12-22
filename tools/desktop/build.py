@@ -39,7 +39,7 @@ PBS = {   # target -> (triple, sha256 from the release's SHA256SUMS)
     "linux-x64": ("x86_64-unknown-linux-gnu", "7cc8d9dce9ea23c31267e7f244005c8979da04794b7737a3a30e62b03abeb120"),
 }
 # stdlib parts a server never needs (saves ~40 MB)
-STRIP = ("test", "idlelib", "turtledemo", "tkinter", "lib2to3/tests", "unittest/test", "ensurepip/_bundled")
+STRIP = ("test", "idlelib", "turtledemo", "lib2to3/tests", "unittest/test", "ensurepip/_bundled")
 
 
 def release_exclude() -> list:
@@ -94,7 +94,7 @@ def main() -> None:
     lib = py_dir / ("Lib" if a.target.startswith("windows") else f"lib/python{PBS_PY.rsplit('.', 1)[0]}")
     for rel in STRIP:
         shutil.rmtree(lib / rel, ignore_errors=True)
-    shutil.rmtree(py_dir / "tcl", ignore_errors=True)            # Tk runtime (Windows), unused
+    # Tk (tkinter + the tcl folder) stays: the SIDEKICK window needs it (v9.19)
     for pdb in py_dir.rglob("*.pdb"):                            # Windows debug symbols (~80 MB)
         pdb.unlink()
 
@@ -103,7 +103,7 @@ def main() -> None:
     run([py, "-m", "pip", "install", "--no-warn-script-location", "--upgrade", "pip"], env=env)
     run([py, "-m", "pip", "install", "--no-warn-script-location", "-r", ROOT / "requirements.txt"], env=env)
     run([py, "-c", "import fastapi, uvicorn, httpx, psutil, apscheduler, dotenv, pydantic, cryptography, "
-                   "googleapiclient, google_auth_oauthlib; print('[build] dependency import check ok')"], env=env)
+                   "googleapiclient, google_auth_oauthlib, tkinter; print('[build] dependency import check ok')"], env=env)
     for cache_dir in py_dir.rglob("__pycache__"):
         shutil.rmtree(cache_dir, ignore_errors=True)       # compiled on the user's machine instead
 

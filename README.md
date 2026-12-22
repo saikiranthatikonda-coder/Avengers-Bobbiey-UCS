@@ -6,7 +6,7 @@
 
 **Your own command center for the AI age: voice computer control, a team of agents that works in parallel, live world intelligence and a core that defends itself, on your PC, with any model.**
 
-[![Release](https://img.shields.io/badge/release-v9.18.1-00d9ff?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v9.19.0-00d9ff?style=flat-square)](CHANGELOG.md)
 [![Tests](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml/badge.svg)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 ![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-0b2236?style=flat-square)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-2bd46f?style=flat-square)
@@ -17,6 +17,15 @@
 <img src="docs/assets/readme/dashboard.jpg" alt="The BUCS command dashboard" width="100%">
 
 </div>
+
+## ⧉ New in v9.19: SIDEKICK, and conversations that finish the job
+
+<img src="docs/assets/readme/sidekick.png" alt="SIDEKICK: the always-on-top window with the live conversation, the current step, YES / NO and STOP" width="420">
+
+- **SIDEKICK.** Press **⧉ SIDEKICK** or say "open sidekick": a small window stays on top of every app. Talk to it and it uses the mouse and keyboard while you watch. Correct it as it works ("no, the other one"), or say "pause", "continue" or "stop".
+- **Agents finish the job.** They remember the conversation, search the web, read public pages, use your live sections, files and devices, and carry a request with several steps through to the end (with the Claude brain).
+- **Real turn-taking.** BUCS waits while you think, joins a sentence you paused in, never starts talking while you speak, stops at normal speaking volume when you interrupt, and ignores its own voice.
+- **You stay in charge.** Sending needs a yes. Payments, deletes and credentials need a click. Anything it does after reading outside text needs your yes, so a web page can never make it act.
 
 ## 🛰 New in v9.18: Google 3D Earth, GPS-first location
 

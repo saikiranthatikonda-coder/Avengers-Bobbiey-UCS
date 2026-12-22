@@ -2,6 +2,7 @@ import asyncio
 import shutil
 import tempfile
 import time
+import uuid
 from pathlib import Path
 
 
@@ -163,13 +164,17 @@ class Brain:
                 return reply
         return reply
 
-    def _cli_args(self, prompt: str, system: str | None, allow_read: bool) -> list[str]:
+    def _cli_args(self, prompt: str, system: str | None, allow_read: bool, mcp: str | None = None) -> list[str]:
         args: list[str] = [self.claude_bin, "-p"]
         if allow_read:
             # Read only, and only the single frame file named by allow_read
             # (relative to BRAIN_CWD): a path-scoped rule, never a bypass.
             rule = f"Read(./{allow_read})" if isinstance(allow_read, str) else "Read(./frame.jpg)"
             args += ["--tools", "Read", "--allowedTools", rule]
+        elif mcp:
+            # v9.19 TALK: the CLI's web search plus BUCS's own tools (talk.py), nothing else.
+            # No shell and no file access; every BUCS tool call is checked by talk.call().
+            args += ["--tools", "WebSearch", "--allowedTools", "WebSearch", "mcp__bucs", "--mcp-config", mcp]
         else:
             # text replies are pure reasoning over the context we pass in; with
             # tools on, the CLI tries (blocked) shell commands and stalls ~30s.
@@ -195,7 +200,15 @@ class Brain:
         if self.cloud_locked:
             return "[brain locked: cloud AI needs a Pro licence]"
         import json as _json
-        args = self._cli_args(prompt, system, allow_read)
+        import talk
+        turn = None if allow_read else talk.TURN.get()          # v9.19: a conversational turn with tools
+        cfg = None
+        if turn is not None:
+            timeout = max(timeout, talk.TURN_TIMEOUT)
+            BRAIN_CWD.mkdir(parents=True, exist_ok=True)
+            cfg = BRAIN_CWD / f"talk-{uuid.uuid4().hex[:12]}.json"      # a file, so the turn's token is not on the command line
+            cfg.write_text(_json.dumps(talk.mcp_config(turn)), encoding="utf-8")
+        args = self._cli_args(prompt, system, allow_read, str(cfg)) if cfg else self._cli_args(prompt, system, allow_read)
         proc = None
         try:
             BRAIN_CWD.mkdir(parents=True, exist_ok=True)
@@ -211,6 +224,7 @@ class Brain:
 
             async def _read():
                 nonlocal final, done
+                stop = ""
                 async for raw in proc.stdout:
                     try:
                         ev = _json.loads(raw)
@@ -224,9 +238,23 @@ class Brain:
                             text.append(d["text"])
                             if on_delta:
                                 await on_delta(d["text"])
+                        elif e.get("type") == "content_block_start" and turn is not None:
+                            b = e.get("content_block") or {}
+                            if b.get("type") == "tool_use" and not str(b.get("name")).startswith("mcp__bucs"):
+                                talk.on_builtin_tool(turn, str(b.get("name")))
+                        elif e.get("type") == "message_delta":
+                            stop = d.get("stop_reason") or ""
                         elif e.get("type") == "message_stop" and not allow_read and text:
+                            if turn is not None and stop == "tool_use":  # it spoke first, now it works: keep reading
+                                if not text[-1].endswith("\n"):
+                                    text.append("\n")
+                                    if on_delta:
+                                        await on_delta("\n")
+                                continue
                             done = True
                             return
+                    elif kind == "user" and turn is not None:            # search results: their links may be opened
+                        turn.see_urls(_json.dumps(ev.get("message") or {}, ensure_ascii=False).replace('\\"', '"'))
                     elif kind == "result":
                         if ev.get("is_error"):
                             final = f"[brain error: {str(ev.get('result') or ev.get('subtype'))[:200]}]"
@@ -252,6 +280,8 @@ class Brain:
         except Exception as e:
             return f"[brain error: {e}]"
         finally:
+            if cfg is not None:
+                cfg.unlink(missing_ok=True)
             if proc is not None and proc.returncode is None:
                 try:
                     proc.kill()                     # stop the post-answer housekeeping

@@ -252,6 +252,10 @@ class Hyperdrive:
             import computeruse_screen as scr
             self.inp = await asyncio.to_thread(scr.Input)
         import computeruse as cu
+        import sidekick
+        why = sidekick.blocks(self.st, a, [self.inp.cursor()] if a["type"] == "scroll" else [])
+        if why:
+            return False, why
         ok, txt, _ = await asyncio.to_thread(cu._drive, self.inp, a, None)
         return ok, txt
 

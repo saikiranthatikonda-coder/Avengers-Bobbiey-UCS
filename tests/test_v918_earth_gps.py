@@ -20,6 +20,8 @@ CORE = set("""#02060d #000206 #c8e6ff #6b94b4 #50fa7b #ffb86c #ff5555 #00d9ff #4
 #c084fc #818cf8 #0d3a5a #1f6fa8 #0b2540 #000 #000000 #fff #ffffff""".split())
 AGENT_COLS = set("#3b82f6 #ff6b00 #c74545 #a78bfa #22c55e #facc15 #e879f9 #2bd46f #f2c14e".split())
 DOOM_COLS = set("#3a4a40 #1a2620 #0c1410 #1f8a4c #0a110d".split())
+# v9.19: the close-up mask is steel, so it may use neutral greys and the hood's own shades
+DOOM_COLS |= set("#7d868c #f4f7f8 #aab3b8 #e3e8ea #596167 #8d969c #30373b #6d767c #05080a #020304 #0c3a20 #7df0aa #c9f7da".split())
 HEX = re.compile(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b")
 
 
@@ -128,7 +130,7 @@ class GoogleEarth(unittest.TestCase):
     def test_dashboard_wiring(self):
         html = read("static/index.html")
         self.assertIn("/static/earth3d.js?v=", html)
-        self.assertIn('"earth", "devicefix")', read("main.py"))
+        self.assertIn('"earth", "devicefix"', read("main.py"))
         js = read("static/earth3d.js")
         self.assertIn("createGooglePhotorealistic3DTileset", js)
         self.assertIn("GoogleMaps.defaultApiKey", js)

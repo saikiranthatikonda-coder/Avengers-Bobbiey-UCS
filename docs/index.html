@@ -904,7 +904,7 @@ html.js-reveal .mbar.go i{transform:none}
   <a class="logo" href="#top" title="Stark Industries × Bobbiey"><span class="lg-terms"><span class="lg-stark">STARK INDUSTRIES</span> × <span class="lg-bob">BOBBIEY</span></span></a>
   <div class="nav-links">
     <a href="#dashboard">DASHBOARD</a>
-    <a href="#mind">v9.18</a>
+    <a href="#sidekick">v9.19</a>
     <a href="#new">NEW</a>
     <a href="#agents">AGENTS</a>
     <a href="#doom">DOOM</a>
@@ -919,7 +919,7 @@ html.js-reveal .mbar.go i{transform:none}
 <section class="hero" id="top">
   <div class="wrap hero-grid">
     <div>
-      <a class="hero-new" href="#dashboard"><b>NEW</b>Google 3D Earth · GPS-first location · Agent Mind →</a>
+      <a class="hero-new" href="#sidekick"><b>NEW</b>SIDEKICK: talk, and it uses your PC while you watch →</a>
       <div class="hero-tag"><span class="dot"></span>NOW AVAILABLE · BUILT IN HYDERABAD</div>
       <h1>The Interface Between <span class="grad">AI And Humans</span></h1>
       <p class="hero-sub">A live command dashboard with 40+ sections (your world on a 3D Earth, security, agenda, devices and the newest AI) and ten AI agents that read, explain and run every one of them. On your own Windows PC, Mac or Linux machine, overseen by BOB, guarded by DOOM, acting only with your approval.</p>
@@ -945,6 +945,26 @@ html.js-reveal .mbar.go i{transform:none}
 
 
 <!-- ═══ v9.14 · HYPERDRIVE · AI FRONTIER · MODEL ARENA ═══ -->
+<!-- ═══ v9.19 · SIDEKICK + TALK ═══ -->
+<section class="dashx" id="sidekick">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">— NEW IN v9.19 · SIDEKICK</div>
+      <h2 class="sect">It steps out of the dashboard.<br><span class="grad">Talk, and it does the work.</span></h2>
+      <p class="sect-sub">SIDEKICK is a small window that stays on top of every app. Say what you want done, watch your own mouse and keyboard do it, and change your mind out loud along the way: "no, the other one", "pause", "stop".</p>
+    </div>
+    <div class="sk-row">
+      <img class="reveal" src="assets/readme/sidekick.png" alt="The SIDEKICK window: it shows what BUCS heard, its reply, the step it is on, and a YES or NO question before sending something" width="475" height="420" loading="lazy">
+      <div class="da-pillars sk-col">
+        <div class="da-p reveal"><b>FINISHES THE JOB</b><span>Agents remember the conversation, search the web, read pages and use your apps, then carry on until the request is done.</span></div>
+        <div class="da-p reveal"><b>LISTENS PROPERLY</b><span>It waits while you think, joins a sentence you paused in, stays quiet while you speak and stops when you interrupt.</span></div>
+        <div class="da-p reveal"><b>ASKS FIRST</b><span>Sending needs your yes. Payments, deletes and passwords need your click. A web page can never make it act.</span></div>
+      </div>
+    </div>
+    <div class="console-note">Web research and multi-step tasks use the Claude brain. Windows is fully supported; computer control on macOS needs its Accessibility permission.</div>
+  </div>
+</section>
+
 <!-- ═══ v9.18 · THE DASHBOARD × THE AGENTS ═══ -->
 <section class="dashx" id="dashboard">
   <div class="wrap">
@@ -1216,47 +1236,68 @@ html.js-reveal .mbar.go i{transform:none}
               <path d="M120 8a112 112 0 0 1 97 56" stroke-width="2"/><path d="M120 232a112 112 0 0 1-97-56" stroke-width="2"/>
             </g>
             <!-- DOOM's iron mask: hood, faceplate, brow, eye slits, nose ridge, riveted cheeks, mouth grille, chin -->
-            <g class="de-mask" transform="translate(120 122) scale(.8) translate(-120 -141)">
+            <g class="de-mask">
               <defs>
-                <linearGradient id="dm-steel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0b2540"/><stop offset=".22" stop-color="#6b94b4"/><stop offset=".5" stop-color="#c8e6ff"/><stop offset=".78" stop-color="#6b94b4"/><stop offset="1" stop-color="#0b2540"/></linearGradient>
-                <linearGradient id="dm-nose" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6b94b4"/><stop offset=".45" stop-color="#ffffff"/><stop offset="1" stop-color="#6b94b4"/></linearGradient>
-                <filter id="dm-glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                <linearGradient id="dm-hood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2bd46f"/><stop offset=".45" stop-color="#1f8a4c"/><stop offset="1" stop-color="#0c3a20"/></linearGradient>
+                <linearGradient id="dm-steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7d868c"/><stop offset=".3" stop-color="#f4f7f8"/><stop offset=".52" stop-color="#aab3b8"/><stop offset=".72" stop-color="#e3e8ea"/><stop offset="1" stop-color="#596167"/></linearGradient>
+                <linearGradient id="dm-dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d969c"/><stop offset="1" stop-color="#30373b"/></linearGradient>
+                <filter id="dm-glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                <clipPath id="dm-round"><circle cx="120" cy="120" r="106"/></clipPath>
+                <g id="dm-half">
+                  <!-- skull plate -->
+                  <path d="M120 40C96 40 76 53 69 80L66 93L108 109L120 101Z" fill="url(#dm-steel)" stroke="#05080a" stroke-width="2"/>
+                  <path d="M120 40C113 58 114 74 104 88L112 98L120 94Z" fill="#05080a" fill-opacity=".78"/>
+                  <path d="M80 62C88 52 98 47 108 45C98 56 92 66 88 82L77 78Z" fill="#fff" fill-opacity=".55"/>
+                  <path d="M94 90l8-14M99 93l7-13M88 87l6-10" stroke="#05080a" stroke-width="1.1"/>
+                  <!-- riveted eye frame -->
+                  <path d="M60 91L109 111L116 121L112 137L72 139L61 122Z" fill="url(#dm-dark)" stroke="#05080a" stroke-width="2.2"/>
+                  <path d="M62 93L108 112L113 119L106 117L66 101Z" fill="#fff" fill-opacity=".8"/>
+                  <path d="M69 104L104 118L106 130L77 131Z" fill="#020304"/>
+                  <!-- side plate -->
+                  <path d="M58 118L70 141L74 166L88 196L72 184L60 158Z" fill="url(#dm-dark)" stroke="#05080a" stroke-width="2"/>
+                  <!-- cheek -->
+                  <path d="M73 141L111 139L104 160L94 171L90 198L80 178L77 160Z" fill="url(#dm-steel)" stroke="#05080a" stroke-width="2"/>
+                  <path d="M111 139L104 160L94 171L93 183L87 167L97 149Z" fill="#05080a" fill-opacity=".72"/>
+                  <path d="M79 146l13-1-8 14z" fill="#fff" fill-opacity=".75"/>
+                  <!-- upper lip -->
+                  <path d="M120 165H106L95 173L92 184L104 179H120Z" fill="url(#dm-steel)" stroke="#05080a" stroke-width="1.8"/>
+                  <!-- jaw -->
+                  <path d="M89 200L78 184L84 203L102 222L104 211Z" fill="url(#dm-steel)" stroke="#05080a" stroke-width="1.8"/>
+                  <!-- lower lip -->
+                  <path d="M120 206C108 206 98 204 90 200L94 208C102 212 110 213 120 213Z" fill="#f4f7f8" stroke="#05080a" stroke-width="1.6"/>
+                  <!-- chin -->
+                  <path d="M120 214H106L101 229L108 238H120Z" fill="url(#dm-dark)" stroke="#05080a" stroke-width="2"/>
+                  <g fill="#f4f7f8" stroke="#05080a" stroke-width=".9">
+                    <circle cx="88" cy="55" r="1.7"/><circle cx="104" cy="46" r="1.7"/>
+                    <circle cx="70" cy="97.500" r="1.7"/><circle cx="83" cy="103" r="1.7"/><circle cx="96" cy="108" r="1.7"/>
+                    <circle cx="80" cy="135.300" r="1.7"/><circle cx="93" cy="134.800" r="1.7"/><circle cx="106" cy="134" r="1.7"/>
+                    <circle cx="103" cy="172" r="1.6"/><circle cx="113" cy="170" r="1.6"/>
+                    <circle cx="83" cy="192" r="1.6"/><circle cx="110" cy="220" r="1.9"/><circle cx="108" cy="230" r="1.9"/>
+                  </g>
+                </g>
               </defs>
-              <!-- hood -->
-              <path d="M120 2C68 10 32 54 28 122C25 178 22 228 6 276H234C218 228 215 178 212 122C208 54 172 10 120 2Z" fill="#1f8a4c"/>
-              <path d="M120 2C78 12 44 52 38 116C46 70 78 28 120 16Z" fill="#2bd46f" fill-opacity=".55"/>
-              <path d="M212 122C215 178 218 228 234 276H206C200 230 196 180 196 128Z" fill="#0c1410" fill-opacity=".45"/>
-              <path d="M120 26C80 26 58 58 56 110C54 162 62 214 88 246H152C178 214 186 162 184 110C182 58 160 26 120 26Z" fill="#0c1410"/>
-              <!-- neck collar -->
-              <path d="M90 226H150L158 264H82Z" fill="#6b94b4" stroke="#0b2540" stroke-width="1.5"/>
-              <path d="M96 238H144M92 250H148" stroke="#0b2540" stroke-width="1.2"/>
-              <!-- faceplate -->
-              <path d="M120 38C92 38 74 56 70 92L66 140L69 180L84 209L102 228H138L156 209L171 180L174 140L170 92C166 56 148 38 120 38Z" fill="url(#dm-steel)" stroke="#0b2540" stroke-width="2"/>
-              <path d="M70 92L66 140L69 180L84 209L96 220L88 176L80 132Z M170 92L174 140L171 180L156 209L144 220L152 176L160 132Z" fill="#0b2540" fill-opacity=".38"/>
-              <path d="M120 40V96" stroke="#0b2540" stroke-opacity=".55" stroke-width="1.4"/>
-              <path d="M76 78C90 70 104 68 120 68C136 68 150 70 164 78" fill="none" stroke="#0b2540" stroke-opacity=".5" stroke-width="1.4"/>
-              <!-- brow -->
-              <path d="M67 95L106 103L120 113L134 103L173 95L173 108L136 116L120 126L104 116L67 108Z" fill="#6b94b4" stroke="#0b2540" stroke-width="1.6"/>
-              <!-- eye sockets + glowing eyes -->
-              <path d="M72 110L104 118L114 130L102 140L78 134Z M168 110L136 118L126 130L138 140L162 134Z" fill="#02060d"/>
-              <g class="de-eye" filter="url(#dm-glow)"><ellipse cx="96" cy="128" rx="8" ry="4.4" transform="rotate(16 96 128)" fill="#2bd46f"/><ellipse cx="144" cy="128" rx="8" ry="4.4" transform="rotate(-16 144 128)" fill="#2bd46f"/><ellipse cx="96" cy="128" rx="2.8" ry="1.7" fill="#c8e6ff"/><ellipse cx="144" cy="128" rx="2.8" ry="1.7" fill="#c8e6ff"/></g>
-              <!-- nose -->
-              <path d="M120 122L129 156L124 167H116L111 156Z" fill="url(#dm-nose)" stroke="#0b2540" stroke-width="1.6"/>
-              <path d="M113 163L120 168L127 163" fill="none" stroke="#0b2540" stroke-width="1.6"/>
-              <!-- cheek plates -->
-              <path d="M80 138C82 156 86 170 97 184M160 138C158 156 154 170 143 184M110 160L102 183M130 160L138 183M68 146L80 156M172 146L160 156" fill="none" stroke="#0b2540" stroke-width="2" stroke-linecap="round"/>
-              <!-- mouth grille -->
-              <path d="M98 190Q120 185 142 190L139 199Q120 195 101 199Z" fill="#02060d" stroke="#0b2540" stroke-width="1.5"/>
-              <g stroke="#6b94b4" stroke-width="2.4" stroke-linecap="round"><path d="M111 190V196M117 189V195M123 189V195M129 190V196"/></g>
-              <!-- chin plate -->
-              <path d="M103 207H137L132 223H108Z" fill="#6b94b4" stroke="#0b2540" stroke-width="1.5"/>
-              <!-- rivets -->
-              <g fill="#c8e6ff" stroke="#0b2540" stroke-width=".8">
-                <circle cx="120" cy="48" r="1.9"/><circle cx="120" cy="62" r="1.9"/><circle cx="120" cy="76" r="1.9"/>
-                <circle cx="76" cy="101" r="1.9"/><circle cx="92" cy="104" r="1.9"/><circle cx="148" cy="104" r="1.9"/><circle cx="164" cy="101" r="1.9"/>
-                <circle cx="73" cy="138" r="1.9"/><circle cx="75" cy="158" r="1.9"/><circle cx="167" cy="138" r="1.9"/><circle cx="165" cy="158" r="1.9"/>
-                <circle cx="84" cy="88" r="1.9"/><circle cx="156" cy="88" r="1.9"/>
-                <circle cx="112" cy="215" r="1.9"/><circle cx="128" cy="215" r="1.9"/>
+              <g clip-path="url(#dm-round)">
+                <!-- hood -->
+                <path d="M120 6C74 8 40 38 32 92C26 134 20 176 2 240H238C220 176 214 134 208 92C200 38 166 8 120 6Z" fill="url(#dm-hood)" stroke="#05080a" stroke-width="3"/>
+                <path d="M120 6C84 14 56 44 46 96C41 128 36 170 22 214C46 170 47 128 55 96C64 58 88 32 120 25Z" fill="#7df0aa" fill-opacity=".38"/>
+                <path d="M150 12C180 34 194 70 197 110C200 150 208 190 226 240H198C190 190 194 150 188 112C184 72 172 38 150 12Z" fill="#05080a" fill-opacity=".45"/>
+                <path d="M36 150C32 186 26 210 16 236M204 150C208 186 214 210 224 236" stroke="#05080a" stroke-width="2" fill="none"/>
+                <!-- shadow inside the hood -->
+                <path d="M120 28C84 28 57 52 51 94C45 138 54 186 78 214C92 232 106 240 120 242C134 240 148 232 162 214C186 186 195 138 189 94C183 52 156 28 120 28Z" fill="#05080a"/>
+                <use href="#dm-half"/><use href="#dm-half" transform="translate(240 0) scale(-1 1)"/>
+                <!-- one side in shade -->
+                <path d="M120 40C146 40 165 54 171 80L180 92L182 122L180 158L166 186L138 222L132 238H120Z" fill="#05080a" fill-opacity=".24"/>
+                <!-- mouth -->
+                <path d="M104 179H136L148 184L150 200C140 204 130 206 120 206C110 206 100 204 90 200L92 184Z" fill="#020304"/>
+                <path d="M96 193H107M133 193H144M100 188V198M140 188V198" stroke="#8d969c" stroke-width="1.8"/>
+                <rect x="108" y="186" width="24" height="13" rx="2" fill="#8d969c" stroke="#05080a" stroke-width="1.2"/>
+                <path d="M112 187V198M116 187V198M120 187V198M124 187V198M128 187V198" stroke="#05080a" stroke-width="1.9"/>
+                <!-- nose -->
+                <path d="M120 101L102 160L120 166Z" fill="#f4f7f8" stroke="#05080a" stroke-width="1.8" stroke-linejoin="round"/>
+                <path d="M120 101L138 160L120 166Z" fill="#6d767c" stroke="#05080a" stroke-width="1.8" stroke-linejoin="round"/>
+                <path d="M106 161L120 170L134 161L120 166Z" fill="#05080a"/>
+                <!-- eyes -->
+                <g class="de-eye" filter="url(#dm-glow)"><path d="M83 112L103 120L103 128L82 128Z M157 112L137 120L137 128L158 128Z" fill="#c9f7da" fill-opacity=".28"/><circle cx="93" cy="123" r="5.200" fill="#2bd46f"/><circle cx="147" cy="123" r="5.200" fill="#2bd46f"/><circle cx="93" cy="123" r="2" fill="#020304"/><circle cx="147" cy="123" r="2" fill="#020304"/><circle cx="91.300" cy="121" r="1.200" fill="#fff"/><circle cx="145.300" cy="121" r="1.200" fill="#fff"/></g>
               </g>
             </g>
           </svg>
