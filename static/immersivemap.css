@@ -28,7 +28,7 @@
   font-size: 0.65rem; color: #ffb3c0; background: rgba(2, 8, 14, 0.92); }
 .im-err b { color: #ff3b5c; letter-spacing: 0.16em; font-family: var(--font-display, monospace); }
 .im-err button { font-family: var(--font-display, monospace); font-size: 0.55rem; padding: 0.3rem 0.8rem; background: transparent; color: #00d9ff; border: 1px solid #00d9ff; border-radius: 4px; cursor: pointer; }
-.im-host .maplibregl-ctrl-attrib { font-size: 9px; background: rgba(2, 10, 18, 0.7) !important; color: #8ab; }
+.im-host .maplibregl-ctrl-attrib { font-size: 9px; background: rgba(2, 10, 18, 0.88) !important; color: #cfe6f5; }
 .im-host .maplibregl-ctrl-attrib a { color: #9cf; }
 .im-host .maplibregl-ctrl-bottom-right { z-index: 3; }
 .im-fs, .im-host:fullscreen { position: fixed !important; inset: 0 !important; z-index: 9000 !important; border-radius: 0 !important; width: 100vw !important; height: 100vh !important; }

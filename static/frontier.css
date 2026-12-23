@@ -98,6 +98,3 @@ a.fr-it:hover, .fr-it:hover { border-color: color-mix(in srgb, var(--accent) 60%
 .ar-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ar-v { color: var(--text-dim); font-size: .64rem; text-align: right; }
 .ar-bar { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .07); overflow: hidden; } .ar-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--warn), var(--stark)); border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) { .hd-orb, .hd-ring { animation: none !important; } }
-
-/* v9.19 · SIDEKICK button: icon only where the top bar is tight */
-@media (max-width: 2100px) { .hud-meta .sk-btn .sk-w { display: none; } .hud-meta .sk-btn { padding-left: 0.5rem; padding-right: 0.5rem; } }

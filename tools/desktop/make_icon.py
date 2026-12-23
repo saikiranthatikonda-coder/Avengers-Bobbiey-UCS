@@ -1,4 +1,4 @@
-"""Render the BUCS app icon (arc-reactor rings on a dark rounded square) without any
+"""Render the BUCS app icon (the orb, SIDEKICK's face, on a dark rounded square) without any
 image library, at every size the installers need.
 
     python tools/desktop/make_icon.py OUT_DIR
@@ -44,18 +44,16 @@ def render(size: int) -> bytes:
             dx, dy = u - 0.5, v - 0.5
             r = math.hypot(dx, dy)
             ang = math.atan2(dy, dx)
-            glow = math.exp(-((r / 0.30) ** 2)) * 0.55
-            light = glow
-            # outer ring and inner ring
-            for rr, w, k in ((0.36, 0.022, 1.0), (0.205, 0.016, 0.9)):
-                light += k * (1 - _smooth(w - aa, w + aa, abs(r - rr)))
-            # ten segments between the rings
-            seg = (ang / (2 * math.pi) * 10) % 1.0
-            if 0.24 < r < 0.33 and 0.18 < seg < 0.82:
-                edge = min(seg - 0.18, 0.82 - seg) * 2 * math.pi * r / 10
-                light += 0.75 * _smooth(0, aa * 1.5, edge) * (1 - _smooth(0.32 - aa, 0.33, r)) * _smooth(0.24, 0.24 + aa, r)
-            # bright core
-            light += 1 - _smooth(0.085 - aa, 0.085 + aa, r)
+            light = math.exp(-((max(r - 0.27, 0) / 0.09) ** 2)) * 0.45 if r > 0.27 else 0.0
+            # comet ring: brightest at its head, fading round the circle
+            tail = 0.25 + 0.95 * (((ang + 2.2) / (2 * math.pi)) % 1.0)
+            light += tail * (1 - _smooth(0.021 - aa, 0.021 + aa, abs(r - 0.35)))
+            if r < 0.285:                                                  # the glass ball
+                light = 0.42 * math.exp(-(((dy - 0.20) / 0.13) ** 2) - (dx / 0.2) ** 2)
+                light += 0.30 * math.exp(-(((dy + 0.20) / 0.035) ** 2) - ((dx + 0.03) / 0.10) ** 2)
+                for ex in (-0.10, 0.10):                                   # two round-ended eyes
+                    d = math.hypot(dx - ex, max(abs(dy) - 0.050, 0))
+                    light += 1.7 * (1 - _smooth(0.046 - aa, 0.046 + aa, d)) + 0.35 * math.exp(-((d / 0.075) ** 2))
             light = min(light, 1.6)
             tint = [CYAN[i] + (WHITE[i] - CYAN[i]) * max(0.0, light - 1.0) / 0.6 for i in range(3)]
             mix = min(light, 1.0)

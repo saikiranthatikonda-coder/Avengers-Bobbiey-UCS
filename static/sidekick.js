@@ -3,7 +3,7 @@
   "use strict";
   let open = false;
   const btns = [];
-  const paint = () => btns.forEach(b => { b.setAttribute("aria-pressed", String(open)); b.innerHTML = `⧉<span class="sk-w"> SIDEKICK${open ? " · ON" : ""}</span>`; });
+  const paint = () => btns.forEach(b => { b.setAttribute("aria-pressed", String(open)); b.querySelector(".sk-w").textContent = "SIDEKICK" + (open ? " · ON" : ""); });
   async function call(path, body) {
     const r = await fetch("/api/sidekick" + path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     return r.json();
@@ -21,12 +21,14 @@
     const b = document.createElement("button");
     b.type = "button"; b.className = "conv-btn sk-btn"; b.setAttribute("aria-label", "SIDEKICK window");
     b.title = "SIDEKICK: a small window over all your apps. Talk to it and it uses the mouse and keyboard while you watch.";
+    b.innerHTML = `<canvas class="sk-orb" width="114" height="114" aria-hidden="true"></canvas><span class="sk-w">SIDEKICK</span>`;
+    if (window.BucsOrb) window.BucsOrb.mount(b.firstChild, window.BucsOrb.live);
     b.addEventListener("click", toggle);
     where.insertBefore(b, before || null); btns.push(b);
   }
   function init() {
-    const conv = document.getElementById("conv-toggle");
-    if (conv) add(conv.parentNode, conv);
+    const vol = document.getElementById("audio-ctl");
+    if (vol) add(vol.parentNode, vol);
     add(document.querySelector(".hd-card .ft-actions"), document.querySelector(".hd-card .hd-stop"));
     paint(); refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 5000);
   }

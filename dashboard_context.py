@@ -312,11 +312,11 @@ async def r_insights(state, q, cmd):
     out = {"source": "insights engine (/api/insights, /api/aiops)", "as_of": _now_s(),
            "readiness": a.get("readiness"), "anomaly": a.get("anomaly"), "presence": a.get("presence"),
            "engine": _pick(a.get("engine") or {}, ("source", "model", "last_run", "ok", "error")),
-           "insights": [(_pick(i, ("title", "text", "severity", "agent", "kind")) if isinstance(i, dict) else str(i))
+           "insights": [(_pick(i, ("insight", "recommendation", "severity", "confidence")) if isinstance(i, dict) else str(i))
                         for i in (a.get("insights") or [])[:5]]}
     try:
         recs = ins.recommendations(productivity=state.get("productivity"), orchestrator=state.get("orchestrator"))
-        out["recommendations"] = [(_pick(r, ("title", "text", "action", "priority")) if isinstance(r, dict) else str(r))
+        out["recommendations"] = [(_pick(r, ("title", "detail", "severity")) if isinstance(r, dict) else str(r))
                                   for r in (recs or [])[:4]]
     except Exception:
         pass
@@ -990,6 +990,20 @@ async def r_hyperdrive(state, q, cmd):
     return out
 
 
+async def r_core(state, q, cmd):
+    import lens
+    import sidekick
+    s, last = sidekick.get(state), lens.get(state).last
+    out = {"source": "SIDEKICK CORE (/api/lens/sweep)", "as_of": _now_s(), "live_agent": s["agent"] or "jarvis", "doing": s["doing"],
+           "floating_window_open": sidekick.is_open(state)}
+    if not last:
+        out["note"] = "No scan has run since BUCS started. Saying 'scan everything' reads every section and lists what needs the owner."
+    elif cmd:
+        out["last_scan"] = {"at": _ts(last["ts"]), "sections_read": last["read"], "ranked_by": "AI" if last["mode"] == "ai" else "no AI: warnings word for word",
+                            "needs_owner": [f"{i['title']}: {i['why']}" for i in last["items"]] or ["nothing"]}
+    return out
+
+
 async def r_frontier(state, q, cmd):
     import frontier
     f = await _warm("frontier", lambda: frontier.get(state).snapshot())
@@ -1105,6 +1119,8 @@ SECTIONS: dict[str, tuple[str, object, str]] = {
     "swarm": ("Mission Swarm", r_swarm, r"\b(mission swarm|swarm|last mission|mission (result|answer|status))\b"),
     "hyperdrive": ("HYPERDRIVE · voice computer control", r_hyperdrive,
                    r"\b(hyper ?drive|computer control|how fast (are|were) (you|the actions)|speed tier|last (pc )?action)\b"),
+    "core": ("Sidekick Core · what needs you", r_core,
+             r"\b(side ?kick( core)?|last scan|scan results?|needs? (me|my attention))\b"),
     "frontier": ("AI Frontier · what changed in AI", r_frontier,
                  r"\b(ai frontier|frontier|new (ai )?(models?|releases?|repos?)|new in ai|latest (in )?ai|ai news|trending models?)\b"),
     "arena": ("Model Arena", r_arena, r"\b(model arena|arena|scoreboard|which model (is|was) (best|fastest)|compare models?)\b"),

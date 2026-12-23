@@ -30,7 +30,7 @@ M = 30
 
 c = canvas.Canvas(str(OUT), pagesize=A4)
 c.setTitle("BUCS Pro: Install & Activate Guide")
-c.setAuthor("Bobbiey · Avengers × Bobbiey Unified Command System")
+c.setAuthor("Stark Industries × Bobbiey")
 c.setSubject("How to install BUCS, pay over UPI and activate your licence")
 
 body = ParagraphStyle("b", fontName="UI", fontSize=8.6, leading=11.6, textColor=INK)
@@ -64,7 +64,7 @@ def shot(name, x, y_top, w, label=None):
 c.setFillColor(NAVY); c.rect(0, H - 92, W, 92, stroke=0, fill=1)
 c.setFillColor(CY); c.rect(0, H - 94, W, 2, stroke=0, fill=1)
 c.setFillColor(HexColor("#9fdcff")); c.setFont("UI-SB", 7.5)
-c.drawString(M, H - 28, "AVENGERS × BOBBIEY  ·  UNIFIED COMMAND SYSTEM")
+c.drawString(M, H - 28, "STARK INDUSTRIES × BOBBIEY  ·  BUCS PRO")
 c.setFillColor(white); c.setFont("UI-B", 19); c.drawString(M, H - 54, "BUCS Pro: Install & Activate")
 c.setFillColor(HexColor("#b9cfe0")); c.setFont("UI", 9)
 c.drawString(M, H - 72, "About 10 minutes, start to finish. You need a Windows 10/11 PC and any UPI app.")

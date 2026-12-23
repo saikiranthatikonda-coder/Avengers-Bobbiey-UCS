@@ -1,4 +1,5 @@
 import asyncio
+import mimetypes
 import os
 import time
 
@@ -365,6 +366,7 @@ app = FastAPI(lifespan=lifespan, title="JARVIS")
 # Event streams are excluded by Starlette; WebSockets are not HTTP responses.
 from starlette.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=1400, compresslevel=5)
+mimetypes.add_type("text/javascript", ".mjs")          # Windows may map it to text/plain, and browsers then refuse the map engine
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
@@ -1076,16 +1078,30 @@ async def agenda():
 
 _conn_cache = {"ts": 0.0, "data": None}
 _conn_lock = asyncio.Lock()
+_conn_task = None          # the single in-flight background refresh, if any
+
+
+async def _refresh_conn():
+    async with _conn_lock:
+        _conn_cache["data"] = await connectivity.gather()
+        _conn_cache["ts"] = time.time()
 
 
 @app.get("/api/connectivity")
 async def connectivity_endpoint():
-    # the probes spawn netsh/PowerShell (seconds) — one shared result per 15 s for every viewer
-    async with _conn_lock:
-        if _conn_cache["data"] is None or time.time() - _conn_cache["ts"] > 15:
-            _conn_cache["data"] = await connectivity.gather()
-            _conn_cache["ts"] = time.time()
+    # the probes spawn netsh/PowerShell (~7 s here). Serve the cached result at once and
+    # refresh it in ONE background task when it is older than 15 s (stale-while-revalidate);
+    # only the very first call after boot waits for the probes.
+    global _conn_task
+    if _conn_cache["data"] is None:
+        async with _conn_lock:
+            if _conn_cache["data"] is None:
+                _conn_cache["data"] = await connectivity.gather()
+                _conn_cache["ts"] = time.time()
+    elif time.time() - _conn_cache["ts"] > 15 and (_conn_task is None or _conn_task.done()):
+        _conn_task = asyncio.create_task(_refresh_conn())
     d = dict(_conn_cache["data"])
+    d["age_s"] = round(max(0.0, time.time() - _conn_cache["ts"]), 1)   # honest freshness
     net = state.get("net")
     if net is not None:
         d["net"] = net.snapshot()

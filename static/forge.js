@@ -46,6 +46,7 @@
       return { id: e ? e.id : id, sec, shell, title: String(title).trim() };
     }
     function closePop() { if (pop) pop.remove(); if (scan) scan.remove(); pop = scan = null; cur = null; }
+    const step = r => r.command ? `<button type="button" class="cmd-btn ln-run" data-ln="run" data-cmd="${esc(r.command)}">▸ ${esc(r.command)}</button>` : "";
     async function explain(id) {
       const x = info(id);
       if (!x.sec) return false;
@@ -63,9 +64,21 @@
       pop.innerHTML = `<div class="ln-h"><span class="ln-k">✦ AI LENS</span><span class="ln-t">${esc(x.title)}</span>
         <button type="button" class="ln-x" data-ln="re" title="Explain again with the latest data">↻</button>
         <button type="button" class="ln-x" data-ln="x" title="Close (Esc)">✕</button></div>
-        <div class="ln-b"><div class="ln-think"><span class="ln-orb"></span>VISION is reading ${esc(x.title)}…</div></div>`;
+        <div class="ln-b"><div class="ln-think"><span class="ln-orb"></span>VISION is reading ${esc(x.title)}…</div></div>
+        <form class="ln-ask"><input type="text" maxlength="300" autocomplete="off" aria-label="Ask this section" placeholder="ask this section anything…"><button class="cmd-btn" type="submit">ASK</button></form>`;
       (inOv ? document.querySelector(".ss-ov") : host).append(pop);
-      pop.addEventListener("click", e => { const b = e.target.closest("[data-ln]"); if (!b) return; if (b.dataset.ln === "x") closePop(); else explain(x.id); });
+      pop.addEventListener("click", e => { const b = e.target.closest("[data-ln]"); if (!b) return; if (b.dataset.ln === "x") closePop(); else if (b.dataset.ln === "run") { b.disabled = true; b.textContent = "SENT"; post("/api/command", { text: b.dataset.cmd, source: "ui", speak: true }); } else explain(x.id); });
+      pop.querySelector("form").addEventListener("submit", async e => {
+        e.preventDefault();
+        const inp = e.target.querySelector("input"), q = inp.value.trim(), mine = pop; if (!q) return;
+        inp.value = "";
+        const d = document.createElement("div"); d.className = "ln-qa";
+        d.innerHTML = `<p class="ln-q">${esc(q)}</p><div class="ln-think"><span class="ln-orb"></span>VISION is checking…</div>`;
+        mine.querySelector(".ln-b").append(d); d.scrollIntoView({ block: "nearest" });
+        const r = await post("/api/lens", { id: x.id, title: x.title, text: read(), question: q });
+        d.innerHTML = `<p class="ln-q">${esc(q)}</p>` + (r.ok ? `<div class="ln-ans">${fmt(r.answer)}</div>${step(r)}` : `<div class="ln-err">${esc(r.error || "LENS could not answer")}</div>`);
+        d.scrollIntoView({ block: "nearest" });
+      });
       const read = () => (x.sec.innerText || x.sec.textContent || "").replace(/\n{3,}/g, "\n\n").slice(0, 6000);
       const LOADING = /\b(loading|connecting|fetching|waiting for)\b|…\s*$/im;
       let text = read();
@@ -78,8 +91,9 @@
       if (cur !== x.id || !pop) return true;
       if (scan) { scan.classList.add("done"); setTimeout(() => { scan && scan.remove(); scan = null; }, 600); }
       const b = pop.querySelector(".ln-b");
-      if (!r.ok) { b.innerHTML = `<div class="ln-err">${esc(r.error || "LENS could not read this section")}</div>`; return true; }
-      b.innerHTML = `<div class="ln-ans">${fmt(r.answer)}</div>
+      if (!r.ok) { b.querySelector(":scope > .ln-think").outerHTML = `<div class="ln-err">${esc(r.error || "LENS could not read this section")}</div>`; return true; }
+      const first = document.createElement("div"); b.prepend(first); const th = b.querySelector(":scope > .ln-think"); if (th) th.remove();
+      first.innerHTML = `<div class="ln-ans">${fmt(r.answer)}</div>${step(r)}
         ${r.alerts && r.alerts.length ? `<div class="ln-sub">WARNINGS ON SCREEN</div><div class="ln-chips">${r.alerts.map(a => `<span class="ln-chip ln-warn">${esc(a)}</span>`).join("")}</div>` : ""}
         ${r.readings && r.readings.length ? `<div class="ln-sub">READINGS ON SCREEN</div><div class="ln-chips">${r.readings.map(a => `<span class="ln-chip">${esc(a)}</span>`).join("")}</div>` : ""}
         <div class="ln-f">${r.mode === "ai" ? `VISION · ${esc(r.engine)}` : "NO AI · word for word"} · ${r.ms != null ? r.ms + " ms" : ""}${r.cached ? " · cached" : ""} · uses only what this section shows</div>`;

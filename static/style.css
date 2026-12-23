@@ -3136,7 +3136,7 @@ body.op-split.op-narrow .opd-grip, body.op-split.op-narrow .opd-hint { display: 
 /* ═══ v9.8 · ALIGNMENT FIXES (measured overlaps / overflows) ═══ */
 /* panel titles: the ⓘ and ◇ ASK chips never spill past the panel edge (roster column at 1600 px overflowed by 15 px) */
 .panel-title.has-info { flex-wrap: wrap; row-gap: .25rem; }
-.panel-title .ask-chip { flex: 0 0 auto; margin-left: auto; }
+.panel-title .ask-chip { flex: 0 0 auto; margin-left: auto; white-space: nowrap; }
 .panel-title .sec-info-i { flex: 0 0 auto; }
 #avengers-panel > .panel-title, .right-panel > .panel-title { letter-spacing: .2em; }
 /* connectivity rows: "BLUETOOTH" was wider than its 70 px label column */

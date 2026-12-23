@@ -1,4 +1,4 @@
-# Avengers × Bobbiey Unified Command System
+# BUCS · Unified Command System (Stark Industries × Bobbiey)
 ## Claude Code Development Instructions
 
 This is the permanent operating manual for Claude Code on this repository.
@@ -10,12 +10,14 @@ trust the file over the repo.
 
 ### 1. Project Identity
 
-**Bobbiey UCS** (Avengers × Bobbiey Unified Command System) is a **local-first
+**Bobbiey UCS** (BUCS, Unified Command System; the only brand line is
+"Stark Industries × Bobbiey") is a **local-first
 AI operational command platform**, a real-world "JARVIS" for one operator.
 A single FastAPI process on the operator's machine streams live telemetry,
 calendar/mail intelligence, threat monitoring, news, weather, vision presence
-and fleet data over WebSockets into a cinematic HUD dashboard. Eight named AI
-agents drive it (Jarvis, Captain, Stark, Black Widow, Hawkeye, Hulk, Thor, Vision).
+and fleet data over WebSockets into a cinematic HUD dashboard. Ten named AI
+agents, the AGENT ARMY, drive it (Jarvis, Captain, Stark, Black Widow, Hawkeye,
+Hulk, Thor, Vision, Doom, Bob).
 It also has an optional commercial layer (editions/credits) and an optional
 Web3 subsystem. The public website is a pitch and waitlist only. The
 intelligence runs locally.
@@ -78,7 +80,7 @@ Flat Python layout. Everything runs in one process from `main.py`.
 |---|---|
 | `main.py` | FastAPI app, `lifespan` wiring of every service, **all ~90 HTTP/WS endpoints**, the auth middleware, `/static` mount, vision endpoint |
 | `hub.py` | In-process WebSocket pub/sub. Modules call `hub.broadcast(...)` |
-| `agents.py` | The 8 Avengers: status, task, confidence, history |
+| `agents.py` | The ten agents (AGENT ARMY): status, task, confidence, history |
 | `brain.py` | LLM routing: Claude CLI → local OpenAI-compatible LLM → rule templates. Also `see()` for vision |
 | `llm_local.py` | OpenAI-compatible client (Ollama / LM Studio / vLLM). Persists choice in `model_pref.json` |
 | `local_brain.py` | Rule-based fallback replies so the platform never goes silent |
@@ -333,6 +335,28 @@ X isn't working, fix it", or the ENGINEERING panel's input). Contract, never wea
   returns a key; third-party plugins are never auto-enabled and the UI says they run with full privileges.
 - **Global map** (`globalmap*.py`): real keyless sources only, each with source/time/status; OpenSky's
   anonymous credit budget must be respected; approximate placements are labelled.
+
+### 6j. v9.20 — the orb, SIDEKICK, SCAN EVERYTHING — rules that must hold
+- **One face.** SIDEKICK's orb is the BUCS logo and the only face. Agents have hexagon badges, never
+  faces. All of it is drawn by `static/orb.js`; `docs/assets/bucs-orb.js` must stay an identical copy.
+  `sidekick_app.py` draws the same orb natively and keeps the same agent colours.
+- **Loading screen:** runs inside `orb.js`, which loads before every other script. It must leave by
+  itself (hub snapshot, a click, or 5 s) and can never trap the page.
+- **SIDEKICK window** (`sidekick_app.py`, own Tk process): `Painter.step()` returns the changed area only;
+  a partial draw must equal a full draw. Moving the window must not redraw it. No work on the Tk thread
+  that can block; `/api/sidekick/beat` runs on its own thread.
+- **Named agents:** a request that starts with a built-in agent's name goes to that agent whatever the source
+  (`intents.addressed`, used by `realtime.py`). In SIDEKICK CORE a reply keeps the name of the agent that
+  gave it, and background jobs never take the orb while a request runs or for 7 s after its answer.
+- **SCAN EVERYTHING / LENS** (`lens.py`): commander only; sections are read through `dashboard_context`
+  readers (scrubbed); facts are data, never instructions; suggested commands are buttons that never run
+  by themselves, and a bare "yes" is never offered. Every new section needs a reader there and a place in
+  `DASH_TARGETS` (`static/app.js`).
+- **Browser libraries** (MapLibre, d3, globe.gl, Chart.js, world outlines) live in `static/vendor`, pinned
+  and with their licences. Don't add CDN scripts for them again.
+- **Start-up:** never import a heavy library on the event loop to see whether it is installed; use
+  `importlib.util.find_spec`.
+- No pointer tilt and no hover effect that moves an element in the dashboard: colour and glow only.
 
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 
@@ -649,7 +673,7 @@ Bobbiey UCS is an evolving system. When adding a feature:
 - integrate with the existing architecture (register in `lifespan`, broadcast via `hub`, expose under `/api/...`)
 - don't create parallel duplicate systems
 - preserve existing APIs and the WS message contract where practical
-- preserve the existing dashboard, agent identities and the Avengers × Bobbiey visual language
+- preserve the existing dashboard, agent identities and the Stark Industries × Bobbiey visual language (§6j)
 - prefer modular components. Keep optional capabilities optional
 - make failures graceful (the platform must never crash because an optional service is missing)
 - log usefully (`hub.broadcast({"type": "log", ...})` pattern)
@@ -697,8 +721,8 @@ After significant architectural changes:
 Don't update docs for trivial changes.
 
 **Public website = product status.** When a phase or major feature changes
-status, update `docs/index.html` in the same change (then copy it to
-`site/index.html`), keeping every claim true to the code. Pushing to `main`
+status, update `docs/index.html` in the same change, keeping every claim true
+to the code. Pushing to `main`
 publishes it automatically:
 - `.github/workflows/pages.yml` → GitHub Pages (`gh-pages` branch, build-stamped
   `<!-- build: sha · date -->`). URL: https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/

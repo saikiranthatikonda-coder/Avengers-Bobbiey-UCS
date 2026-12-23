@@ -89,7 +89,7 @@
     }
     if (!raw) {
       recent().forEach(r => res.push({ ...r, hint: "RECENT", score: 1 }));
-      const FEATURED = ["hyperdrive-mount", "mind-mount", "forge-mount", "swarm-mount", "frontier-mount", "arena-mount", "truth-mount", "horizon-mount", "osint-mount", "disaster-mount"];
+      const FEATURED = ["core-mount", "hyperdrive-mount", "mind-mount", "forge-mount", "swarm-mount", "frontier-mount", "arena-mount", "truth-mount", "horizon-mount", "osint-mount", "disaster-mount"];
       const all = sections(), rank = s => { const i = FEATURED.indexOf(s.id); return i < 0 ? 99 : i; };
       all.slice().sort((a, b) => rank(a) - rank(b)).slice(0, 8).forEach(s => res.push({ kind: "sec", id: s.id, label: s.title, kick: s.kick, hint: "SECTION", score: 0, plain: s.plain }));
       return res;
@@ -255,8 +255,9 @@
   function launcher() {
     if (document.getElementById("nx-launch")) return;
     const b = document.createElement("button");
-    b.id = "nx-launch"; b.type = "button"; b.title = "Command Nexus (Ctrl+K)";
-    b.innerHTML = `<span>⌕</span> COMMAND <kbd>Ctrl K</kbd>`;
+    b.id = "nx-launch"; b.type = "button"; b.title = "Command Nexus (Ctrl+K)"; b.setAttribute("aria-label", "Open the command box, Control K");
+    b.innerHTML = `<span>⌕</span><i>COMMAND <kbd>Ctrl K</kbd></i>`;
+    setTimeout(() => b.classList.add("mini"), 9000);      // it floats over the page: once seen, it folds to its icon and covers next to nothing
     b.addEventListener("click", () => show());
     document.body.append(b);
   }

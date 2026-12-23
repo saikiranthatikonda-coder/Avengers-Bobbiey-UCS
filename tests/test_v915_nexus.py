@@ -38,7 +38,7 @@ class OfflineBrainContext(unittest.TestCase):
         lb = LocalBrain.__new__(LocalBrain)          # no sysmon/news needed for JARVIS's echo path
         lb.sysmon = None; lb.news = None; lb.state = {}
         reply = lb.for_agent("jarvis", self.CTX + "what can hyperdrive do")
-        self.assertIn("what can hyperdrive do", reply)
+        self.assertIn("No AI model is connected", reply)          # v9.20: says why, instead of quoting the question back
         for leak in ("LIVE TELEMETRY", "COMMANDER CONTEXT", "private detail", "DASHBOARD FACTS", "TEAM MEMORY"):
             self.assertNotIn(leak, reply)
 

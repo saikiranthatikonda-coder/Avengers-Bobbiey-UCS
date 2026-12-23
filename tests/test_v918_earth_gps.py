@@ -153,20 +153,18 @@ class Website(unittest.TestCase):
         self.assertIn('id="dashboard"', self.html)
         self.assertIn('id="dash-agents"', self.html)
         self.assertIn("A live command dashboard with 40+ sections", self.html)
-        self.assertIn('href="#dashboard">DASHBOARD', self.html)
+        self.assertRegex(self.html, r'href="#dashboard">.*?Dashboard</a>')
         js = read("docs/assets/bucs-dash.js")
         self.assertNotIn("Math.random", js)
         for h in HEX.findall(js + read("docs/assets/bucs-dash.css")):
             self.assertIn(h.lower(), CORE | AGENT_COLS, h)
-        self.assertIn("Every agent can read every section", self.html)
+        self.assertIn("Ten agents who can read all of it", re.sub(r"<[^>]+>", "", self.html))
 
-    def test_doom_mask(self):
-        i = self.html.index('id="doom-emblem"')
-        svg = self.html[i:self.html.index("</svg>", i)]
-        self.assertIn('class="de-mask"', svg)
-        self.assertIn('class="de-eye"', svg)
-        for h in HEX.findall(svg):
-            self.assertIn(h.lower(), CORE | AGENT_COLS | DOOM_COLS, h)
+    def test_doom_is_the_orb_with_a_quantum_chip(self):
+        self.assertNotIn("de-mask", self.html)
+        self.assertIn('data-orb="doom"', self.html)
+        self.assertIn('id="doom-emblem"', self.html)
+        self.assertIn("quantum", read("agents.py").split("DOOM_SYS")[1][:1400])       # the site says DOOM knows quantum
 
     def test_mobile_globe_fixes(self):
         self.assertIn('id="imm-earth"', self.html)

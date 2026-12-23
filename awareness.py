@@ -20,13 +20,13 @@ import time
 CACHE_S = 15.0
 _cache: dict = {"t": 0.0, "key": None, "text": ""}
 
-SECTIONS = ("HYPERDRIVE (voice computer control)", "ROUTINE FORGE (scheduled AI)", "AI FRONTIER", "MODEL ARENA",
+SECTIONS = ("SIDEKICK CORE (scan everything: what needs you)", "HYPERDRIVE (voice computer control)", "ROUTINE FORGE (scheduled AI)", "AI FRONTIER", "MODEL ARENA",
             "MISSION SWARM", "HORIZON (next 24 hours)", "TRUTH ENGINE", "Computer Use", "Phone agent", "Evolution",
             "AI Control Center", "Custom agents", "Open intelligence", "Situation brief", "Connections hub",
             "Disaster response", "Audio link", "Screen link", "Travel mode", "Radar / surroundings", "OSINT theatre",
             "Watch zones & incidents", "Time machine", "Device mesh", "Devices", "Cyber analyst", "Privacy shield",
             "DOOM sentinel", "Global activity map", "India & Telangana maps", "Threat matrix", "Fleet", "Self-healing",
-            "Agenda & inbox", "Weather", "News", "Insights", "Avengers roster")
+            "Agenda & inbox", "Weather", "News", "Insights", "Agent Army (the ten agents)")
 
 RULES = ("Answer the question that was asked first, in one or two sentences. Do NOT add unrelated dashboard facts "
          "(system load, mission-board items, sightings, other panels) unless they are urgent AND bear on the question. "

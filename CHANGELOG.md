@@ -5,6 +5,32 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-23 — v9.20.0 · THE ORB · AGENT ARMY · SIDEKICK CORE · SCAN EVERYTHING · maps that load · new website
+- **The orb is the BUCS brand.** SIDEKICK's face is the header logo, the loading screen, the browser and app icon, and the centre of the website. It takes the colour of the agent that is live. It is the only face in BUCS: the agents have badges.
+- **New loading screen.** Ten agent coils light up in mirrored pairs and feed SIDEKICK in the middle; when BUCS is ready the ring opens like a camera iris onto the page and the orb flies to its place as the logo. It never holds the page back for more than about 5 seconds, a click skips it, and with reduced motion it only fades.
+- **SIDEKICK window rebuilt to react at once.**
+  - 60 frames a second while anything moves (it was 14 to 33), drawing only the part that changed.
+  - The eyes follow the pointer anywhere on the screen, open wider when it moves fast, blink at a click elsewhere, and read along while you type. Pressing the orb gives sparks and ripples.
+  - Dragging sticks to your hand, and a throw glides and bounces off the screen edges. Buttons show their new state at once.
+  - A small card shows your words, a live voice wave and what it is doing; after a few quiet seconds it folds into the orb. Icon buttons: stop, live control, mic, type, agenda, weather, news, brief.
+  - The dashboard's SIDEKICK button is now a mini orb beside the volume.
+- **SIDEKICK CORE (new section).** The Agent Army around one face. Real events decide the colour and the route shown; tap an agent to address it.
+- **SCAN EVERYTHING (new, `POST /api/lens/sweep`, or say "scan everything").** Reads every section through its live reader and sends those facts to the AI you selected, which ranks up to six things that need you and connects sections. Each can carry a command; nothing runs until you press it, bare approvals ("yes", "go ahead") are never offered, and the usual confirmations still apply. With no AI it lists warnings about your own systems word for word and says so. The last scan is still there after a reload.
+- **Ask a section.** ✦ LENS now answers questions about the panel it is on, from that panel's text only, and can offer the next step as a button.
+- **Maps.**
+  - A map waited for every satellite tile before it appeared and gave up after 25 seconds, even in a background tab, so one slow tile hid it. It now appears as soon as it can draw, counts only time on screen, and tries again by itself.
+  - MapLibre, d3, globe.gl, Chart.js and the world outlines are served by BUCS itself (`static/vendor`, pinned, licences included) instead of two CDNs. Satellite imagery still comes from the internet.
+  - India and Telangana refit after the browser is zoomed or resized; the credits bar no longer covers the satellite controls.
+  - Every map fills its frame. Some were drawn smaller than their panel after loading, because the map library ignores the first size change. The whole outline of India and Telangana stays clear of the buttons, and the world map fits its panel without cutting its sides.
+- **AGENT ARMY** replaces the Avengers roster: a hexagon badge with the agent's own colour and job icon. Cards no longer cut off text; the agent at work takes the full width and shows its task.
+- **Call an agent by name.** "doom, are we under attack?" typed or tapped now reaches DOOM (only voice did this before). A reply stays under the name of the agent that gave it, and the orb stays with that agent for a few seconds, when another agent starts a job.
+- **Clearer without an AI.** BUCS says no model is connected and how to connect one, instead of repeating part of its own instructions back. SCAN EVERYTHING no longer lists "all clear" as something that needs you.
+- **Faster start.** The server froze for several seconds after starting while it loaded the AI libraries just to see whether they were installed. It now checks without loading them.
+- **Overlaps fixed**, checked from 50% to 200% zoom: LOCATION and USE MY GPS, the header's status chips at 1561-2300 px, the banner beside the theme buttons, the INTEL ticker, tool labels, the camera title and placeholder, the QUICK ACCESS edit button, the last process row, the power button beside the banner on laptops, and AGENDA's buttons. The floating COMMAND button folds to its icon after a few seconds.
+- **DOOM** answers questions on quantum computing and post-quantum encryption.
+- **Website rebuilt.** From about 33 screens to about 9: new command bar and first screen, a SIDEKICK demo you can press (labelled as scripted), Meet your Agent Army, a screenshot explorer, and DOOM's orb with a small quantum chip. The background falls from stars through clouds to street level. The pricing intro, the DOOM mask and the questions section are gone. It says Unified Command System, and the brand is Stark Industries × Bobbiey throughout.
+- Tests: `tests/test_v920_orb.py`.
+
 ## 2026-12-22 — v9.19.0 · SIDEKICK · agents that finish the job · real turn-taking · new DOOM mask
 - **SIDEKICK (new).** A small always-on-top window outside the browser, opened with ⧉ SIDEKICK or by voice ("open sidekick", "pop out"). It shows what BUCS heard, its reply and the current step, with YES / NO, STOP, HAND BACK, LIVE CONTROL and MIC.
   - While LIVE CONTROL is on, a spoken request starts using the mouse and keyboard without a separate confirmation, and plain commands ("new tab", "scroll down") run with no AI call. Closing the window, or losing contact for 4 seconds, turns it off.

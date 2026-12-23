@@ -159,6 +159,24 @@ async def i_sidekick(ctx, text, low):
               action={"name": "sidekick.open", "ok": bool(r.get("ok"))})
 
 
+_SCAN = re.compile(r"^(?:please |can you |could you )?(?:scan (?:everything|it all|(?:all|every) (?:of )?(?:the |my )?(?:sections?|panels?)|(?:the |my )?(?:whole |entire )?dashboard)|"
+                   r"(?:is there |does )?any ?thing (?:here |that )?needs? (?:me|my attention)|what(?:'s| is)? (?:here )?needs? (?:me|my attention)|"
+                   r"what should i (?:look at|deal with|handle) first)(?: now| right now| today| please)*\W*$")
+
+
+async def i_scan(ctx, text, low):
+    """v9.20: "scan everything" → every section's live reader, ranked into what needs the owner, spoken and shown in SIDEKICK CORE."""
+    if not _SCAN.match(low):
+        return None
+    if (ctx.get("rbac") or {}).get("role", "commander") != "commander":
+        return _r("Scanning every section needs the commander role.", "vision")
+    import lens
+
+    async def run(progress):
+        return lens.spoken(await lens.scan(ctx))
+    return _r("Reading every section now.", "vision", slow=True, run=run, action={"name": "lens.sweep"}, ui=[{"type": "dash-cmd", "target": "core"}])
+
+
 async def i_computeruse(ctx, text, low):
     eng = ctx.get("computeruse")
     pending = ctx.get("computeruse_chat_pending")
@@ -481,14 +499,14 @@ VOICE_SECTIONS = {
     "threats": "threats", "threat": "threats", "security": "threats", "incidents": "incidents", "watch zones": "zones",
     "zones": "zones", "time machine": "timemachine", "brief": "brief", "situation brief": "brief", "trips": "trips",
     "flights": "trips", "connections": "connections", "connections hub": "connections", "roster": "roster",
-    "agents": "roster", "avengers": "roster", "insights": "insights", "readiness": "readiness",
+    "agents": "roster", "avengers": "roster", "agent army": "roster", "army": "roster", "insights": "insights", "readiness": "readiness",
     "travel mode": "travel", "travel": "travel", "my trip location": "travel", "new location": "travel",
     "screen link": "screens", "screens": "screens", "displays": "screens", "digital screens": "screens",
     "audio link": "audio", "audio": "audio", "audio devices": "audio", "bluetooth": "audio", "headset": "audio",
     "radar": "radar", "situational awareness": "radar", "situation awareness": "radar", "surroundings": "radar",
     "security agent": "secagent", "evolution": "evolution", "computer use": "computeruse", "phone": "phone",
     "privacy": "privacy", "sentinel": "sentinel", "ai control center": "agentos", "control center": "agentos",
-    "hyperdrive": "hyperdrive", "hyper drive": "hyperdrive", "routine forge": "forge", "routines": "forge", "forge": "forge",
+    "sidekick core": "core", "core": "core", "hyperdrive": "hyperdrive", "hyper drive": "hyperdrive", "routine forge": "forge", "routines": "forge", "forge": "forge",
     "ai frontier": "frontier", "frontier": "frontier", "model arena": "arena", "arena": "arena",
     "mission swarm": "swarm", "swarm": "swarm", "horizon": "horizon", "next 24 hours": "horizon",
     "truth engine": "truth", "truth": "truth", "agent mind": "mind", "mind": "mind",
@@ -1186,7 +1204,7 @@ async def i_dashboard(ctx, text, low):
 
 # order matters: actions that start with "open" (apps, sites) before dashboard
 # sections, specific questions before broad ones
-HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_sidekick, i_hyperdrive, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_ui, i_radar,
+HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_sidekick, i_scan, i_hyperdrive, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_ui, i_radar,
             i_windows, i_browser, i_network, i_system, i_weather, i_calendar,
             i_inbox, i_sentinel, i_threats, i_news, i_privacy, i_memory, i_vision, i_missions, i_dashboard]
 
@@ -1237,6 +1255,21 @@ ROUTES = [
     ("thor",    r"\b(announce|email|mail|message|draft|write to|tell everyone)\b"),
     ("vision",  r"\b(summari[sz]e|synthesi[sz]e|connect the dots|big picture|analy[sz]e)\b"),
 ]
+
+
+# "doom, are we safe" · "hey widow what is new": the request starts with an agent's name. A bare name needs a comma
+# (or "hey" before it): "vision board ideas" is not for VISION.
+_WHO = {"jarvis": "jarvis", "captain america": "captain", "captain": "captain", "cap": "captain", "stark": "stark", "tony": "stark",
+        "iron man": "stark", "black widow": "widow", "widow": "widow", "natasha": "widow", "hawkeye": "hawkeye", "hulk": "hulk", "thor": "thor",
+        "vision": "vision", "doctor doom": "doom", "dr doom": "doom", "doom": "doom", "bobbiey": "bob", "bobby": "bob", "bob": "bob"}
+_NAMED = "|".join(sorted(_WHO, key=len, reverse=True))
+_ADDRESS = re.compile(rf"^\W*(?:(?:hey|ok|okay|hi|hello)[\s,]+({_NAMED})\b[\s,:]*|({_NAMED})\s*[,:]\s*)(?=\w)", re.I)
+
+
+def addressed(text: str) -> str | None:
+    """The built-in agent a request is addressed to by name, or None."""
+    m = _ADDRESS.match(text or "")
+    return _WHO[(m[1] or m[2]).lower()] if m else None
 
 
 def delegate(text: str) -> str | None:

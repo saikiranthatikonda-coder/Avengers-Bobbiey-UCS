@@ -158,7 +158,7 @@
     let feat = null;
     try {
       if (typeof topojson !== "undefined") {
-        const w = await (await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json")).json();
+        const w = await (await fetch("/static/vendor/land-110m.json")).json();
         feat = topojson.feature(w, w.objects.land);
       }
     } catch (e) { feat = null; }

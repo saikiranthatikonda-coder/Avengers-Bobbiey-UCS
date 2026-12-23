@@ -41,6 +41,12 @@
 .ln-chip.ln-warn { border-color: color-mix(in srgb, var(--warn) 55%, transparent); color: var(--warn); }
 .ln-f { margin-top: .55rem; font: .58rem/1.3 var(--font-mono, monospace); color: var(--text-dim); border-top: 1px solid var(--panel-edge); padding-top: .4rem; }
 .ln-err { color: var(--warn); font-size: .8rem; }
+.ln-run { white-space: normal; text-align: left; margin: .1rem 0 .4rem; }
+.ln-qa { border-top: 1px solid var(--panel-edge); margin-top: .6rem; padding-top: .5rem; }
+.ln-q { margin: 0 0 .3rem; font: 600 .86rem/1.4 var(--font-body, Rajdhani, sans-serif); color: var(--accent); overflow-wrap: anywhere; }
+.ln-ask { display: flex; gap: .4rem; position: sticky; bottom: -.2rem; margin-top: .6rem; padding-top: .4rem; background: inherit; }
+.ln-ask input { flex: 1; min-width: 0; background: rgba(2, 6, 13, .9); border: 1px solid var(--panel-edge); border-radius: 8px; color: var(--text); font: 500 .9rem var(--font-body, Rajdhani, sans-serif); padding: .45rem .65rem; }
+.ln-ask input:focus { outline: 0; border-color: var(--accent); }
 
 /* ── ROUTINE FORGE ─────────────────────────────────────────────────────── */
 .fg-card { position: relative; }

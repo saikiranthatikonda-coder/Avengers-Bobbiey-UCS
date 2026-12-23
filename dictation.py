@@ -17,9 +17,11 @@ Audio is never stored, logged or sent anywhere else; transcripts are not audited
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import io
 import os
 import re
+import sys
 import time
 import wave
 from typing import Callable
@@ -165,13 +167,11 @@ class Dictation:
     def available(self) -> tuple[bool, str]:
         if self._factory or self._own is not None or self._shared() is not None:
             return True, ""
-        try:
-            import faster_whisper  # noqa: F401
-            import numpy  # noqa: F401
+        miss = [m for m in ("faster_whisper", "numpy") if m not in sys.modules and importlib.util.find_spec(m) is None]    # looked up, not imported: a status check must not freeze the server
+        if not miss:
             return True, ""
-        except Exception as e:
-            return False, f"local speech engine not installed ({getattr(e, 'name', e)}): " \
-                          "run .\\.venv\\Scripts\\pip install faster-whisper numpy"
+        return False, f"local speech engine not installed ({miss[0]}): " \
+                      "run .\\.venv\\Scripts\\pip install faster-whisper numpy"
 
     def status(self) -> dict:
         ok, why = self.available()

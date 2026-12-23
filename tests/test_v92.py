@@ -179,9 +179,9 @@ class Website(unittest.TestCase):
         html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
         self.assertNotIn('id="roadmap"', html)
         self.assertNotIn("5-YEAR VISION", html)
-        self.assertEqual(html.count('class="live-card'), 27)   # 8 in v9.2 + 4 in v9.3 + 4 in v9.11 + 1 in v9.12 + 3 in v9.13 + 3 in v9.14 + 1 in v9.15 + 2 in v9.16 + 1 in v9.17
+        self.assertIn('id="ex"', html)                          # v9.20: the 27 cards became one explorer with real screenshots
         self.assertIn('<canvas id="boot-cv">', html)
-        self.assertIn("setTimeout(finish, 6000)", html)                          # the loader can never trap the page
+        self.assertIn("setTimeout(leave, 6000)", html)                           # the loader can never trap the page
 
 
 if __name__ == "__main__":

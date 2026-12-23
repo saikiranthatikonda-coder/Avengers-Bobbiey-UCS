@@ -7,8 +7,8 @@
    Public API: window.ImmersiveMap.create(host, opts) -> controller (see bottom). */
 (function () {
   "use strict";
-  const ML_JS = "https://unpkg.com/maplibre-gl@6.4.1/dist/maplibre-gl.mjs";      // GHSA-jrc7-96c5-q579 fixed
-  const ML_CSS = "https://unpkg.com/maplibre-gl@6.4.1/dist/maplibre-gl.css";
+  const ML_JS = "/static/vendor/maplibre-gl.mjs";      // GHSA-jrc7-96c5-q579 fixed
+  const ML_CSS = "/static/vendor/maplibre-gl.css";
   const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
   const reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -42,6 +42,15 @@
       mlP.catch(() => { mlP = null; });
     }
     return mlP;
+  }
+  // The credits stay folded behind (i) until someone opens them: MapLibre unfolds them by itself whenever a layer
+  // or the size changes, and then they lie over the map's own buttons.
+  function quiet(M) {
+    const at = M.getContainer().querySelector(".maplibregl-ctrl-attrib"), SHOW = "maplibregl-compact-show"; if (!at || at._quiet) return;
+    at._quiet = true; let open = false;
+    at.addEventListener("click", e => { if (e.target.closest(".maplibregl-ctrl-attrib-button")) open = !at.classList.contains(SHOW); }, true);
+    const fold = () => { if (!open && at.classList.contains(SHOW)) at.classList.remove(SHOW); };
+    new MutationObserver(fold).observe(at, { attributes: true, attributeFilter: ["class"] }); fold();
   }
   let todayP = null, todayAt = 0;
   function today() { if (!todayP || Date.now() - todayAt > 30 * 60000) { todayAt = Date.now(); todayP = getJSON("/api/globalmap/today").catch(e => ({ ok: false, error: e.message })); } return todayP; }
@@ -187,10 +196,11 @@
       const holes = outline.geometry.coordinates.map(p => p[0].slice().reverse());
       return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [world, ...holes] } };
     }
+    const room = () => { const p = o.home && o.home.padding; return typeof p === "function" ? p() : p == null ? 18 : p; };      // free space kept around the home view
     function home(ms) {
       if (!M) return;
       stopOrbit();
-      if (o.home && o.home.bounds) M.fitBounds(o.home.bounds, { padding: o.home.padding == null ? 18 : o.home.padding, pitch: 0, bearing: 0, duration: ms == null ? (reduced ? 0 : 1200) : ms });
+      if (o.home && o.home.bounds) M.fitBounds(o.home.bounds, { padding: room(), pitch: 0, bearing: 0, duration: ms == null ? (reduced ? 0 : 1200) : ms });
       else M.easeTo({ center: [o.home ? o.home.lon : 0, o.home ? o.home.lat : 20], zoom: o.home ? o.home.zoom : 1.4, pitch: 0, bearing: 0, duration: reduced ? 0 : 1200 });
     }
     function stopOrbit() { orbit = false; cancelAnimationFrame(orbitRaf); orbitRaf = 0; const b = $('[data-ic="orbit"]'); if (b) { b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); } }
@@ -242,7 +252,7 @@
       else if (a === "tilt") M.easeTo({ pitch: M.getPitch() > 20 ? 0 : 58, duration: reduced ? 0 : 700 });
       else if (a === "north") M.easeTo({ bearing: 0, pitch: 0, duration: reduced ? 0 : 600 });
       else if (a === "orbit") toggleOrbit();
-      else if (a === "home") home();
+      else if (a === "home") { moved = false; home(); }
       else if (a === "track") liveTrack();
       else if (a === "fs") toggleFs();
       else if (a === "retry") { errEl.hidden = true; started = false; start(); }
@@ -257,14 +267,14 @@
       lt.stop(); return false;
     }
 
-    let visible = false;
+    let visible = false, moved = false, fitT = 0, tries = 0, sizes = null;
     async function start() {
       if (started) return; started = true;
       try {
         const ml = await loadML();
         const b = o.home && o.home.bounds;
         M = new ml.Map({ container: $(".im-map"), style: style(), attributionControl: { compact: true },
-          bounds: b || undefined, fitBoundsOptions: b ? { padding: o.home.padding == null ? 18 : o.home.padding } : undefined,
+          bounds: b || undefined, fitBoundsOptions: b ? { padding: room() } : undefined,
           center: b ? undefined : [o.home ? o.home.lon : 0, o.home ? o.home.lat : 20], zoom: b ? undefined : (o.home ? o.home.zoom : 1.4),
           minZoom: o.minZoom, maxZoom: o.maxZoom, maxPitch: 75, dragRotate: true, renderWorldCopies: !o.home || !o.home.bounds,
           fadeDuration: 0, canvasContextAttributes: { antialias: true } });
@@ -275,13 +285,26 @@
         M.on("moveend", () => {
           if (mode === "live" && liveAt) { const c = M.getCenter(); if (Math.abs(c.lng - liveAt[1]) > 12 || Math.abs(c.lat - liveAt[0]) > 12) fetchLive(); }
         });
-        await new Promise((res, rej) => { M.once("load", res); setTimeout(() => rej(new Error("map style did not load in 25 s")), 25000); });
+        // v9.20: ready as soon as the style is in. Waiting for "load" meant waiting for every satellite tile, so one
+        // slow tile hid the whole map. Only time the page is on screen counts towards the limit.
+        await new Promise((res, rej) => {
+          let waited = 0;
+          const t = setInterval(() => { if (!document.hidden && ++waited > 25) { clearInterval(t); rej(new Error("the map did not start in 25 s")); } }, 1000);
+          M.once("style.load", () => { clearInterval(t); res(); });
+        });
+        M.getCanvas().addEventListener("webglcontextlost", () => fail(new Error("the graphics card dropped this map")));
+        quiet(M);
+        M.on("movestart", e => { if (e.originalEvent) moved = true; });
+        M.on("resize", () => { clearTimeout(fitT); fitT = setTimeout(() => { if (M && !moved && !orbit && !touring && o.home && o.home.bounds) home(0); }, 150); });
+        // MapLibre skips the first size change after it starts: a frame that grew while loading kept a dark strip below the map
+        const box = M.getContainer(); if (sizes) sizes.disconnect();
+        sizes = new ResizeObserver(() => { const c = M && M.getCanvas(); if (c && box.clientWidth && (c.clientWidth !== box.clientWidth || c.clientHeight !== box.clientHeight)) M.resize(); }); sizes.observe(box);
+        tries = 0;
         if (o.mask) {
           M.addSource("im-mask", { type: "geojson", data: maskGeo(o.mask) });
           M.addLayer({ id: "im-mask", type: "fill", source: "im-mask", paint: { "fill-color": "#01060c", "fill-opacity": 0.55 } });
         }
         ready = true; $(".im-load").remove();
-        const at = M.getContainer().querySelector(".maplibregl-ctrl-attrib"); if (at) at.classList.remove("maplibregl-compact-show");
         setMode(mode, false);
         resolveReady(M);
         handlers.ready.forEach(f => { try { f(M); } catch (e) { console.warn(e); } });
@@ -292,9 +315,10 @@
       try { if (M) M.remove(); } catch (x) { /* gone */ }
       M = null;
       const l = $(".im-load"); if (l) l.remove();
-      errEl.innerHTML = `<b>IMMERSIVE MAP UNAVAILABLE</b><span>${esc(e && e.message || e)}</span><span>Needs WebGL and unpkg.com (MapLibre).</span>
+      errEl.innerHTML = `<b>IMMERSIVE MAP UNAVAILABLE</b><span>${esc(e && e.message || e)}</span><span>Needs WebGL (graphics acceleration).</span>
         <button type="button" data-ic="retry">RETRY</button>`;
       errEl.hidden = false;
+      if (tries++ < 3) setTimeout(() => { if (!started && visible) { errEl.hidden = true; start(); } }, 4000 * tries);   // heal by itself
       if (o.onFail) try { o.onFail(e); } catch (x) { /* ignore */ }
     }
     // start only when the panel scrolls into view (saves GPU + network for panels never seen)
@@ -343,5 +367,5 @@
     };
   }
 
-  window.ImmersiveMap = { create, loadML, MODES, MODE_KEYS };
+  window.ImmersiveMap = { create, loadML, quiet, MODES, MODE_KEYS };
 })();

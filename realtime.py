@@ -246,6 +246,8 @@ class Engine:
             # and a request addressed to one is answered by that agent under its own limits
             # (allowed sections / tools), never by the operator fast path
             member = self._custom_member(cmd)
+            if member is None and not cmd.agent:
+                cmd.agent = intents.addressed(cmd.text)        # v9.20: "doom, …" typed or tapped is answered by DOOM
             # v9.19: a yes / no BUCS is waiting for, or a correction to the running computer task
             import talk
             got = await talk.on_operator(self.state, cmd) if member is None else None

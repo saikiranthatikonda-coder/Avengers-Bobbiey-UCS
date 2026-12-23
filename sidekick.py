@@ -29,7 +29,7 @@ ROOT = Path(__file__).parent
 
 def get(state) -> dict:
     return state.setdefault("sidekick", {"live": False, "beat": 0.0, "rect": None, "focused": False, "proc": None, "close": False, "dodge": 0,
-                                         "voice": "idle", "heard": "", "reply": "", "agent": "", "level": 0, "doing": ""})
+                                         "voice": "idle", "heard": "", "reply": "", "agent": "", "agent_ts": 0.0, "level": 0, "doing": ""})
 
 
 def is_open(state) -> bool:
@@ -65,16 +65,20 @@ def on_event(s: dict, m: dict) -> None:
             s["heard"] = str(m.get("text", ""))[:300]
         elif ev == "unclear":
             s["heard"] = "(I didn't catch that)"
+    elif t == "sweep":
+        s.update(agent="vision", agent_ts=time.time(), doing="reading every section" if m.get("stage") == "start" else "")
     elif t == "cmd":
         st = m.get("stage")
         if st == "received" and m.get("text"):
-            s.update(heard=str(m["text"])[:300], reply="", doing="thinking", agent=str(m.get("agent") or ""))
+            s.update(heard=str(m["text"])[:300], reply="", doing="thinking", agent="")
         elif st == "delta":
             s["reply"] = (s["reply"] + str(m.get("text", "")))[-700:]
         elif st in ("done", "failed", "cancelled"):
-            s.update(doing="", agent=str(m.get("agent") or s["agent"]))
+            s["doing"] = ""
             if m.get("reply"):
                 s["reply"] = str(m["reply"])[:700]
+        if m.get("agent"):                               # who answers: the orb takes this agent's colour
+            s.update(agent=str(m["agent"]).lower(), agent_ts=time.time())
     elif t == "talk":
         if m.get("event") == "tool":
             s["doing"] = str(m.get("tool", "")).replace("_", " ")
@@ -102,6 +106,8 @@ def pending(state) -> dict | None:
 def view(state) -> dict:
     s = get(state)
     v = state.get("voice")
+    if s["agent"] and s["voice"] == "idle" and not s["doing"] and time.time() - s["agent_ts"] > 12:
+        s["agent"] = ""                                  # nobody is live any more: back to JARVIS
     return {**{k: s[k] for k in ("voice", "heard", "reply", "agent", "level", "doing", "live", "dodge", "close")},
             "pending": pending(state), "computer": talk.cu_status(state), "asleep": bool(getattr(v, "hf_asleep", False)),
             "mic": str(getattr(v, "status", "off"))}

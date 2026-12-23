@@ -13,17 +13,17 @@
   if (!mount) return;
 
   const CDN = {
-    d3: "https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js",
-    topo: "https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js",
-    globe: "https://cdn.jsdelivr.net/npm/globe.gl@2.46.2/dist/globe.gl.min.js",
-    sat: "https://cdn.jsdelivr.net/npm/satellite.js@6.0.1/dist/satellite.min.js",
-    countries: "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json",
-    land50: "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-50m.json",
-    land: "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json",
+    d3: "/static/vendor/d3.min.js",
+    topo: "/static/vendor/topojson-client.min.js",
+    globe: "/static/vendor/globe.gl.min.js",
+    sat: "/static/vendor/satellite.min.js",
+    countries: "/static/vendor/countries-50m.json",
+    land50: "/static/vendor/land-50m.json",
+    land: "/static/vendor/land-110m.json",
     india: "/static/geo/india_world.json",
     // 6.4.1: fixes GHSA-jrc7-96c5-q579 (attribution sanitizer bypass). ES-module only → loaded with import()
-    maplibre: "https://unpkg.com/maplibre-gl@6.4.1/dist/maplibre-gl.mjs",
-    maplibreCss: "https://unpkg.com/maplibre-gl@6.4.1/dist/maplibre-gl.css",
+    maplibre: "/static/vendor/maplibre-gl.mjs",
+    maplibreCss: "/static/vendor/maplibre-gl.css",
   };
   const LAYERS = [
     ["quakes", "EARTHQUAKES", "Q"], ["disasters", "GDACS ALERTS", "G"], ["events", "NATURAL EVENTS", "E"],
@@ -380,7 +380,7 @@
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     if (typeof d3 === "undefined" || !d3.geoNaturalEarth1) return;
     const band = { type: "MultiPoint", coordinates: [] };
-    for (let lon = -180; lon <= 180; lon += 5) band.coordinates.push([lon, -58], [lon, 78]);
+    for (let lon = -180; lon <= 180; lon += 5) band.coordinates.push([lon, -58], [lon, 0], [lon, 78]);      // the equator is the widest line: both edges stay in view
     proj = d3.geoNaturalEarth1().fitExtent([[6, 6], [W - 6, H - 6]], band);
     gpath = d3.geoPath(proj);
     if (!zoomer) {
@@ -1415,7 +1415,7 @@
         if (!document.hidden) waited++;
         if (waited > 25) { clearInterval(t); bad(new Error("map did not load within 25 s")); }
       }, 1000);
-      map.once("load", () => { clearInterval(t); ok(); });
+      map.once("style.load", () => { clearInterval(t); ok(); });
     });
     addOverlays();
     map.on("click", e => {
@@ -1425,6 +1425,7 @@
       }
       const o = satHit(e.point); if (o) select(o); else closeCard();
     });
+    map.on("resize", () => setTimeout(() => { const at = map.getContainer().querySelector(".maplibregl-compact-show"); if (at) at.classList.remove("maplibregl-compact-show"); }, 0));
     map.on("moveend", liveMoved);
     map.on("zoomend", earthTerrain);
     let hovRaf = 0;
@@ -1438,8 +1439,7 @@
     for (const ev of ["pointerdown", "wheel", "touchstart"]) cont.addEventListener(ev, () => { if (orbitOn) setOrbit(false); }, { passive: true });
     map.getCanvas().addEventListener("webglcontextlost", () => satFail(new Error("WebGL context lost")));
     M._gmReady = true;
-    const at = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
-    if (at) at.classList.remove("maplibregl-compact-show");  // start collapsed: (i) opens the full credits
+    if (window.ImmersiveMap) ImmersiveMap.quiet(map);          // credits stay folded behind (i)
     applySatMode(satMode, satPending || satMode !== "city" ? false : undefined);
     syncSat();
     if (satPending) { const p = satPending; satPending = null; satFly(p.lat, p.lon, p.z, 0); }
@@ -1461,7 +1461,7 @@
     $("#gm-sat-map").innerHTML = "";
     const el = $("#gm-sat-err");
     el.innerHTML = `<b>SATELLITE VIEW UNAVAILABLE</b><span>${esc(e && e.message || e)}</span>
-      <span>Needs WebGL and the MapLibre CDN (unpkg.com). 2D TACTICAL, 3D GLOBE and ORBITAL still work.</span>
+      <span>Needs WebGL (graphics acceleration). 2D TACTICAL, 3D GLOBE and ORBITAL still work.</span>
       <button type="button" class="gm-btn" data-sa="retry">RETRY</button>`;
     el.hidden = false;
     store("mode", "2d");                                    // a reload won't land on a broken view
@@ -1638,8 +1638,6 @@
     M.addSource(src, { type: "raster", tiles, tileSize: 256, maxzoom, attribution });
     M.getSource(src)._gmTiles = tiles[0];
     M.addLayer({ id, type: "raster", source: src, paint, layout: { visibility: liveOn ? "visible" : "none" } }, M.getLayer(before) ? before : undefined);
-    const at = M.getContainer().querySelector(".maplibregl-ctrl-attrib");   // keep credits collapsed behind (i)
-    if (at) setTimeout(() => at.classList.remove("maplibregl-compact-show"), 0);
   }
   function liveVis() {
     const v = (id, on) => { if (M && M.getLayer(id)) M.setLayoutProperty(id, "visibility", on ? "visible" : "none"); };
@@ -1901,7 +1899,7 @@
   // ───────── boot
   renderLayers();
   (async () => {
-    try { await initGeo(); } catch (e) { msg.textContent = "world geometry unavailable (CDN) — markers only"; }
+    try { await initGeo(); } catch (e) { msg.textContent = "world geometry unavailable — markers only"; }
     S.accent = cssVar("--accent", "#00d9ff");
     resize();
     await Promise.all([pollSummary(), locate(), pollFleet()]);

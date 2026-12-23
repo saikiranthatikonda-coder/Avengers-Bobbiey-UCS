@@ -66,6 +66,7 @@ class LocalBrain:
         re.compile(r"\[BUCS AWARENESS —.*?\]\n?", re.S),          # v9.17
         re.compile(r"^\[NOW — [^\n]*\]\n?", re.M),
         re.compile(r"TEAM MEMORY \(.*?\n\n", re.S),
+        re.compile(r"\[You (?:are speaking aloud|cannot scroll).*?\]\s*", re.S),      # v9.20: how to answer, not what was asked
     )
 
     @classmethod
@@ -187,8 +188,8 @@ class LocalBrain:
         cpu, mem = m.get("cpu", 0), m.get("mem", 0)
         if prompt:
             return (
-                f"{_greeting()}. Brain core offline — running on local routines. "
-                f"You said: \"{prompt[:90]}\". I'll log it for review."
+                f"{_greeting()}. No AI model is connected, so I can't answer that one. Commands and your live "
+                "sections still work. Connect a model in the LLM switch and ask me again."
             )
         measured = "cpu" in m          # no sample yet at boot → don't quote 0%
         team = (self.state or {}).get("team") or {}

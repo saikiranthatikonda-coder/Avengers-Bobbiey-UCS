@@ -45,7 +45,7 @@
     { k: "disk", label: "DISK", target: "bottom-strip", hint: "Resource monitor" },
     { k: "net", label: "NETWORK ↓↑", target: "devices-mount", hint: "Devices & connectivity" },
     { k: "lat", label: "LATENCY", target: "mesh-mount", hint: "Device mesh" },
-    { k: "agents", label: "AGENTS", target: "#avengers-panel", hint: "Avengers team" },
+    { k: "agents", label: "AGENTS", target: "#avengers-panel", hint: "Agent Army" },
     { k: "risk", label: "RISK", target: "threat-row", hint: "Threat matrix" },
     { k: "threats", label: "OPEN THREATS", target: "threat-row", hint: "Security operations" },
     { k: "mic", label: "MIC · VOICE", target: "audio-mount", hint: "Bluetooth mic & headphones" },

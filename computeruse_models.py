@@ -16,8 +16,10 @@ Prompts are built here, server-side. On-screen text is untrusted DATA, never ins
 from __future__ import annotations
 
 import base64
+import importlib.util
 import os
 import re
+import sys
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -408,11 +410,7 @@ async def discover(state: dict) -> list[dict]:
     except Exception:
         pass
     # 1 · Anthropic API
-    try:
-        import anthropic  # noqa: F401
-        sdk = True
-    except Exception:
-        sdk = False
+    sdk = "anthropic" in sys.modules or importlib.util.find_spec("anthropic") is not None    # only looked up: importing it here froze the server for seconds at start-up
     key = bool(os.getenv("ANTHROPIC_API_KEY"))
     reason = ("" if key and sdk and cloud_ok else
               "cloud AI needs a Pro licence" if not cloud_ok else

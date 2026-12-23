@@ -783,6 +783,7 @@ class Engine:
 
     async def loop_forever(self) -> None:
         self.sweep()
+        await asyncio.to_thread(self.permissions)               # loads the screen libraries off the server's loop
         await self.refresh_candidates(force=True)
         while True:
             await asyncio.sleep(60)

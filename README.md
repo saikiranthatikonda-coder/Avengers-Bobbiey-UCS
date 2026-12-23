@@ -6,7 +6,7 @@
 
 **Your own command center for the AI age: voice computer control, a team of agents that works in parallel, live world intelligence and a core that defends itself, on your PC, with any model.**
 
-[![Release](https://img.shields.io/badge/release-v9.19.0-00d9ff?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v9.20.0-00d9ff?style=flat-square)](CHANGELOG.md)
 [![Tests](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml/badge.svg)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 ![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-0b2236?style=flat-square)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-2bd46f?style=flat-square)
@@ -18,9 +18,20 @@
 
 </div>
 
+## ◉ New in v9.20: one face, and an Agent Army behind it
+
+- **The orb is BUCS.** SIDEKICK's face is now the logo, the loading screen, the app icon and the floating window. It takes the colour of whichever agent is working.
+- **A SIDEKICK window that feels alive.** It draws 60 times a second, its eyes follow your pointer across the whole screen, and you can throw it: it glides and bounces off the edges.
+- **SIDEKICK CORE.** A new dashboard section: talk, type or tap an agent, and see who took the request.
+- **SCAN EVERYTHING.** One press, or "scan everything", reads every section and lists what needs you, most important first, each with a command you can press. Nothing runs until you do.
+- **Maps that load.** Map libraries now ship with BUCS, a slow satellite tile no longer hides a map, and maps refit when you zoom.
+- **AGENT ARMY.** Ten agents, each with its own colour and badge; the one at work opens up to show its task. Start with a name ("doom, are we under attack?") and that agent answers.
+
+<p align="center"><img src="docs/assets/readme/core.jpg" alt="SIDEKICK CORE: one face in the middle of ten agents, with HAWKEYE answering a question" width="72%"></p>
+
 ## ⧉ New in v9.19: SIDEKICK, and conversations that finish the job
 
-<img src="docs/assets/readme/sidekick.png" alt="SIDEKICK: the always-on-top window with the live conversation, the current step, YES / NO and STOP" width="420">
+<img src="docs/assets/readme/sidekick.png" alt="SIDEKICK: the floating orb with your words, its reply, a live voice wave and icon buttons" width="420">
 
 - **SIDEKICK.** Press **⧉ SIDEKICK** or say "open sidekick": a small window stays on top of every app. Talk to it and it uses the mouse and keyboard while you watch. Correct it as it works ("no, the other one"), or say "pause", "continue" or "stop".
 - **Agents finish the job.** They remember the conversation, search the web, read public pages, use your live sections, files and devices, and carry a request with several steps through to the end (with the Claude brain).

@@ -164,28 +164,38 @@ function pushChart(ch, val) {
 
 // ── avengers list ────────────────────────────────────
 function shortBadge(c) { const w = c.split(/\s+/); return w.length === 1 ? c.slice(0,3) : w.map(s => s[0]).join("").slice(0,3); }
+const SHORT_ROLE = { doom: "Cyber defense", bob: "Supreme orchestrator" };    // the tile holds two short lines; the full role is in the agent's file
 function renderAgents(agents) {
   const list = $("#avengers-list"); list.innerHTML = "";
   for (const a of agents) {
     const card = document.createElement("div");
     card.className = "agent-card"; card.dataset.agent = a.name;
-    card.dataset.role = a.role;
+    card.dataset.role = SHORT_ROLE[a.name] || a.role;
     card.tabIndex = 0;
     card.setAttribute("role", "button");
     card.title = `${a.codename} — click for operations file`;
     card.style.setProperty("--agent-color", a.color);
     card.innerHTML = `
-      <div class="agent-icon">${shortBadge(a.codename)}</div>
+      <div class="agent-icon">${window.BucsOrb ? BucsOrb.badge(a.name, shortBadge(a.codename)) : shortBadge(a.codename)}</div>
       <div class="agent-meta">
         <div class="agent-name">${a.codename}</div>
-        <div class="agent-role">${a.role}</div>
+        <div class="agent-role">${SHORT_ROLE[a.name] || a.role}</div>
       </div>
       <div class="agent-status">${a.status}</div>`;
     list.appendChild(card);
   }
   $("#agent-count").textContent = `${agents.length} agents online`;
   try { agentsOnline = agents.length; } catch (e) {}
+  balanceArmy();
 }
+// an agent left alone in the last row takes the whole row, so the grid always closes evenly
+function balanceArmy() {
+  const list = $("#avengers-list"); if (!list) return;
+  const cols = getComputedStyle(list).gridTemplateColumns.split(" ").length, idle = [...list.querySelectorAll(".agent-card:not(.active)")];
+  const odd = cols > 1 && idle.length % cols === 1 ? idle[idle.length - 1] : null;
+  for (const c of list.children) c.classList.toggle("wide", c === odd);
+}
+addEventListener("resize", () => requestAnimationFrame(balanceArmy));
 function updateAgentStatus(name, status, task) {
   const card = document.querySelector(`.agent-card[data-agent="${name}"]`);
   if (!card) return;
@@ -198,6 +208,7 @@ function updateAgentStatus(name, status, task) {
     if (status !== "idle" && task && task !== "—") roleEl.textContent = "▸ " + task;
     else roleEl.textContent = card.dataset.role || roleEl.textContent;
   }
+  balanceArmy();
 }
 
 // ── event stream ─────────────────────────────────────
@@ -325,7 +336,7 @@ class OrbEarth {
   }
   async _load() {
     try {
-      const w = await (await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json")).json();
+      const w = await (await fetch("/static/vendor/land-110m.json")).json();
       this.land = topojson.feature(w, w.objects.land);
     } catch (e) { /* graceful: ocean + graticule still render */ }
   }
@@ -2642,9 +2653,12 @@ const DASH_TARGETS = {
   threats: ".bs-threat", map: ".map-panel", agenda: "#agenda-list",
   insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", audio: "#audio-mount", screens: "#screens-mount", travel: "#travel-mount",
   roster: "#avengers-panel", readiness: "#intel-readiness",
-  computeruse: "#computeruse-mount", hyperdrive: "#hyperdrive-mount", forge: "#forge-mount", mind: "#mind-mount", frontier: "#frontier-mount", arena: "#arena-mount", swarm: "#swarm-mount", horizon: "#horizon-mount", truth: "#truth-mount", phone: "#phone-mount", disaster: "#disaster-mount",
+  core: "#core-mount", computeruse: "#computeruse-mount", hyperdrive: "#hyperdrive-mount", forge: "#forge-mount", mind: "#mind-mount", frontier: "#frontier-mount", arena: "#arena-mount", swarm: "#swarm-mount", horizon: "#horizon-mount", truth: "#truth-mount", phone: "#phone-mount", disaster: "#disaster-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",
-  agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", osint: "#osint-mount", mesh: "#mesh-mount", incidents: "#incidents-mount", zones: "#incidents-mount", timemachine: "#timemachine-mount", brief: "#brief-mount", trips: "#brief-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount", india: ".india-panel", telangana: ".telangana-panel",
+  agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", osint: "#osint-mount", mesh: "#mesh-mount", incidents: "#incidents-mount", zones: "#incidents-mount", timemachine: "#timemachine-mount", brief: "#brief-mount", trips: "#brief-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount",
+  system: ".bs-resource", hardware: "#hw-card", network: "#avengers-panel", decisions: "#dec-card", missions: "#orch-card", productivity: "#focus-card",
+  weather: "#forecast-text", fleet: "#fleet-card", selfheal: "#heal-card", enterprise: "#ent-card", licence: "#license-card", brain: "#lai-card", openintel: "#openintel-mount",
+  india: ".india-panel", telangana: ".telangana-panel",
 };
 function execDashCmd(target) {
   const sel = DASH_TARGETS[target]; if (!sel) return;

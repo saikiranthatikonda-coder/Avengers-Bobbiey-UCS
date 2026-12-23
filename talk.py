@@ -48,6 +48,7 @@ TURN_TIMEOUT = 240.0
 MAX_CALLS = 24
 URL_RX = re.compile(r"https?://[^\s<>\"'\\)\]}]+", re.I)
 HIDDEN = {"computer_use_task", "notify"}                 # replaced by the computer_* tools / the reply itself
+CLEAN_CMDS = {"ui", "dashboard", "conversation", "agentvoice", "handsfree", "system", "network", "time", "audio", "windows", "brain", "memory", "weather"}
 CLEAN = {"system_metrics", "memory_search", "devices_list", "weather"}   # results hold no outsider text
 YES = re.compile(r"^\W*(?:(?:hey |ok |okay )?(?:jarvis|bucs|bob|doom)[, ]+)?(?:yes|yeah|yep|yup|sure|ok|okay|confirm(?:ed)?|approved?|"
                  r"go ahead|do it|proceed|please do|go for it|absolutely)(?:[, ]+(?:please|sir|go ahead|do it|approve it|"
@@ -478,7 +479,10 @@ async def call(t: Turn, name: str, args: dict) -> dict:
             return await _ask(t, name, a, "this turn read outside text, so BUCS checks with you first")
         if name == "computer_task" and not live(st):
             return await _ask(t, name, a, "LIVE CONTROL is off")
-        return await _run(st, name, a, t)
+        out = await _run(st, name, a, t)
+        if name == "bucs_command" and out.get("result") and out.get("command") not in CLEAN_CMDS:      # e.g. headlines, mail, a scan
+            t.tainted = True
+        return out
     tier = tool.tier_for(a)
     if tier != "read":
         if not _commander(st):

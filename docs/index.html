@@ -4,28 +4,27 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <script>document.documentElement.classList.add("js-reveal")</script>
-<title>BUCS · Talk. It clicks. Ten AI agents on your PC — Unified Command System</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%2304060c%27/%3E%3Cpath d=%27M16 5l9 11-9 11-9-11z%27 fill=%27%2300d9ff%27/%3E%3C/svg%3E"/>
-<meta name="description" content="Your own AI command center: voice computer control (HYPERDRIVE), ten agents that work in parallel, live world intelligence and a self-defending core, on your Windows, Mac or Linux PC, with any model."/>
+<title>BUCS · Unified Command System · Stark Industries × Bobbiey</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2714.5%27 fill=%27%2302060d%27 stroke=%27%2300d9ff%27 stroke-width=%272.4%27/%3E%3Crect x=%2710%27 y=%2711%27 width=%274%27 height=%2710%27 rx=%272%27 fill=%27%23fff%27/%3E%3Crect x=%2718%27 y=%2711%27 width=%274%27 height=%2710%27 rx=%272%27 fill=%27%23fff%27/%3E%3C/svg%3E">
+<meta name="description" content="BUCS is the Unified Command System by Stark Industries × Bobbiey: one live dashboard with 40+ sections and an army of ten AI agents that run it with you, on your own Windows, Mac or Linux PC, with any model."/>
 <meta property="og:type" content="website"/>
-<meta property="og:title" content="BUCS · Talk. It clicks. Ten AI agents act, with your approval."/>
-<meta property="og:description" content="Voice computer control, Mission Swarm orchestration, AI Frontier and Model Arena: a command center for the AI age on your own PC, with any model."/>
+<meta property="og:title" content="BUCS · Unified Command System"/>
+<meta property="og:description" content="Talk to one face and an army of ten AI agents gets it done: your whole world on one live dashboard, on your own PC, with any model."/>
 <meta property="og:url" content="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/"/>
-<meta property="og:image" content="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/assets/og.png"/>
+<meta property="og:image" content="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/assets/og.jpg"/>
 <meta property="og:image:width" content="1200"/>
 <meta property="og:image:height" content="630"/>
 <meta name="twitter:card" content="summary_large_image"/>
-<meta name="twitter:image" content="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/assets/og.png"/>
+<meta name="twitter:image" content="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/assets/og.jpg"/>
 <meta name="theme-color" content="#02060d"/>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/bucs-immersive.css">
-<link rel="stylesheet" href="assets/bucs-mind.css">
 <link rel="stylesheet" href="assets/bucs-dash.css">
 <style>
 /* ═══════════════════════════════════════════════════════
-   AVENGERS × BOBBIEY · Website
+   STARK INDUSTRIES × BOBBIEY · Website
    ═══════════════════════════════════════════════════════ */
 :root{
   --bg:#02060d; --bg2:#070b14;
@@ -374,25 +373,8 @@ form textarea{min-height:84px;resize:vertical}
 @media(max-width:560px){.commit-grid{grid-template-columns:1fr}}
 .commit-grid span{font-family:var(--mono);font-size:.82rem;color:var(--ink)}
 
-/* boot sequence · v9.2 "UNIFICATION": ten agents converge on the core, systems come online, iris opens */
-#boot{position:fixed;inset:0;z-index:9999;background:radial-gradient(ellipse at center,#061424 0%,#02060c 70%);overflow:hidden;
-  transition:clip-path .9s cubic-bezier(.7,0,.2,1),opacity .9s ease,visibility .9s;clip-path:circle(150% at 50% 50%)}
-#boot.done{clip-path:circle(0% at 50% 50%);opacity:0;visibility:hidden;pointer-events:none}
 #boot-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
-.boot-hud{position:absolute;left:0;right:0;bottom:9vh;display:flex;flex-direction:column;align-items:center;gap:.7rem;pointer-events:none}
-.boot-title{font-family:var(--disp);font-weight:900;letter-spacing:.5em;font-size:clamp(.95rem,2.4vw,1.5rem);margin-left:.5em;
-  background:var(--title-grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(0,217,255,.35))}
-.boot-sub{font-family:var(--disp);font-size:.55rem;letter-spacing:.42em;color:#4dffff;opacity:.8}
-.boot-bar{width:min(420px,70vw);height:3px;border-radius:2px;background:rgba(0,217,255,.12);overflow:hidden;position:relative}
-.boot-bar i{position:absolute;inset:0;background:linear-gradient(90deg,#818cf8,#00d9ff,#4dffff);box-shadow:0 0 12px #00d9ff;transform:scaleX(0);transform-origin:left center;will-change:transform}
-.boot-mods{display:flex;gap:.35rem;flex-wrap:wrap;justify-content:center;max-width:min(620px,92vw)}
-.boot-mods span{font-family:var(--mono);font-size:.56rem;letter-spacing:.12em;padding:.18rem .45rem;border-radius:4px;border:1px solid rgba(0,217,255,.18);color:#4f7488;transition:all .25s}
-.boot-mods span.on{color:#d8fbff;border-color:#00d9ff;background:rgba(0,217,255,.12);box-shadow:0 0 10px rgba(0,217,255,.3)}
-.boot-mods span.on::before{content:"✓ ";color:#50fa7b}
-.boot-log{font-family:var(--mono);font-size:.7rem;color:var(--dim);min-height:1.4em;letter-spacing:.06em}
-.boot-log b{color:var(--grn)}
 .boot-skip{position:absolute;top:1rem;right:1.2rem;font-family:var(--disp);font-size:.5rem;letter-spacing:.3em;color:#4f7488}
-@media(prefers-reduced-motion:reduce){#boot{transition:opacity .3s}#boot.done{clip-path:none}}
 
 .hero-brand{color:var(--dim);font-size:1.02rem;line-height:1.5;margin:-.4rem 0 1.1rem;max-width:620px}
 .hero-brand b{font-family:var(--disp);font-weight:700;letter-spacing:.06em;font-size:.86rem}
@@ -874,6 +856,7 @@ html.js-reveal .mbar.go i{transform:none}
 .hy-nexus kbd{font-family:var(--mono);font-size:.75rem;color:var(--ink);border:1px solid var(--edge2);border-bottom-width:2px;border-radius:4px;padding:.05rem .4rem;margin-right:.15rem}
 @media(prefers-reduced-motion:reduce){.hy-shot{transform:none}.hy-arow i{transform:scaleX(var(--w))}}
 </style>
+<link rel="stylesheet" href="assets/bucs-site.css">
 </head>
 <body>
 <a class="skip" href="#get">Skip to download</a>
@@ -881,1013 +864,127 @@ html.js-reveal .mbar.go i{transform:none}
 <div id="boot" aria-hidden="true">
   <canvas id="boot-cv"></canvas>
   <div class="boot-skip">CLICK TO SKIP</div>
-  <div class="boot-hud">
-    <div class="boot-title">UNIFIED COMMAND SYSTEM</div>
-    <div class="boot-sub">AVENGERS × BOBBIEY · BUCS</div>
-    <div class="boot-bar"><i id="boot-bar"></i></div>
-    <div class="boot-mods" id="boot-mods"></div>
-    <div class="boot-log" id="boot-log"></div>
-  </div>
+  <div class="cl-txt"><b>BUCS</b><span>UNIFIED COMMAND SYSTEM</span><em>STARK INDUSTRIES × BOBBIEY</em><i id="boot-log">Calling the agent army…</i></div>
 </div>
 
-<canvas id="stars"></canvas>
-<div class="bg-glow a"></div>
-<div class="bg-glow b"></div>
-<div class="grid-layer"></div>
 <div id="imm-earth" aria-hidden="true"></div>
 <div id="imm-map" aria-hidden="true"></div>
 <div id="imm-scrim" aria-hidden="true"></div>
+<canvas id="sky" aria-hidden="true"></canvas>
 <div id="doom-tint" aria-hidden="true"></div>
 
 <div id="hud-progress" aria-hidden="true"></div>
-<nav id="nav">
-  <a class="logo" href="#top" title="Stark Industries × Bobbiey"><span class="lg-terms"><span class="lg-stark">STARK INDUSTRIES</span> × <span class="lg-bob">BOBBIEY</span></span></a>
-  <div class="nav-links">
-    <a href="#dashboard">DASHBOARD</a>
-    <a href="#sidekick">v9.19</a>
-    <a href="#new">NEW</a>
-    <a href="#agents">AGENTS</a>
-    <a href="#doom">DOOM</a>
-    <a href="#caps">CAPABILITIES</a>
-    <a href="#console">CONSOLE</a>
-    <a href="#pricing">PRICING</a>
-    <a class="nav-cta" href="#get">DOWNLOAD</a>
+<nav id="nav" class="cb" aria-label="Main">
+  <a class="cb-logo" href="#top"><canvas data-orb="logo" width="84" height="84" aria-hidden="true"></canvas><span><b>BUCS</b><i>Unified Command System</i></span></a>
+  <div class="cb-links" id="cb-links">
+    <span class="cb-pill" aria-hidden="true"></span>
+    <a href="#sidekick"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 10v3M15 10v3"/></svg>Sidekick</a>
+    <a href="#dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="15" rx="3"/><path d="M3 9h18M9 9v10"/></svg>Dashboard</a>
+    <a href="#caps"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 6.3L21 12l-6.800 2.700L12 21l-2.200-6.300L3 12l6.800-2.700z"/></svg>Powers</a>
+    <a href="#doom"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.500"/><path d="M10 7V3M14 7V3M10 21v-4M14 21v-4M7 10H3M7 14H3M21 10h-4M21 14h-4"/></svg>DOOM</a>
+    <a href="#orbit"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Earth</a>
+    <a href="#pricing"><svg viewBox="0 0 24 24"><path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z"/><circle cx="8.500" cy="8.500" r="1.200"/></svg>Price</a>
   </div>
+  <span class="cb-alt" title="How high the camera behind this page is">Camera height<b id="imm-alt">…</b></span>
+  <a class="cb-get" href="#get"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Download</a>
+  <button class="cb-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="cb-links"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></svg></button>
 </nav>
 
-<!-- ═══ HERO ═══ -->
-<section class="hero" id="top">
-  <div class="wrap hero-grid">
-    <div>
-      <a class="hero-new" href="#sidekick"><b>NEW</b>SIDEKICK: talk, and it uses your PC while you watch →</a>
-      <div class="hero-tag"><span class="dot"></span>NOW AVAILABLE · BUILT IN HYDERABAD</div>
-      <h1>The Interface Between <span class="grad">AI And Humans</span></h1>
-      <p class="hero-sub">A live command dashboard with 40+ sections (your world on a 3D Earth, security, agenda, devices and the newest AI) and ten AI agents that read, explain and run every one of them. On your own Windows PC, Mac or Linux machine, overseen by BOB, guarded by DOOM, acting only with your approval.</p>
-      <div class="cta-row">
-        <a class="btn primary" id="hero-dl" href="#get">GET BUCS</a>
-        <a class="btn ghost" href="#console">WATCH IT WORK</a>
-      </div>
-      <p class="hero-dl-hint" id="hero-dl-hint">Windows · macOS · Linux · <a href="#get">all downloads</a></p>
-      <div class="hero-stats">
-        <div class="hstat"><div class="n">10</div><div class="l">AI AGENTS</div></div>
-        <div class="hstat"><div class="n">40+</div><div class="l">LIVE DASHBOARD SECTIONS</div></div>
-        <div class="hstat"><div class="n">100%</div><div class="l">LOCAL AI OPTION</div></div>
-      </div>
+<main class="site">
+<section class="hx" id="top">
+  <div class="wrap">
+    <p class="hx-eye"><b>BUCS</b> Unified Command System</p>
+    <h1>The interface between <span class="grad">AI and humans</span></h1>
+    <p class="hx-sub">A live command dashboard with 40+ sections and ten AI agents that run it with you, on your own computer. Talk to it, and it gets things done.</p>
+    <div class="hx-cmd glass" aria-hidden="true"><canvas data-orb="hero" width="116" height="116"></canvas><div><b id="hx-type">Jarvis, what's on today?</b><span id="hx-who">JARVIS reads your agenda and answers</span></div></div>
+    <div class="cta-row">
+      <a class="btn primary" id="hero-dl" href="#get">GET BUCS</a>
+      <a class="btn ghost" href="#sidekick">TRY SIDEKICK HERE</a>
     </div>
-
-    <figure class="hero-vis">
-      <div class="hero-core" id="hero-core" role="img" aria-label="Illustration: you at the centre with the ten BUCS agents around you; commands pulse out to an agent, answers pulse back, and agents hand work to each other"></div>
-      <figcaption class="hero-legend hero-legend-ag"><span><b style="--c:#00d9ff"></b>JARVIS</span><span><b style="--c:#3b82f6"></b>CAPTAIN</span><span><b style="--c:#ff6b00"></b>STARK</span><span><b style="--c:#c74545"></b>WIDOW</span><span><b style="--c:#a78bfa"></b>HAWKEYE</span><span><b style="--c:#22c55e"></b>HULK</span><span><b style="--c:#facc15"></b>THOR</span><span><b style="--c:#e879f9"></b>VISION</span><span><b style="--c:#2bd46f"></b>DOOM</span><span><b style="--c:#f2c14e"></b>BOB</span></figcaption>
-    </figure>
+    <p class="hero-dl-hint" id="hero-dl-hint">Windows · macOS · Linux · <a href="#get">all downloads</a></p>
   </div>
 </section>
 
-
-
-<!-- ═══ v9.14 · HYPERDRIVE · AI FRONTIER · MODEL ARENA ═══ -->
-<!-- ═══ v9.19 · SIDEKICK + TALK ═══ -->
-<section class="dashx" id="sidekick">
+<section id="sidekick">
   <div class="wrap">
-    <div class="reveal">
-      <div class="eyebrow">— NEW IN v9.19 · SIDEKICK</div>
-      <h2 class="sect">It steps out of the dashboard.<br><span class="grad">Talk, and it does the work.</span></h2>
-      <p class="sect-sub">SIDEKICK is a small window that stays on top of every app. Say what you want done, watch your own mouse and keyboard do it, and change your mind out loud along the way: "no, the other one", "pause", "stop".</p>
+    <div class="mid reveal">
+      <h2 class="sect">Meet SIDEKICK.<br><span class="grad">Tap an icon and watch it work.</span></h2>
+      <p class="sect-sub">A small companion that floats over all your apps. It shows what it heard, what it's doing right now, and asks before it sends anything.</p>
     </div>
-    <div class="sk-row">
-      <img class="reveal" src="assets/readme/sidekick.png" alt="The SIDEKICK window: it shows what BUCS heard, its reply, the step it is on, and a YES or NO question before sending something" width="475" height="420" loading="lazy">
-      <div class="da-pillars sk-col">
-        <div class="da-p reveal"><b>FINISHES THE JOB</b><span>Agents remember the conversation, search the web, read pages and use your apps, then carry on until the request is done.</span></div>
-        <div class="da-p reveal"><b>LISTENS PROPERLY</b><span>It waits while you think, joins a sentence you paused in, stays quiet while you speak and stops when you interrupt.</span></div>
-        <div class="da-p reveal"><b>ASKS FIRST</b><span>Sending needs your yes. Payments, deletes and passwords need your click. A web page can never make it act.</span></div>
-      </div>
+    <div class="sx reveal" id="sx"></div>
+    <div class="sx-notes">
+      <p class="reveal"><b>It listens like a person</b>It waits while you think, stays quiet while you speak, and stops the moment you interrupt.</p>
+      <p class="reveal"><b>It finishes the job</b>It remembers the conversation, searches the web, reads pages and uses your apps until the task is done.</p>
+      <p class="reveal"><b>You stay in charge</b>Sending needs your yes. Payments, deletes and passwords need your click. STOP always works.</p>
     </div>
-    <div class="console-note">Web research and multi-step tasks use the Claude brain. Windows is fully supported; computer control on macOS needs its Accessibility permission.</div>
   </div>
 </section>
 
-<!-- ═══ v9.18 · THE DASHBOARD × THE AGENTS ═══ -->
-<section class="dashx" id="dashboard">
+<section id="agents">
   <div class="wrap">
-    <div class="reveal">
-      <div class="eyebrow">— ONE DASHBOARD · TEN AGENTS</div>
-      <h2 class="sect">A dashboard that thinks.<br><span class="grad">Agents that see all of it.</span></h2>
-      <p class="sect-sub">BUCS is a full live dashboard first: a 3D Earth with your real GPS position, threats, agenda, devices and the newest AI, all on one screen. Every section is wired to the agents, so whatever you can see, they can read, explain and act on, and they answer in seconds.</p>
+    <h2 class="sect reveal">Meet your <span class="grad">Agent Army.</span></h2>
+    <p class="sect-sub reveal">Ten specialists behind one face. You talk to SIDEKICK, it passes your request to the right agent and takes that agent's colour, so you always know who is working.</p>
+    <div class="rt reveal" id="rt"></div>
+  </div>
+</section>
+
+<section id="dashboard">
+  <div class="wrap">
+    <div class="mid reveal">
+      <h2 class="sect">Your whole world on one screen.<br><span class="grad">Ten agents who can read all of it.</span></h2>
+      <p class="sect-sub">Pick an agent to light up what it leads, or a section to see who answers it and what you could ask.</p>
     </div>
     <div class="da-wrap" id="dash-agents"></div>
-    <div class="da-pillars">
-      <div class="da-p reveal"><b>SEE EVERYTHING</b><span>40+ live sections, each with its source and time. Ctrl+K jumps to any of them.</span></div>
-      <div class="da-p reveal"><b>ASK ANYTHING</b><span>Voice or text. The right agent answers from the section's live data, not a guess.</span></div>
-      <div class="da-p reveal"><b>ACT SAFELY</b><span>Agents can open, explain, schedule and control your PC, and DOOM's gate checks every action.</span></div>
-    </div>
-    <div class="console-note">The lines show the agent that leads each section, from how BUCS routes questions. Every agent can read every section.</div>
+    <div class="console-note">The lines show the agent that leads each section. Every agent can read every section.</div>
   </div>
 </section>
 
-<!-- ═══ v9.17 · AGENT MIND (interactive, scripted demo) ═══ -->
-<section class="mind" id="mind">
+<section id="caps">
   <div class="wrap">
+    <div class="mid reveal">
+      <h2 class="sect">Choose a power.</h2>
+      <p class="sect-sub">These are real screenshots of the dashboard, not mock-ups.</p>
+    </div>
+    <div class="ex reveal" id="ex"></div>
+  </div>
+</section>
+
+<section id="doom">
+  <div class="wrap"><div class="qx glass">
     <div class="reveal">
-      <div class="eyebrow">— NEW IN v9.17 · AGENT MIND</div>
-      <h2 class="sect">It knows your whole dashboard.<br><span class="grad">Watch it think.</span></h2>
-      <p class="sect-sub">Every BUCS agent starts each answer from the same live facts: where you are, what's connected, which brain is answering, and 40+ sections it can read, open or explain. Ask something and watch the request reach an agent, light up the sections it reads, and come back as an answer.</p>
-    </div>
-    <div class="md-grid" id="mind-demo"></div>
-  </div>
-</section>
-
-<section class="hyper" id="hyper">
-  <div class="wrap">
-    <div class="hy-grid">
-      <div class="reveal">
-        <div class="eyebrow">— NEW IN v9.14 · HYPERDRIVE</div>
-        <h2 class="sect">Talk.<br><span class="grad">It clicks.</span></h2>
-        <p class="sect-sub">Voice computer control is the biggest leap in how people use computers this year. BUCS brings it to your own PC, with any model and the safety gate you already trust: simple commands run instantly with no AI wait, and anything bigger becomes a supervised agent run you can watch and stop.</p>
-        <div class="hy-say">
-          <div class="hy-line"><q>new tab then go to github.com</q><b class="hy-i">⚡ INSTANT</b></div>
-          <div class="hy-line"><q>search for qwen 4 on youtube</q><b class="hy-i">⚡ INSTANT</b></div>
-          <div class="hy-line"><q>type hello from BUCS then press enter</q><b class="hy-c">4 s · CANCEL</b></div>
-          <div class="hy-line"><q>sort my downloads folder by date</q><b class="hy-a">🧠 AI AGENT</b></div>
-          <div class="hy-line"><q>press ctrl+alt+delete</q><b class="hy-r">REFUSED</b></div>
-        </div>
-        <div class="hy-stats">
-          <div class="hy-stat"><b>0 AI CALLS</b><span>for instant commands: rules, not guesses</span></div>
-          <div class="hy-stat"><b>3 SPEEDS</b><span>precise · fast · fastest for agent runs</span></div>
-          <div class="hy-stat"><b>ESC ESC</b><span>or STOP or a screen corner ends it</span></div>
-        </div>
-        <p class="hy-nexus"><kbd>Ctrl</kbd><kbd>K</kbd> <b>COMMAND NEXUS</b> · one box for every section, every agent and every one of these commands. <b>✦ AI LENS</b> explains any panel in one click; <b>⟳ ROUTINE FORGE</b> runs briefings on your schedule.</p>
-      </div>
-      <figure class="hy-shot reveal" style="--rd:150ms">
-        <img src="assets/readme/hyperdrive.jpg" alt="The HYPERDRIVE panel in the BUCS dashboard: a mic orb, speed tiers, and a 4 second countdown with CANCEL before typing and pressing Enter" loading="lazy" width="1600" height="760">
-        <figcaption>real screenshot · the countdown before anything that submits</figcaption>
-      </figure>
-    </div>
-
-    <div class="hy-trio">
-      <article class="hy-card reveal" style="--hc:#c084fc">
-        <img src="assets/readme/frontier.jpg" alt="AI FRONTIER: rising AI repositories with the BUCS section each one relates to" loading="lazy" width="1600" height="815">
-        <div class="hb"><div class="k">AI FRONTIER · LIVE</div><h3>AI moves daily. So does your dashboard.</h3>
-        <p>The week's rising AI repos, the latest releases of the projects you watch, and trending models: each tagged with the part of BUCS it powers, NEW since your last look, and GGUF models one click from your local Ollama.</p></div>
-      </article>
-      <article class="hy-card reveal" style="--hc:#facc15;--rd:120ms">
-        <div class="hy-arena" aria-hidden="true">
-          <div class="hy-arow"><span>Claude</span><i style="--w:.92"></i><em>6 wins</em></div>
-          <div class="hy-arow"><span>Ollama · local</span><i style="--w:.62"></i><em>4 wins</em></div>
-          <div class="hy-arow"><span>Gemini</span><i style="--w:.45"></i><em>3 wins</em></div>
-          <div class="hy-arow"><span>OpenRouter</span><i style="--w:.2"></i><em>1 win</em></div>
-          <div class="hy-atag">illustration · your scoreboard fills with your own votes</div>
-        </div>
-        <div class="hb"><div class="k">MODEL ARENA</div><h3>Which AI is best for you? Find out.</h3>
-        <p>New models land every week. Send one prompt to every model you have, at the same moment, and see the answers side by side with their measured speed. You pick the winner; your scoreboard, not a leaderboard, decides.</p></div>
-      </article>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ v9.13 · ORCHESTRA · what you get the moment you activate ═══ -->
-<section class="orch" id="orchestra">
-  <div class="wrap">
-    <div class="reveal" style="text-align:center">
-      <div class="eyebrow">— NEW IN v9.13 · INSIDE THE DASHBOARD</div>
-      <h2 class="sect">Ask once.<br><span class="grad">The whole team answers, with sources.</span></h2>
-      <p class="sect-sub" style="margin-left:auto;margin-right:auto">Three new command sections turn live data into decisions: a team of AI agents that splits one goal and works it in parallel, your next 24 hours read against the sky, and an engine that proves how fresh every number is.</p>
-    </div>
-    <div class="orch-grid">
-      <article class="oc reveal" style="--oc:#00d9ff">
-        <div class="oc-viz" aria-hidden="true">
-          <div class="sw-goal">› <span>Plan my next 24 hours</span></div>
-          <svg viewBox="0 0 300 190">
-            <circle class="sw-halo" cx="150" cy="95" r="30"/>
-            <g><line class="sw-e" x1="150" y1="95" x2="60" y2="70"/><line class="sw-e" x1="150" y1="95" x2="240" y2="70"/><line class="sw-e" x1="150" y1="95" x2="75" y2="150"/><line class="sw-e" x1="150" y1="95" x2="225" y2="150"/><line class="sw-e" x1="150" y1="95" x2="150" y2="170" style="stroke:#50fa7b"/></g>
-            <circle class="sw-p" r="3"><animateMotion dur="1.3s" repeatCount="indefinite" path="M60,70 L150,95"/></circle>
-            <circle class="sw-p" r="3"><animateMotion dur="1.7s" repeatCount="indefinite" path="M240,70 L150,95"/></circle>
-            <circle class="sw-p" r="3"><animateMotion dur="1.1s" repeatCount="indefinite" path="M75,150 L150,95"/></circle>
-            <circle class="sw-p" r="3"><animateMotion dur="1.5s" repeatCount="indefinite" path="M225,150 L150,95"/></circle>
-            <circle class="sw-c" cx="150" cy="95" r="19"/><text class="sw-l" x="150" y="98" text-anchor="middle">JARVIS</text>
-            <circle class="sw-n" cx="60" cy="70" r="15"/><text class="sw-l" x="60" y="73" text-anchor="middle">CAP</text>
-            <circle class="sw-n" cx="240" cy="70" r="15"/><text class="sw-l" x="240" y="73" text-anchor="middle">THOR</text>
-            <circle class="sw-n" cx="75" cy="150" r="15"/><text class="sw-l" x="75" y="153" text-anchor="middle">WIDOW</text>
-            <circle class="sw-n" cx="225" cy="150" r="15"/><text class="sw-l" x="225" y="153" text-anchor="middle">DOOM</text>
-            <circle class="sw-n" cx="150" cy="172" r="13" style="stroke:#50fa7b"/><text class="sw-l" x="150" y="175" text-anchor="middle">VISION</text>
-          </svg>
-          <span class="oc-tag">illustration</span>
-        </div>
-        <div class="oc-k">MISSION SWARM · AI ORCHESTRATION</div>
-        <h3>One goal. The whole team. One answer.</h3>
-        <p>Type what you want. JARVIS picks the specialists, each reads its own live data at the same moment, and VISION merges their answers into one recommendation you can check.</p>
-        <ul><li>Watch the agents work live, on a graph</li><li>Every claim cites the live fact behind it [S1]</li><li>No AI connected? You get the raw facts, never a guess</li></ul>
-      </article>
-      <article class="oc reveal" style="--oc:#ffb86c;--rd:120ms">
-        <div class="oc-viz" aria-hidden="true">
-          <svg viewBox="0 0 300 190" preserveAspectRatio="none">
-            <rect x="0" y="0" width="70" height="140" fill="rgba(40,60,140,.22)"/><rect x="235" y="0" width="65" height="140" fill="rgba(40,60,140,.22)"/>
-            <rect x="95" y="14" width="80" height="96" rx="6" fill="rgba(80,250,123,.08)" stroke="rgba(80,250,123,.5)" stroke-dasharray="4 3"/><text class="hz-t" x="100" y="26" style="fill:#50fa7b">CLEAR 4 H</text>
-            <path class="hz-l" d="M0,92 C40,88 70,70 110,52 S170,40 200,62 S260,96 300,90"/>
-            <g fill="rgba(77,160,255,.75)"><rect x="196" y="122" width="8" height="18" rx="2"/><rect x="206" y="114" width="8" height="26" rx="2"/><rect x="216" y="126" width="8" height="14" rx="2"/></g>
-            <rect x="0" y="143" width="120" height="6" fill="#50fa7b" opacity=".8"/><rect x="120" y="143" width="90" height="6" fill="#facc15" opacity=".8"/><rect x="210" y="143" width="90" height="6" fill="#ff7a00" opacity=".8"/>
-            <rect x="120" y="154" width="60" height="16" rx="4" fill="rgba(0,217,255,.25)" stroke="#00d9ff"/><text class="hz-t" x="124" y="165" style="fill:#e6f6ff">Team sync</text>
-            <rect x="200" y="154" width="54" height="16" rx="4" fill="rgba(255,90,90,.3)" stroke="#ff5a5a"/><text class="hz-t" x="204" y="165" style="fill:#ffd0d0">☂ Site visit</text>
-            <line class="hz-now" x1="84" x2="84" y1="4" y2="172"/><text class="hz-t" x="88" y="184" style="fill:#00d9ff">NOW</text>
-          </svg>
-          <span class="oc-tag">illustration</span>
-        </div>
-        <div class="oc-k" >HORIZON · NEXT 24 HOURS</div>
-        <h3>Your day, read against the sky.</h3>
-        <p>Your calendar laid over the hour-by-hour forecast and air quality for where you are. The meetings that will get rained on, the best clear window, sunrise and sunset, on one live strip.</p>
-        <ul><li>Every flag shows the numbers it came from</li><li>Follows TRAVEL MODE when you work from elsewhere</li><li>“Plan my day” turns the facts into advice</li></ul>
-      </article>
-      <article class="oc reveal" style="--oc:#50fa7b;--rd:240ms">
-        <div class="oc-viz" aria-hidden="true">
-          <svg viewBox="0 0 300 190">
-            <circle cx="95" cy="95" r="48" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="10"/>
-            <circle class="tr-arc" cx="95" cy="95" r="48"/>
-            <text x="95" y="96" text-anchor="middle" style="font:700 15px Orbitron,sans-serif;fill:#50fa7b">TRUST</text>
-            <text x="95" y="113" text-anchor="middle" class="tr-row" style="font-size:7px;letter-spacing:.2em">AUDITED</text>
-            <g><circle cx="168" cy="52" r="4" fill="#50fa7b"/><text class="tr-row" x="178" y="55">weather · fresh</text>
-            <circle cx="168" cy="74" r="4" fill="#50fa7b"/><text class="tr-row" x="178" y="77">earthquakes · fresh</text>
-            <circle cx="168" cy="96" r="4" fill="#facc15"/><text class="tr-row" x="178" y="99">headlines · aging</text>
-            <circle cx="168" cy="118" r="4" fill="#ff5555"/><text class="tr-row" x="178" y="121">aircraft · down</text>
-            <circle cx="168" cy="140" r="4" fill="#50fa7b"/><text class="tr-row" x="178" y="143">clock · in sync</text></g>
-          </svg>
-          <span class="oc-tag">illustration</span>
-        </div>
-        <div class="oc-k">TRUTH ENGINE · LIVE DATA ACCURACY</div>
-        <h3>Know exactly how true every number is.</h3>
-        <p>Over forty feeds and health checks audited every 30 seconds: how old each reading is against the refresh it should keep, whether it's failing, and whether your PC's clock is right. One score, with the arithmetic shown.</p>
-        <ul><li>Fresh · aging · stale · down, per feed</li><li>Clock drift checked against a public time source</li><li>Feeds you never connected are never counted</li></ul>
-      </article>
-    </div>
-
-    <div class="first10 reveal">
-      <div class="f10-h">YOUR FIRST 10 MINUTES WITH BUCS</div>
-      <div class="f10">
-        <div data-t="0:00"><b>INSTALL</b><span>Download, unzip, double-click Start BUCS. It sets itself up.</span></div>
-        <div data-t="0:02"><b>ACTIVATE</b><span>Paste your licence key. The full command center unlocks.</span></div>
-        <div data-t="0:03"><b>THE WORLD GOES LIVE</b><span>Disasters, sky, aircraft, markets and headlines stream in.</span></div>
-        <div data-t="0:05"><b>HORIZON READS YOUR DAY</b><span>Connect a calendar and see your next 24 hours against the forecast.</span></div>
-        <div data-t="0:07"><b>TRUTH ENGINE AUDITS</b><span>See which feeds are fresh, and prove your data is current.</span></div>
-        <div data-t="0:10"><b>LAUNCH A MISSION</b><span>Give the team a goal and watch ten agents answer as one.</span></div>
-      </div>
-      <p class="f10-note">Typical timings on a home broadband connection; your first launch also installs Python packages, which can take a few minutes more.</p>
-    </div>
-
-    <div class="orch-cta reveal">
-      <a class="btn primary" href="#pricing">GET BUCS PRO · ₹149/MONTH</a>
-      <a class="btn ghost" href="#inside">SEE EVERYTHING INSIDE</a>
-      <small>About ₹4 a day on the yearly plan. Runs on your own PC, Mac or Linux machine.</small>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ VISION ═══ -->
-<section class="vision" id="vision">
-  <div class="wrap">
-    <div class="reveal">
-      <div class="eyebrow">— THE PROBLEM</div>
-      <h2 class="sect">Dashboards show you data.<br>They don't help you decide.</h2>
-      <p class="sect-sub">Modern operations run on dozens of disconnected tools — monitoring panels, communication apps, camera systems, schedulers, news feeds. Humans are left to stitch the picture together.</p>
-    </div>
-    <div class="prob-grid">
-      <div class="prob reveal"><div class="x">✕</div><h4>FRAGMENTED SIGNALS</h4><p>Metrics, mail, meetings, sensors and security all live in different windows. Context dies between tabs.</p></div>
-      <div class="prob reveal"><div class="x">✕</div><h4>PASSIVE INTERFACES</h4><p>Traditional dashboards wait to be read. They never watch, never reason, never speak up when it matters.</p></div>
-      <div class="prob reveal"><div class="x">✕</div><h4>CLOUD-LOCKED AI</h4><p>Most AI assistants ship your operational data to someone else's servers. Sensitive operations can't accept that.</p></div>
-    </div>
-    <div class="tool-chip-row reveal">
-      <span class="tc-cap">Every day runs across:</span>
-      <span>Google Calendar</span><span>Gmail</span><span>Slack</span><span>WhatsApp</span>
-      <span>Notion</span><span>Google Drive</span><span>GitHub</span><span>Local AI</span>
-      <span>Multiple LLMs</span><span>Browser tabs</span><span>Monitoring</span><span>Research</span>
-    </div>
-    <div class="vision-narrative reveal">
-      <p><strong>Bobbiey UCS</strong> is built on a simple conviction: the interface to your operations should behave like a trusted chief-of-staff — perceiving everything, reasoning continuously, speaking when it matters, and acting on your command.</p>
-      <p>One screen. Ten AI agents. Live telemetry, vision awareness, voice command, predictive analytics and a local-first AI core — fused into a single cinematic operations console. This is the JARVIS blueprint, made real.</p>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ THE WHY ═══ -->
-<section class="why" id="why">
-  <div class="wrap">
-    <div class="reveal">
-      <div class="eyebrow">— THE WHY</div>
-      <h2 class="sect">Not another chatbot.<br><span class="grad">Mission control.</span></h2>
-      <p class="sect-sub">I got tired of switching between disconnected apps. Calendar in one place, email in another, AI chat somewhere else, research somewhere else, notifications everywhere — and nothing understanding the full context.</p>
-    </div>
-    <div class="why-grid">
-      <div class="why-card reveal">
-        <div class="why-num">01</div>
-        <h4>CONTINUOUS CONTEXT</h4>
-        <p>An AI that continuously knows what I'm doing, where my attention is, what meetings I have, what needs action now, and what can wait — instead of me asking it questions.</p>
-      </div>
-      <div class="why-card reveal">
-        <div class="why-num">02</div>
-        <h4>ONE INTERFACE</h4>
-        <p>The interface between me and all my digital systems. Instead of opening ten applications, I open one that observes, analyzes, prioritizes and assists across every connected tool.</p>
-      </div>
-      <div class="why-card reveal">
-        <div class="why-num">03</div>
-        <h4>AWARE, NOT REACTIVE</h4>
-        <p>The value isn't a prettier dashboard — it's continuous awareness, AI-assisted decisions, orchestration across tools, and operational visibility. Think less ChatGPT, more Mission Control.</p>
-      </div>
-    </div>
-    <div class="why-quote reveal">Instead of asking an AI questions, I wanted an AI that is continuously aware of my operational context.</div>
-  </div>
-</section>
-
-<!-- ═══ AGENT CONSTELLATION ═══ -->
-<section class="agents" id="agents">
-  <div class="wrap">
-    <div class="reveal">
-      <div class="eyebrow">— THE TEAM</div>
-      <h2 class="sect">Ten agents. <span class="grad">One mind.</span></h2>
-      <p class="sect-sub">Every Avenger is a specialist with a role, a voice and a wake word. JARVIS runs the day and delegates over a shared context blackboard; BOB, the supreme orchestrator, oversees the whole team, the self-development loop and DOOM's verdicts; and everyone shares one persistent memory of you.</p>
-    </div>
-    <div class="team-grid">
-      <div class="roster reveal" id="roster" role="group" aria-label="Choose an agent"></div>
-      <div class="agent-detail reveal" id="agent-detail" aria-live="polite">
-        <div class="ad-tag">AGENT 01 / 10</div><h3>JARVIS</h3><div class="ad-role">Primary interface</div>
-        <p>Your conversation partner and the orchestrator. The other seven: Captain (schedules &amp; briefings), Stark (system automation), Black Widow (research &amp; intel), Hawkeye (vitals monitor), Hulk (heavy compute), Thor (announcements) and Vision (synthesizer).</p>
-      </div>
-    </div>
-    <div class="const-hint">Select an agent to see its role and wake word.</div>
-  </div>
-</section>
-
-<!-- ═══ DOOM · NEW AGENT ═══ -->
-<section class="doom" id="doom">
-  <div class="wrap">
-    <div class="reveal">
-      <div class="eyebrow">— NEW AGENT</div>
-      <h2 class="sect">Meet <span class="dg">DOOM.</span></h2>
-      <p class="sect-sub">Sovereign cyber-defense &amp; global awareness agent. The strongest security analyst on the team: it hunts threats, scans your exposure and watches the world, then brings you a plan. DOOM proposes. You approve.</p>
-    </div>
-    <div class="doom-grid">
-      <div class="doom-stage reveal">
-        <button type="button" class="doom-emblem" id="doom-emblem" aria-label="DOOM emblem">
-          <svg viewBox="0 0 240 240" aria-hidden="true">
-            <defs>
-              <linearGradient id="de-iron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4a40"/><stop offset=".55" stop-color="#1a2620"/><stop offset="1" stop-color="#0c1410"/></linearGradient>
-              <linearGradient id="de-edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2bd46f"/><stop offset="1" stop-color="#1f8a4c"/></linearGradient>
-              <radialGradient id="de-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2bd46f" stop-opacity=".35"/><stop offset="1" stop-color="#2bd46f" stop-opacity="0"/></radialGradient>
-              <linearGradient id="de-hood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2620"/><stop offset="1" stop-color="#0c1410"/></linearGradient>
-            </defs>
-            <circle cx="120" cy="120" r="112" fill="url(#de-glow)"/>
-            <g class="de-ring" fill="none" stroke="#2bd46f" stroke-opacity=".55">
-              <circle cx="120" cy="120" r="110" stroke-dasharray="2 7"/>
-              <path d="M120 8a112 112 0 0 1 97 56" stroke-width="2"/><path d="M120 232a112 112 0 0 1-97-56" stroke-width="2"/>
-            </g>
-            <!-- DOOM's iron mask: hood, faceplate, brow, eye slits, nose ridge, riveted cheeks, mouth grille, chin -->
-            <g class="de-mask">
-              <defs>
-                <linearGradient id="dm-hood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2bd46f"/><stop offset=".45" stop-color="#1f8a4c"/><stop offset="1" stop-color="#0c3a20"/></linearGradient>
-                <linearGradient id="dm-steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7d868c"/><stop offset=".3" stop-color="#f4f7f8"/><stop offset=".52" stop-color="#aab3b8"/><stop offset=".72" stop-color="#e3e8ea"/><stop offset="1" stop-color="#596167"/></linearGradient>
-                <linearGradient id="dm-dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d969c"/><stop offset="1" stop-color="#30373b"/></linearGradient>
-                <filter id="dm-glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-                <clipPath id="dm-round"><circle cx="120" cy="120" r="106"/></clipPath>
-                <g id="dm-half">
-                  <!-- skull plate -->
-                  <path d="M120 40C96 40 76 53 69 80L66 93L108 109L120 101Z" fill="url(#dm-steel)" stroke="#05080a" stroke-width="2"/>
-                  <path d="M120 40C113 58 114 74 104 88L112 98L120 94Z" fill="#05080a" fill-opacity=".78"/>
-                  <path d="M80 62C88 52 98 47 108 45C98 56 92 66 88 82L77 78Z" fill="#fff" fill-opacity=".55"/>
-                  <path d="M94 90l8-14M99 93l7-13M88 87l6-10" stroke="#05080a" stroke-width="1.1"/>
-                  <!-- riveted eye frame -->
-                  <path d="M60 91L109 111L116 121L112 137L72 139L61 122Z" fill="url(#dm-dark)" stroke="#05080a" stroke-width="2.2"/>
-                  <path d="M62 93L108 112L113 119L106 117L66 101Z" fill="#fff" fill-opacity=".8"/>
-                  <path d="M69 104L104 118L106 130L77 131Z" fill="#020304"/>
-                  <!-- side plate -->
-                  <path d="M58 118L70 141L74 166L88 196L72 184L60 158Z" fill="url(#dm-dark)" stroke="#05080a" stroke-width="2"/>
-                  <!-- cheek -->
-                  <path d="M73 141L111 139L104 160L94 171L90 198L80 178L77 160Z" fill="url(#dm-steel)" stroke="#05080a" stroke-width="2"/>
-                  <path d="M111 139L104 160L94 171L93 183L87 167L97 149Z" fill="#05080a" fill-opacity=".72"/>
-                  <path d="M79 146l13-1-8 14z" fill="#fff" fill-opacity=".75"/>
-                  <!-- upper lip -->
-                  <path d="M120 165H106L95 173L92 184L104 179H120Z" fill="url(#dm-steel)" stroke="#05080a" stroke-width="1.8"/>
-                  <!-- jaw -->
-                  <path d="M89 200L78 184L84 203L102 222L104 211Z" fill="url(#dm-steel)" stroke="#05080a" stroke-width="1.8"/>
-                  <!-- lower lip -->
-                  <path d="M120 206C108 206 98 204 90 200L94 208C102 212 110 213 120 213Z" fill="#f4f7f8" stroke="#05080a" stroke-width="1.6"/>
-                  <!-- chin -->
-                  <path d="M120 214H106L101 229L108 238H120Z" fill="url(#dm-dark)" stroke="#05080a" stroke-width="2"/>
-                  <g fill="#f4f7f8" stroke="#05080a" stroke-width=".9">
-                    <circle cx="88" cy="55" r="1.7"/><circle cx="104" cy="46" r="1.7"/>
-                    <circle cx="70" cy="97.500" r="1.7"/><circle cx="83" cy="103" r="1.7"/><circle cx="96" cy="108" r="1.7"/>
-                    <circle cx="80" cy="135.300" r="1.7"/><circle cx="93" cy="134.800" r="1.7"/><circle cx="106" cy="134" r="1.7"/>
-                    <circle cx="103" cy="172" r="1.6"/><circle cx="113" cy="170" r="1.6"/>
-                    <circle cx="83" cy="192" r="1.6"/><circle cx="110" cy="220" r="1.9"/><circle cx="108" cy="230" r="1.9"/>
-                  </g>
-                </g>
-              </defs>
-              <g clip-path="url(#dm-round)">
-                <!-- hood -->
-                <path d="M120 6C74 8 40 38 32 92C26 134 20 176 2 240H238C220 176 214 134 208 92C200 38 166 8 120 6Z" fill="url(#dm-hood)" stroke="#05080a" stroke-width="3"/>
-                <path d="M120 6C84 14 56 44 46 96C41 128 36 170 22 214C46 170 47 128 55 96C64 58 88 32 120 25Z" fill="#7df0aa" fill-opacity=".38"/>
-                <path d="M150 12C180 34 194 70 197 110C200 150 208 190 226 240H198C190 190 194 150 188 112C184 72 172 38 150 12Z" fill="#05080a" fill-opacity=".45"/>
-                <path d="M36 150C32 186 26 210 16 236M204 150C208 186 214 210 224 236" stroke="#05080a" stroke-width="2" fill="none"/>
-                <!-- shadow inside the hood -->
-                <path d="M120 28C84 28 57 52 51 94C45 138 54 186 78 214C92 232 106 240 120 242C134 240 148 232 162 214C186 186 195 138 189 94C183 52 156 28 120 28Z" fill="#05080a"/>
-                <use href="#dm-half"/><use href="#dm-half" transform="translate(240 0) scale(-1 1)"/>
-                <!-- one side in shade -->
-                <path d="M120 40C146 40 165 54 171 80L180 92L182 122L180 158L166 186L138 222L132 238H120Z" fill="#05080a" fill-opacity=".24"/>
-                <!-- mouth -->
-                <path d="M104 179H136L148 184L150 200C140 204 130 206 120 206C110 206 100 204 90 200L92 184Z" fill="#020304"/>
-                <path d="M96 193H107M133 193H144M100 188V198M140 188V198" stroke="#8d969c" stroke-width="1.8"/>
-                <rect x="108" y="186" width="24" height="13" rx="2" fill="#8d969c" stroke="#05080a" stroke-width="1.2"/>
-                <path d="M112 187V198M116 187V198M120 187V198M124 187V198M128 187V198" stroke="#05080a" stroke-width="1.9"/>
-                <!-- nose -->
-                <path d="M120 101L102 160L120 166Z" fill="#f4f7f8" stroke="#05080a" stroke-width="1.8" stroke-linejoin="round"/>
-                <path d="M120 101L138 160L120 166Z" fill="#6d767c" stroke="#05080a" stroke-width="1.8" stroke-linejoin="round"/>
-                <path d="M106 161L120 170L134 161L120 166Z" fill="#05080a"/>
-                <!-- eyes -->
-                <g class="de-eye" filter="url(#dm-glow)"><path d="M83 112L103 120L103 128L82 128Z M157 112L137 120L137 128L158 128Z" fill="#c9f7da" fill-opacity=".28"/><circle cx="93" cy="123" r="5.200" fill="#2bd46f"/><circle cx="147" cy="123" r="5.200" fill="#2bd46f"/><circle cx="93" cy="123" r="2" fill="#020304"/><circle cx="147" cy="123" r="2" fill="#020304"/><circle cx="91.300" cy="121" r="1.200" fill="#fff"/><circle cx="145.300" cy="121" r="1.200" fill="#fff"/></g>
-              </g>
-            </g>
-          </svg>
-        </button>
-        <div class="doom-id">
-          <h3>DOOM</h3>
-          <div>SOVEREIGN CYBER-DEFENSE &amp; GLOBAL AWARENESS</div>
-          <div class="ad-wake"><span>WAKE WORD</span>“Doom …”</div>
-        </div>
-      </div>
-      <div class="doom-cards">
-        <div class="doom-card reveal"><div class="k">THREAT HUNTING</div><h4>Looks for what doesn't belong</h4><p>Correlates processes, connections, sign-ins and threat-intel feeds, and explains each finding in plain language with the evidence.</p></div>
-        <div class="doom-card reveal"><div class="k">EXPOSURE SCANNING</div><h4>Maps your attack surface</h4><p>Open ports, services listening on every interface, weak settings and outdated software across this machine and your fleet nodes.</p></div>
-        <div class="doom-card reveal"><div class="k">POSTURE HARDENING</div><h4>Proposals, not surprises</h4><p>Drafts concrete hardening steps with their impact and a way back. Nothing is applied until you, the owner, say yes.</p></div>
-        <div class="doom-card reveal"><div class="k">GLOBAL AWARENESS</div><h4>Watches the world for you</h4><p>Reads the Global Activity Map, world news and disaster feeds, and briefs you on what touches your locations.</p></div>
-        <div class="doom-card reveal"><div class="k">PRIVACY SHIELD</div><h4>Proves what leaves your machine</h4><p>Lists, live, every host BUCS itself is connected to and why; shows which private files sit on your disk (never uploaded, never committed) and whether AI prompts stay local. Ask: “Doom, who is BUCS talking to?”</p></div>
-        <div class="doom-card reveal"><div class="k">SELF-DEVELOPMENT GUARD</div><h4>The agents improve themselves, safely</h4><p>Every change the agents write for BUCS is sandboxed and tested, then DOOM scans the exact code: secrets, shell commands, eval, TLS switched off or private files mean a hard block. BOB signs only what DOOM clears, and nothing deploys until you approve.</p></div>
-        <div class="doom-card reveal"><div class="k">INTRUSION WATCH</div><h4>Sees every knock on the door</h4><p>Every request the perimeter refuses (bad logins, unauthenticated remote calls, cross-site and DNS-rebinding attacks from web pages) is recorded live. A burst from one source raises an alert at once. It keeps only the IP, path and time: never cookies, tokens or bodies.</p></div>
-        <div class="doom-card reveal"><div class="k">CODE INTEGRITY</div><h4>Knows if anyone touched the code</h4><p>BUCS fingerprints its own security code when it starts. A change on disk while it runs is flagged as tampering. Code changed outside a commit and new scripts or executables dropped in its folder are flagged within minutes.</p></div>
-        <div class="doom-card reveal"><div class="k">INJECTION SHIELD</div><h4>Agents can't be talked into it</h4><p>Everything an agent reads (news, mail, web text, the screen) is screened first. Hidden commands like “ignore your instructions” or “send the passwords to…” are cut out before any agent sees them, and each attempt is counted.</p></div>
-        <div class="doom-card reveal"><div class="k">DEFCON</div><h4>One honest threat level</h4><p>DEFCON 5 to 1, built only from what DOOM measured: perimeter refusals, code integrity, injections, the cyber-analyst score and the privacy score. Every reason is listed. Ask: “Doom, what's our DEFCON?”</p></div>
-        <div class="doom-law reveal"><b>SENTINEL WATCHES · DOOM SCANS · BOB SIGNS · YOU APPROVE</b><span>Nothing destructive runs unattended, and every action is written to the audit trail.</span></div>
-        <div class="doom-term reveal" role="img" aria-label="Illustrative DOOM proposal waiting for owner approval">
-          <span class="g">doom ›</span> exposure scan complete · <span class="w">1 finding</span><br>
-          <span class="w">!</span> remote-desktop service reachable from the LAN · proposal: restrict to this machine<br>
-          <span class="g">›</span> impact: remote sessions from other devices stop · rollback: one click<br>
-          <span class="g">›</span> awaiting owner approval &nbsp;<span class="appr"><span>APPROVE</span><span>REJECT</span></span>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ HANDS-FREE CONVERSATION ═══ -->
-<section class="handsfree" id="handsfree">
-  <div class="wrap">
-    <div class="reveal">
-      <div class="eyebrow">— VOICE · CONVERSATION · CONTROL</div>
-      <h2 class="sect">Talk to the team. <span class="grad">They run the dashboard with you.</span></h2>
-      <p class="sect-sub">Speak back to back with no wake word, or dictate into the command bar. The agents see every panel on your screen, share one memory of you, and can drive the dashboard and your computer when you ask.</p>
-    </div>
-    <div class="hf-grid">
-      <ul class="hf-rules reveal">
-        <li><span class="hf-ic">∞</span><div><b>HANDS-FREE</b>Just speak; follow-ups go straight through. Say “Doom, …” or “Cap, …” once and that agent stays on the line.</div></li>
-        <li><span class="hf-ic">⏻</span><div><b>CONVERSATION ON / OFF</b>Talking with colleagues? Turn conversation off and the agents ignore the room until a sentence starts with “Hey Jarvis”.</div></li>
-        <li><span class="hf-ic">🎙</span><div><b>VOICE DICTATION</b>A mic inside the command bar turns speech into editable text: private Whisper on your PC, about 99 languages, optional translation to English.</div></li>
-        <li><span class="hf-ic">◉</span><div><b>THEY SEE YOUR SCREEN</b>Ask about anything a panel shows (“what does world clocks say?”) or tap ◇ ASK on any panel. Answers come from what is on screen, never invented.</div></li>
-        <li><span class="hf-ic">⌘</span><div><b>THEY DRIVE THE DASHBOARD</b>“Switch the map to live satellite.” “Show Tokyo on the map.” “Doom theme.” “Camera full screen.” Done by voice, like your own clicks.</div></li>
-        <li><span class="hf-ic">≡</span><div><b>ONE SHARED MEMORY</b>“Remember that I prefer short answers.” Tell one agent and every agent knows. “Forget …” removes it everywhere.</div></li>
-        <li><span class="hf-ic">⌨</span><div><b>COMPUTER USE BY VOICE</b>“On my computer, open Excel and start a budget sheet.” The agent operates the PC; sensitive steps still wait for your approval, and STOP always works.</div></li>
-        <li><span class="hf-ic">🔇</span><div><b>MUTE THE TEAM</b>One switch, or “mute all agents”: replies stay on screen in silence.</div></li>
-      </ul>
-      <div class="hf-panel reveal">
-        <div class="hf-head"><span class="cu-live"></span>HANDS-FREE · DASHBOARD CONTROL<span class="tag">ILLUSTRATIVE</span></div>
-        <div class="hf-body">
-          <div class="hf-l"><span class="who">you</span><span class="t">Jarvis, what's on today?</span></div>
-          <div class="hf-l ai" style="--c:#00d9ff"><span class="who">JARVIS</span><span class="t">Two meetings and a dentist call at four.</span></div>
-          <div class="hf-l"><span class="who">you</span><span class="t">Cap, push the dentist to Friday.</span></div>
-          <div class="hf-l ai" style="--c:#3b82f6"><span class="who">CAPTAIN</span><span class="t">Moved to Friday, 4 pm.</span></div>
-          <div class="hf-l"><span class="who">you</span><span class="t">And remind me the day before.</span></div>
-          <div class="hf-l ai" style="--c:#3b82f6"><span class="who">CAPTAIN</span><span class="t">Reminder set for Thursday.</span></div>
-          <div class="hf-l"><span class="who">you</span><span class="t">Doom, anything exposed on my network?</span></div>
-          <div class="hf-l ai" style="--c:#2bd46f"><span class="who">DOOM</span><span class="t">One service is reachable from every device on the LAN. I have a proposal to restrict it—</span></div>
-          <div class="hf-l"><span class="who">you</span><span class="t">Stop. Switch the map to live satellite and show me Mumbai.</span></div>
-          <div class="hf-l ai" style="--c:#00d9ff"><span class="who">JARVIS</span><span class="t">Done. The Meteosat frame is 25 minutes old; heavy cloud over the coast.</span></div>
-          <div class="hf-l"><span class="who">you</span><span class="t">Remember that I'm in Hyderabad on weekdays.</span></div>
-          <div class="hf-l ai" style="--c:#00d9ff"><span class="who">JARVIS</span><span class="t">Noted, and shared with the whole team.</span></div>
-          <div class="hf-l sys" style="--c:#818cf8"><span class="who">you</span><span class="t">conversation OFF → colleagues talking · agents wait for “Hey Jarvis”</span></div>
-        </div>
-        <div class="hf-note">Illustrative conversation: replies depend on your calendar, devices and the model you choose.</div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ CAPABILITIES ═══ -->
-<section class="caps" id="caps">
-  <div class="wrap">
-    <div class="reveal">
-      <div class="eyebrow">— CORE CAPABILITIES</div>
-      <h2 class="sect">Everything an operations brain needs.<br><span style="color:var(--dim)">Nothing it doesn't.</span></h2>
-    </div>
-    <div class="cap-grid">
-      <div class="cap reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></div><h4>UNIFIED COMMAND CENTER</h4><p>Telemetry, agenda, comms, news, weather, maps and security — one live HUD, zero tab-switching.</p></div>
-      <div class="cap reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18" opacity=".5"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></div><h4>AI INTELLIGENCE LAYER</h4><p>Ten AI agents observe, summarize, alert and recommend — continuously, in plain language.</p></div>
-      <div class="cap reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 17l5-6 4 4 6-8 3 4"/></svg></div><h4>REAL-TIME MONITORING</h4><p>CPU, memory, network, connectivity, presence and global activity streamed over WebSockets at 2-second cadence.</p></div>
-      <div class="cap reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg></div><h4>CONNECTIONS HUB</h4><p>Sign in once to Google, Outlook / Microsoft 365, GitHub, Bluesky, Mastodon or any calendar link. BUCS keeps your agenda, mail and notifications current in the background, read-only, and tells every agent what changed.</p></div>
-      <div class="cap reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 19V9M10 19V5M16 19v-8M21 19H3" opacity=".6"/><path d="M4 9l6-4 6 6 5-3" stroke-dasharray="3 2"/></svg></div><h4>PREDICTIVE ANALYTICS</h4><p>Trend regression projects resource pressure 15 minutes ahead — the system warns before things break.</p></div>
-      <div class="cap reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><circle cx="12" cy="12" r="3"/></svg></div><h4>COMPUTER VISION OPS</h4><p>Identity-free presence awareness — the console knows when its operator arrives, idles or leaves. Nothing leaves the machine.</p></div>
-      <div class="cap reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M6.5 6.5l4 4M17.5 6.5l-4 4M6.5 17.5l4-4M17.5 17.5l-4-4"/></svg></div><h4>MULTI-SYSTEM CONNECTIVITY</h4><p>WiFi, Bluetooth, satellites-of-record, news APIs, weather services and browsers — orchestrated from one place.</p></div>
-      <div class="cap reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z" fill="currentColor" opacity=".7"/></svg></div><h4>LOCAL AI DEPLOYMENT</h4><p>Runs Llama 3, Qwen, Mistral, Phi or DeepSeek through any OpenAI-compatible endpoint. Your data never leaves the premises.</p></div>
-      <div class="cap reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 2l8 3v7c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V5z"/><path d="M9 12l2 2 4-4"/></svg></div><h4>ENTERPRISE SECURITY</h4><p>Loopback-first architecture, AES-grade channel posture, full audit trail — built for environments where trust is earned.</p></div>
-      <div class="cap reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg></div><h4>TACTICAL OPERATIONS UI</h4><p>A cinematic HUD with voice command, wake-words per agent, and spoken responses — beautiful and battle-ready.</p></div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ NEW CAPABILITIES ═══ -->
-<section class="newcaps" id="new">
-  <div class="wrap">
-    <div class="reveal">
-      <div class="eyebrow">— NEW IN BUCS</div>
-      <h2 class="sect">From your desk to your phone line,<br><span class="grad">your home and the world.</span></h2>
-      <p class="sect-sub">BUCS now operates your apps, makes and takes phone calls, maps live global activity and proposes its own improvements. You stay in command of every change.</p>
-    </div>
-
-    <div class="nf-grid">
-      <article class="nf w3 reveal">
-        <div class="nf-k">COMPUTER USE</div>
-        <h4>It operates your apps and browser</h4>
-        <p>Give an instruction and BUCS works through apps and the browser step by step on your screen. It asks permission before anything sensitive, and you can pause, stop or take over at any moment.</p>
-        <div class="nf-vis cu" aria-hidden="true">
-          <div class="cu-bar"><span class="cu-live"></span>Working in browser · step 3 of 6<span class="cu-ctl"><u>PAUSE</u><u>STOP</u><u>TAKE OVER</u></span></div>
-          <div class="cu-ask"><b>Permission needed</b><span>Send the drafted email to finance?</span><span class="cu-btns"><u class="ok">ALLOW</u><u>DENY</u></span></div>
-        </div>
-      </article>
-
-      <article class="nf w3 reveal">
-        <div class="nf-k">AI PHONE AGENT</div>
-        <h4>Real calls, in and out</h4>
-        <p>BUCS answers and places real phone calls through Twilio, then saves a transcript and a summary of each one. It uses your own Twilio account and only calls with your consent.</p>
-        <div class="nf-vis ph" aria-hidden="true">
-          <div class="ph-head"><span class="ph-dot"></span>OUTBOUND CALL · VIA YOUR TWILIO NUMBER<span class="ph-t">02:14</span></div>
-          <div class="ph-line"><b>Agent</b> Could we move the appointment to Friday morning?</div>
-          <div class="ph-line"><b>Caller</b> Friday at 10:30 works.</div>
-          <div class="ph-sum">TRANSCRIPT + SUMMARY SAVED</div>
-        </div>
-      </article>
-
-      <article class="nf w6 wide-m reveal">
-        <div class="nf-k">AUTONOMOUS EVOLUTION</div>
-        <h4>It improves itself, never silently</h4>
-        <p>BUCS watches how it performs, works out what could be better and proposes a change. Every change is tested in a sandbox, waits for your approval, and is evaluated after it ships.</p>
-        <ol class="evo" aria-label="Evolution cycle">
-          <li>Observe</li><li>Analyze</li><li>Propose</li><li>Sandbox test</li><li class="you">Your approval</li><li>Deploy</li><li>Evaluate</li>
-        </ol>
-      </article>
-
-      <article class="nf w4 wide-m reveal">
-        <div class="nf-k">GLOBAL ACTIVITY MAP</div>
-        <h4>The world, live, on one map</h4>
-        <p>Earthquakes and natural disasters, flights, satellites, space weather and internet outages on one live map, with what touches your locations flagged and briefed out loud.</p>
-        <div class="nf-vis" aria-hidden="true">
-          <svg viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice">
-            <g fill="rgba(0,217,255,.2)">
-              <path d="M38 34c18-10 46-12 62-4 10 6 6 18-6 22-12 4-14 14-26 16-16 2-34-8-38-18-2-8 2-12 8-16z"/>
-              <path d="M96 72c10-4 22 0 24 10 2 12-6 26-14 30-6-4-12-20-10-40z"/>
-              <path d="M170 30c14-8 36-8 44 0 6 8-2 14-12 16-4 10-18 12-24 4-8-6-14-14-8-20z"/>
-              <path d="M188 58c10-2 24 4 26 16 2 14-8 30-16 32-8-8-14-30-10-48z"/>
-              <path d="M226 26c26-10 74-10 104 2 14 6 10 20-4 26-12 4-26 2-36 10-10 8-22 6-30-2-8-8-26-6-34-14-6-8-4-18 0-22z"/>
-              <path d="M262 64c8-2 14 6 12 14-4 8-10 8-14 0-2-6-2-12 2-14z"/>
-              <path d="M318 86c12-4 30-2 36 6 4 8-6 14-18 14-12 0-24-6-18-20z"/>
-            </g>
-            <path class="nl-path" stroke="#00d9ff" d="M74 40Q170 0 268 54"/>
-            <path d="M20 100Q200 -20 380 100" fill="none" stroke="rgba(139,124,248,.35)" stroke-dasharray="2 4"/>
-            <circle cx="290" cy="38" r="3" fill="#818cf8"/>
-            <g><circle cx="268" cy="54" r="4" fill="#ff6b6b"/><circle class="dz-dot" cx="268" cy="54" r="4" fill="none" stroke="#ff6b6b"/></g>
-            <g><circle cx="206" cy="38" r="4" fill="#ffb86c"/><circle class="dz-dot" style="animation-delay:.8s" cx="206" cy="38" r="4" fill="none" stroke="#ffb86c"/></g>
-            <g><circle cx="74" cy="40" r="4" fill="#e879f9"/><circle class="dz-dot" style="animation-delay:1.6s" cx="74" cy="40" r="4" fill="none" stroke="#e879f9"/></g>
-          </svg>
-        </div>
-        <div class="dz-legend"><span><b style="background:#ff6b6b"></b>earthquakes &amp; disasters</span><span><b style="background:#00d9ff"></b>flights</span><span><b style="background:#818cf8"></b>satellites</span><span><b style="background:#ffb86c"></b>space weather</span><span><b style="background:#e879f9"></b>outages</span></div>
-      </article>
-
-      <article class="nf reveal">
-        <div class="nf-k">NODE CONNECTIVITY</div>
-        <h4>Every machine, any network</h4>
-        <p>Link fleet nodes across the room or across the world.</p>
-        <div class="nf-vis" aria-hidden="true">
-          <svg viewBox="0 0 200 120">
-            <path class="nl-path" stroke="#00d9ff" d="M100 60L30 26"/><path class="nl-path" stroke="#818cf8" d="M100 60L170 26"/>
-            <path class="nl-path" stroke="#50fa7b" d="M100 60L30 96"/><path class="nl-path" stroke="#ffb86c" d="M100 60L170 96"/>
-            <circle cx="100" cy="60" r="11" fill="#00d9ff" opacity=".9"/><circle cx="100" cy="60" r="18" fill="none" stroke="#00d9ff" opacity=".35"/>
-            <g fill="#04101c" stroke-width="1.4"><circle cx="30" cy="26" r="7" stroke="#00d9ff"/><circle cx="170" cy="26" r="7" stroke="#818cf8"/><circle cx="30" cy="96" r="7" stroke="#50fa7b"/><circle cx="170" cy="96" r="7" stroke="#ffb86c"/></g>
-          </svg>
-        </div>
-        <div class="chips"><span>LAN</span><span>Tailscale</span><span>WireGuard</span><span>Cloudflare Tunnel</span></div>
-      </article>
-
-      <article class="nf w3 reveal">
-        <div class="nf-k">AI CORE</div>
-        <h4>The right brain for every request</h4>
-        <p>Local models through Ollama and the cloud models you choose, with automatic routing, tool calling and retrieval memory. Build your own agents and workflows, and add plugins from the marketplace.</p>
-        <div class="nf-vis" aria-hidden="true">
-          <svg viewBox="0 0 400 120">
-            <g font-family="Orbitron,sans-serif" font-size="9" letter-spacing="2">
-              <rect x="14" y="44" width="86" height="32" rx="6" fill="none" stroke="#6b94b4"/><text x="30" y="64" fill="#c8e6ff">REQUEST</text>
-              <rect x="158" y="40" width="84" height="40" rx="8" fill="rgba(0,217,255,.1)" stroke="#00d9ff"/><text x="176" y="64" fill="#00d9ff">ROUTER</text>
-              <rect x="296" y="12" width="92" height="32" rx="6" fill="none" stroke="#50fa7b"/><text x="310" y="32" fill="#50fa7b">LOCAL AI</text>
-              <rect x="296" y="76" width="92" height="32" rx="6" fill="none" stroke="#818cf8"/><text x="310" y="96" fill="#818cf8">CLOUD AI</text>
-            </g>
-            <path class="nl-path" stroke="#00d9ff" d="M100 60H158"/><path class="nl-path" stroke="#50fa7b" d="M242 54L296 28"/><path class="nl-path" stroke="#818cf8" d="M242 66L296 92"/>
-          </svg>
-        </div>
-        <div class="chips"><span>Ollama</span><span>Cloud models</span><span>Tool calling</span><span>Retrieval memory</span><span>Agent &amp; workflow builder</span><span>Plugin marketplace</span></div>
-      </article>
-
-      <article class="nf w3 reveal">
-        <div class="nf-k">AUTONOMOUS CYBER ANALYST</div>
-        <h4>A security analyst that asks first</h4>
-        <p>Continuously inspects the machine, explains each finding in plain language and proposes a fix with its impact. Nothing is applied until you approve it, and every action is audited.</p>
-        <div class="nf-vis" aria-hidden="true">
-          <div class="term">
-            <span class="cy">analyst ›</span> scan complete · <span class="wr">2 findings</span><br>
-            <span class="wr">!</span> exposed service on 0.0.0.0 · fix: bind to loopback<br>
-            <span class="cy">›</span> awaiting operator approval<br>
-            <span class="appr"><span>APPROVE</span><span>REJECT</span></span>
-          </div>
-        </div>
-      </article>
-
-      <article class="nf reveal">
-        <div class="nf-k">VOICE · REAL TIME</div>
-        <h4>Always-ready voice</h4>
-        <p>Streamed spoken replies, wake words for every agent, and a double-clap to summon JARVIS.</p>
-        <div class="nf-vis" id="voice-state" data-state="listening" aria-hidden="true">
-          <div class="vs-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
-          <div class="vs-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="vs-label">LISTENING</div>
-        </div>
-      </article>
-
-      <article class="nf w4 wide-m reveal">
-        <div class="nf-k">SMART DEVICES</div>
-        <h4>Your home, under one command</h4>
-        <p>Say it, and Stark does it: lights, plugs, locks, sensors and scenes through the platforms you already run.</p>
-        <div class="nf-vis" aria-hidden="true">
-          <div class="dev-row">
-            <div class="dev"><u></u>LIGHTS</div><div class="dev"><u></u>PLUGS</div><div class="dev"><u></u>LOCKS</div><div class="dev"><u></u>SENSORS</div>
-          </div>
-        </div>
-        <div class="chips"><span>Home Assistant</span><span>Matter via HA</span><span>Zigbee via HA</span><span>Philips Hue</span><span>Shelly</span><span>Tasmota</span><span>MQTT</span><span>ESPHome</span></div>
-      </article>
-
-      <article class="nf w6 wide-m reveal">
-        <div class="nf-k">SELF-HEALING CORE</div>
-        <h4>It notices, and it recovers</h4>
-        <p>Real health checks on every subsystem. Safe, reversible repairs happen on their own; anything deeper is proposed to you first. If the server stops, the launcher brings it back, and the dashboard reconnects without you touching it.</p>
-        <div class="nf-vis short" aria-hidden="true">
-          <svg viewBox="0 0 800 90" preserveAspectRatio="none">
-            <path d="M0 45h800" stroke="rgba(80,250,123,.12)"/>
-            <path class="hb-line" pathLength="100" d="M0 45h180l12-24 14 48 12-36 10 12h170l10-16 12 32 10-16h350"/>
-          </svg>
-          <span class="hb-t">HEALTH CHECK · OK</span><span class="hb-r">link lost · reconnected by itself</span>
-        </div>
-      </article>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ COMMAND CONSOLE ═══ -->
-<section class="console-sec" id="console">
-  <div class="wrap">
-    <div class="reveal">
-      <div class="eyebrow">— COMMAND CONSOLE</div>
-      <h2 class="sect">Speak or type. <span class="grad">The team answers.</span></h2>
-      <p class="sect-sub">Voice, text and dashboard share one pipeline. Ask in plain language, and the right agent picks it up, hands off when needed, and reports back.</p>
-    </div>
-    <div class="console reveal">
-      <div class="console-head"><span class="cu-live"></span>COMMAND CONSOLE<span class="console-tag">EXAMPLE SESSION</span></div>
-      <div id="console-body" role="log" aria-live="off" aria-label="Example BUCS command session"></div>
-    </div>
-    <div class="console-note">Illustrative session: replies and readings vary with your machine, devices and the model you choose.</div>
-  </div>
-</section>
-
-<!-- ═══ FOUNDER ═══ -->
-<section class="founder" id="founder">
-  <div class="wrap founder-grid">
-    <div class="f-portrait reveal">
-      <div class="f-mono">S</div>
-      <div class="f-tagline">FOUNDER · PRODUCT ARCHITECT</div>
+      <div class="qx-duo"><canvas class="qx-orb" data-orb="doom" data-color="#2bd46f" width="460" height="460" aria-hidden="true"></canvas>
+      <button type="button" class="qx-chip" id="doom-emblem" aria-label="DOOM's quantum chip: press to entangle two qubits"></button></div>
+      <p class="qx-hint" id="qx-hint" aria-live="polite">Tap the chip to entangle two qubits</p>
     </div>
     <div class="reveal">
-      <div class="eyebrow">— THE BUILDER</div>
-      <h2 class="sect">Built by one founder<br>with one obsession.</h2>
-      <div class="role-chips">
-        <span class="role-chip">FOUNDER</span>
-        <span class="role-chip">BUILDER</span>
-        <span class="role-chip">PRODUCT ARCHITECT</span>
-        <span class="role-chip">VISIONARY</span>
-      </div>
-      <p><strong>Avengers × Bobbiey began as a question:</strong> what would it take to build a real-life JARVIS — not a movie prop, but a working system that watches your operations, reasons about them, and talks back?</p>
-      <p>Every layer of this platform was designed and engineered from the ground up by its founder — the agent architecture, the voice pipeline, the vision module, the local-AI core, the telemetry engine and the command interface. No template. No off-the-shelf dashboard. A single, coherent product vision executed end to end from Hyderabad, India.</p>
-      <p>The mission is bigger than a dashboard: <strong>redefine how humans interact with data and AI</strong> — from passive screens to active, intelligent command systems that work alongside their operators.</p>
-      <div class="f-quote">
-        "I didn't want another analytics tool. I wanted a colleague — one that never sleeps, never misses a signal, and always answers when I call."
-        <small>— FOUNDER, BOBBIEY</small>
-      </div>
-      <div class="commit-block">
-        <div class="commit-title">WHAT I'M COMMITTED TO</div>
-        <div class="commit-grid">
-          <span>◆ Build the MVP myself</span>
-          <span>◆ Lean on local AI</span>
-          <span>◆ Iterate rapidly</span>
-          <span>◆ Keep the architecture scalable</span>
-          <span>◆ Open-source select components</span>
-          <span>◆ Keep the orchestration core proprietary</span>
-        </div>
+      <h2 class="sect">DOOM guards it all.<br><span class="dg">He thinks in qubits too.</span></h2>
+      <p class="sect-sub">The security mind of your Agent Army. DOOM proposes, you approve, and every action is logged.</p>
+      <div class="qx-list">
+        <p><b>Hunts threats</b>Links odd processes, connections and sign-ins, and explains each finding with its evidence.</p>
+        <p><b>Knows quantum</b>Ask how quantum computers work, which encryption they could break, and what to move to.</p>
+        <p><b>Watches every door</b>Records refused logins and attacks from web pages, and shows who BUCS itself is talking to.</p>
+        <p><b>Can't be talked into it</b>Hidden commands in web pages, mail and news are cut out before any agent reads them.</p>
       </div>
     </div>
-  </div>
+  </div></div>
 </section>
 
-<!-- ═══ PREVIEW · 3D SHOWCASE ═══ -->
-<section class="preview" id="preview">
-  <div class="sc-track" id="sc-track">
-    <div class="sc-sticky">
-      <div class="wrap sc-grid">
-        <div class="sc-copy">
-          <div class="eyebrow">— PRODUCT PREVIEW</div>
-          <h2 class="sect">One console.<br><span class="grad">Every layer.</span></h2>
-          <p class="sect-sub">Scroll to open the command center layer by layer. Everything runs on your own machine, and every sensitive step waits for you.</p>
-          <ol class="sc-layers" id="sc-layers">
-            <li><b>Command HUD</b><span>Live telemetry, forecasts, agenda and alerts on one screen.</span></li>
-            <li><b>Agent roster</b><span>Ten agents sharing one context and one memory, with BOB above them.</span></li>
-            <li><b>Global Activity Map</b><span>Earthquakes, flights, satellites, space weather and outages.</span></li>
-            <li><b>AI Core</b><span>Local and cloud models, tool calling, memory and plugins.</span></li>
-            <li><b>Approvals</b><span>Computer Use, phone calls and upgrades wait for your yes.</span></li>
-          </ol>
-        </div>
-        <div class="sc-stage" id="sc-stage" role="img" aria-label="Illustration of the BUCS console as five stacked layers: Command HUD, Agent roster, Global Activity Map, AI Core and Approvals">
-          <div class="sc-fallback" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="wrap">
-    <div class="walkthrough">
-      <div class="walk reveal"><b>01 · SPEAK</b><p>"Hey Stark, system status." Wake-words route to specialist agents; replies come back in voice.</p></div>
-      <div class="walk reveal"><b>02 · SEE</b><p>Operator presence, global activity maps, live charts and camera awareness on one screen.</p></div>
-      <div class="walk reveal"><b>03 · KNOW</b><p>The insights engine reads every widget and surfaces the one observation that matters now.</p></div>
-      <div class="walk reveal"><b>04 · ACT</b><p>Quick-access commands, browser control and autonomous routines execute on your word.</p></div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ LIVE INSIDE BUCS (replaced the roadmap in v9.2: shipping features only) ═══ -->
-<section class="livein" id="inside">
-  <div class="wrap">
-    <div class="reveal">
-      <div class="eyebrow">— LIVE INSIDE THE DASHBOARD</div>
-      <h2 class="sect">Not a roadmap.<br><span class="grad">What's running today.</span></h2>
-      <p class="sect-sub">Every panel below ships in the download you get today and runs on real, named data sources. When a feed is down, BUCS says so instead of guessing.</p>
-    </div>
-    <div class="live-grid">
-      <article class="live-card reveal" data-v="osint">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">OSINT THEATRE</div>
-        <h4>World Monitor-class intelligence</h4>
-        <p>Military aircraft by theatre and role, flagged emergency squawks, GDELT news surges across five topics, a country risk index with every factor shown, submarine cables at risk from live quakes, and live news TV.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · adsb.lol · GDELT · TeleGeography</div>
-      </article>
-      <article class="live-card reveal" data-v="mesh">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">DEVICE MESH</div>
-        <h4>Everything connected, by function</h4>
-        <p>IP cameras (ONVIF discovery, live snapshot wall), smart home, fleet computers, the phone line, the LAN and this PC, grouped by SEE · SENSE · CONTROL · COMPUTE. Bluetooth sensors and USB boards connect from the browser.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · your own network · Web Bluetooth · Web Serial</div>
-      </article>
-      <article class="live-card reveal" data-v="hub">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">CONNECTIONS HUB</div>
-        <h4>Sign in once, always current</h4>
-        <p>Google, Outlook / Microsoft 365, GitHub, Bluesky, Mastodon and any calendar link. A change feed tells every agent about new, moved or cancelled meetings and new mail.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · read-only · tokens stay on your PC</div>
-      </article>
-      <article class="live-card reveal" data-v="earth">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">🌍 EARTH + ◉ LIVE TRACK</div>
-        <h4>Your globe, your position</h4>
-        <p>A 3D globe with atmosphere, terrain and buildings, and real-time GPS tracking with heading-up navigation view while you travel. Your position never leaves the browser.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · Esri · AWS Terrain · OpenStreetMap</div>
-      </article>
-      <article class="live-card reveal" data-v="grid">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">INDIA · TELANGANA GRIDS</div>
-        <h4>Every district, live</h4>
-        <p>36 states and 33 districts with live temperature, rain, wind and air quality as a coloured map or 3D data towers, alerts inside every border and aircraft overhead.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · Open-Meteo · CAMS · NDMA SACHET</div>
-      </article>
-      <article class="live-card reveal" data-v="dis">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">DISASTER TRACKING</div>
-        <h4>Storms, quakes, floods, as they move</h4>
-        <p>A real-time tracking map with cyclone and volcano paths, a heatmap, time windows and follow-new-events, plus India's official NDMA alerts.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · USGS · GDACS · NASA EONET · NDMA</div>
-      </article>
-      <article class="live-card reveal" data-v="doom">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">DOOM SENTINEL</div>
-        <h4>A defence that watches itself</h4>
-        <p>Intrusion watch on every refused request, tamper detection on BUCS's own code, a prompt-injection shield for every agent, and one honest DEFCON level.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · measured on this PC</div>
-      </article>
-      <article class="live-card reveal" data-v="cu">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">COMPUTER USE + PHONE</div>
-        <h4>It acts, under your rules</h4>
-        <p>Agents operate your apps and browser step by step, and make or take real phone calls with summaries and follow-ups. Risky steps wait for you.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · local screen · Twilio</div>
-      </article>
-      <article class="live-card reveal" data-v="zones">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">INCIDENTS + WATCH ZONES</div>
-        <h4>Signals joined, places watched</h4>
-        <p>A correlation engine joins quakes, outages, news surges and cable routes into incidents, each with its evidence and an honest confidence. Draw zones around home, office or family and get alerted once per event inside them.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · USGS · IODA · GDELT · TeleGeography · Open-Meteo</div>
-      </article>
-      <article class="live-card reveal" data-v="tm">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">TIME MACHINE</div>
-        <h4>Replay any hour of the last week</h4>
-        <p>Everything the dashboard saw is recorded locally for 7 days. Scrub the timeline, replay an hour, or ask “what happened overnight?”</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · stored only on your PC</div>
-      </article>
-      <article class="live-card reveal" data-v="brief">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">SITUATION BRIEF</div>
-        <h4>One brief from the whole dashboard</h4>
-        <p>Spoken every morning and evening, printable on demand: agenda, changes, weather, zones, incidents, the world, security, devices and your flights. Every line names its source.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · every BUCS panel</div>
-      </article>
-      <article class="live-card reveal" data-v="trips">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">MY TRIPS + CAMERA MOTION</div>
-        <h4>Your flight, your front door</h4>
-        <p>Flights found in your own calendar and mail, tracked live on the globe. IP cameras can be armed for motion and alert you when you're away. No face recognition, ever.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · adsb.lol · your cameras</div>
-      </article>
-      <article class="live-card reveal" data-v="travel">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">TRAVEL MODE</div>
-        <h4>Operate from anywhere</h4>
-        <p>Working from a new place for a few days? Set it by search, GPS, voice or coordinates. Weather, disaster alerts, radar, the fleet and every map follow you, with a briefing on the new area: forecast, air quality, nearby essentials and local news.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · Open-Meteo · OpenStreetMap · Google News</div>
-      </article>
-      <article class="live-card reveal" data-v="pin">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">📌 PINNED LOCATION</div>
-        <h4>Exactly where you are, until you change it</h4>
-        <p>Pin a place or paste exact coordinates from your phone and the whole dashboard uses it, with a YOU marker on the global, India and state maps. Rough guesses from Wi-Fi or IP can't move it. Your places stay on your PC.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · stored only on your PC</div>
-      </article>
-      <article class="live-card reveal" data-v="always">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">ALWAYS ON · 24/7</div>
-        <h4>Runs until you shut it down</h4>
-        <p>The live link heals itself after sleep, network drops and restarts. If the server stops unexpectedly, BUCS relaunches it. Switch on ALWAYS ON and it also keeps the PC awake and starts again after a Windows restart. Only you shut it down.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · measured on this PC</div>
-      </article>
-      <article class="live-card reveal" data-v="full">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">FULL-SIZE PANELS</div>
-        <h4>No boxes that scroll inside boxes</h4>
-        <p>Every section opens at full size, so you read it with one page scroll. Only the long live feeds keep their own scroll: the event stream, world news and disaster alerts. Want one panel shorter? One click makes it compact, and BUCS remembers.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · every BUCS panel</div>
-      </article>
-      <article class="live-card reveal" data-v="mind">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">AGENT MIND</div>
-        <h4>See what the team knows</h4>
-        <p>Your location (and how it was set), connected accounts, the answering brain, the microphone and every section, all on one panel, plus a live trace of each request: the agent that took it, the sections it read and how long it took.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · measured by the real-time engine</div>
-      </article>
-      <article class="live-card reveal" data-v="lens">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">AI LENS</div>
-        <h4>Any panel, explained</h4>
-        <p>Every section has a ✦ LENS button. One click and VISION reads exactly what that panel shows and tells you what it means, what stands out and what to do. With no AI connected it still lists the readings and warnings, word for word.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · only what the panel shows</div>
-      </article>
-      <article class="live-card reveal" data-v="forge">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">ROUTINE FORGE</div>
-        <h4>Say it once, it keeps running</h4>
-        <p>"Every weekday at 8am brief me." "Every 2 hours ask DOOM if anything new threatens me." BUCS shows how it understood you, then briefs you, asks an agent or runs a mission on time, with sources. It never touches your mouse or keyboard.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · your feeds · results pushed to every screen</div>
-      </article>
-      <article class="live-card reveal" data-v="nexus">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">COMMAND NEXUS</div>
-        <h4>Ctrl+K to anything</h4>
-        <p>One box for 40+ sections: jump anywhere by name, hand a goal to HYPERDRIVE, MISSION SWARM or MODEL ARENA, or ask any agent and read the answer right there. Opens with a live pulse of what changed.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · every number from BUCS's own API</div>
-      </article>
-      <article class="live-card reveal" data-v="hyper">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">HYPERDRIVE</div>
-        <h4>Talk, it clicks</h4>
-        <p>Instant voice commands (shortcuts, scrolling, apps, sites, searches, typing) with no AI call, each timed; everything else becomes a fast, supervised Computer Use run. Sends wait 4 s with CANCEL.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · your PC · the Computer Use safety gate</div>
-      </article>
-      <article class="live-card reveal" data-v="frontier">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">AI FRONTIER</div>
-        <h4>What changed in AI this week</h4>
-        <p>Rising AI repositories, releases of the projects you watch and trending models, each mapped to the BUCS section it relates to, with NEW markers and one-click Ollama pulls.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · GitHub API · Hugging Face Hub</div>
-      </article>
-      <article class="live-card reveal" data-v="arena">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">MODEL ARENA</div>
-        <h4>Your models, your questions</h4>
-        <p>One prompt to every connected model at once, answers side by side with measured time to answer, your vote, and a personal scoreboard kept on your PC.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · Claude · Ollama · any provider you add</div>
-      </article>
-      <article class="live-card reveal" data-v="swarm">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">MISSION SWARM</div>
-        <h4>One goal, ten agents, one cited answer</h4>
-        <p>JARVIS splits your goal across the specialists; each reads its live domain (agenda, forecast, headlines, threats, vitals, devices) in parallel, and VISION merges the answers with a source on every fact.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · your AI model · BUCS's own live feeds</div>
-      </article>
-      <article class="live-card reveal" data-v="horizon">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">HORIZON · NEXT 24 HOURS</div>
-        <h4>Your agenda against the forecast</h4>
-        <p>Hourly temperature, rain chance, air quality, UV and gusts laid under your events, with the best clear windows, wet spells, sunrise and sunset, and fixed thresholds you can read.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · Open-Meteo · CAMS air quality · your calendar</div>
-      </article>
-      <article class="live-card reveal" data-v="truth">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">TRUTH ENGINE</div>
-        <h4>How fresh is every number?</h4>
-        <p>Every live feed graded fresh, aging, stale or down against its own refresh budget, answer times measured, and this PC's clock checked against a public time reference. One score, arithmetic shown.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · BUCS's own API · public time reference</div>
-      </article>
-      <article class="live-card reveal" data-v="screens">
-        <div class="lc-viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="lc-k">SCREEN LINK</div>
-        <h4>The live dashboard on every screen</h4>
-        <p>Put the full, working dashboard on a second monitor, a projector or a TV on HDMI, or cast it to a Chromecast or Google TV and drive it from your laptop's touchpad and keyboard. Smart TVs can show a display-only wall you approve with a code.</p>
-        <div class="lc-src"><span class="lc-dot"></span>LIVE · your own screens and network</div>
-      </article>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ GLOBAL ACTIVITY MAP · SATELLITE EDITION ═══ -->
 <section class="orbit" id="orbit">
-  <div class="wrap">
+  <div class="wrap lx">
     <div class="reveal">
-      <div class="eyebrow">— GLOBAL ACTIVITY MAP · SATELLITE EDITION</div>
-      <h2 class="sect">From orbit to your street.<br><span class="grad">One scroll.</span></h2>
-      <p class="sect-sub">The flight behind this page uses the same satellite imagery as the dashboard's Global Activity Map. In BUCS you get ten satellite modes, led by a Google-Earth-style 🌍 EARTH globe, a ◉ LIVE close-up and ◉ LIVE TRACK, which follows you in real time while you travel. Live layers stack on top. The India, Telangana and Disaster Response maps have them too.</p>
+      <h2 class="sect">You just fell from orbit<br><span class="grad">to street level.</span></h2>
+      <p class="sect-sub">The same satellite imagery drives the maps in your dashboard, where live layers sit on top and every one names its source and time.</p>
+      <div class="lx-modes"><span>3D Earth</span><span>Google 3D cities</span><span>Street View</span><span>Live weather satellite</span><span>Live GPS tracking</span><span>Earthquakes</span><span>Flights</span><span>Satellites</span><span>Storm tracks</span><span>India and Telangana</span></div>
     </div>
-    <div class="orb-grid">
-      <div class="orb-panel reveal">
-        <div class="gr-t">TEN MODES · ONE LIVE CLOSE-UP · LIVE TRACKING</div>
-        <div class="orb-modes">
-          <div class="orb-mode live"><b>🌍 EARTH</b><span>A 3D globe with atmosphere, real terrain, place labels and 3D buildings as you descend, like Google Earth.</span></div>
-          <div class="orb-mode"><b>SATELLITE</b><span>Esri World Imagery, from the whole planet down to street level.</span></div>
-          <div class="orb-mode"><b>HYBRID</b><span>The same imagery with borders, places and labels.</span></div>
-          <div class="orb-mode"><b>3D TERRAIN</b><span>Real elevation from the open AWS Terrarium model.</span></div>
-          <div class="orb-mode"><b>3D CITY</b><span>Extruded buildings standing on the imagery.</span></div>
-          <div class="orb-mode night"><b>NIGHT</b><span>A dark basemap that lets the live layers glow.</span></div>
-          <div class="orb-mode"><b>TODAY</b><span>NASA's newest daily satellite pass, dated, fading to sharp archive imagery up close.</span></div>
-          <div class="orb-mode"><b>TOPO · DARK</b><span>Topographic relief, or a dark tactical canvas.</span></div>
-          <div class="orb-mode live"><b>◉ LIVE TRACK</b><span>Your position in real time from your device's GPS: a smooth moving dot, heading, speed, accuracy and trail, with a heading-up 3D NAV VIEW for journeys. It never leaves your browser.</span></div>
-          <div class="orb-mode live"><b>◉ LIVE</b><span>The newest weather-satellite frame for that region (every 10–15 min), live rain radar and public webcams near you, each with its capture time.</span></div>
-        </div>
-        <div class="gr-t" style="margin-top:1.2rem">LIVE LAYERS</div>
-        <div class="orb-layers"><span>Earthquakes · USGS</span><span>GDACS alerts</span><span>Natural events</span><span>Volcanoes</span><span>Weather alerts</span><span>Internet outages</span><span>Flights · OpenSky</span><span>Satellites · CelesTrak</span><span>Space weather · NOAA</span><span>Day / night</span></div>
-        <p class="orb-tie">This is the imagery the dashboard uses. Every live layer names its source and fetch time, and the imagery is labelled for what it is: satellite imagery, not a live feed.</p>
-      </div>
-      <div class="orb-panel reveal">
-        <div class="gr-t">CLOSE-UP <span class="orb-badge">SATELLITE IMAGERY · NOT A LIVE FEED</span></div>
-        <dl class="orb-read" aria-live="polite">
-          <dt>TARGET</dt><dd id="orb-where">–</dd>
-          <dt>LOCAL TIME</dt><dd id="orb-time">–</dd>
-          <dt>SUN</dt><dd id="orb-sun">–</dd>
-          <dt>WEATHER NOW</dt><dd id="orb-wx">loads when you get here <small>source: Open-Meteo.com</small></dd>
-        </dl>
-        <p class="orb-privacy">Privacy: when the page opens, your browser asks whether to share your location. Allow it and the background flies to where you are; decline and it shows a demo location. Your coordinates stay in this browser tab: they are not sent to us, not put in the URL and not stored. Map tiles load from Esri (imagery and labels) and AWS (terrain), so those hosts see which tiles are viewed. Current weather is fetched from Open-Meteo for the location shown (yours is rounded to about 1 km).</p>
-      </div>
-    </div>
-    <div class="orb-grid orb-grid-region">
-      <div class="orb-panel reveal">
-        <div class="gr-t">INDIA · TELANGANA · LIVE STATE GRIDS</div>
-        <p class="orb-tie" style="margin-top:.4rem">The India and Telangana maps beside the global map are now full satellite maps with the same nine modes, ◉ LIVE included. The official boundaries cover 36 states and UTs and 33 Telangana districts. Every state and district is a live info point:</p>
-        <div class="orb-layers"><span>Temperature · Open-Meteo</span><span>Rain now</span><span>Air quality · CAMS</span><span>Wind</span><span>Alerts per district</span><span>NDMA SACHET warnings</span><span>Aircraft overhead · OpenSky</span><span>Cinematic fly-through tour</span></div>
-        <p class="orb-tie">Colour the whole map by any live reading or raise it in ▲ 3D DATA towers, search any state or district, hover a district for its value, and click it for a live card with weather, air and active alerts inside its border. Then ask: <b>“Hey Jarvis, switch the Telangana map to live”</b> or <b>“which district is hottest?”</b></p>
-      </div>
-      <div class="orb-panel reveal">
-        <div class="gr-t">DISASTER RESPONSE · REAL-TIME TRACKING MAP</div>
-        <p class="orb-tie" style="margin-top:.4rem">Threats and disasters are tracked on a live tactical map. Earthquakes, cyclones, floods, fires, volcanoes and India's official NDMA alerts appear as they arrive, sized and coloured by severity.</p>
-        <div class="orb-layers"><span>Storm &amp; cyclone tracks · NASA EONET</span><span>Density heatmap</span><span>6 h · 24 h · 3 day windows</span><span>◉ Follow new events</span><span>Near-me radius</span><span>Live radar over storms</span><span>Fly to the worst</span><span>Event tour</span></div>
-        <p class="orb-tie">Every point names its source and time. When a feed can't be reached, the map says so instead of guessing.</p>
-      </div>
+    <div class="orb-panel glass reveal">
+      <div class="gr-t">BELOW YOU <span class="orb-badge">SATELLITE IMAGERY · NOT A LIVE FEED</span></div>
+      <dl class="orb-read" aria-live="polite">
+        <dt>TARGET</dt><dd id="orb-where">–</dd>
+        <dt>LOCAL TIME</dt><dd id="orb-time">–</dd>
+        <dt>SUN</dt><dd id="orb-sun">–</dd>
+        <dt>WEATHER NOW</dt><dd id="orb-wx">loads when you get here <small>source: Open-Meteo.com</small></dd>
+      </dl>
+      <p class="orb-privacy">If you allow location, the flight lands where you are; otherwise it lands on a demo spot. Your position stays in this tab: it is never stored or sent to us. Esri and AWS serve the map tiles, so they see which tiles load. Open-Meteo gets the spot rounded to about 1 km.</p>
     </div>
   </div>
 </section>
@@ -1896,9 +993,8 @@ html.js-reveal .mbar.go i{transform:none}
 <section class="access" id="get">
   <div class="wrap">
     <div class="reveal">
-      <div class="eyebrow">— GET STARTED</div>
       <h2 class="sect">Download BUCS.</h2>
-      <p class="sect-sub">BUCS runs on your own Windows PC, Mac or Linux machine. Install it, open it, and the activation screen gives you your <b>install ID</b>. Then pick a plan below, pay over UPI, and activate.</p>
+      <p class="sect-sub">Install it, open it, and it shows your <b>install ID</b>. Pay below and paste the key we email you.</p>
       <div class="dl-meta" id="dl-meta"><span class="dl-ver">Native installers</span><span>in final testing · the ZIP package works today</span></div>
     </div>
 
@@ -1954,6 +1050,7 @@ html.js-reveal .mbar.go i{transform:none}
       </article>
     </div>
 
+    <details class="fold"><summary>Requirements, install steps and activation</summary>
     <div class="dl-info">
       <div class="dl-box reveal">
         <div class="gr-t">SYSTEM REQUIREMENTS</div>
@@ -2036,23 +1133,14 @@ html.js-reveal .mbar.go i{transform:none}
         </ul>
       </div>
     </div>
+    </details>
   </div>
 </section>
 
 <!-- ═══ PRICING ═══ -->
 <section class="pricing" id="pricing">
   <div class="wrap">
-    <div class="reveal">
-      <div class="eyebrow">— PRICING</div>
-      <h2 class="sect">One plan. Everything included.</h2>
-      <p class="sect-sub">No tiers and no add-ons. One licence unlocks the complete command center on your machine. Pay over UPI, get your key by email, and you're live.</p>
-    </div>
-
-    <div class="value-strip reveal">
-      <div class="vs"><div class="n">₹4.11</div><div class="l">a day on the yearly plan (₹1,499 ÷ 365)</div></div>
-      <div class="vs"><div class="n">10</div><div class="l">AI agents working for you, plus BOB and DOOM's oversight</div></div>
-      <div class="vs"><div class="n">40+</div><div class="l">live feeds and health checks, each audited by the Truth Engine</div></div>
-    </div>
+    <h2 class="sect reveal">BUCS Pro</h2>
 
     <div class="plan-wrap">
       <div class="price-card featured solo reveal">
@@ -2060,16 +1148,12 @@ html.js-reveal .mbar.go i{transform:none}
         <div class="pc-name">BUCS Pro</div>
         <div class="pc-price">₹149<small>per month · or ₹1,499 for 12 months (save 16%)</small></div>
         <ul class="pc-feats">
-          <li>Command dashboard, HUD and the 10-agent AI roster</li>
-          <li>NEW: COMMAND NEXUS (Ctrl+K to anything), HYPERDRIVE voice computer control, AI Frontier and Model Arena</li>
-          <li>Mission Swarm orchestration, Horizon (next 24 hours) and the Truth Engine</li>
-          <li>Voice control, conversation mode and webcam vision</li>
-          <li>LLM switch: Claude, OpenAI, Gemini, Groq, local Ollama, any model</li>
-          <li>Google Calendar, Gmail and Tasks intelligence</li>
-          <li>Threat intelligence, decision support and live telemetry</li>
-          <li>JARVIS engineering mode, fleet nodes and audit trail</li>
-          <li>Computer Use, AI Phone Agent (with your Twilio account) and the Global Activity Map</li>
-          <li>AI Core: agent &amp; workflow builder, plugin marketplace, approval-gated self-improvement</li>
+          <li>The full dashboard and all ten agents</li>
+          <li>SIDEKICK, voice conversation and computer control</li>
+          <li>Every map, live layer and security tool</li>
+          <li>Claude, OpenAI, Gemini, Groq or a private local model</li>
+          <li>Google Calendar, Gmail and Tasks</li>
+          <li>AI phone agent, with your own Twilio account</li>
         </ul>
         <div class="pc-terms">Two plans: ₹149 for 1 month · ₹1,499 for 12 months · per install · runs on your own machine</div>
       </div>
@@ -2101,110 +1185,37 @@ html.js-reveal .mbar.go i{transform:none}
       </div>
     </div>
 
-    <div class="models-strip reveal">
-      <div class="ms-label">BRING ANY MODEL · ONE CLICK TO SWITCH</div>
-      <div class="ms-track"><div class="ms-row">
-        <span>Claude</span><span>OpenAI</span><span>Gemini</span><span>Groq</span><span>OpenRouter</span><span>DeepSeek</span><span>Mistral</span><span>Together</span><span>Ollama</span><span>LM Studio</span><span>vLLM</span>
-        <span aria-hidden="true">Claude</span><span aria-hidden="true">OpenAI</span><span aria-hidden="true">Gemini</span><span aria-hidden="true">Groq</span><span aria-hidden="true">OpenRouter</span><span aria-hidden="true">DeepSeek</span><span aria-hidden="true">Mistral</span><span aria-hidden="true">Together</span><span aria-hidden="true">Ollama</span><span aria-hidden="true">LM Studio</span><span aria-hidden="true">vLLM</span>
-      </div></div>
-    </div>
+    <p class="maker reveal">Designed and built by one founder in Hyderabad, India.</p>
   </div>
 </section>
 
+</main>
+
 <footer>
-  <span class="fl"><b>AVENGERS × BOBBIEY</b> · UNIFIED COMMAND SYSTEM</span>
-  <span class="fr">© 2026 Bobbiey · built in Hyderabad, India · jarvis-class systems for human operators</span>
+  <span class="fl"><b>STARK INDUSTRIES × BOBBIEY</b> · BUCS PRO · UNIFIED COMMAND SYSTEM</span>
+  <span class="fr">© 2026 Bobbiey · built in Hyderabad, India · your AI command dashboard</span>
   <p class="tm">Marvel, Avengers, Doctor Doom and related names are trademarks of Marvel/Disney. BUCS is an independent fan-inspired project, not affiliated with or endorsed by Marvel or Disney.</p>
   <p class="map-credits">Map credits: Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community · Terrain: Mapzen/AWS Open Data · MapLibre · Weather: Open-Meteo.com (CC BY 4.0)</p>
 </footer>
 <!-- build: __BUILD__ -->
 
+<script src="assets/bucs-orb.js"></script>
 <script>
-/* boot sequence · v9.2 "UNIFICATION" — canvas, no external assets, ~3.2 s minimum then out as soon as the page
-   has loaded (6 s hard cap), click/key to skip, near-instant with reduced motion */
+/* loading screen: a reactor with the ten agents as its coils and SIDEKICK as its core. It opens once the page is ready
+   (6 s at most); click or press a key to skip, near-instant with reduced motion */
 (() => {
-  const boot = document.getElementById("boot"), cv = document.getElementById("boot-cv"), log = document.getElementById("boot-log");
-  const bar = document.getElementById("boot-bar"), mods = document.getElementById("boot-mods");
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const AG = [["JARVIS", "#00d9ff"], ["CAPTAIN", "#4d8bff"], ["STARK", "#ff3b5c"], ["WIDOW", "#ff6b81"], ["HAWKEYE", "#b07cff"],
-              ["HULK", "#50fa7b"], ["THOR", "#ffd84d"], ["VISION", "#ff7a00"], ["DOOM", "#2bd46f"], ["BOB", "#f2c14e"]];
-  const MODS = ["TELEMETRY", "VOICE", "AGENTS", "EARTH", "OSINT", "DEVICE MESH", "CONNECTIONS", "DOOM SENTINEL"];
-  const LINES = ["kernel online", "telemetry bus mounted", "10 agents converging on the core", "earth model + live track ready",
-                 "osint feeds linked", "device mesh listening", "doom sentinel armed", "<b>UNIFIED · ALL SYSTEMS NOMINAL</b>"];
-  mods.innerHTML = MODS.map(m => `<span>${m}</span>`).join("");
-  let done = false;
-  const finish = () => { if (done) return; done = true; boot.classList.add("done");
-    window.__bucsBooted = true; dispatchEvent(new Event("bucs:booted"));
-    setTimeout(() => { cancelAnimationFrame(raf); boot.remove(); }, 1000); };
-  // "ready" = DOM parsed + web fonts settled (not window.load, which waits on map tiles / CDNs)
-  let ready = false;
-  const domReady = document.readyState === "loading" ? new Promise(r => addEventListener("DOMContentLoaded", r, { once: true })) : Promise.resolve();
-  domReady.then(() => (document.fonts && document.fonts.ready) || null).catch(() => null).then(() => { ready = true; });
-  boot.addEventListener("click", finish); addEventListener("keydown", finish, { once: true });
-  setTimeout(finish, 6000);                                              // safety: never trap the page
-  const DUR = reduced ? 700 : 2900;               // the show runs to t = 1.1 → ~3.2 s minimum on screen
-  const ctx = cv.getContext("2d"); let W, H, R, dpr, raf = 0;
-  const size = () => { dpr = Math.min(2, devicePixelRatio || 1); W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr; R = Math.min(W, H) * 0.15; };
-  size(); addEventListener("resize", size);
-  // a dotted sphere (fibonacci lattice) that assembles from noise
-  const N = 520, P = [];
-  for (let k = 0; k < N; k++) { const y = 1 - (k / (N - 1)) * 2, r = Math.sqrt(1 - y * y), t = k * 2.39996; P.push([Math.cos(t) * r, y, Math.sin(t) * r, Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random()]); }
-  const t0 = performance.now(); let shown = -1, logged = -1;
-  const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
-  function frame(now) {
-    const t = (now - t0) / DUR, cx = W / 2, cy = H * 0.37, rot = (now - t0) / 1600;
-    ctx.clearRect(0, 0, W, H);
-    // radar sweep + rings
-    const sweep = rot * 2.2;
-    const g = ctx.createConicGradient ? ctx.createConicGradient(sweep, cx, cy) : null;
-    if (g) { g.addColorStop(0, "rgba(0,217,255,0.18)"); g.addColorStop(0.08, "rgba(0,217,255,0)"); g.addColorStop(1, "rgba(0,217,255,0)");
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 2.2, 0, 6.283); ctx.fill(); }
-    ctx.lineWidth = dpr;
-    for (const k of [1.25, 1.75, 2.2]) { ctx.strokeStyle = `rgba(0,217,255,${0.08 + 0.06 * Math.sin(now / 400 + k)})`; ctx.beginPath(); ctx.arc(cx, cy, R * k, 0, 6.283); ctx.stroke(); }
-    // sphere assembling
-    const a = ease(t * 1.6);
-    for (const p of P) {
-      const x0 = p[0] * Math.cos(rot) - p[2] * Math.sin(rot), z = p[0] * Math.sin(rot) + p[2] * Math.cos(rot);
-      const x = cx + (x0 * R) * a + p[3] * W * 0.5 * (1 - a), y = cy + (p[1] * R) * a + p[4] * H * 0.5 * (1 - a);
-      const depth = (z + 1) / 2;
-      ctx.fillStyle = `rgba(${Math.round(80 + 100 * depth)},${Math.round(200 + 40 * depth)},255,${(0.15 + 0.75 * depth) * Math.min(1, t * 3)})`;
-      const s = (0.6 + 1.4 * depth) * dpr; ctx.fillRect(x, y, s, s);
-    }
-    // core glow
-    const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.9);
-    cg.addColorStop(0, `rgba(0,217,255,${0.25 + 0.15 * Math.sin(now / 180)})`); cg.addColorStop(1, "rgba(0,217,255,0)");
-    ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(cx, cy, R * 0.9, 0, 6.283); ctx.fill();
-    // ten agents: arrive on the orbit one by one, then beam into the core
-    ctx.font = `${10 * dpr}px "Share Tech Mono", monospace`; ctx.textAlign = "center";
-    AG.forEach(([name, col], i) => {
-      const at = 0.12 + i * 0.055, k = ease((t - at) / 0.18);
-      if (k <= 0) return;
-      const ang = -Math.PI / 2 + i * (6.283 / AG.length) + rot * 0.35, rr = R * (1.75 + (1 - k) * 1.6);
-      const x = cx + Math.cos(ang) * rr, y = cy + Math.sin(ang) * rr;
-      const beam = ease((t - 0.62) / 0.2);
-      if (beam > 0) { const lg = ctx.createLinearGradient(x, y, cx, cy); lg.addColorStop(0, col); lg.addColorStop(1, "rgba(0,217,255,0)");
-        ctx.strokeStyle = lg; ctx.globalAlpha = beam * 0.8; ctx.lineWidth = 1.4 * dpr; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cx + (x - cx) * (1 - beam), cy + (y - cy) * (1 - beam)); ctx.stroke(); ctx.globalAlpha = 1; }
-      ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 14 * dpr;
-      ctx.beginPath(); ctx.arc(x, y, 4.5 * dpr * k, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
-      ctx.fillStyle = `rgba(220,245,255,${k})`; ctx.fillText(name, x, y - 11 * dpr);
-    });
-    // unification flash
-    if (t > 0.86) { const f = ease((t - 0.86) / 0.14); ctx.strokeStyle = `rgba(57,255,159,${0.7 * (1 - f)})`; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(cx, cy, R * (1 + f * 1.6), 0, 6.283); ctx.stroke(); }
-    // HUD
-    bar.style.transform = `scaleX(${Math.min(1, t)})`;
-    const nm = Math.min(MODS.length, Math.floor(t * (MODS.length + 1)));
-    if (nm !== shown) { shown = nm; [...mods.children].forEach((el, i) => el.classList.toggle("on", i < nm)); }
-    const nl = Math.min(LINES.length - 1, Math.floor(t * LINES.length));
-    if (nl !== logged) { logged = nl; log.innerHTML = LINES[nl]; }
-    if (t >= 1.1 && ready) { finish(); return; }
-    raf = requestAnimationFrame(frame);
-  }
-  raf = requestAnimationFrame(frame);
+  const boot = document.getElementById("boot"), show = window.BucsOrb && BucsOrb.gather(document.getElementById("boot-cv"), { land: ".cb-logo canvas" }), t0 = performance.now();
+  let going = false;
+  const open = () => { window.__bucsBooted = true; dispatchEvent(new Event("bucs:booted")); };
+  const leave = () => { if (going) return; going = true; if (show) show.finish(open); else { boot.remove(); open(); } };
+  // ready = the page is parsed and its fonts are in (not window.load, which waits on map tiles)
+  const parsed = document.readyState === "loading" ? new Promise(r => addEventListener("DOMContentLoaded", r, { once: true })) : Promise.resolve();
+  parsed.then(() => document.fonts && document.fonts.ready).catch(() => 0).then(() => {
+    document.getElementById("boot-log").textContent = "Ten agents ready";
+    setTimeout(leave, Math.max(0, (matchMedia("(prefers-reduced-motion: reduce)").matches ? 300 : 1900) - (performance.now() - t0)));
+  });
+  boot.addEventListener("click", leave); addEventListener("keydown", leave, { once: true }); setTimeout(leave, 6000);
 })();
-
-/* nav scroll state */
-const nav = document.getElementById("nav");
-addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 30), { passive: true });
 
 /* motion polish: staggered reveal on scroll, count-up stats, easing progress bars.
    transform/opacity only; never leaves content hidden (in-view at load = shown at once, 2.5 s failsafe). */
@@ -2269,53 +1280,6 @@ addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 30),
   });
 })();
 
-/* capability card cursor glow */
-document.querySelectorAll(".cap").forEach(c => {
-  c.addEventListener("pointermove", (e) => {
-    const r = c.getBoundingClientRect();
-    c.style.setProperty("--mx", (e.clientX - r.left) + "px");
-    c.style.setProperty("--my", (e.clientY - r.top) + "px");
-  });
-});
-
-/* particle starfield */
-(() => {
-  const cv = document.getElementById("stars");
-  const ctx = cv.getContext("2d");
-  let W, H, pts = [];
-  function size() {
-    W = cv.width = innerWidth; H = cv.height = innerHeight;
-    const n = Math.min(110, Math.floor(W * H / 16000));
-    pts = Array.from({ length: n }, () => ({
-      x: Math.random() * W, y: Math.random() * H,
-      vx: (Math.random() - .5) * .25, vy: (Math.random() - .5) * .25,
-      r: Math.random() * 1.4 + .3,
-    }));
-  }
-  size(); addEventListener("resize", size);
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  (function tick() {
-    if (document.hidden) { setTimeout(tick, 500); return; }
-    ctx.clearRect(0, 0, W, H);
-    for (const p of pts) {
-      p.x += p.vx; p.y += p.vy;
-      if (p.x < 0 || p.x > W) p.vx *= -1;
-      if (p.y < 0 || p.y > H) p.vy *= -1;
-      ctx.beginPath();
-      ctx.fillStyle = "rgba(0,217,255,.55)";
-      ctx.arc(p.x, p.y, p.r, 0, 7);
-      ctx.fill();
-    }
-    // connective lines
-    ctx.strokeStyle = "rgba(0,217,255,.07)"; ctx.lineWidth = 1;
-    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
-      const a = pts[i], b = pts[j], dx = a.x - b.x, dy = a.y - b.y;
-      if (dx * dx + dy * dy < 13000) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
-    }
-    if (!still) requestAnimationFrame(tick);
-  })();
-})();
-
 /* UPI payments: docs/payments.json lists one pre-generated QR image per plan
    (tools/make_upi_qr.py). No UPI ID or payee name is published as text. */
 let PAY = null;
@@ -2345,16 +1309,13 @@ document.getElementById("pay-form").addEventListener("submit", (e) => {
 });
 
 </script>
-<script src="assets/bucs-hero.js" defer></script>
-<script src="assets/bucs-fx.js" defer></script>
 <script src="assets/bucs-download.js" defer></script>
-<script src="assets/bucs-mind.js" defer></script>
 <script src="assets/bucs-dash.js" defer></script>
-<script src="assets/bucs-stack.js" defer></script>
+<script src="assets/bucs-site.js" defer></script>
 <script src="assets/bucs-immersive.js" defer></script>
 
 <div class="buybar" id="buybar" role="complementary" aria-label="Get BUCS Pro">
-  <div class="bb-t"><b>BUCS PRO</b>₹149/month <span>· ₹1,499/year ≈ ₹4 a day</span></div>
+  <div class="bb-t"><b>BUCS PRO</b>₹149/month <span>· ₹1,499/year</span></div>
   <a class="btn primary" href="#pricing">GET IT</a>
   <button class="bb-x" type="button" aria-label="Hide">✕</button>
 </div>
@@ -2362,7 +1323,7 @@ document.getElementById("pay-form").addEventListener("submit", (e) => {
 (function(){
   var bar=document.getElementById("buybar"); if(!bar) return;
   var hidden=false; try{hidden=sessionStorage.getItem("bucs.buybar")==="x"}catch(e){}
-  var hero=document.getElementById("top"), stop=[document.getElementById("pricing"),document.getElementById("get")];
+  var hero=document.getElementById("top"), stop=[document.getElementById("sidekick"),document.getElementById("pricing"),document.getElementById("get")];
   var inHero=true, atBuy=false;
   function upd(){ bar.classList.toggle("on", !hidden && !inHero && !atBuy); }
   if("IntersectionObserver" in window){
@@ -2370,9 +1331,7 @@ document.getElementById("pay-form").addEventListener("submit", (e) => {
     var vis=new Set();
     var io=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting) vis.add(e.target); else vis.delete(e.target); }); atBuy=vis.size>0; upd(); },{threshold:0.05});
     stop.forEach(function(s){ if(s) io.observe(s); });
-    var oc=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add("in"); oc.unobserve(e.target); } }); },{threshold:0.35});
-    document.querySelectorAll(".oc,.hy-card").forEach(function(el){ oc.observe(el); });
-  } else { document.querySelectorAll(".oc,.hy-card").forEach(function(el){ el.classList.add("in"); }); }
+  }
   bar.querySelector(".bb-x").addEventListener("click",function(){ hidden=true; try{sessionStorage.setItem("bucs.buybar","x")}catch(e){} upd(); });
 })();
 </script>

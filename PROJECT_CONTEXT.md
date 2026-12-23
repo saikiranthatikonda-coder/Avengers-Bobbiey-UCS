@@ -64,7 +64,9 @@ multi-node fleet, and an optional Web3 layer.
 ```
 main.py            FastAPI app, lifespan wiring, ALL endpoints, auth middleware
 hub.py             WebSocket pub/sub bus — every module broadcasts through this
-agents.py          the 8 Avengers (status/task/confidence/history/team memory)
+agents.py          the ten agents, AGENT ARMY (status/task/confidence/history/team memory)
+lens.py            explain/ask a section, SCAN EVERYTHING (all sections → what needs you)
+sidekick.py        SIDEKICK state + API; sidekick_app.py = the floating window (own Tk process)
 brain.py           LLM chain: Claude CLI → local Ollama → rule templates
 llm_local.py       OpenAI-compatible local client (Ollama/LM Studio)
 local_brain.py     rule-based fallback so the platform never goes mute

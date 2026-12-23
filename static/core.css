@@ -1,0 +1,121 @@
+/* v9.20 · the orb as the BUCS brand: loading screen, logo, SIDEKICK CORE section, AGENT ARMY panel */
+/* loading screen: a reactor with the ten agents as its coils and SIDEKICK as its core (drawn by orb.js) */
+#core-load { position: fixed; inset: 0; z-index: 99990; background: radial-gradient(circle at 50% 40.5%, #06182b, #02060d 58%); cursor: pointer; }
+#core-load canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cl-txt { position: absolute; z-index: 1; left: 0; right: 0; top: 76.5%; display: flex; flex-direction: column; align-items: center; gap: .55rem; padding: 0 1rem; text-align: center; pointer-events: none; }
+.cl-txt::before { content: ""; position: absolute; z-index: -1; inset: -40% 0; margin: auto; max-width: 620px; background: radial-gradient(closest-side, rgba(2, 6, 13, .95), rgba(2, 6, 13, .7) 60%, transparent); }
+.cl-txt b { font: 900 clamp(1.5rem, 3.4vw, 2.3rem)/1 var(--font-display, Orbitron, sans-serif); letter-spacing: .42em; margin-right: -.42em; background: linear-gradient(100deg, #c084fc, #818cf8, #00d9ff, #fff, #00d9ff, #818cf8, #c084fc); background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: cl-shine 3.2s linear infinite; }
+.cl-txt span { font: 700 clamp(.62rem, 1.5vw, .86rem)/1.3 var(--font-display, Orbitron, sans-serif); letter-spacing: .34em; margin-right: -.34em; color: #fff; }
+.cl-txt em { font: normal 700 clamp(.5rem, 1.1vw, .62rem)/1.3 var(--font-display, Orbitron, sans-serif); letter-spacing: .26em; margin-right: -.26em; color: #6b94b4; }
+.cl-txt i { font: normal .8rem var(--font-mono, monospace); color: #00d9ff; margin-top: .5rem; }
+@keyframes cl-shine { to { background-position: -260% 0; } }
+#core-load.out { pointer-events: none; }
+#core-load.out .cl-txt { opacity: 0; transform: translateY(14px); transition: opacity .3s, transform .3s; }
+#core-load.out.fade { opacity: 0; transition: opacity .3s; }
+@media (max-height: 520px) { .cl-txt em, .cl-txt i { display: none; } }
+@media (prefers-reduced-motion: reduce) { .cl-txt b { animation: none; } }
+.core-logo { width: 52px; height: 52px; flex: 0 0 52px; cursor: pointer; margin: -6px -4px -6px 0; }
+
+/* agent badges: what each one does, in its own colour (the only face is the orb's) */
+.ag-badge { display: block; width: 100%; height: 100%; overflow: visible; color: var(--agent-color, var(--c, #00d9ff)); }
+.ab-hex { fill: #02060d; }
+.ab-f { fill: currentColor; }
+.ab-edge { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; filter: drop-shadow(0 0 3px currentColor); }
+.ab-ico { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ab-txt { fill: #fff; font: 900 13px var(--font-display, Orbitron, sans-serif); }
+
+/* AGENT ARMY: one tile per agent in its own colour. The one at work takes the full width. */
+.avengers-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); grid-auto-flow: dense; gap: .45rem; max-height: none; overflow: visible; padding: 2px; flex: 0 0 auto; }
+.avengers-list .agent-card { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .22rem; padding: .55rem .35rem .5rem; min-width: 0; text-align: center; border-radius: 12px; overflow: hidden;
+  border-color: color-mix(in srgb, var(--agent-color) 34%, transparent);
+  background: radial-gradient(120% 70% at 50% 0, color-mix(in srgb, var(--agent-color) 26%, transparent), transparent 72%), linear-gradient(180deg, rgba(6, 18, 31, .82), rgba(2, 6, 13, .9)); }
+.avengers-list .agent-card:hover { border-color: var(--agent-color); box-shadow: 0 0 18px -4px var(--agent-color); }
+.avengers-list .agent-icon { width: 46px; height: 46px; border: 0; background: none; box-shadow: none !important; }
+.avengers-list .agent-meta { width: 100%; }
+.avengers-list .agent-name { font-size: .62rem; letter-spacing: .07em; line-height: 1.25; color: #fff; overflow-wrap: anywhere; }
+.avengers-list .agent-role { font-size: .66rem; line-height: 1.25; letter-spacing: 0; color: color-mix(in srgb, var(--agent-color) 45%, #cfe3f5); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.avengers-list .agent-status { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; font-size: 0; background: var(--agent-color); opacity: .45; }
+.avengers-list .agent-card:is(.active, .wide) { grid-column: 1 / -1; display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-content: center; align-items: center; text-align: left; gap: .1rem .6rem; padding: .5rem .6rem; }
+.avengers-list .agent-card:is(.active, .wide) .agent-icon { grid-area: 1 / 1 / 3 / 2; }
+.avengers-list .agent-card:is(.active, .wide) .agent-meta { display: contents; }
+.avengers-list .agent-card:is(.active, .wide) .agent-name { grid-area: 1 / 2; align-self: end; }
+.avengers-list .agent-card:is(.active, .wide) .agent-role { grid-area: 2 / 2 / 3 / 4; align-self: start; max-height: 2.45em; }
+.avengers-list .agent-card.active .agent-status { grid-area: 1 / 3; position: static; width: auto; height: auto; font-size: .52rem; padding: 3px 7px; border: 1px solid var(--agent-color); border-radius: 99px; background: none; opacity: 1; }
+#avengers-panel .mini-row { flex-wrap: wrap; row-gap: .1rem; }
+#avengers-panel .loc-value { text-align: right; margin-left: auto; }
+#avengers-panel .mini-row > :last-child:not(.mini-value) { margin-left: auto; }
+
+/* SIDEKICK CORE */
+.feature-row > .core-card { grid-column: 1 / -1; }
+.core-card { --c: #00d9ff; border-color: color-mix(in srgb, var(--c) 45%, var(--panel-edge)); background: radial-gradient(60% 90% at 18% 50%, color-mix(in srgb, var(--c) 13%, transparent), transparent), linear-gradient(180deg, rgba(6, 18, 31, .8), rgba(2, 6, 13, .88)); transition: background .5s, border-color .5s; }
+#core-mount .core-card { --c: inherit; }
+.core-in { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.4rem; align-items: center; }
+.core-ring { position: relative; width: 100%; aspect-ratio: 1; max-width: 380px; margin: auto; }
+.core-ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.core-ring > canvas { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; transform: translate(-50%, -50%); }
+.core-ring line { stroke: var(--c); stroke-width: 1.5; opacity: .2; }
+.core-ring line.on { opacity: 1; stroke-width: 4; stroke-dasharray: 7 7; animation: core-flow .6s linear infinite; }
+@keyframes core-flow { to { stroke-dashoffset: 14; } }
+.ar-ag { position: absolute; width: 14%; aspect-ratio: 1; transform: translate(-50%, -50%); background: none; border: 0; padding: 0; cursor: pointer; opacity: .82; transition: opacity .25s, filter .25s; }
+.ar-ag span { position: absolute; left: 50%; top: calc(100% + 3px); transform: translateX(-50%); font: 700 .54rem/1 var(--font-display); letter-spacing: .05em; color: var(--c); white-space: nowrap; }
+.ar-ag.up span { top: auto; bottom: calc(100% + 3px); }
+.ar-ag:hover, .ar-ag:focus-visible, .ar-ag.on { opacity: 1; filter: drop-shadow(0 0 9px var(--c)); }
+.ar-ag.on .ag-badge { transform: scale(1.16); }
+.ar-ag.on span { color: #fff; }
+.core-side { display: flex; flex-direction: column; gap: .7rem; min-width: 0; }
+.core-line b { font: 700 .6rem var(--font-display); letter-spacing: .16em; color: var(--text-dim); }
+#core-who { color: var(--orb, #00d9ff); }
+.core-line p { margin: .15rem 0 0; font-size: 1rem; line-height: 1.45; color: var(--text); max-height: 8.7em; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+.core-form { display: flex; gap: .5rem; }
+.core-form input { flex: 1; min-width: 0; background: rgba(2, 6, 13, .8); border: 1px solid var(--panel-edge); border-radius: 8px; color: var(--text); font: 500 1rem var(--font-body, Rajdhani, sans-serif); padding: .6rem .8rem; }
+.core-form input:focus { outline: 0; border-color: var(--orb, #00d9ff); }
+.core-acts, .core-trail { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
+.core-scan { background: var(--accent) !important; color: #02060d !important; font-weight: 900; }
+.core-trail b { font: 700 .56rem var(--font-display); letter-spacing: .14em; color: var(--text-dim); }
+.core-trail i { font: normal 700 .56rem var(--font-display); color: var(--c); border: 1px solid var(--c); border-radius: 99px; padding: .16rem .5rem; }
+.core-find { align-self: stretch; max-height: 380px; overflow: auto; border-left: 1px solid var(--panel-edge); padding-left: 1.2rem; min-width: 0; }
+.core-empty { color: var(--text-dim); font-size: .95rem; line-height: 1.5; padding: 1rem 0; }
+.core-fh { font: 700 .6rem/1.6 var(--font-display); letter-spacing: .1em; color: var(--accent); margin-bottom: .6rem; }
+.core-item { display: flex; gap: .7rem; padding: .6rem 0; border-top: 1px solid var(--panel-edge); }
+.core-item > i { font: normal 900 1.1rem var(--font-display); color: var(--accent); }
+.core-item > div { min-width: 0; }
+.core-item p { margin: .15rem 0 .4rem; font-size: .95rem; line-height: 1.4; overflow-wrap: anywhere; }
+.core-sec { background: none; border: 0; padding: 0; color: var(--text-dim); font: 700 .6rem var(--font-display); letter-spacing: .08em; cursor: pointer; text-align: left; }
+.core-sec:hover { color: var(--accent); }
+.core-item .cmd-btn { white-space: normal; text-align: left; }
+@media (max-width: 1180px) { .core-in { grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); } .core-find { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--panel-edge); padding: .8rem 0 0; } }
+@media (max-width: 720px) { .core-in { grid-template-columns: minmax(0, 1fr); } .core-find { grid-column: auto; } }
+@media (prefers-reduced-motion: reduce) { .core-ring line.on { animation: none; } }
+
+/* overlaps found by the zoom audit */
+.bs-quick .bs-head { padding-right: 2.2rem; }
+.core-logo { width: 46px; height: 46px; flex-basis: 46px; }
+@media (min-width: 1561px) and (max-width: 2300px) { .sys-mod .sm-status .sm-tag b { display: none !important; } }
+.cam-frame { min-height: 118px; }
+.intel-ticker { min-height: 1.8rem; }
+@media (min-width: 641px) and (max-width: 1340px) { .hcb-bracket, #sys-version .vc-led { display: none; } }
+/* laptops: the brand name stacks beside the orb, so the version, power and banner each keep their own place */
+@media (min-width: 901px) and (max-width: 1690px) {
+  .hud-title .le-terms { display: grid; grid-template-columns: auto 1fr; column-gap: .4em; row-gap: .22em; line-height: 1.1; white-space: nowrap; }
+  .hud-title .le-terms .le-stark { grid-column: 1 / -1; }
+}
+@media (min-width: 901px) and (max-width: 1400px) { .hud-meta .status-pill { display: none; } }
+.proc-list { gap: .12rem; }
+#sys-version { min-width: max-content; }
+#sys-version .vc-txt, #sys-version .vc-txt span { overflow: visible; min-width: max-content; max-width: none; }
+#sys-ver-k { letter-spacing: .12em; }
+.tc-meta { padding-right: .55rem; }
+.cam-head .cam-title { font-size: .54rem; letter-spacing: .06em; }
+@media (max-width: 1500px) { .tc-label { letter-spacing: .08em; } }
+
+/* the mini SIDEKICK beside the volume: the same orb, in the live agent's colour */
+.sk-btn { display: inline-flex; align-items: center; gap: .4rem; }
+.sk-orb { display: block; width: 30px; height: 30px; margin: -4px 0; }
+.hud-meta .sk-btn { position: relative; padding: 0; width: 38px; height: 38px; min-height: 0; justify-content: center; border-radius: 50%; border-color: color-mix(in srgb, var(--orb, #00d9ff) 45%, transparent); background: rgba(2, 6, 13, .6); }
+.hud-meta .sk-btn .sk-orb { width: 38px; height: 38px; margin: 0; }
+.hud-meta .sk-btn .sk-w { display: none; }
+.hud-meta .sk-btn:hover, .hud-meta .sk-btn[aria-pressed="true"] { border-color: var(--orb, #00d9ff); box-shadow: 0 0 14px -2px var(--orb, #00d9ff); }
+.hud-meta .sk-btn[aria-pressed="true"]::after { content: ""; position: absolute; right: 0; bottom: 0; width: 9px; height: 9px; border-radius: 50%; background: #2bd46f; border: 2px solid #02060d; }
+/* AGENDA has three buttons of its own: beside them ◇ ASK shows its icon only, so the header stays on one line */
+.panel-title:has(#agenda-badge) .ask-chip { font-size: 0; letter-spacing: 0; padding: .1rem .3rem; }
+.panel-title:has(#agenda-badge) .ask-chip::before { content: "◇"; font-size: .6rem; }

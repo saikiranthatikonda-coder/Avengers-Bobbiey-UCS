@@ -515,8 +515,10 @@ class Sidekick(unittest.TestCase):
         import re
         src = (ROOT / "sidekick_app.py").read_text(encoding="utf-8")
         self.assertIn("SetWindowDisplayAffinity(self.hwnd, 0x11)", src)
+        self.assertEqual(src.count("self.native("), 2)          # the orb and the typing box are both hidden
         self.assertLessEqual(set(re.findall(r"#[0-9a-fA-F]{6}", src)),
-                             {"#02060d", "#071422", "#0b2540", "#00d9ff", "#ff6b00", "#2bd46f", "#ff4d5e", "#c8e6ff", "#6b94b4"})
+                             {"#02060d", "#071422", "#0b2540", "#00d9ff", "#ff6b00", "#2bd46f", "#ff4d5e", "#c8e6ff", "#6b94b4",
+                              "#3b82f6", "#c74545", "#a78bfa", "#22c55e", "#facc15", "#e879f9", "#f2c14e"})        # and the agents' own colours
 
 
 class Cli(unittest.TestCase):

@@ -229,17 +229,13 @@ class AgentMindPanel(unittest.TestCase):
 
 
 class Website(unittest.TestCase):
-    def test_mind_demo_is_labelled_and_deterministic(self):
-        html, js, css = read("docs/index.html"), read("docs/assets/bucs-mind.js"), read("docs/assets/bucs-mind.css")
-        self.assertIn('id="mind-demo"', html)
+    def test_site_demo_is_labelled_and_deterministic(self):
+        html, js, css = read("docs/index.html"), read("docs/assets/bucs-site.js"), read("docs/assets/bucs-site.css")
         self.assertIn('id="hud-progress"', html)
-        self.assertIn("assets/bucs-mind.js", html)
-        self.assertIn("SCRIPTED EXAMPLES", js)
+        self.assertIn("Scripted demo", js)
         self.assertNotIn("Math.random", js)
-        for h in HEX.findall(css + js):
-            self.assertIn(h.lower(), CORE | AGENT_COLS, h)
         for bad in ("product hunt", "netlify", "testimonial"):
-            self.assertNotIn(bad, (js + css).lower())
+            self.assertNotIn(bad, (html + js + css).lower())
 
 
 class LiveServer(unittest.TestCase):

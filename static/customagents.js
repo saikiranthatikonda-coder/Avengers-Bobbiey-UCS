@@ -1,7 +1,7 @@
 /* ═══ CUSTOM AGENTS · build your own team members (customagents.py) ═══
    Renders into #customagents-mount. Everything shown comes from /api/customagents (the real
    store, real provider / tool / section / voice registries). Custom agents are real team
-   members: this file also refreshes the AVENGERS roster and marks them CUSTOM there. */
+   members: this file also refreshes the AGENT ARMY panel and marks them CUSTOM there. */
 (() => {
   const mount = document.getElementById("customagents-mount");
   if (!mount) return;
@@ -128,7 +128,7 @@
     // polling must not rebuild cards that did not change (keeps focus and an armed DELETE)
     const key = JSON.stringify([d.commander, d.agents.map((a) => [a.id, a.updated, a.enabled, a.status, a.current_task])]);
     if (key !== render.key) $c("ca-grid").innerHTML = d.agents.length ? d.agents.map((a) => card(a)).join("")
-      : `<div class="ca-empty"><b>No custom agents yet.</b><span>Create one from a template or from scratch. It joins the Avengers roster, answers when you type “Name, …” in the command bar, and listens for its wake phrase when voice is on.</span>
+      : `<div class="ca-empty"><b>No custom agents yet.</b><span>Create one from a template or from scratch. It joins the Agent Army, answers when you type “Name, …” in the command bar, and listens for its wake phrase when voice is on.</span>
           ${d.commander ? `<button class="cmd-btn ca-new" type="button" data-act="new">+ NEW AGENT</button>` : ""}</div>`;
     render.key = key;
     if (!$c("ca-builtins").querySelector("textarea:focus"))
@@ -161,7 +161,7 @@
     const a = readForm(); if (!a) return;
     const nm = a.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     $c("ca-preview").innerHTML = card({ ...a, tag: a.tag || a.name.replace(/[^A-Za-z0-9]/g, "").slice(0, 3).toUpperCase(), phrases: [nm].filter(Boolean), status: "idle" }, true)
-      + `<div class="ca-note">Preview. In the roster it shows as <b>${esc((a.name || "NAME").toUpperCase())}</b> with a CUSTOM marker.<br>
+      + `<div class="ca-note">Preview. In the Agent Army it shows as <b>${esc((a.name || "NAME").toUpperCase())}</b> with a CUSTOM marker.<br>
          Address it with <code>${esc(a.name || "Name")}, your request</code> or <code>@id request</code> in the command bar${data.meta.voice_input ? ", or say its name / wake phrase" : " (voice input is off on this install)"}.</div>`;
     const cnt = $c("ca-syscount"); if (cnt) cnt.textContent = `${a.system.length} / ${data.meta.limits.system}`;
   }

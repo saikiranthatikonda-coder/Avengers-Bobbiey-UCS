@@ -4,10 +4,12 @@
 
 ## Everything inside BUCS
 
-### ⚡ AI at the speed of thought (v9.13 – v9.19)
+### ⚡ AI at the speed of thought (v9.13 – v9.20)
 | Feature | What it does | Data / engine |
 |---|---|---|
-| **SIDEKICK** | ⧉ Always-on-top window outside the browser: live conversation, current step, YES / NO, STOP, LIVE CONTROL, mic. Hidden from the agent's screenshots; the agent's pointer is refused inside it; takes no keyboard focus | `sidekick.py` + `sidekick_app.py` (Tk, own process), Computer Use gate |
+| **SIDEKICK CORE** | The orb inside the dashboard: the Agent Army around one face that takes the colour of the live agent, with what it heard, the reply, the route and STOP. Tap an agent to address it | Real agent, voice and command events over the dashboard's live connection |
+| **SCAN EVERYTHING** | Reads every section and ranks up to six things that need you, each with a command to press; nothing runs until you do. Also by voice: "scan everything". Without an AI it lists warnings about your own systems word for word | Every section's live reader; your selected model (`lens.py`) |
+| **SIDEKICK** | Always-on-top window outside the browser: live conversation, current step, YES / NO, STOP, LIVE CONTROL, mic, and one-tap agenda, weather, news and brief. 60 frames a second while anything moves; the eyes follow your pointer across the whole screen and read along while you type; throw it and it glides and bounces. Hidden from the agent's screenshots; the agent's pointer is refused inside it; takes no keyboard focus | `sidekick.py` + `sidekick_app.py` (Tk, own process), Computer Use gate |
 | **TALK** | Agents act inside the conversation: web search, page reading, live sections, files, memory, devices, dashboard commands, the PC. Up to 14 exchanges of real context | `talk.py`: loopback MCP server with a one-turn token for the Claude CLI |
 | **TURN-TAKING** | Waits for unfinished sentences, joins split requests, stays silent while you speak, interrupts at normal volume, resumes after a false alarm, ignores its own voice | `turntaking.py`, local Whisper |
 | **GOOGLE 3D EARTH** | 🛰 GOOGLE 3D mode in the Global Activity Map: photorealistic 3D cities with tilt and fly-to; one-card setup for your own key (checked with Google before saving); ✕ BACK TO EARTH returns to the keyless globe at the same spot | Google Map Tiles API in CesiumJS; key in `.update/earth.json` |
@@ -15,7 +17,7 @@
 | **GPS FIRST** | Each screen shows where its own device is; the newest good fix also drives the agents, weather, Horizon and disaster alerts. A place you choose wins until 📍 USE MY GPS. Fixes coarser than 5 km are ignored | Browser location (https or this PC); fixes kept in memory only |
 | **AGENT MIND** | What every agent knows before answering (location and how it was set, connected accounts, the answering AI, microphone state, 40+ readable sections) and a live trace of each request: agent, sections read, time to first word and to done. Voice: "take me to agent mind" | `/api/awareness`; the real-time engine's own timings |
 | **Basic awareness** | A short block of live facts given to every agent on every request, with an answer-first rule (no unrelated dashboard filler). Agents can now read Truth Engine, Horizon, Mission Swarm, HYPERDRIVE, AI Frontier, Model Arena and Routine Forge | BUCS's own state; slow readers warm in the background |
-| **AI LENS** | A ✦ LENS button on every section: VISION explains what the panel shows right now (in short, what stands out, next step). Uses only the panel's on-screen text; offline it lists readings and warnings word for word. Also `explain <section>` in Ctrl+K and **L** in focus view | The panel's own text; your selected model |
+| **AI LENS** | A ✦ LENS button on every section: VISION explains what the panel shows right now (in short, what stands out, next step). Uses only the panel's on-screen text; offline it lists readings and warnings word for word. Ask it a question about the panel and it answers from that panel only, with the next step as a button. Also `explain <section>` in Ctrl+K and **L** in focus view | The panel's own text; your selected model |
 | **ROUTINE FORGE** | Plain-English schedules ("every weekday at 8am brief me", "every 2 hours ask doom…", "on mondays at 9 plan my week"), parsed and shown before saving; runs a sourced live briefing, an agent question or a Mission Swarm on time; 24-hour timeline and a live ROUTINE INBOX. Device actions are refused | BUCS's own feeds (agenda, Open-Meteo, threats, Truth Engine, AI Frontier) |
 | **COMMAND NEXUS** | Ctrl+K (or /) anywhere: fuzzy-jump to any section by name (opens it in FOCUS view); send what you typed to HYPERDRIVE, MISSION SWARM or MODEL ARENA; ask any agent with `@name …` and read the answer inline; a live pulse (Truth score, new in AI, HYPERDRIVE speed, swarm readiness) when empty. Ranking is plain rules shown as hints | BUCS's own API; PC actions go through HYPERDRIVE's safety gate |
 | **HYPERDRIVE** | Talk or type, it clicks. Simple commands (scroll, shortcuts, open app/site, search, type) run instantly with no AI call and are timed; anything else becomes a COMPUTER USE task at PRECISE, FAST or FASTEST speed. Hold the mic orb or Ctrl+Space; say "Hyperdrive, …" anywhere. | COMPUTER USE gate on every action: sends wait 4 s with CANCEL, sensitive steps go to supervised mode, secrets never typed |
@@ -25,7 +27,7 @@
 | **HORIZON** | Next 24 hours: agenda over hourly forecast, rain, UV, air quality, gusts; clear windows and clashes flagged | Open-Meteo forecast + CAMS air quality |
 | **TRUTH ENGINE** | Every feed graded fresh / aging / stale / down against its refresh budget; clock drift checked; one score with the arithmetic | BUCS's own API, public time reference |
 
-### 🧠 Ten AI agents
+### 🧠 The Agent Army: ten AI agents
 | Agent | Role | Wake word |
 |---|---|---|
 | **JARVIS** | Primary interface, engineering agent | "Hey Jarvis" |

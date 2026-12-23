@@ -1,159 +1,666 @@
-"""SIDEKICK window (see sidekick.py). Run by BUCS: pythonw sidekick_app.py <port>."""
+"""SIDEKICK window (see sidekick.py). Run by BUCS: pythonw sidekick_app.py <port>.
+
+v9.20: a small glowing orb with eyes that stays over every app. A card slides out of it with what you
+said, the live voice wave and what BUCS is doing now; it folds back to the orb when nothing happens.
+It draws 60 frames a second while anything moves (24 when nothing does): the eyes follow the pointer over the
+whole screen, react to a click anywhere and read along as you type; drag the orb, or throw it and it glides.
+`Painter` draws every frame (no window needed, so tests and the website use it too); `App` shows it.
+"""
 
 import json
+import math
 import os
 import queue
 import sys
 import threading
 import time
-import tkinter as tk
 import urllib.request
 
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+
 BG, PANEL, LINE, CYAN, ORANGE, GREEN, RED, TXT, DIM = "#02060d", "#071422", "#0b2540", "#00d9ff", "#ff6b00", "#2bd46f", "#ff4d5e", "#c8e6ff", "#6b94b4"
-W, H = 380, 336
-STATE = {"idle": ("READY", DIM), "listening": ("LISTENING", GREEN), "waiting": ("GO ON…", GREEN), "processing": ("UNDERSTANDING", CYAN),
-         "speaking": ("SPEAKING", ORANGE)}
+W, H = 396, 268                      # the drawing area; only what is painted is visible or clickable
+ORB, CW, CH, TRAY = 38, 274, 92, 38  # orb half-size, card width and height, icon row height
+ROOM = 54                            # half the square the orb draws in: space for its ripple and sparks
+STATE = {"idle": ("READY", CYAN), "listening": ("LISTENING", GREEN), "waiting": ("GO ON…", GREEN), "processing": ("UNDERSTANDING", CYAN)}
+AGENTS = {"jarvis": CYAN, "captain": "#3b82f6", "stark": ORANGE, "widow": "#c74545", "hawkeye": "#a78bfa", "hulk": "#22c55e", "thor": "#facc15",
+          "vision": "#e879f9", "doom": GREEN, "bob": "#f2c14e"}       # the same colours as static/orb.js
+BUSY = ("starting", "thinking", "acting", "awaiting_approval", "awaiting_input", "paused", "taken_over")
+ICONS = [("stop", "Stop everything"), ("live", "Live control: may use this PC"), ("mic", "Microphone"), ("type", "Type instead"),
+         ("agenda", "What's on my agenda today?"), ("weather", "What's the weather like?"), ("news", "What are the top headlines?"),
+         ("brief", "Brief me"), ("close", "Close SIDEKICK")]
+ASKS = {k: t for k, t in ICONS if k in ("agenda", "weather", "news", "brief")}
+FONTS = {"ui": ("segoeui.ttf", "DejaVuSans.ttf", "Arial.ttf"), "bold": ("seguisb.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf"),
+         "it": ("segoeuii.ttf", "DejaVuSans-Oblique.ttf", "Arial Italic.ttf"), "indic": ("Nirmala.ttc", "Nirmala.ttf", "segoeui.ttf", "DejaVuSans.ttf")}
+
+
+def rgb(h, a=255):
+    return (int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16), int(a))
+
+
+def mix(a, b, t):
+    x, y = rgb(a), rgb(b)
+    return "#%02x%02x%02x" % tuple(round(x[i] + (y[i] - x[i]) * t) for i in range(3))
+
+
+def busy(v):
+    return (v.get("computer") or {}).get("status") in BUSY
+
+
+def status(v):
+    """(label, colour) of the one thing that matters most right now. The agent that is live lends the orb its colour."""
+    c, voice, who = v.get("computer") or {}, v.get("voice") or "idle", str(v.get("agent") or "").lower()
+    mine = AGENTS.get(who, CYAN)
+    if v.get("lost"):
+        return "BUCS IS NOT ANSWERING", RED
+    if v.get("pending"):
+        return "NEEDS YOU", ORANGE
+    if c.get("status") in ("paused", "taken_over"):
+        return "YOU HAVE CONTROL", GREEN
+    if voice == "speaking":
+        return f"{who or 'jarvis'} · speaking".upper(), mine
+    if voice == "idle" and busy(v):
+        return f"WORKING · STEP {c.get('step', 0)}", ORANGE
+    if voice in ("idle", "processing") and v.get("doing"):
+        return " · ".join(x for x in (who, str(v["doing"])[:22]) if x).upper(), mine
+    if voice == "idle" and who:
+        return who.upper(), mine                                     # its answer is still on the card
+    if voice == "idle" and v.get("asleep"):
+        return "MIC PAUSED", DIM
+    return STATE.get(voice, STATE["idle"])
+
+
+class Painter:
+    def __init__(self, k: float) -> None:
+        self.k, self.cache, self.fonts = k, {}, {}
+        self.kept, self.state = {}, None                 # finished cards, and what the kept picture shows
+
+    def p(self, n):
+        return int(round(n * self.k))
+
+    def font(self, kind, size, text=""):
+        if any(0x0900 <= ord(ch) <= 0x0DFF for ch in text):
+            kind = "indic"
+        key = (kind, size)
+        if key not in self.fonts:
+            f = None
+            for name in FONTS[kind]:
+                try:
+                    f = ImageFont.truetype(name, self.p(size))
+                    break
+                except OSError:
+                    continue
+            self.fonts[key] = f or ImageFont.load_default(self.p(size))
+        return self.fonts[key]
+
+    def lines(self, text, font, width, n):
+        """Wrap to at most n lines; the end of a long text is kept, since that is what is being said now."""
+        if n == 1:
+            ws = " ".join(str(text).split()).split(" ")
+            full = len(ws)
+            while len(ws) > 1 and font.getlength(" ".join(ws)) > width - (self.p(12) if len(ws) < full else 0):
+                ws.pop(0)
+            return [("…" if len(ws) < full else "") + " ".join(ws)]
+        out, cur = [], ""
+        for w in " ".join(str(text).split()).split(" "):
+            t = f"{cur} {w}".strip()
+            if font.getlength(t) <= width or not cur:
+                cur = t
+            else:
+                out.append(cur)
+                cur = w
+        out.append(cur)
+        if len(out) > n:
+            out = out[-n:]
+            out[0] = "…" + out[0]
+        while out and font.getlength(out[-1]) > width and len(out[-1]) > 2:   # one very long word
+            out[-1] = out[-1][:-2] + "…"
+        return out
+
+    # ── cached parts ──
+    def glow(self, r, color, a):
+        key = ("glow", r, color, a)
+        if key not in self.cache:
+            m = ImageChops.invert(Image.radial_gradient("L")).resize((2 * r, 2 * r)).point(lambda x: max(0, x - 74) / 181 * a)
+            g = Image.new("RGBA", (2 * r, 2 * r), rgb(color, 0))
+            g.putalpha(m)
+            self.keep(key, g)
+        return self.cache[key]
+
+    def keep(self, key, img):
+        if len(self.cache) > 60:
+            self.cache.clear()
+        self.cache[key] = img
+
+    def ring(self, color):
+        """A comet-tail ring, turned a little every frame."""
+        key = ("ring", color)
+        if key not in self.cache:
+            s = self.p(66) * 2
+            im = Image.new("RGBA", (s, s), rgb(color, 0))
+            d = ImageDraw.Draw(im)
+            for i in range(120):
+                t = i / 120
+                col = mix(color, CYAN, abs(2 * t - 1))
+                d.arc((4, 4, s - 5, s - 5), i * 3, i * 3 + 4, fill=rgb(col, 30 + 225 * t * t), width=max(3, self.p(2.4) * 2))
+            self.keep(key, im.resize((s // 2, s // 2), Image.LANCZOS))
+        return self.cache[key]
+
+    def panel(self, w, h, r, edge, fill=236):
+        key = ("panel", w, h, r, edge, fill)
+        if key not in self.cache:
+            m, s = self.p(10), 2
+            im = Image.new("RGBA", ((w + 2 * m) * s, (h + 2 * m) * s))
+            box = (m * s, m * s, (m + w) * s - 1, (m + h) * s - 1)
+            sh = Image.new("RGBA", im.size)
+            ImageDraw.Draw(sh).rounded_rectangle(box, r * s, fill=(0, 0, 0, 150))
+            im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(m * s * 0.45)))
+            ImageDraw.Draw(im).rounded_rectangle(box, r * s, fill=rgb(BG, fill), outline=rgb(edge, 150), width=s)
+            sheen = Image.new("RGBA", im.size)                       # light from above, like glass
+            ImageDraw.Draw(sheen).rounded_rectangle(box, r * s, fill=rgb(CYAN, 26))
+            fade = Image.linear_gradient("L").resize(im.size).point(lambda x: max(0, 150 - x * 2))
+            sheen.putalpha(ImageChops.multiply(sheen.getchannel("A"), fade))
+            im.alpha_composite(sheen)
+            self.keep(key, im.resize((w + 2 * m, h + 2 * m), Image.LANCZOS))
+        return self.cache[key], self.p(10)
+
+    # ── the orb ──
+    def ball(self, col):
+        """Dark glass, lit from below in the live colour."""
+        key = ("ball", col)
+        if key not in self.cache:
+            c, r = self.p(33) * 2, self.p(27.5) * 2
+            im = Image.new("RGBA", (c * 2, c * 2), rgb(PANEL))
+            tint = self.glow(int(r * 1.15), mix(LINE, col, 0.35), 230)
+            layer = Image.new("RGBA", im.size)
+            layer.paste(tint, (c - tint.width // 2, c + int(r * 0.35) - tint.height // 2))
+            im.alpha_composite(layer)
+            clip = Image.new("L", im.size)
+            ImageDraw.Draw(clip).ellipse((c - r, c - r, c + r, c + r), fill=255)
+            im.putalpha(clip)
+            self.keep(key, im.resize((c, c), Image.LANCZOS))
+        return self.cache[key]
+
+    def shine(self):
+        """The reflection on the glass; it slides against the turn of the head."""
+        if "shine" not in self.cache:
+            r = self.p(27.5) * 2
+            im = Image.new("L", (int(r * 1.2), int(r * 0.7)))
+            ImageDraw.Draw(im).ellipse((r * 0.1, r * 0.1, r * 1.1, r * 0.6), fill=74)
+            fade = Image.linear_gradient("L").resize(im.size).point(lambda x: 255 - x)
+            a = ImageChops.multiply(im.filter(ImageFilter.GaussianBlur(r * 0.04)), fade).resize((im.width // 2, im.height // 2), Image.LANCZOS)
+            self.keep("shine", Image.merge("RGBA", (*[Image.new("L", a.size, 255)] * 3, a)))
+        return self.cache["shine"]
+
+    def disc(self, r):
+        if ("disc", r) not in self.cache:
+            m = Image.new("L", (r * 8, r * 8))
+            ImageDraw.Draw(m).ellipse((8, 8, r * 8 - 9, r * 8 - 9), fill=255)
+            self.keep(("disc", r), m.reduce(4))
+        return self.cache[("disc", r)]
+
+    def orb(self, v, u):
+        """A dark glass ball with two eyes on a turning head: they follow the pointer, widen when it moves fast,
+        answer a press and show the state. The same face as static/orb.js."""
+        t, col, p, voice = u["t"], status(v)[1], self.p, v.get("voice")
+        n, r, c = p(ROOM) * 2, p(27.5), p(33)
+        gx, gy = u["gaze"]
+        wide, near, poke, tap, jump = u.get("wide", 0), u.get("near", 0), u.get("poke", 9), u.get("tap", 9), u.get("jump", 9)
+        lvl = u["level"] if voice in ("listening", "waiting") else 0.35 + 0.3 * math.sin(t * 9) * math.sin(t * 3.7) if voice == "speaking" else 0
+        im = Image.new("RGBA", (n, n))
+        g = self.glow(p(ORB), col, 90 + 10 * int(6 * max(0, lvl) + 2 * math.sin(t * 2) + 5 * near))
+        im.alpha_composite(g, ((n - g.width) // 2,) * 2)
+        if poke < 1:                                                 # pressed: two ripples and ten sparks, one per agent
+            big = Image.new("RGBA", (n * 2, n * 2), rgb(col, 0))
+            d, q = ImageDraw.Draw(big), 1 - (1 - min(1, poke / 0.75)) ** 3
+            for i, k in enumerate(AGENTS.values()):
+                a, at, e = i * 0.628 + 0.3, 2 * (c + (n // 2 - p(36)) * q), 2 * p(2.6) * (1.2 - q)
+                x, y = n + math.cos(a) * at, n + math.sin(a) * at
+                d.ellipse((x - e, y - e, x + e, y + e), fill=rgb(k, 255 * (1 - q)))
+            for q in ((poke - j) / 0.6 for j in (0, 0.13)):
+                if 0 < q < 1:
+                    e = 2 * (c + (n // 2 - p(35)) * (1 - (1 - q) ** 3))
+                    d.ellipse((n - e, n - e, n + e, n + e), outline=rgb(col, 235 * (1 - q)), width=max(2, int(p(5) * (1 - q))))
+            im.alpha_composite(big.reduce(2))
+        body = self.ring(col).rotate(-u.get("turn", t * 60) % 360, Image.BILINEAR)
+        body.alpha_composite(self.ball(col))
+        sh = self.shine()
+        body.alpha_composite(sh, (c - sh.width // 2 - round(r * (0.1 + gx * 0.16)), c - sh.height // 2 - round(r * (0.6 + gy * 0.1))))
+        # eyes, four times larger than shown so that they glide instead of stepping from pixel to pixel
+        work = bool(busy(v) or v.get("doing") or voice == "processing")
+        w, h = (0.19, 0.36) if v.get("pending") else (0.155, 0.34 + 0.08 * lvl if voice in ("listening", "waiting") else 0.21 if work else 0.3)
+        w, h, y = w * (1 + 0.12 * wide + 0.08 * near), h * (1 + 0.26 * wide + 0.1 * near), gy * 0.36 - (0.1 if work else 0)
+        if tap < 0.23:
+            h *= 1 - 0.72 * math.sin(tap / 0.23 * math.pi)
+        if t % 4.3 < 0.13 or (v.get("asleep") and voice == "idle"):
+            h = 0.03
+        s, m = r * 4, Image.new("L", (r * 8, r * 8))
+        d = ImageDraw.Draw(m)
+        for side in (-1, 1):
+            x = max(-0.86, min(0.86, gx * 0.46 + side * 0.34))
+            turn = math.sqrt(1 - x * x) / 0.94                       # the far eye narrows as the head turns
+            ex, ey, ew = s + x * s, s + y * s, w * s * turn
+            if 0.05 < poke < 0.95:                                   # happy
+                a = 0.2 * s
+                d.arc((ex - a * turn, ey - a * 0.6, ex + a * turn, ey + a * 1.4), 205, 335, fill=255, width=int(0.12 * s))
+            else:
+                d.rounded_rectangle((ex - ew, ey - h * s, ex + ew, ey + h * s), min(ew, h * s), fill=255)
+        eye, disc = m.reduce(4), self.disc(r)
+        halo = ImageChops.multiply(eye.filter(ImageFilter.GaussianBlur(r * 0.13)).point(lambda x: min(255, int(x * 1.7))), disc)
+        body.paste(rgb(CYAN if col == DIM else col), (c - r, c - r), halo)
+        body.paste((255, 255, 255, 255), (c - r, c - r), ImageChops.multiply(eye, disc))
+        if voice == "speaking":                                      # a small talking mouth
+            m = Image.new("L", (r * 8, r * 8))
+            d = ImageDraw.Draw(m)
+            for i in range(5):
+                a, x = s * (0.03 + 0.1 * abs(math.sin(t * 11 + i * 1.3))), s + (gx * 0.4 + (i - 2) * 0.13) * s
+                d.rounded_rectangle((x - s * 0.03, s * (1.54 + y) - a, x + s * 0.03, s * (1.54 + y) + a), s * 0.03, fill=255)
+            body.paste(rgb(col), (c - r, c - r), ImageChops.multiply(m.reduce(4), disc))
+        # it is soft: a press, a new voice and a pull all bend it
+        soft = sum(math.exp(-x * 4.5) * math.cos(x * 21) * k for x, k in ((poke, 0.13), (jump, 0.07)) if x < 1.2)
+        px, py = u.get("pull", (0, 0))
+        sx, sy = 1 + soft + px - py, 1 - soft + py - px
+        if abs(sx - 1) > 0.004 or abs(sy - 1) > 0.004:
+            body = body.resize((round(body.width * sx), round(body.height * sy)), Image.BILINEAR)
+        im.alpha_composite(body, ((n - body.width) // 2, (n - body.height) // 2))
+        if v.get("live"):                                            # always visible: this PC may be driven
+            if "dot" not in self.cache:
+                q = p(6)
+                d = Image.new("RGBA", (q * 8, q * 8), rgb(BG, 0))
+                ImageDraw.Draw(d).ellipse((0, 0, q * 8 - 1, q * 8 - 1), fill=rgb(BG))
+                ImageDraw.Draw(d).ellipse((q, q, q * 7 - 1, q * 7 - 1), fill=rgb(GREEN))
+                self.keep("dot", d.resize((q * 2, q * 2), Image.LANCZOS))
+            im.alpha_composite(self.cache["dot"], (n // 2 + p(22) - p(6),) * 2)
+        return im
+
+    # ── small line icons ──
+    def icon(self, name, size, color, off=False):
+        key = ("icon", name, size, color, off)
+        if key not in self.cache:
+            s = size * 4
+            im = Image.new("RGBA", (s, s), rgb(color, 0))
+            d, c, w = ImageDraw.Draw(im), rgb(color), max(4, int(s * 0.075))
+            q = lambda *a: tuple(int(x * s) for x in a)
+            if name == "stop":
+                d.rounded_rectangle(q(.24, .24, .76, .76), s * .1, fill=c)
+            elif name == "live":
+                d.polygon([q(.56, .08), q(.22, .56), q(.47, .56), q(.42, .92), q(.78, .42), q(.53, .42)], fill=c)
+            elif name == "mic":
+                d.rounded_rectangle(q(.37, .1, .63, .58), s * .13, fill=c)
+                d.arc(q(.22, .26, .78, .74), 0, 180, fill=c, width=w)
+                d.line(q(.5, .74, .5, .9), fill=c, width=w)
+            elif name == "type":
+                d.rounded_rectangle(q(.08, .24, .92, .76), s * .08, outline=c, width=w)
+                for x in (.26, .42, .58, .74):
+                    d.ellipse(q(x - .04, .38, x + .04, .46), fill=c)
+                d.line(q(.3, .62, .7, .62), fill=c, width=w)
+            elif name == "agenda":
+                d.rounded_rectangle(q(.14, .2, .86, .88), s * .08, outline=c, width=w)
+                d.line(q(.14, .42, .86, .42), fill=c, width=w)
+                d.line(q(.33, .08, .33, .28), fill=c, width=w)
+                d.line(q(.67, .08, .67, .28), fill=c, width=w)
+                d.rectangle(q(.56, .58, .72, .74), fill=c)
+            elif name == "weather":
+                d.ellipse(q(.42, .1, .82, .5), fill=c)
+                d.ellipse(q(.1, .44, .5, .84), fill=c, outline=rgb(BG), width=w // 2)
+                d.ellipse(q(.3, .34, .74, .84), fill=c, outline=rgb(BG), width=w // 2)
+                d.rounded_rectangle(q(.2, .6, .86, .84), s * .12, fill=c)
+            elif name == "news":
+                d.rounded_rectangle(q(.12, .16, .88, .84), s * .06, outline=c, width=w)
+                d.rectangle(q(.24, .3, .48, .52), fill=c)
+                for a in ((.58, .32, .77, .32), (.58, .47, .77, .47), (.24, .66, .77, .66)):
+                    d.line(q(*a), fill=c, width=w)
+            elif name == "brief":
+                for cx, cy, r in ((.44, .52, .4), (.8, .2, .17)):
+                    d.polygon([q(cx, cy - r), q(cx + r * .24, cy - r * .24), q(cx + r, cy), q(cx + r * .24, cy + r * .24), q(cx, cy + r),
+                               q(cx - r * .24, cy + r * .24), q(cx - r, cy), q(cx - r * .24, cy - r * .24)], fill=c)
+            elif name == "resume":
+                d.polygon([q(.28, .16), q(.82, .5), q(.28, .84)], fill=c)
+            elif name == "close":
+                d.line(q(.24, .24, .76, .76), fill=c, width=w)
+                d.line(q(.76, .24, .24, .76), fill=c, width=w)
+            if off:
+                d.line(q(.12, .12, .88, .88), fill=rgb(BG), width=w * 3)
+                d.line(q(.12, .12, .88, .88), fill=c, width=w)
+            self.keep(key, im.resize((size, size), Image.LANCZOS))
+        return self.cache[key]
+
+    # ── one frame ──
+    def frame(self, v, u):
+        """u: t, level 0-1, wave [0-1], gaze (x, y), open 0-1, tray bool, hover name, right bool, up bool
+        (and, for the moving parts: wide, near, poke, tap, jump, turn, pull, slide, fade, down).
+        → (image, visible box, [(x0, y0, x1, y1, name)], orb centre)"""
+        im, box, hits, c, _part = self.step(v, u)
+        return im.copy(), box, hits, c
+
+    def still(self, v, u, is_open, tray):
+        """A finished card without the orb and the wave; drawn once, then kept until its words or buttons change."""
+        key = json.dumps([v.get(x) for x in ("voice", "heard", "reply", "agent", "doing", "live", "asleep", "pending", "computer", "lost")]
+                         + [is_open, tray] + [u.get(x) for x in ("hover", "down", "right", "up")], sort_keys=True, default=str)
+        if key not in self.kept:
+            if len(self.kept) > 9:
+                self.kept.pop(next(iter(self.kept)))
+            self.kept[key] = self.card(v, {**u, "open": float(is_open), "tray": tray})
+        return key, self.kept[key]
+
+    def step(self, v, u):
+        """Draws into one kept picture and says which part of it changed (None: everything), so a moving face costs little."""
+        p, a, fade = self.p, u["open"], u.get("fade", float(u["tray"]))
+        key, (base, box, hits, (cx, cy), wave) = self.still(v, u, a > 0.04, bool(u["tray"]) if a > 0.04 else False)
+        box, moving = list(box), 0.04 < a < 0.97
+        state = (key, round(a, 3) if moving else a > 0.5, round(fade, 2))
+        whole = state != self.state
+        if whole:
+            self.state = state
+            if a > 0.04 and fade not in (0.0, 1.0):                  # the icon row fades in and out
+                base = Image.blend(self.still(v, u, True, False)[1][0], self.still(v, u, True, True)[1][0], fade)
+            if moving:                                               # the card slides out of the orb with a soft edge
+                reach, soft, s = p(20) + (p(CW) + p(30)) * a, p(30), -1 if u["right"] else 1
+                row = bytes(max(0, min(255, int((reach - (x - cx) * s) * 255 / soft))) for x in range(base.width))
+                base = base.copy()
+                base.putalpha(ImageChops.multiply(base.getchannel("A"), Image.frombytes("L", (base.width, 1), row).resize(base.size)))
+                base = ImageChops.offset(base, int(-s * (1 - a) * p(18)), 0)
+            self.base, self.im = base, base.copy()
+        if moving:
+            wave, edge = None, int(p(20) + p(CW) * a)
+            box = [max(box[0], cx - edge) if u["right"] else box[0], box[1], box[2] if u["right"] else min(box[2], cx + edge), box[3]]
+        m, col = p(ROOM), status(v)[1]
+        part, bars = [cx - m, cy - m, cx + m, cy + m], []
+        if wave:                                                     # the operator's voice, live
+            free, tx1, y = wave
+            n = max(0, min(len(u["wave"]), free // p(4)))
+            part = [min(part[0], tx1 - (n + 1) * p(4)), part[1], max(part[2], tx1), part[3]]
+            bars = [(tx1 - (n - i + u.get("slide", 0)) * p(4), y, max(p(1), p(8) * x), (i + 1) / n) for i, x in enumerate(u["wave"][len(u["wave"]) - n:])]
+        if not whole:
+            self.im.paste(self.base.crop(part), part[:2])
+        d = ImageDraw.Draw(self.im)
+        for x, y, hh, f in bars:
+            d.rounded_rectangle((x, y - hh, x + p(2), y + hh), p(1), fill=rgb(col, 90 + 165 * f))
+        self.im.alpha_composite(self.orb(v, u), (cx - m, cy - m))
+        return self.im, box, hits, (cx, cy), None if whole else part
+
+    def card(self, v, u):
+        """Everything but the orb and the wave."""
+        p, im, hits, wave = self.p, Image.new("RGBA", (self.p(W), self.p(H))), [], None
+        R, UP, a = u["right"], u["up"], u["open"]
+        cx, cy = (p(W - ROOM) if R else p(ROOM)), (p(H - CH / 2 - 10) if UP else p(CH / 2 + 10))
+        o = p(ORB)
+        box = [cx - o, cy - o, cx + o, cy + o]
+        label, col = status(v)
+        x0 = x1 = cx
+        if a > 0.04:
+            w, h = max(p(20), int(p(CW) * a)), p(CH)
+            x0, x1 = (cx - p(20) - w, cx - p(20)) if R else (cx + p(20), cx + p(20) + w)
+            y0 = cy - h // 2
+            bg, m = self.panel(w, h, p(18), col)
+            im.alpha_composite(bg, (x0 - m, y0 - m))
+            box = [min(box[0], x0), min(box[1], y0), max(box[2], x1), max(box[3], y0 + h)]
+        if a > 0.97:
+            tx0 = x0 + p(14) if R else x0 + p(30)
+            tx1 = x1 - p(30) if R else x1 - p(14)
+            d, tw = ImageDraw.Draw(im), tx1 - tx0
+            tip = next((t for n, t in ICONS if n == u["hover"]), "")
+            f = self.font("bold", 10)
+            top = tip or label
+            d.text((tx0, y0 + p(9)), top, font=f, fill=rgb(TXT if tip else col))
+            wave = (tx1 - tx0 - int(f.getlength(top)) - p(12), tx1, y0 + p(16))
+            heard, y = str(v.get("heard") or ""), y0 + p(27)
+            if heard:
+                f = self.font("it", 11.5, heard)
+                d.text((tx0, y), self.lines(f"“{heard}”", f, tw, 1)[0], font=f, fill=rgb(DIM))
+            else:
+                f = self.font("it", 11.5)
+                d.text((tx0, y), "Just talk to me", font=f, fill=rgb(DIM))
+            c = v.get("computer") or {}
+            now = (c.get("last") or [""])[-1] if busy(v) else ""
+            say = str(now or v.get("reply") or ("Listening for you." if heard else "Ask anything, or say what to do on this PC."))
+            f = self.font("ui", 12.5, say)
+            for i, ln in enumerate(self.lines(say, f, tw, 2)):
+                d.text((tx0, y + p(17) + i * p(17)), ln, font=f, fill=rgb(CYAN if now else TXT))
+        if a > 0.97 and u["tray"]:
+            q = v.get("pending")
+            th, gap = p(TRAY), p(6)
+            ty = y0 - gap - th if UP else y0 + h + gap
+            bg, m = self.panel(w, th, th // 2, LINE)
+            im.alpha_composite(bg, (x0 - m, ty - m))
+            d = ImageDraw.Draw(im)
+            step = (w - p(12)) / len(ICONS)
+            held = (v.get("computer") or {}).get("status") in ("paused", "taken_over")
+            for i, (name, _t) in enumerate(ICONS):
+                bx = x0 + p(6) + int(i * step)
+                hot, held_down = u["hover"] == name, u.get("down") == name
+                if hot or held_down:
+                    d.rounded_rectangle((bx + 1, ty + p(5), bx + int(step) - 1, ty + th - p(5)), p(12), fill=rgb(mix(LINE, CYAN, 0.45) if held_down else LINE))
+                ic, off = name, False
+                colr = {"stop": RED, "live": GREEN if v.get("live") else DIM, "mic": DIM if v.get("asleep") else GREEN}.get(name, CYAN if hot else DIM)
+                if name == "mic":
+                    off = bool(v.get("asleep"))
+                if name == "live":
+                    off = not v.get("live")
+                if name == "type" and held:
+                    ic, colr = "resume", GREEN
+                g = self.icon(ic, p(16), colr, off)
+                im.alpha_composite(g, (bx + (int(step) - g.width) // 2, ty + (th - g.height) // 2))
+                hits.append((bx, ty, bx + int(step), ty + th, "resume" if ic == "resume" else name))
+            box = [box[0], min(box[1], ty), box[2], max(box[3], ty + th)]
+            if q:
+                text = (f"In {q.get('left', 0):.0f}s: " if q["kind"] == "countdown" else "") + str(q["text"])[:230]
+                f = self.font("ui", 12.5, text)
+                f_lines = self.lines(text, f, w - p(28), 3)
+                ph = p(16) + len(f_lines) * p(17) + p(34)
+                py = ty - gap - ph if UP else ty + th + gap
+                bg, m = self.panel(w, ph, p(16), ORANGE, 246)
+                im.alpha_composite(bg, (x0 - m, py - m))
+                d = ImageDraw.Draw(im)
+                for i, ln in enumerate(f_lines):
+                    d.text((x0 + p(14), py + p(8) + i * p(17)), ln, font=f, fill=rgb(TXT))
+                by, f = py + ph - p(33), self.font("bold", 11)
+                if q["kind"] == "question":
+                    d.text((x0 + p(14), by + p(6)), "Say the answer, or tap the keyboard", font=self.font("ui", 11), fill=rgb(ORANGE))
+                else:
+                    bw = (w - p(36)) // 2
+                    for i, (name, lab, colr) in enumerate((("yes", "YES, GO", GREEN), ("no", "NO", RED))):
+                        bx = x0 + p(14) + i * (bw + p(8))
+                        d.rounded_rectangle((bx, by, bx + bw, by + p(25)), p(12), fill=rgb(mix(BG, colr, 0.42 if u["hover"] == name else 0.2)), outline=rgb(colr, 200))
+                        d.text((bx + bw / 2, by + p(12)), lab, font=f, fill=rgb(TXT), anchor="mm")
+                        hits.append((bx, by, bx + bw, by + p(25), name))
+                box = [box[0], min(box[1], py), box[2], max(box[3], py + ph)]
+        hits.append((cx - o, cy - o, cx + o, cy + o, "orb"))
+        return im, box, hits, (cx, cy), wave
 
 
 class App:
     def __init__(self, port: int) -> None:
+        import tkinter as tk
+        self.tk = tk
         self.base = f"http://127.0.0.1:{port}/api/sidekick"
         self.inbox: queue.Queue = queue.Queue()
         self.rect, self.focused, self.last_ok = None, False, time.time()
-        self.dodged, self.corner, self.prev, self.view, self.quit = 0, 0, None, {}, False
+        self.dodged, self.prev, self.view, self.quit = 0, None, {"voice": "idle"}, False
+        self.pin, self.awake_until, self.hover, self.press, self.seen = False, time.time() + 9, "", None, None
+        self.ui = {"t": 0.0, "level": 0.0, "wave": [0.0] * 26, "gaze": (0.0, 0.0), "open": 0.0, "tray": False, "hover": "", "right": True, "up": True,
+                   "wide": 0.0, "near": 0.0, "poke": 9.0, "tap": 9.0, "jump": 0.0, "turn": 0.0, "pull": (0.0, 0.0), "slide": 0.0, "fade": 0.0, "down": ""}
+        self.wave_t, self.last, self.lively, self.brisk = 0.0, time.time(), True, False
+        self.ptr, self.ptr_t, self.typed, self.was, self.button = (0, 0), 0.0, 0.0, "", False
+        self.vel, self.fly, self.trail = (0.0, 0.0), None, []        # how fast it is dragged; the glide after a throw
+        self.nudge = threading.Event()                               # ask BUCS for news now instead of at the next beat
         if os.name == "nt":                              # real pixels, the same ones the agent's pointer uses
             import ctypes
             try:
                 ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
             except Exception:
                 pass
+            ctypes.windll.winmm.timeBeginPeriod(1)       # Windows wakes a timer only every 15.6 ms otherwise: too coarse for 60 frames a second
             ctypes.windll.user32.GetForegroundWindow.restype = ctypes.c_void_p
             before = ctypes.windll.user32.GetForegroundWindow()
         self.root = r = tk.Tk()
         self.k = max(1.0, r.winfo_fpixels("1i") / 96)
+        self.paint = Painter(self.k)
         r.title("BUCS SIDEKICK")
-        r.configure(bg=CYAN)
+        r.configure(bg=BG)
         r.overrideredirect(True)
         r.attributes("-topmost", True)
-        self.build()
-        self.place(0)
+        self.label = None
+        if os.name != "nt":
+            self.label = tk.Label(r, bg=BG, bd=0)
+            self.label.pack()
+        self.corner(0)
         r.update_idletasks()
-        self.native()
+        self.hwnd = self.native(r)
+        self.build_entry()
         if os.name == "nt" and before:                   # opening must not take the keyboard from the app in use
+            self.draw()
             r.update()
             self.u.SetForegroundWindow(ctypes.c_void_p(before))
+        for ev, fn in (("<Button-1>", self.down), ("<B1-Motion>", self.drag), ("<ButtonRelease-1>", self.up)):
+            r.bind(ev, fn)
         threading.Thread(target=self.poll, daemon=True).start()
-        r.after(80, self.tick)
+        r.after(30, self.tick)
 
-    # ── layout ──
-    def px(self, n):
-        return int(n * self.k)
-
-    def build(self):
-        r, f = self.root, tk.Frame(self.root, bg=BG)
-        f.pack(fill="both", expand=True, padx=1, pady=1)
-        head = tk.Frame(f, bg=PANEL)
-        head.pack(fill="x")
-        self.dot = tk.Label(head, text="●", bg=PANEL, fg=DIM, font=("Segoe UI", 12))
-        self.dot.pack(side="left", padx=(10, 4), pady=5)
-        self.title = tk.Label(head, text="SIDEKICK", bg=PANEL, fg=CYAN, font=("Consolas", 11, "bold"))
-        self.title.pack(side="left")
-        self.stat = tk.Label(head, text="CONNECTING", bg=PANEL, fg=DIM, font=("Consolas", 9))
-        self.stat.pack(side="left", padx=8)
-        self.btn(head, "✕", self.shut, DIM).pack(side="right", padx=6)
-        for w in (head, self.title, self.dot, self.stat):
-            w.bind("<Button-1>", self.grab)
-            w.bind("<B1-Motion>", self.drag)
-        self.meter = tk.Canvas(f, height=self.px(3), bg=LINE, highlightthickness=0)
-        self.meter.pack(fill="x")
-        self.bar = self.meter.create_rectangle(0, 0, 0, self.px(3), fill=GREEN, width=0)
-        foot = tk.Frame(f, bg=BG)
-        foot.pack(side="bottom", fill="x", padx=10, pady=(4, 10))
-        self.stop = self.btn(foot, "■ STOP", lambda: self.post("stop"), RED)
-        self.stop.pack(side="left")
-        self.live = self.btn(foot, "LIVE CONTROL", self.toggle_live, DIM)
-        self.live.pack(side="left", padx=6)
-        self.mic = self.btn(foot, "MIC", self.toggle_mic, DIM)
-        self.mic.pack(side="left")
-        self.back = self.btn(foot, "▶ HAND BACK", lambda: self.post("resume"), GREEN)
-        row = tk.Frame(f, bg=BG)
-        row.pack(side="bottom", fill="x", padx=10, pady=4)
-        self.entry = tk.Entry(row, bg=PANEL, fg=TXT, insertbackground=CYAN, relief="flat", font=("Segoe UI", 10), highlightthickness=1,
-                              highlightbackground=LINE, highlightcolor=CYAN)
-        self.entry.pack(side="left", fill="x", expand=True, ipady=4)
-        self.entry.bind("<Button-1>", self.focus_entry)
-        self.entry.bind("<Return>", self.send)
-        self.entry.bind("<Escape>", lambda _e: self.unfocus())
-        self.ask = tk.Frame(f, bg=PANEL, highlightthickness=1, highlightbackground=ORANGE)
-        self.ask_text = tk.Label(self.ask, bg=PANEL, fg=TXT, font=("Segoe UI", 10), wraplength=self.px(330), justify="left", anchor="w")
-        self.ask_text.pack(fill="x", padx=8, pady=(6, 2))
-        yn = tk.Frame(self.ask, bg=PANEL)
-        yn.pack(anchor="w", padx=8, pady=(0, 6))
-        self.yes = self.btn(yn, "YES", lambda: self.decide(True), GREEN)
-        self.yes.pack(side="left")
-        self.no = self.btn(yn, "NO", lambda: self.decide(False), RED)
-        self.no.pack(side="left", padx=6)
-        self.heard = tk.Label(f, bg=BG, fg=DIM, font=("Segoe UI", 10, "italic"), wraplength=self.px(352), justify="left", anchor="w", text="")
-        self.heard.pack(fill="x", padx=10, pady=(8, 2))
-        self.reply = tk.Label(f, bg=BG, fg=TXT, font=("Segoe UI", 11), wraplength=self.px(352), justify="left", anchor="nw",
-                              text="Just talk. Say what you want done on this PC.")
-        self.reply.pack(fill="both", expand=True, padx=10)
-        self.work = tk.Label(f, bg=BG, fg=CYAN, font=("Consolas", 9), anchor="w", wraplength=self.px(352), justify="left")
-        self.work.pack(fill="x", padx=10)
-
-    def btn(self, parent, text, cmd, color):
-        return tk.Button(parent, text=text, command=cmd, bg=PANEL, fg=color, activebackground=LINE, activeforeground=color, relief="flat", bd=0,
-                         font=("Consolas", 9, "bold"), padx=8, pady=4, takefocus=0, cursor="hand2")
-
-    def place(self, corner):
-        """Corners of the work area, clear of the taskbar and of the fail-safe corner pixels."""
-        self.corner = corner % 4
-        l, t, rr, b = 0, 0, self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+    # ── place ──
+    def area(self):
         if os.name == "nt":
             import ctypes
             from ctypes import wintypes
             a = wintypes.RECT()
             if ctypes.windll.user32.SystemParametersInfoW(48, 0, ctypes.byref(a), 0):
-                l, t, rr, b = a.left, a.top, a.right, a.bottom
-        w, h, m = self.px(W), self.px(H), self.px(18)
-        x, y = [(rr - w - m, b - h - m), (rr - w - m, t + m), (l + m, b - h - m), (l + m, t + m)][self.corner]
-        self.root.geometry(f"{w}x{h}+{x}+{y}")
+                return a.left, a.top, a.right, a.bottom
+        return 0, 0, self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+
+    def corner(self, n):
+        """Corners of the work area, clear of the taskbar and of the fail-safe corner pixels."""
+        self.n = n % 4
+        l, t, r, b = self.area()
+        m = self.paint.p(ORB + 18)
+        self.at = [(r - m, b - m), (r - m, t + m), (l + m, b - m), (l + m, t + m)][self.n]
+        self.settle()
+
+    def settle(self, rest=True):
+        """The orb stays where it is; the card opens towards the middle of the screen. rest=False: still moving."""
+        l, t, r, b = self.area()
+        p = self.paint.p
+        m = p(ORB + 4)
+        x, y = min(max(self.at[0], l + m), r - m), min(max(self.at[1], t + p(CH / 2 + 6)), b - p(CH / 2 + 6))
+        self.at = (x, y)
+        self.ui["right"], self.ui["up"] = x > (l + r) / 2, y > (t + b) / 2
+        cx = p(W - ROOM) if self.ui["right"] else p(ROOM)
+        cy = p(H - CH / 2 - 10) if self.ui["up"] else p(CH / 2 + 10)
+        self.org = (int(x - cx), int(y - cy))
+        if self.label is None and rest:
+            self.root.geometry(f"{p(W)}x{p(H)}+{self.org[0]}+{self.org[1]}")
 
     # ── Windows: never steal focus, never appear in BUCS's screenshots ──
-    def native(self):
-        self.hidden = False
+    def native(self, win):
         if os.name != "nt":
-            return
+            return None
         import ctypes
         u = ctypes.windll.user32
-        u.GetAncestor.restype = u.GetForegroundWindow.restype = ctypes.c_void_p
+        u.GetAncestor.restype = u.GetForegroundWindow.restype = u.GetDC.restype = ctypes.c_void_p
         u.GetAncestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
-        self.hwnd = u.GetAncestor(self.root.winfo_id(), 2)
+        self.hwnd = hwnd = u.GetAncestor(win.winfo_id(), 2)
         get, put = u.GetWindowLongPtrW, u.SetWindowLongPtrW
         get.restype, get.argtypes = ctypes.c_ssize_t, [ctypes.c_void_p, ctypes.c_int]
         put.restype, put.argtypes = ctypes.c_ssize_t, [ctypes.c_void_p, ctypes.c_int, ctypes.c_ssize_t]
-        put(self.hwnd, -20, get(self.hwnd, -20) | 0x08000000 | 0x80 | 0x8)     # NOACTIVATE | TOOLWINDOW | TOPMOST
+        layered = 0x80000 if win is self.root else 0
+        put(hwnd, -20, get(hwnd, -20) | 0x08000000 | 0x80 | 0x8 | layered)     # NOACTIVATE | TOOLWINDOW | TOPMOST | LAYERED
         u.SetWindowDisplayAffinity.argtypes = [ctypes.c_void_p, ctypes.c_uint]
-        self.hidden = bool(u.SetWindowDisplayAffinity(self.hwnd, 0x11)) if "--demo" not in sys.argv else False   # EXCLUDEFROMCAPTURE
+        u.GetAsyncKeyState.restype = ctypes.c_short
+        if "--demo" not in sys.argv and not u.SetWindowDisplayAffinity(self.hwnd, 0x11):   # EXCLUDEFROMCAPTURE
+            u.SetWindowDisplayAffinity(self.hwnd, 0x1)                          # older Windows: a black box instead
         self.u = u
+        return hwnd
 
-    def focus_entry(self, _e):
-        if os.name == "nt" and not self.focused:
+    def shift(self):
+        """Move the window without drawing it again, so that it sticks to the hand."""
+        import ctypes
+        from ctypes import wintypes as wt
+        if getattr(self, "dc", None):
+            self.u.UpdateLayeredWindow(self.hwnd, None, ctypes.byref(wt.POINT(*self.org)), None, None, None, 0, None, 0)
+
+    def present(self, im, box, part=None):
+        """Per-pixel transparent window on Windows; a plain small window elsewhere. part: the only area that changed."""
+        if self.label is not None:
+            from PIL import ImageTk
+            part = Image.new("RGBA", im.size, rgb(BG))
+            part.alpha_composite(im)
+            self.photo = ImageTk.PhotoImage(part.crop(box))
+            self.label.config(image=self.photo)
+            self.root.geometry(f"{box[2] - box[0]}x{box[3] - box[1]}+{self.org[0] + box[0]}+{self.org[1] + box[1]}")
+            return
+        import ctypes
+        from ctypes import wintypes as wt
+        g, u, P = ctypes.windll.gdi32, self.u, ctypes.c_void_p
+        w, h = im.size
+        if not getattr(self, "dc", None):
+            part = None
+            g.CreateCompatibleDC.restype = g.CreateDIBSection.restype = g.SelectObject.restype = P
+            g.CreateCompatibleDC.argtypes, g.SelectObject.argtypes = [P], [P, P]
+            g.CreateDIBSection.argtypes = [P, P, ctypes.c_uint, P, P, ctypes.c_uint]
+            u.UpdateLayeredWindow.argtypes = [P, P, P, P, P, P, ctypes.c_uint, P, ctypes.c_uint]
+            head = (ctypes.c_uint32 * 10)(40, w, (-h) & 0xffffffff, 1 | 32 << 16)
+            self.dc, self.bits = g.CreateCompatibleDC(None), P()
+            self.bmp = g.CreateDIBSection(self.dc, head, 0, ctypes.byref(self.bits), None, 0)
+            g.SelectObject(self.dc, self.bmp)
+        x0, y0, x1, y1 = part or (0, 0, w, h)
+        raw = (im.crop(part) if part else im).convert("RGBa").tobytes("raw", "BGRa")
+        if part:
+            n, to = (x1 - x0) * 4, self.bits.value + x0 * 4
+            for i in range(y1 - y0):
+                ctypes.memmove(to + (y0 + i) * w * 4, raw[i * n:(i + 1) * n], n)
+        else:
+            ctypes.memmove(self.bits, raw, len(raw))
+        pos, size, src, blend = wt.POINT(*self.org), wt.SIZE(w, h), wt.POINT(0, 0), (ctypes.c_ubyte * 4)(0, 0, 255, 1)
+        u.UpdateLayeredWindow(self.hwnd, None, ctypes.byref(pos), ctypes.byref(size), self.dc, ctypes.byref(src), 0, blend, 2)
+
+    # ── typing: a small field that appears only when asked for ──
+    def build_entry(self):
+        tk = self.tk
+        self.box = b = tk.Toplevel(self.root, bg=CYAN)
+        b.withdraw()
+        b.overrideredirect(True)
+        b.attributes("-topmost", True)
+        self.entry = tk.Entry(b, bg=PANEL, fg=TXT, insertbackground=CYAN, relief="flat", font=("Segoe UI", 11), highlightthickness=0)
+        self.entry.pack(fill="both", expand=True, padx=1, pady=1, ipady=5)
+        self.entry.bind("<Return>", self.send)
+        self.entry.bind("<Escape>", lambda _e: self.unfocus())
+        self.entry.bind("<Key>", lambda _e: setattr(self, "typed", time.time()), add="+")
+        b.update_idletasks()
+        main = self.hwnd
+        if os.name == "nt":
+            self.native(b)                               # hidden from screenshots too
+            self.hwnd = main
+
+    def focus_entry(self):
+        if self.focused:
+            return self.unfocus()
+        if os.name == "nt":
             self.prev = self.u.GetForegroundWindow()
-        self.focused = True
-        self.root.focus_force()
+        self.focused, self.pin = True, True
+        x0, y0, x1, y1 = self.card
+        self.box.geometry(f"{x1 - x0 - self.paint.p(20)}x{self.paint.p(32)}+{x0 + self.paint.p(10)}+{y1 - self.paint.p(38)}")
+        self.box.deiconify()
+        self.box.lift()
+        self.box.focus_force()
         self.entry.focus_set()
 
     def unfocus(self):
-        self.focused = False
-        self.root.focus_set()
+        self.focused = self.pin = False
+        self.entry.delete(0, "end")
+        self.box.withdraw()
         if os.name == "nt" and self.prev:
             import ctypes
             self.u.SetForegroundWindow(ctypes.c_void_p(self.prev))
 
     # ── actions ──
     def post(self, path, body=None):
-        threading.Thread(target=self._post, args=(path, body), daemon=True).start()
+        threading.Thread(target=self._quiet, args=(path, body), daemon=True).start()
+
+    def _quiet(self, path, body=None):
+        try:
+            self._post(path, body)
+        except Exception:
+            pass
+        self.nudge.set()                                 # show the result now
 
     def _post(self, path, body=None):
         req = urllib.request.Request(f"{self.base}/{path}", json.dumps(body or {}).encode(), {"Content-Type": "application/json"})
@@ -168,33 +675,94 @@ class App:
                 self.post("decide", {"id": p["id"], "yes": True, "text": text})
             else:
                 self.post("say", {"text": text})
-            self.entry.delete(0, "end")
         self.unfocus()
 
-    def decide(self, yes):
+    def act(self, name):
         p = self.view.get("pending")
-        if p:
-            self.post("decide", {"id": p["id"], "yes": yes})
+        if name in ("yes", "no"):
+            if p:
+                self.post("decide", {"id": p["id"], "yes": name == "yes"})
+        elif name == "stop":
+            self.post("stop")
+        elif name == "live":
+            self.post("live", {"on": not self.view.get("live")})
+        elif name == "mic":
+            self.post("listen", {"on": bool(self.view.get("asleep"))})
+        elif name == "type":
+            self.focus_entry()
+        elif name == "resume":
+            self.post("resume")
+        elif name in ASKS:
+            self.post("say", {"text": ASKS[name]})
+        elif name == "orb":
+            self.pin = not self.pin
+            self.awake_until = time.time() + (0 if not self.pin else 9)
+        elif name == "close":
+            self.quit = True
+            self._quiet("close")
+            self.end()
 
-    def toggle_live(self):
-        self.post("live", {"on": not self.view.get("live")})
-
-    def toggle_mic(self):
-        self.post("listen", {"on": bool(self.view.get("asleep"))})
-
-    def shut(self):
-        self.quit = True
+    def end(self):
         try:
-            self._post("close")
-        except Exception:
-            pass
-        self.root.destroy()
+            self.root.destroy()
+        except self.tk.TclError:
+            pass                                         # already closed
 
-    def grab(self, e):
-        self.off = (e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y())
+    def at_point(self, x, y):
+        x, y = x - self.org[0], y - self.org[1]
+        return next((h[4] for h in self.hits if h[0] <= x < h[2] and h[1] <= y < h[3]), "")
+
+    def down(self, e):
+        name = self.at_point(e.x_root, e.y_root)
+        self.press = (e.x_root, e.y_root, self.at, name, (self.view.get("pending") or {}).get("id"))
+        self.moved, self.fly, self.trail = False, None, []
+        self.ui["down"] = name
+        if name == "orb":
+            self.ui["poke"] = 0.0                        # it feels the press before it knows what it means
 
     def drag(self, e):
-        self.root.geometry(f"+{e.x_root - self.off[0]}+{e.y_root - self.off[1]}")
+        if self.press and (self.moved or abs(e.x_root - self.press[0]) + abs(e.y_root - self.press[1]) > self.paint.p(5)):
+            self.moved = True
+            if self.focused:
+                self.unfocus()
+            side = self.ui["right"], self.ui["up"]
+            self.at = (self.press[2][0] + e.x_root - self.press[0], self.press[2][1] + e.y_root - self.press[1])
+            self.trail = [q for q in self.trail if time.time() - q[0] < 0.09] + [(time.time(), e.x_root, e.y_root)]
+            self.settle(rest=False)
+            if self.label is None and side == (self.ui["right"], self.ui["up"]):
+                self.shift()
+
+    def up(self, e):
+        pr, self.press, self.ui["down"] = self.press, None, ""
+        if pr and self.moved:
+            a = self.trail[0] if self.trail else (0, 0, 0)
+            t = time.time() - a[0]
+            v = ((e.x_root - a[1]) / max(t, 0.02), (e.y_root - a[2]) / max(t, 0.02)) if 0 < t < 0.12 else (0, 0)
+            if math.hypot(*v) > self.paint.p(420):       # thrown: it glides on
+                cap = min(1, self.paint.p(3600) / math.hypot(*v))
+                self.fly = (v[0] * cap, v[1] * cap)
+            else:
+                self.settle()
+        elif pr and pr[3] and self.at_point(e.x_root, e.y_root) == pr[3]:
+            if pr[3] in ("yes", "no") and pr[4] != (self.view.get("pending") or {}).get("id"):
+                return                                   # the question changed under the finger: not an answer to this one
+            self.act(pr[3])
+
+    def glide(self, dt):
+        """After a throw: slow down, bounce off the edges of the work area."""
+        (vx, vy), p = self.fly, self.paint.p
+        x, y = self.at[0] + vx * dt, self.at[1] + vy * dt
+        l, t, r, b = self.area()
+        if not l + p(ORB + 4) < x < r - p(ORB + 4):
+            vx, self.ui["jump"] = -vx * 0.45, 0.0
+        if not t + p(CH / 2 + 6) < y < b - p(CH / 2 + 6):
+            vy, self.ui["jump"] = -vy * 0.45, 0.0
+        k = math.exp(-dt * 3.4)
+        self.at, self.fly = (x, y), (vx * k, vy * k)
+        rest = math.hypot(*self.fly) < p(45)
+        if rest:
+            self.fly = None
+        self.settle(rest)
 
     # ── state ──
     def poll(self):
@@ -203,64 +771,107 @@ class App:
                 self.inbox.put(self._post("beat", {"rect": self.rect, "focused": self.focused}))
                 self.last_ok = time.time()
             except Exception:
-                self.inbox.put(None)
-            time.sleep(0.2)
+                pass
+            self.nudge.wait(0.05 if self.brisk else 0.12)
+            self.nudge.clear()
 
     def tick(self):
         if self.quit:
             return
-        r = self.root
-        self.rect = [r.winfo_rootx(), r.winfo_rooty(), r.winfo_width(), r.winfo_height()]
-        v = None
+        began = time.perf_counter()
         while not self.inbox.empty():
-            v = self.inbox.get()
-            if v:
-                self.view = v
-        if time.time() - self.last_ok > 20 or self.view.get("close"):
+            self.view = self.inbox.get()
+        gone = time.time() - self.last_ok
+        if gone > 20 or self.view.get("close"):
             self.quit = True
-            r.destroy()                                  # BUCS stopped, or closed it
+            self.end()                                   # BUCS stopped, or closed it
             return
-        if time.time() - self.last_ok > 2:
-            self.stat.config(text="BUCS IS NOT ANSWERING", fg=RED)
-        elif v:
-            self.paint(self.view)
-        r.after(80, self.tick)
+        self.view["lost"] = gone > 2
+        if self.view.get("dodge", 0) > self.dodged:
+            self.dodged = self.view["dodge"]
+            if self.focused:
+                self.unfocus()
+            self.corner(self.n + 1)
+        self.lively = self.draw()
+        frame = (16 if self.label is None else 33) if self.lively else 42
+        self.root.after(max(1, round(frame - (time.perf_counter() - began) * 1000)), self.tick)
 
-    def paint(self, v):
-        c = v.get("computer") or {}
-        busy = c.get("status") in ("starting", "thinking", "acting", "awaiting_approval", "awaiting_input", "paused", "taken_over")
-        name, col = STATE.get(v["voice"], STATE["idle"])
-        if v["voice"] == "idle" and v.get("doing"):
-            name, col = v["doing"].upper()[:26], CYAN
-        if v.get("asleep"):
-            name, col = "MIC PAUSED", DIM
-        self.stat.config(text=name, fg=col)
-        self.dot.config(fg=ORANGE if busy else col)
-        self.meter.coords(self.bar, 0, 0, int(self.meter.winfo_width() * min(100, v.get("level", 0)) / 100), self.px(3))
-        self.heard.config(text=f"“{v['heard'][:150]}”" if v.get("heard") else "")
-        if v.get("reply"):
-            self.reply.config(text=v["reply"][-330:])
-        held = c.get("status") in ("paused", "taken_over")
-        last = (c.get("last") or [""])[-1]
-        self.work.config(text=(f"PC · {'YOU HAVE CONTROL' if held else 'STEP ' + str(c.get('step', 0))} · {last}"[:110]) if busy else "")
-        self.live.config(text="● LIVE CONTROL" if v.get("live") else "○ LIVE CONTROL", fg=GREEN if v.get("live") else DIM)
-        self.mic.config(text="MIC OFF" if v.get("asleep") else "MIC ON", fg=DIM if v.get("asleep") else GREEN)
-        self.back.pack(side="left", padx=6) if held else self.back.pack_forget()
-        p = v.get("pending")
-        if p:
-            self.ask_text.config(text=(f"In {p.get('left', 0):.0f}s: " if p["kind"] == "countdown" else "") + p["text"][:230])
-            if p["kind"] == "question":
-                self.yes.pack_forget()
-                self.no.pack_forget()
-            elif not self.yes.winfo_ismapped():
-                self.yes.pack(side="left")
-                self.no.pack(side="left", padx=6)
-            self.ask.pack(side="bottom", fill="x", padx=10, pady=4)
+    def look(self, now, dt):
+        """Where the eyes go: to the letters while you type, else to the pointer, else slowly around the room."""
+        s, p = self.ui, self.paint.p
+        px, py = self.root.winfo_pointerxy()
+        far = math.hypot(px - self.ptr[0], py - self.ptr[1])
+        s["wide"] = max(s["wide"] * math.exp(-dt * 3.2), min(1.0, far / dt / p(2600)) if self.ptr_t else 0)
+        if far:
+            self.ptr, self.ptr_t = (px, py), now
+        x, y = px, py
+        if self.focused and now - self.typed < 2.5:
+            at = self.entry.bbox("insert") or (0, 0, 0, 0)
+            x, y = self.entry.winfo_rootx() + at[0], self.entry.winfo_rooty() + at[1]
+        x, y = x - self.at[0], y - self.at[1]
+        far = math.hypot(x, y) or 1
+        if now - self.ptr_t > 5 and now - self.typed > 5:
+            to = (0.62 * math.sin(s["t"] * 0.8) * math.sin(s["t"] * 0.33 + 1), 0.3 * math.sin(s["t"] * 0.51))
         else:
-            self.ask.pack_forget()
-        if v.get("dodge", 0) > self.dodged:
-            self.dodged = v["dodge"]
-            self.place(self.corner + 1)
+            to = (x / (far + p(46)), y / (far + p(46)))
+        quick = 1 - math.exp(-dt * 32)                                # it is there within two frames
+        s["gaze"] = tuple(a + (b - a) * quick for a, b in zip(s["gaze"], to))
+        s["near"] += ((far < p(ORB + 12)) - s["near"]) * (1 - math.exp(-dt * 18))
+        if os.name == "nt":                                          # a click anywhere gets a glance and a blink
+            on = bool(self.u.GetAsyncKeyState(1) & 0x8000)
+            if on and not self.button and far > p(ORB):
+                s["tap"], self.ptr_t = 0.0, now
+            self.button = on
+        return px, py
+
+    def draw(self):
+        v, s, now, p = self.view, self.ui, time.time(), self.paint.p
+        dt, self.last = min(0.2, max(0.001, now - self.last)), now
+        s["t"] += dt
+        for x in ("poke", "tap", "jump"):
+            s[x] += dt
+        voice, work = v.get("voice", "idle"), bool(busy(v) or v.get("doing") or v.get("voice") == "processing")
+        s["turn"] += dt * (260 if work else 60)
+        s["level"] += (min(1.0, v.get("level", 0) / 100) - s["level"]) * (1 - math.exp(-dt * 22))
+        self.wave_t += dt
+        if self.wave_t > 0.05:
+            self.wave_t %= 0.05
+            amp = s["level"] if voice in ("listening", "waiting") else (0.25 + 0.55 * abs(math.sin(s["t"] * 7) * math.sin(s["t"] * 2.3)) if voice == "speaking" else 0.02)
+            s["wave"] = s["wave"][1:] + [amp]
+        s["slide"] = self.wave_t / 0.05
+        if voice != self.was:                                        # it perks up when it starts to listen or to speak
+            if voice in ("listening", "speaking"):
+                s["jump"] = 0.0
+            self.was = voice
+        old = self.at
+        if self.fly:
+            self.glide(dt)
+        px, py = self.look(now, dt)
+        vel = ((self.at[0] - old[0]) / dt, (self.at[1] - old[1]) / dt) if self.fly else (0, 0)
+        if self.press and self.moved and len(self.trail) > 1:
+            (t0, x0, y0), (t1, x1, y1) = self.trail[0], self.trail[-1]
+            vel = ((x1 - x0) / max(0.02, now - t0), (y1 - y0) / max(0.02, now - t0))
+        s["pull"] = tuple(a + (min(0.15, abs(b) / p(9000)) - a) * (1 - math.exp(-dt * 20)) for a, b in zip(s["pull"], vel))
+        inside = self.rect and self.rect[0] <= px < self.rect[0] + self.rect[2] and self.rect[1] <= py < self.rect[1] + self.rect[3]
+        s["hover"] = self.at_point(px, py) if inside else ""
+        key = (v.get("heard"), v.get("reply"), v.get("doing"), v.get("live"), v.get("asleep"))
+        if key != self.seen:
+            self.seen, self.awake_until = key, max(self.awake_until, now + 8)
+        active = bool(v.get("pending") or v.get("doing") or v.get("lost") or busy(v) or voice != "idle" or self.focused)
+        self.brisk = active                              # while something happens it asks BUCS for news 20 times a second
+        want = 1.0 if active or inside or self.pin or now < self.awake_until else 0.0
+        s["tray"] = bool(inside or self.pin or v.get("pending") or busy(v) or self.focused)
+        for x, to, speed in (("open", want, 17), ("fade", float(s["tray"]), 20)):
+            s[x] += (to - s[x]) * (1 - math.exp(-dt * speed))
+            if abs(to - s[x]) < 0.03:
+                s[x] = to
+        im, box, self.hits, c, part = self.paint.step(v, s)
+        self.present(im, box, part)
+        ox, oy = self.org
+        self.card = (ox + box[0] + (0 if s["right"] else p(26)), oy + c[1] - p(CH / 2), ox + box[2] - (p(26) if s["right"] else 0), oy + c[1] + p(CH / 2))
+        self.rect = [ox + box[0], oy + box[1], box[2] - box[0], box[3] - box[1]]
+        return bool(active or want != s["open"] or s["fade"] not in (0.0, 1.0) or inside or self.press or self.fly
+                    or now - self.ptr_t < 0.6 or min(s["poke"], s["tap"], s["jump"]) < 1.2)
 
 
 if __name__ == "__main__":

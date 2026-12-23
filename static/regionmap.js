@@ -305,7 +305,7 @@
       const pad = R.maxBoundsPad;
       ctl = window.ImmersiveMap.create(host, {
         key: "rm-" + key, compact: true, mode: "dark", mask: outline, cityHome: R.cityHome,
-        home: { bounds: bb, padding: 8 }, minZoom: key === "india" ? 2.5 : 5,
+        home: { bounds: bb, padding: () => { const b = host.querySelector(".im-modes"); return host.clientWidth < 220 ? 8 : { top: (b ? b.offsetHeight : 0) + 12, right: 42, bottom: 24, left: 8 }; } }, minZoom: key === "india" ? 2.5 : 5,
         onFail: () => { wrap.classList.add("rm-off"); stage.hidden = false; stage.style.display = ""; },
         onTourEnd: () => { const b = wrap.querySelector('[data-rt="tour"]'); b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); },
       });

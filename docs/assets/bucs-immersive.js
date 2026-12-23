@@ -201,7 +201,6 @@
       projection: { type: "globe" },
       sources: {
         imagery: { type: "raster", tiles: PROVIDERS.imagery.tiles, tileSize: PROVIDERS.imagery.tileSize, maxzoom: PROVIDERS.imagery.maxzoom, attribution: PROVIDERS.imagery.attribution },
-        labels: { type: "raster", tiles: PROVIDERS.labels.tiles, tileSize: PROVIDERS.labels.tileSize, maxzoom: PROVIDERS.labels.maxzoom, attribution: PROVIDERS.labels.attribution },
         dem: { type: "raster-dem", tiles: PROVIDERS.terrain.tiles, tileSize: PROVIDERS.terrain.tileSize, maxzoom: PROVIDERS.terrain.maxzoom, encoding: PROVIDERS.terrain.encoding, attribution: PROVIDERS.terrain.attribution },
       },
       sky: {
@@ -210,8 +209,7 @@
         "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 6, 0.6, 10, 0],
       },
       layers: [
-        { id: "imagery", type: "raster", source: "imagery", paint: { "raster-fade-duration": 300, "raster-contrast": 0.08, "raster-saturation": 0.08 } },
-        { id: "labels", type: "raster", source: "labels", minzoom: 2.5, paint: { "raster-opacity": 0.7, "raster-fade-duration": 300 } },
+        { id: "imagery", type: "raster", source: "imagery", paint: { "raster-fade-duration": 300, "raster-contrast": 0.14, "raster-saturation": 0.16 } },
       ],
     };
     let map;
@@ -250,11 +248,11 @@
       S.t = clamp(y / endY, 0, 1);
       S.extra = Math.max(0, (y - endY) / H);
       // scrim: lighter while the close-up stage is on screen so the imagery shows
-      let scrim = 0.74;
+      let scrim = lerp(0.18, 0.6, smooth(0.02, 0.16, S.t));      // v9.20: a bright planet at the top, calmer behind the text
       if (orbitSec) {
         const r = orbitSec.getBoundingClientRect();
         const vis = clamp(Math.min(r.bottom, H) - Math.max(r.top, 0), 0, H) / H;
-        scrim = lerp(0.74, 0.2, smooth(0.15, 0.7, vis));
+        scrim = lerp(scrim, 0.14, smooth(0.15, 0.7, vis));
       }
       root.style.setProperty("--imm-scrim", scrim.toFixed(3));
       root.style.setProperty("--imm-stars", (1 - smooth(0.05, 0.3, S.t)).toFixed(3));
@@ -276,7 +274,7 @@
       if (k < 1) zoom = Math.max(z0(), zoom - Math.sin(Math.PI * k) * Math.max(0, zoom - 4));
       const pitch = clamp(62 * smooth(0.4, 1, t) + S.py * 6, 0, 72);
       const bearing = -28 * smooth(0.45, 1, t) - S.extra * 22 + S.px * 9;
-      return { lon, lat, zoom, pitch, bearing, shift: (W < H ? 0.17 : 0.6) * (1 - rise) };
+      return { lon, lat, zoom, pitch, bearing, shift: (W < H ? 0.2 : 0.5) * (1 - rise) };
     }
     function frame(now) {
       raf = 0;
@@ -392,7 +390,7 @@
   }
   try {
     console.log("%cBUCS%c  Hello, developer. The command center runs on your machine, and every action waits for its operator.\n" +
-      "Hints for the curious: ↑ ↑ ↓ ↓ ← → ← → B A · type a certain butler's name · knock three times on the green emblem.",
+      "Hints for the curious: ↑ ↑ ↓ ↓ ← → ← → B A · type a certain butler's name · tap the quantum chip three times.",
       "font:900 14px Orbitron,sans-serif;color:#00d9ff;background:#04060c;padding:4px 8px;border-radius:4px",
       "color:#7e96b3");
   } catch (e) { /* no console */ }
