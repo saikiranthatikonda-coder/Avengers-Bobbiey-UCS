@@ -5,7 +5,9 @@
 # Optional signing env (GitHub secrets):
 #   APPLE_DEVELOPER_ID_CERT_P12 (base64 .p12 with the "Developer ID Application" cert + key),
 #   APPLE_CERT_PASSWORD, and for notarization APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD
-set -euo pipefail
+set -Eeuo pipefail
+# the log needs a GitHub sign-in, an annotation does not: name the command that failed there
+trap 'echo "::error::build_app.sh line $LINENO failed: $BASH_COMMAND"' ERR
 TARGET="$1"; OUT="$(mkdir -p "$2" && cd "$2" && pwd)"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$ROOT/tools/desktop/macos"
@@ -97,7 +99,12 @@ Your data (licence, settings, memory, logs) lives in
 Deleting BUCS from Applications keeps that data; delete that folder to remove it too.
 TXT
 rm -f "$OUT/$DMG_NAME"
-hdiutil create -volname "BUCS" -srcfolder "$DMGSRC" -ov -fs HFS+ -format UDZO "$OUT/$DMG_NAME"
+# GitHub's Macs sometimes answer "Resource busy" while the system is still scanning the new files: wait and try again
+for try in 1 2 3 4 5; do
+  if hdiutil create -volname "BUCS" -srcfolder "$DMGSRC" -ov -fs HFS+ -format UDZO "$OUT/$DMG_NAME"; then break; fi
+  if [ "$try" = 5 ]; then echo "::error::hdiutil could not create $DMG_NAME in 5 tries"; exit 1; fi
+  echo "hdiutil try $try failed, waiting"; sleep $((try * ${DMG_WAIT:-8}))
+done
 if [ "$IDENTITY" != "-" ]; then
   codesign --force --timestamp -s "$IDENTITY" "$OUT/$DMG_NAME"
 fi
