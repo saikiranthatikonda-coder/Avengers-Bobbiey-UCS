@@ -384,6 +384,11 @@ class Site(unittest.TestCase):
         self.assertIn("Unified Command System", re.search(r"<title>(.*?)</title>", html)[1])
         self.assertGreaterEqual(len(re.findall("unified command system", html, re.I)), 6)              # title, description, loader, top bar, first screen, footer
 
+    def test_demo_card_cannot_grow_and_push_the_orb_out(self):
+        css = read("docs/assets/bucs-site.css")
+        self.assertIn("grid-template-columns:minmax(0,1fr)", re.search(r"\.sx-kick\{([^}]*)\}", css)[1])      # a long spoken line made it 94 px too wide on phones
+        self.assertIn(".sx-top span{white-space:nowrap}", css)
+
     def test_explorer_uses_real_screenshots(self):
         js = read("docs/assets/bucs-site.js")
         shots = re.findall(r'^    \["[^"]+", "(\w+)", (?:"#|[A-Z]{2},)', js, re.M)
