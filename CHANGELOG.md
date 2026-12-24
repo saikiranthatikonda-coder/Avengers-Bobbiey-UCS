@@ -14,6 +14,7 @@ More than 800 of the dashboard's buttons were pressed twice: once with BUCS refu
 - A refused order no longer empties OPERATOR PRODUCTIVITY or SELF-HEALING, and what you typed stays in its field.
 - The speaker test says why nothing is heard: sound muted, volume at 0 or no voice on this computer.
 - Shutting down: when BUCS stops before it can confirm, the page asks whether it is still there instead of assuming a clean stop.
+- A commit made from the dashboard's engineering mode belongs to the owner of that checkout. Before, one fixed name was written into the program.
 - Tests: `tests/test_v1011_orders.py`.
 
 ## 2026-12-24 — v10.1.0 · BUCS says what it knows, and says when it doesn't · a page that rests

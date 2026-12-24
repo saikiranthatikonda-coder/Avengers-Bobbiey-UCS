@@ -1,10 +1,12 @@
 """v10.1.1 · an order that fails says so: no button stays locked, nothing fails in silence, and nothing claims a success it did not have."""
 import ast
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -132,6 +134,34 @@ class Spoken(unittest.IsolatedAsyncioTestCase):
             r = await speak({"text": "hello"}); setattr(v, name, old)
             self.assertFalse(r["spoken"]); self.assertIn(word, r["error"])
         self.assertEqual(said, ["hello"])
+
+
+class NobodysAddress(unittest.TestCase):
+    """BUCS ships to customers: no person's address in the program, and their commits are theirs."""
+
+    def test_no_personal_address_in_the_program(self):
+        ok = re.compile(rb"@(example\.(com|org|net)|[\w.-]*\.example|stark\.com|localhost|\d)", re.I)      # examples and package versions
+        found = []
+        for p in [*ROOT.glob("*.py"), *(ROOT / "static").glob("*.js"), *(ROOT / "static").glob("*.html")]:
+            for m in re.finditer(rb"[\w.%+-]{2,}@[A-Za-z0-9-]+\.[A-Za-z]{2,}", p.read_bytes()):
+                if not ok.search(m.group()):
+                    found.append(p.name)
+        self.assertEqual(sorted(set(found)), [])
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_a_commit_belongs_to_whoever_owns_the_checkout(self):
+        import devagent
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(devagent, "ROOT", d), \
+                mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}):
+            git = lambda *a: subprocess.run(["git", *a], cwd=d, capture_output=True, check=True, timeout=30)
+            git("init", "-q"); (Path(d) / "a.txt").write_text("a"); git("add", ".")
+            self.assertEqual(devagent._author(), ["-c", "user.name=BUCS", "-c", "user.email=bucs@localhost"])      # nobody known yet
+            git("-c", "user.name=Asha", "-c", "user.email=asha@example.com", "commit", "-qm", "first")
+            self.assertEqual(devagent._author(), ["-c", "user.name=Asha", "-c", "user.email=asha@example.com"])
+            git("config", "user.email", "YOUR_EMAIL")                        # a pasted command nobody filled in is no identity
+            self.assertEqual(devagent._author(), ["-c", "user.name=Asha", "-c", "user.email=asha@example.com"])
+            git("config", "user.email", "me@example.com")
+            self.assertEqual(devagent._author(), [])                          # set in git: git uses it by itself
 
 
 if __name__ == "__main__":

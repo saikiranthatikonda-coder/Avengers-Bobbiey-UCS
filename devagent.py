@@ -96,6 +96,15 @@ def _git(*args, timeout=30) -> str:
     return r.stdout
 
 
+def _author() -> list[str]:
+    """Who a commit from the dashboard belongs to: the identity set in git, else the author of this checkout's last commit.
+    BUCS ships to customers, so no person's name or address is written into the program."""
+    if "@" in _git("config", "user.email"):               # not a placeholder somebody never filled in
+        return []
+    name, _, mail = _git("log", "-1", "--format=%an%n%ae").strip().partition("\n")
+    return ["-c", f"user.name={name or 'BUCS'}", "-c", f"user.email={mail or 'bucs@localhost'}"]
+
+
 def _protected_backup() -> dict[str, bytes]:
     """Bytes of every protected FILE (restored if a job modified or deleted it)."""
     out = {}
@@ -396,8 +405,7 @@ class DevAgent:
         def _commit_and_push():
             # hooks disabled (core.hooksPath → empty dir): nothing written by a fix runs here
             _git("add", "--", *files)
-            subprocess.run(["git", "-c", f"core.hooksPath={_NO_HOOKS}", "-c", "user.name=Sai",
-                            "-c", "user.email=saikiran.thatikonda@t-hub.co",
+            subprocess.run(["git", "-c", f"core.hooksPath={_NO_HOOKS}", *_author(),
                             "commit", "-q", "-m", msg, "--", *files], cwd=ROOT, timeout=60,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             sha_ = _git("rev-parse", "--short", "HEAD").strip()
