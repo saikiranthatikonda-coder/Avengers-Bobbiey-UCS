@@ -4,12 +4,12 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <script>document.documentElement.classList.add("js-reveal")</script>
-<title>BUCS · Unified Command System · Stark Industries × Bobbiey</title>
+<title>BUCS · Unified Command System · Human × AI Connection</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2714.5%27 fill=%27%2302060d%27 stroke=%27%2300d9ff%27 stroke-width=%272.4%27/%3E%3Crect x=%2710%27 y=%2711%27 width=%274%27 height=%2710%27 rx=%272%27 fill=%27%23fff%27/%3E%3Crect x=%2718%27 y=%2711%27 width=%274%27 height=%2710%27 rx=%272%27 fill=%27%23fff%27/%3E%3C/svg%3E">
-<meta name="description" content="BUCS is the Unified Command System by Stark Industries × Bobbiey: one live dashboard with 40+ sections and an army of ten AI agents that run it with you, on your own Windows, Mac or Linux PC, with any model."/>
+<meta name="description" content="BUCS is the Unified Command System by Stark Industries × Bobbiey: a human × AI connection that listens, sees, thinks, speaks and acts with you. Ten AI agents and 40+ live sections on your own Windows, Mac or Linux PC, with any model."/>
 <meta property="og:type" content="website"/>
-<meta property="og:title" content="BUCS · Unified Command System"/>
-<meta property="og:description" content="Talk to one face and an army of ten AI agents gets it done: your whole world on one live dashboard, on your own PC, with any model."/>
+<meta property="og:title" content="BUCS · Human × AI Connection"/>
+<meta property="og:description" content="The Unified Command System that listens, sees, thinks, speaks and acts with you: ten AI agents behind one face, on your own PC, with any model."/>
 <meta property="og:url" content="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/"/>
 <meta property="og:image" content="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/assets/og.jpg"/>
 <meta property="og:image:width" content="1200"/>
@@ -878,6 +878,7 @@ html.js-reveal .mbar.go i{transform:none}
   <a class="cb-logo" href="#top"><canvas data-orb="logo" width="84" height="84" aria-hidden="true"></canvas><span><b>BUCS</b><i>Unified Command System</i></span></a>
   <div class="cb-links" id="cb-links">
     <span class="cb-pill" aria-hidden="true"></span>
+    <a href="#connection"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.500"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Senses</a>
     <a href="#sidekick"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 10v3M15 10v3"/></svg>Sidekick</a>
     <a href="#dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="15" rx="3"/><path d="M3 9h18M9 9v10"/></svg>Dashboard</a>
     <a href="#caps"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 6.3L21 12l-6.800 2.700L12 21l-2.200-6.300L3 12l6.800-2.700z"/></svg>Powers</a>
@@ -894,8 +895,8 @@ html.js-reveal .mbar.go i{transform:none}
 <section class="hx" id="top">
   <div class="wrap">
     <p class="hx-eye"><b>BUCS</b> Unified Command System</p>
-    <h1>The interface between <span class="grad">AI and humans</span></h1>
-    <p class="hx-sub">A live command dashboard with 40+ sections and ten AI agents that run it with you, on your own computer. Talk to it, and it gets things done.</p>
+    <h1>Human × AI <span class="grad">Connection</span></h1>
+    <p class="hx-sub">A live command dashboard with 40+ sections that listens, sees, thinks, speaks and acts with you. Ten AI agents behind one face, on your own computer.</p>
     <div class="hx-cmd glass" aria-hidden="true"><canvas data-orb="hero" width="116" height="116"></canvas><div><b id="hx-type">Jarvis, what's on today?</b><span id="hx-who">JARVIS reads your agenda and answers</span></div></div>
     <div class="cta-row">
       <a class="btn primary" id="hero-dl" href="#get">GET BUCS</a>
@@ -905,18 +906,24 @@ html.js-reveal .mbar.go i{transform:none}
   </div>
 </section>
 
+<section id="connection">
+  <div class="wrap">
+    <div class="mid reveal">
+      <h2 class="sect">Six senses. <span class="grad">One face.</span></h2>
+      <p class="sect-sub">Every number here was measured. Tap a sense to see it work.</p>
+    </div>
+    <div class="cx reveal" id="cx"></div>
+    <p class="cx-note">The little scenes are scripted. The numbers come from real runs on Windows, macOS and Linux, and THINK from a laptop. <a href="https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml" target="_blank" rel="noopener">See every result</a></p>
+  </div>
+</section>
+
 <section id="sidekick">
   <div class="wrap">
     <div class="mid reveal">
       <h2 class="sect">Meet SIDEKICK.<br><span class="grad">Tap an icon and watch it work.</span></h2>
-      <p class="sect-sub">A small companion that floats over all your apps. It shows what it heard, what it's doing right now, and asks before it sends anything.</p>
+      <p class="sect-sub">It floats over all your apps, waits while you think, stops when you interrupt, and asks before it sends anything.</p>
     </div>
     <div class="sx reveal" id="sx"></div>
-    <div class="sx-notes">
-      <p class="reveal"><b>It listens like a person</b>It waits while you think, stays quiet while you speak, and stops the moment you interrupt.</p>
-      <p class="reveal"><b>It finishes the job</b>It remembers the conversation, searches the web, reads pages and uses your apps until the task is done.</p>
-      <p class="reveal"><b>You stay in charge</b>Sending needs your yes. Payments, deletes and passwords need your click. STOP always works.</p>
-    </div>
   </div>
 </section>
 
@@ -943,7 +950,7 @@ html.js-reveal .mbar.go i{transform:none}
   <div class="wrap">
     <div class="mid reveal">
       <h2 class="sect">Choose a power.</h2>
-      <p class="sect-sub">These are real screenshots of the dashboard, not mock-ups.</p>
+      <p class="sect-sub">Real screenshots of the dashboard, with example data.</p>
     </div>
     <div class="ex reveal" id="ex"></div>
   </div>

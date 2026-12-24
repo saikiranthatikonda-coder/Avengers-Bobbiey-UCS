@@ -1,4 +1,4 @@
-/* BUCS website v9.20: command bar, SIDEKICK's orb and live stage, capability explorer, DOOM's quantum chip, sky layer.
+/* BUCS website v10: command bar, HUMAN × AI CONNECTION, SIDEKICK's orb and live stage, capability explorer, DOOM's quantum chip, sky layer.
    No dependencies. Demos are scripted and say so; everything pauses off-screen and respects reduced motion. */
 (() => {
   "use strict";
@@ -111,6 +111,123 @@
     seen(desk, async v => { if (!v || auto || touched) return; auto = true; for (const k of ["note", "send"]) { await wait(600); if (touched || !(await play(k)) || touched) break; } }, "-25% 0px");
   }
 
+  /* ───────── HUMAN × AI CONNECTION: six senses around one face. The little scenes are scripted, the numbers are measured
+     (tools/real_checks.py on GitHub's machines; THINK on a laptop, hotline.py) ───────── */
+  const cx = $("#cx");
+  if (cx) {
+    const TAU = Math.PI * 2, GY = "#4a6a86", VI = "#a78bfa", YE = "#facc15";
+    const box = (c, x, y, w, h, col, a = 1, r = 3) => { c.globalAlpha = a; c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); c.fill(); c.globalAlpha = 1; };
+    const line = (c, x, y, w, h, col, r = 6, lw = 1.5) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.roundRect(x, y, w, h, r); c.stroke(); };
+    const say = (c, s, x, y, col, size = 14, al = "left") => { c.font = `600 ${size}px Rajdhani,sans-serif`; c.textAlign = al; c.fillStyle = col; c.fillText(s, x, y); };
+    const ease = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
+    const SCENE = {
+      listen(c, t, W, H) {                                              // a door, a fan, then a person
+        const kind = u => { u = ((u % 7) + 7) % 7; return u < 0.8 ? 0 : u < 1.7 ? 1 : u < 3 ? 2 : u < 6.4 ? 3 : 0; }, n = Math.floor(W / 9), m = H * 0.56;
+        let run = null; const runs = [];
+        for (let i = 0; i < n; i++) {
+          const k = Math.floor(t / 0.06) - (n - i), u = k * 0.06, v = kind(u), p = ((u % 7) + 7) % 7;
+          const h = v === 1 ? Math.exp(-(p - 0.8) * 5) : v === 2 ? 0.2 + 0.08 * hash(k) : v === 3 ? 0.16 + 0.8 * Math.abs(Math.sin(u * 5.3) * Math.sin(u * 2.1 + 1)) : 0.03;
+          box(c, i * 9 + 2, m - h * H * 0.34, 5, Math.max(4, h * H * 0.68), v === 3 ? GR : GY, v ? 1 : 0.5);
+          if (!run || run.v !== v) runs.push(run = { v, a: i, b: i }); else run.b = i;
+        }
+        for (const r of runs) if (r.v && (r.b - r.a) * 9 > 56) say(c, ["", "A DOOR", "A FAN", "YOUR VOICE"][r.v], (r.a + r.b) / 2 * 9 + 5, 20, r.v === 3 ? GR : "#8fb4cf", 14, "center");
+      },
+      see(c, t, W, H) {                                                 // a letter and two cats, looked at from top to bottom
+        const p = t % 6, y = ease(p / 1.8) * (H - 16) + 8, pw = Math.min(150, W * 0.38), x0 = W * 0.5 - pw - 18, x1 = W * 0.5 + 14;
+        box(c, x0, 10, pw, H - 20, "#c8e6ff", 0.94, 8);
+        [0.62, 0.86, 0.78, 0.5].forEach((w, i) => { const ly = 32 + i * (H - 56) / 4; box(c, x0 + 14, ly, (pw - 28) * w, 7, "#1f3a52", 0.85); if (y > ly + 4) line(c, x0 + 9, ly - 6, (pw - 28) * w + 10, 19, "#0083a8", 4, 2); });
+        const cat = (x, s, name, flip) => {
+          const g = H - 20; c.save(); c.translate(x, g); c.scale(flip ? -s : s, s); c.fillStyle = "#8fb4cf";
+          c.beginPath(); c.ellipse(0, -22, 23, 22, 0, 0, TAU); c.fill(); c.beginPath(); c.arc(8, -54, 15, 0, TAU); c.fill();
+          c.beginPath(); c.moveTo(-6, -60); c.lineTo(-3, -80); c.lineTo(9, -68); c.moveTo(10, -68); c.lineTo(20, -80); c.lineTo(23, -58); c.fill();
+          c.strokeStyle = "#8fb4cf"; c.lineWidth = 7; c.lineCap = "round"; c.beginPath(); c.moveTo(-18, -8); c.quadraticCurveTo(-42, -6, -34, -34 - 5 * Math.sin(t * 2)); c.stroke(); c.restore();
+          const top = g - 84 * s, bx = x - (flip ? 25 : 42) * s, bw = 67 * s;
+          if (y > top + 20) { line(c, bx, top, bw, 86 * s, CY, 5, 2); say(c, name, bx, top - 6, CY, 14); }
+        };
+        cat(x1 + 42, 1.12, "cat 0.89", false); cat(x1 + 128, 0.9, "cat 0.83", true);
+        if (p < 1.9) { const g = c.createLinearGradient(0, y - 26, 0, y); g.addColorStop(0, "rgba(0,217,255,0)"); g.addColorStop(1, "rgba(0,217,255,.5)"); c.fillStyle = g; c.fillRect(x0 - 10, y - 26, W * 0.5 + pw + 18 - x0, 26); box(c, x0 - 10, y, W * 0.5 + pw + 18 - x0, 2, CY); }
+      },
+      think(c, t, W, H) {                                               // real time: when does the first word come?
+        const p = Math.min(t % 4.6, 3), L = 8, U = (W - 16) / 3, X = s => L + s * U;
+        [1, 2].forEach(s => { box(c, X(s), 22, 1, H - 44, "#2a4a66"); say(c, s + " s", X(s), H - 6, "#8fb4cf", 13, "center"); });
+        [["a program that has to start first", 1.6, 2.4, GY, 30], ["already on the line", 0.8, 1.7, VI, H * 0.5]].forEach(([n, a, b, col, y]) => {
+          say(c, n, L, y + 6, col === GY ? "#8fb4cf" : "#fff", 15); box(c, L, y + 16, W - 16, 14, col, 0.16, 7); box(c, X(a), y + 16, (b - a) * U, 14, col, 0.35, 7);
+          if (p > a) box(c, X(a), y + 16, (Math.min(p, b) - a) * U, 14, col, 1, 7);
+        });
+        box(c, X(p) - 1, 22, 2.5, H - 44, "#fff"); c.fillStyle = "#fff"; c.beginPath(); c.arc(X(p), 20, 5, 0, TAU); c.fill();
+      },
+      speak(c, t, W, H) {                                               // made in a quarter of a second, spoken in 2.6
+        const p = t % 5, n = Math.floor(W / 8), made = clamp(p / 0.25, 0, 1), at = clamp((p - 0.45) / 2.6, 0, 1), m = H * 0.57;
+        for (let i = 0; i < n; i++) { const u = i / n, h = (0.14 + 0.86 * Math.abs(Math.sin(u * 31) * Math.sin(u * 9 + 0.6))) * (u > 0.44 && u < 0.5 ? 0.08 : 1) * Math.sin(Math.PI * clamp(u * 1.04, 0.03, 0.97)) ** 0.4; if (u < made) box(c, i * 8 + 2, m - h * H * 0.32, 4.5, Math.max(4, h * H * 0.64), "#4dffff", u < at ? 1 : 0.26); }
+        say(c, p < 0.45 ? "made" : at < 1 ? `speaking · ${(at * 2.6).toFixed(1)} of 2.6 s` : "2.6 s of speech", W / 2, 18, p < 0.45 ? "#fff" : "#4dffff", 15, "center");
+      },
+      act(c, t, W, H) {                                                 // the same five steps twice: real speed, then a hundred times slower
+        const p = t % 8, slow = p > 1.9, d = slow ? clamp((p - 2.5) / 4, 0, 1) * 5 : p > 0.7 ? 5 : 0, w = Math.min(300, W - 16), x = (W - w) / 2, rh = (H - 42) / 3;
+        say(c, slow ? "a hundred times slower" : "real speed", W / 2, 16, slow ? "#8fb4cf" : "#fff", 15, "center");
+        [["Name", "Asha Rao"], ["Email", "asha@example.com"], ["City", "Chennai"]].forEach(([k, v], i) => {
+          const y = 26 + i * rh, on = d > i, now = slow && d > i && d < i + 1, ww = i === 2 ? w * 0.48 : w; box(c, x, y, ww, rh - 8, "#071c30", 1, 7); line(c, x, y, ww, rh - 8, now ? OR : on ? "#7a4a22" : "#1f4a6a", 7, now ? 2.5 : 1.2);
+          say(c, on ? v.slice(0, slow ? Math.ceil(clamp(d - i, 0, 1) * v.length) : 99) : k, x + 12, y + rh / 2 + 1, on ? "#fff" : "#6b94b4", 15); });
+        const y = 26 + 2 * rh, tick = d > 3, sv = d > 4, tx = x + w * 0.54, bx = x + w * 0.74, bw = w * 0.26;
+        line(c, tx, y + rh / 2 - 13, 18, 18, slow && tick && !sv ? OR : "#1f6fa8", 4, 2); if (tick) { c.strokeStyle = OR; c.lineWidth = 3; c.lineCap = "round"; c.beginPath(); c.moveTo(tx + 4, y + rh / 2 - 4); c.lineTo(tx + 8, y + rh / 2); c.lineTo(tx + 15, y + rh / 2 - 10); c.stroke(); }
+        box(c, bx, y, bw, rh - 8, sv ? "#22c55e" : "#1f4a6a", 1, 7); say(c, sv ? "Saved" : "Save", bx + bw / 2, y + rh / 2 + 1, "#fff", 15, "center");
+      },
+      home(c, t, W, H) {                                                // the lights go at once, the door waits for a yes
+        const p = t % 8, off = p > 1, ask = p > 3, yes = p > 5.2, m = W / 2, g = H - 12, hw = Math.min(250, W * 0.7), x = m - hw / 2, top = H * 0.42;
+        c.strokeStyle = "#8fb4cf"; c.lineWidth = 2.5; c.lineJoin = "round"; c.beginPath(); c.moveTo(x - 14, top); c.lineTo(m, H * 0.13); c.lineTo(x + hw + 14, top); c.moveTo(x, top - 7); c.lineTo(x, g); c.lineTo(x + hw, g); c.lineTo(x + hw, top - 7); c.stroke();
+        const win = (wx, lit, n) => { c.save(); if (lit) { c.shadowColor = YE; c.shadowBlur = 22; } box(c, wx, top + 14, 44, 30, lit ? YE : "#0b2540", 1, 4); c.restore(); line(c, wx, top + 14, 44, 30, "#8fb4cf", 4, 1.2); say(c, n, wx + 22, top + 60, lit ? YE : "#6b94b4", 13, "center"); };
+        win(x + 16, true, "living room"); win(x + hw * 0.36, !off, "kitchen"); const dx = x + hw - 62;
+        box(c, dx, top + 14, yes ? 18 : 40, g - top - 14, yes ? "#b8752a" : "#5a3a1a", 1, 3); line(c, dx, top + 14, 40, g - top - 14, ask && !yes ? OR : yes ? GR : "#8fb4cf", 3, ask ? 2.5 : 1.2);
+        if (ask) { const a = yes ? 1 : 0.65 + 0.35 * Math.sin(t * 6); const px = Math.min(x + hw + 2, W - 66); box(c, px, top - 30, 64, 26, yes ? GR : OR, a, 13); say(c, yes ? "YES" : "YES?", px + 32, top - 12, "#02060d", 15, "center"); }
+        say(c, yes ? "the door opens after your yes" : ask ? "unlock the front door?" : off ? "the kitchen lights are off" : "", m, 14, "#fff", 15, "center");
+      },
+    };
+    const CX = [
+      ["listen", "LISTEN", GR, '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/>', "Knows your voice from a slammed door and writes down what you say.", "Silero VAD · Whisper", "Jarvis, any meetings today?", "1.00", "out of 1 for a spoken sentence. Two seconds of plain noise got 0.05."],
+      ["see", "SEE", CY, '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', "Reads your screen, letters and photos, and only while you switch it on.", "PaddleOCR · YOLO", "What does this letter want from me?", "0.13 s", "to read a picture of text without a mistake. The slowest machine took 0.28\u00a0s."],
+      ["think", "THINK", VI, '<circle cx="12" cy="12" r="3.4"/><path d="M12 3v3.2M12 17.8V21M3 12h3.2M17.8 12H21M5.8 5.8l2.3 2.3M15.9 15.9l2.3 2.3M18.2 5.8l-2.3 2.3M8.1 15.9l-2.3 2.3"/>', "The AI is on the line before you ask. Offline, your own model answers.", "Claude · Ollama", "Which of these two offers is better?", "0.8 s", "to the first word at best, 1.7\u00a0s at most. It used to be 1.6 to 2.4\u00a0s."],
+      ["speak", "SPEAK", "#4dffff", '<path d="M4 10v4h4l5 4V6l-5 4H4zM16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>', "Answers in a natural voice that is made on your own computer.", "Piper · CosyVoice", "Good morning. Brief me.", "0.25 s", "to make 2.6 seconds of speech, offline. The slowest machine took 0.45\u00a0s."],
+      ["act", "ACT", OR, '<path d="M5 3.5l14.5 7.6-6.2 1.9-2.6 6zM13.4 13.4l5 5.6"/>', "Presses the real buttons in your programs and fills in web pages.", "Playwright MCP · Windows controls", "Put Asha in Name, then press Save", "0.04 s", "for five steps in a real Windows program. Plain commands need no AI at all."],
+      ["home", "HOME", YE, '<path d="M3 11.2L12 3.500l9 7.700M5.400 9.600V20.500h13.200V9.600M10 20.500v-6h4v6"/>', "Lights, locks and sensors by plain sentences. No door without your yes.", "Home Assistant", "Turn off the kitchen lights", "0.006 s", "until BUCS knows that something changed in Home Assistant."],
+    ];
+    const card = (x, i) => `<button type="button" class="cx-s" data-i="${i}" style="--c:${x[2]}"><svg viewBox="0 0 24 24" aria-hidden="true">${x[3]}</svg><b>${x[1]}</b><span>${x[4]}</span><small>${x[5]}</small></button>`;
+    cx.innerHTML = `<canvas class="cx-cv" aria-hidden="true"></canvas><div class="cx-col">${CX.slice(0, 3).map(card).join("")}</div>
+      <div class="cx-c"><canvas class="cx-o" width="420" height="420" aria-hidden="true"></canvas><p class="cx-q"></p><canvas class="cx-st" aria-hidden="true"></canvas><p class="cx-n"></p><p class="cx-l"></p><p class="cx-d"></p></div>
+      <div class="cx-col">${CX.slice(3).map((x, i) => card(x, i + 3)).join("")}</div>`;
+    const face = mount($(".cx-o", cx), { color: GR }), bs = $$(".cx-s", cx), mid = $(".cx-c", cx), stage = $(".cx-st", cx), sc = stage.getContext("2d"), wires = $(".cx-cv", cx), wc = wires.getContext("2d");
+    let at = 0, held = false, vis = false, t0 = 0, tm = 0, ways = [], dirty = true;
+    const lay = () => {                                                 // where the lines run: from each sense to the orb
+      const k = Math.min(devicePixelRatio || 1, 2), r = cx.getBoundingClientRect(), o = $(".cx-o", cx).getBoundingClientRect(), s = stage.getBoundingClientRect();
+      const ox = o.left - r.left + o.width / 2, oy = o.top - r.top + o.height / 2, R = o.width * 0.41, wide = getComputedStyle(cx).gridTemplateColumns.split(" ").length > 1;
+      Object.assign(wires, { width: r.width * k, height: r.height * k }); wc.setTransform(k, 0, 0, k, 0, 0); Object.assign(stage, { width: s.width * k, height: s.height * k }); sc.setTransform(k, 0, 0, k, 0, 0);
+      ways = !wide ? [] : bs.map((b, i) => { const q = b.getBoundingClientRect(), L = i < 3, x = (L ? q.right : q.left) - r.left, y = q.top - r.top + q.height / 2, a = (L ? Math.PI : 0) + (L ? -1 : 1) * [-0.62, 0, 0.62][i % 3], ex = ox + Math.cos(a) * R, ey = oy + Math.sin(a) * R, d = Math.abs(ex - x) * 0.55; return [x, y, x + (L ? d : -d), y, ex - (L ? d : -d) * 0.7, ey, ex, ey]; });
+      dirty = false;
+    };
+    const along = (w, u) => { const v = 1 - u; return [0, 1].map(i => v * v * v * w[i] + 3 * v * v * u * w[2 + i] + 3 * v * u * u * w[4 + i] + u * u * u * w[6 + i]); };
+    const show = t => {
+      if (dirty) lay();
+      const W = stage.clientWidth, H = stage.clientHeight; if (!t0) t0 = t;
+      sc.clearRect(0, 0, W, H); SCENE[CX[at][0]](sc, reduced ? 5.4 : t - t0, W, H);
+      wc.clearRect(0, 0, cx.clientWidth, cx.clientHeight);
+      ways.forEach((w, i) => {
+        const on = i === at, c = CX[i][2]; wc.strokeStyle = c; wc.globalAlpha = on ? 0.9 : 0.26; wc.lineWidth = on ? 2 : 1.3; wc.beginPath(); wc.moveTo(w[0], w[1]); wc.bezierCurveTo(...w.slice(2)); wc.stroke();
+        for (let k = 0; on && k < 5; k++) { let u = ((reduced ? 0 : t * 0.75) + k / 5) % 1; if (i === 3 || i === 4) u = 1 - u; const [x, y] = along(w, u); wc.globalAlpha = Math.sin(Math.PI * u); const g = wc.createRadialGradient(x, y, 0, x, y, 11); g.addColorStop(0, "#fff"); g.addColorStop(0.3, c); g.addColorStop(1, c + "00"); wc.fillStyle = g; wc.fillRect(x - 11, y - 11, 22, 22); }
+        wc.globalAlpha = 1;
+      });
+    };
+    const pick = i => {
+      at = i; t0 = 0; const [k, , c, , d, , q, n, l] = CX[i]; mid.style.setProperty("--c", c);
+      Object.assign(face, { color: c, voice: k === "listen" || k === "speak" ? k : "", busy: k === "think" || k === "act", ask: false });
+      bs.forEach((b, j) => { b.classList.toggle("on", j === i); b.setAttribute("aria-pressed", String(j === i)); });
+      $(".cx-q", cx).textContent = "“" + q + "”"; $(".cx-n", cx).textContent = n; $(".cx-l", cx).textContent = l; $(".cx-d", cx).textContent = d;
+      mid.classList.remove("in"); void mid.offsetWidth; mid.classList.add("in"); clearTimeout(tm);
+      if (reduced) requestAnimationFrame(ms => show(ms / 1000)); else tm = setTimeout(() => { if (!held && vis) pick((at + 1) % 6); }, 8000);
+    };
+    cx.addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) { held = true; pick(+b.dataset.i); } });
+    addEventListener("resize", () => { dirty = true; if (reduced && vis) requestAnimationFrame(ms => show(ms / 1000)); }); if ("ResizeObserver" in window) new ResizeObserver(() => { dirty = true; }).observe(cx);
+    if (!reduced) ticks.push(t => { if (vis) show(t); });
+    seen(cx, v => { const was = vis; vis = v; if (v && !was) { dirty = true; pick(at); } }, "-12% 0px");
+  }
+
   /* ───────── the agent army: pick an agent and watch the orb take its colour ───────── */
   const RT = [
     ["jarvis", "Where am I?", "Runs the conversation and answers from your live location.", "Answers aloud"],
@@ -143,10 +260,10 @@
 
   /* ───────── capability explorer ───────── */
   const EX = [
+    ["Human × AI", "core", "#4dffff", '<circle cx="12" cy="12" r="8"/><path d="M9.500 10.500v3M14.500 10.500v3M12 1v1.500M12 21.500V23M1 12h1.500M21.500 12H23"/>', "Six senses around one face, the conversation, running work, and what waits for your yes.", "what can you do right now?"],
     ["Voice control", "hyperdrive", OR, '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', "Say it and it's done. Simple commands run instantly; bigger ones become a task you can watch and stop.", "new tab, then go to github.com"],
-    ["SIDEKICK Core", "core", "#4dffff", '<circle cx="12" cy="12" r="8"/><path d="M9.500 10.500v3M14.500 10.500v3M12 1v1.500M12 21.500V23M1 12h1.500M21.500 12H23"/>', "One face for all ten agents. Talk, type or tap one, and see who took the job.", "scan everything"],
     ["Command centre", "dashboard", CY, '<rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 9h18M10 9v10"/>', "Your agenda, mail, security, devices, news and weather in one live view.", "brief me"],
-    ["Live Earth", "earth", "#3b82f6", '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', "Satellite maps from orbit to street, with earthquakes, flights, weather and outages on top.", "show me Tokyo on the map"],
+    ["Live Earth", "earth", "#3b82f6", '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', "The real planet with today's clouds, city lights and live events. Zoom in and you dive to street level.", "show me Tokyo on the map"],
     ["Disaster watch", "disaster", RD, '<path d="M12 3l9.500 17h-19z"/><path d="M12 10v4M12 17v.200"/>', "Quakes, storms, fires and official alerts as they arrive, sized by severity.", "anything dangerous near me?"],
     ["World monitor", "osint", GR, '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12l6-6"/>', "Open data from around the world, every item with its source.", "what's moving in my region?"],
     ["India in detail", "regions", "#facc15", '<path d="M12 21s7-6.500 7-11a7 7 0 1 0-14 0c0 4.500 7 11 7 11z"/><circle cx="12" cy="10" r="2.500"/>', "Every state, and every Telangana district, with live weather, air and alerts.", "which district is hottest?"],

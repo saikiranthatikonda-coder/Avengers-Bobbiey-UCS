@@ -380,8 +380,11 @@ def home(url: str, container: str = "") -> None:
                 await ws.send(json.dumps({"id": n, "type": kind, **kw}))
                 while (m := json.loads(await ws.recv())).get("id") != n or m.get("type") != "result":
                     pass
+                if not m.get("success"):
+                    raise RuntimeError(f"Home Assistant refused {kind}: {m.get('error')}")
                 return m["result"]
-            room = (await ask("config/area_registry/create", name="Kitchen"))["area_id"]      # the demo home has no rooms
+            rooms = {a["name"]: a["area_id"] for a in await ask("config/area_registry/list")}  # its first set-up makes a few, all empty
+            room = rooms.get("Kitchen") or (await ask("config/area_registry/create", name="Kitchen"))["area_id"]
             for e in ("light.kitchen_lights", "light.ceiling_lights", "cover.kitchen_window"):
                 await ask("config/entity_registry/update", entity_id=e, area_id=room)
             return await ask("auth/long_lived_access_token", client_name="BUCS", lifespan=3650)
@@ -477,6 +480,7 @@ if __name__ == "__main__":
     try:
         globals()[args[0]](*args[1:])
     except Exception:
-        note(args[0], False, traceback.format_exc()[-1800:])
+        tb = traceback.format_exc().strip().splitlines()       # what happened first, then where: the page cuts long notes
+        note(args[0], False, "\n".join([tb[-1], *tb[-9:-1]])[:1500])
     print(f"{sum(DONE)} of {len(DONE)} real checks passed")
     sys.exit(0 if DONE and all(DONE) else 1)

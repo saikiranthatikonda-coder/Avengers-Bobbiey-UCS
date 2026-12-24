@@ -62,10 +62,16 @@ class Base(unittest.IsolatedAsyncioTestCase):
         self.key = ("Be brief.", "text", "")
 
     async def asyncTearDown(self):
+        await asyncio.sleep(0.01)
+        for _ in range(200):                                            # a session that is just being started belongs to the test too
+            if not self.h.starting:
+                break
+            await asyncio.sleep(0.05)
         self.h.close()
         for ln in self.lines:
             ln.close()
             await asyncio.wait_for(ln.proc.wait(), 10)
+            ln.proc._transport.close()                                  # its pipes too, while the loop still runs
         await asyncio.sleep(0.05)
 
 
