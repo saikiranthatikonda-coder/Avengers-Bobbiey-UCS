@@ -31,6 +31,7 @@ One command centre around SIDEKICK's face: six senses, the conversation, running
 - **Tested with the real programs** on Windows, macOS and Linux: [the latest run](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml) lists every result with its measured time.
 
 ### 🎯 Answers you can rely on (new in v10.1)
+- **A button that could not do its work says so, and why** (v10.1.1). "Stopped", "cancelled", "removed" and "cleared" appear only when it really happened.
 | Feature | What it does | Data / engine |
 |---|---|---|
 | **INSTANT ANSWERS** | "Do I need an umbrella tomorrow?", "weather in Goa this weekend", "time in Tokyo", "when is my next meeting?", "any earthquakes near me?", "is my battery charging?": answered at once, without an AI. Only when BUCS understood the whole sentence; one unknown word, and the agent answers | BUCS's own live data (`facts.py`) |

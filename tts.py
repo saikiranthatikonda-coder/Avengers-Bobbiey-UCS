@@ -569,6 +569,12 @@ class TTSPlayer:
         if not fut.done():
             fut.set_result(True)
 
+    def silent_because(self) -> str:
+        """Why nothing would be heard now, or "" when BUCS can speak."""
+        return ("no voice is available on this computer" if not self.enabled else
+                "BUCS's sound is muted: turn it on beside the volume" if self.muted else
+                "BUCS's volume is at 0" if self.volume == 0 else "")
+
     async def say(self, text: str, on_start=None, channel: str = "ambient", voice: str | None = None) -> None:
         """channel: "conversation" for replies to the operator (always voiced
         unless muted); "ambient" (default, every legacy caller) for background

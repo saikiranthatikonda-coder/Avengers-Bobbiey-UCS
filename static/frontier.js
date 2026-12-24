@@ -140,7 +140,13 @@
       if (e.key === "Escape") { const n = Date.now(); if (n - lastEsc < 600) stop(); lastEsc = n; }
     });
     document.addEventListener("keyup", e => { if (e.code === "Space" && listening) listen(false); });
-    async function stop() { await post("/api/hyperdrive/stop"); clearCount(); clearInterval(cuPoll); setState("idle", "STOPPED"); setTimeout(() => setState("idle", "READY"), 1500); load(); }
+    // an order that did not get through must never look done, least of all a stop
+    function unheard(label, why) { setState("error", label); $("hd-live").textContent = (why || "BUCS refused.") + (label === "NOT STARTED" ? "" : " To stop it at once, push the mouse into a screen corner of that computer."); }
+    async function stop() {
+      const r = await post("/api/hyperdrive/stop"); load();
+      if (r.ok === false || r.error) return unheard("NOT STOPPED", r.error);
+      clearCount(); clearInterval(cuPoll); setState("idle", "STOPPED"); setTimeout(() => setState("idle", "READY"), 1500);
+    }
 
     mount.addEventListener("submit", e => { e.preventDefault(); go($("hd-in").value); });
     mount.addEventListener("click", async e => {
@@ -149,7 +155,9 @@
       if (b.dataset.tier) { await post("/api/hyperdrive/tier", { tier: b.dataset.tier }); load(); }
       const a = b.dataset.hd;
       if (a === "stop") stop();
-      if ((a === "cancel" || a === "now") && pend) { const id = pend.id; if (a === "cancel") clearCount(); await post("/api/hyperdrive/decide", { id, decision: a }); if (a === "cancel") { setState("idle", "CANCELLED"); setTimeout(() => setState("idle", "READY"), 1500); } }
+      if ((a === "cancel" || a === "now") && pend) { const id = pend.id; if (a === "cancel") clearCount(); const r = await post("/api/hyperdrive/decide", { id, decision: a });
+        if (r.ok === false || r.error) unheard(a === "cancel" ? "NOT CANCELLED" : "NOT STARTED", r.error);
+        else if (a === "cancel") { setState("idle", "CANCELLED"); setTimeout(() => setState("idle", "READY"), 1500); } }
     });
     on("hyperdrive", m => {
       if (m.phase === "countdown" && m.pending) countdown(m.pending);

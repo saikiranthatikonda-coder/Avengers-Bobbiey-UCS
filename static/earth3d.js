@@ -104,7 +104,8 @@
     open3d();
   }
   async function forgetKey() {
-    await fetch("/api/earth/key", { method: "DELETE" });
+    const r = await fetch("/api/earth/key", { method: "DELETE" }).then(x => x.json()).catch(() => ({ ok: false, error: "BUCS did not answer" }));
+    if (r.ok === false) { msg("✕ key not removed: " + (r.error || "refused"), "bad"); return; }
     await config(true); setupCard(); msg("key removed from this PC", "ok");
   }
 

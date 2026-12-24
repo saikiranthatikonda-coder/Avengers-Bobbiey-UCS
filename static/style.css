@@ -2643,6 +2643,11 @@ body.observer-mode .dec-btn { opacity: 0.45; }
   background: color-mix(in srgb, var(--error) 14%, rgba(4, 10, 18, 0.92)); color: var(--text);
   font-family: var(--font-display); font-size: 0.56rem; letter-spacing: 0.16em; box-shadow: 0 0 18px color-mix(in srgb, var(--error) 30%, transparent); }
 .link-banner[hidden] { display: none; }
+/* what a pressed button could not do, when its own section doesn't say it (app.js, orderNote) */
+#order-note { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 10060; box-sizing: border-box; width: max-content; max-width: min(92vw, 560px);
+  padding: 0.7rem 1.1rem; border: 1px solid #ffb86c; border-radius: 8px; background: rgba(20, 14, 6, 0.96); color: #f6e7d2; cursor: pointer;
+  font: 600 0.82rem/1.45 var(--font-body, system-ui); text-align: center; box-shadow: 0 0 24px rgba(255, 184, 108, 0.28); }
+#order-note b { display: block; color: #ffb86c; letter-spacing: 0.08em; }
 .link-banner .lb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--error); box-shadow: 0 0 8px var(--error); animation: pulse 1.2s infinite; }
 .link-banner .ghost-btn { margin-left: auto; width: auto; padding: 0 0.7rem; height: 24px; }
 body.link-down .bs-card, body.link-down .panel { filter: saturate(0.45) brightness(0.85); transition: filter 0.4s; }

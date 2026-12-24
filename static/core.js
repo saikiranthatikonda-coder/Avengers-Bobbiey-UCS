@@ -40,7 +40,7 @@
       else if (go && window.execDashCmd) window.execDashCmd(AT[go.dataset.go] || go.dataset.go);
     });
     $("#core-form").addEventListener("submit", e => { e.preventDefault(); const t = input.value.trim(); if (t) { input.value = ""; send(t); } });
-    $("#core-stop").addEventListener("click", () => post("/api/sidekick/stop", {}).then(() => { face.busy = false; say("Stopped."); }).catch(() => {}));
+    $("#core-stop").addEventListener("click", () => post("/api/sidekick/stop", {}).catch(() => ({ ok: false })).then(r => { if (r.ok === false) return say("NOT stopped: BUCS did not answer. To stop it at once, push the mouse into a screen corner of that computer."); face.busy = false; say(r.stopped === false ? "Nothing was running." : "Stopped."); }));
     $("#core-float").addEventListener("click", async () => { const r = await post("/api/sidekick/open", {}).catch(() => ({ ok: false, error: "BUCS is not reachable" })); if (!r.ok) say(r.error || "The window could not open."); });
     $("#core-scan").addEventListener("click", scan);
     paint();

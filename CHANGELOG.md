@@ -5,6 +5,17 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-24 — v10.1.1 · an order that fails says so
+More than 800 of the dashboard's buttons were pressed twice: once with BUCS refusing, once with BUCS not answering.
+- **STOP never claims a stop that did not happen.** HYPERDRIVE wrote "STOPPED", and the floating window's section "Stopped.", even when the order never reached BUCS. Now: "NOT STOPPED", with the way that always works: push the mouse into a screen corner. The same for CANCEL during the countdown.
+- **No button fails in silence.** 41 did when BUCS didn't answer. If the section itself doesn't show the reason, it appears at the bottom of the screen with the name of the button.
+- **No button stays locked.** BRIEF ME NOW, TEST SPEAKER and others stayed grey until the page was reloaded.
+- **Nothing claims a success it did not have.** "Key removed from this PC" (the Google key of the 3D Earth) and "profile cleared" were shown even when BUCS had refused; also "learned", "wallet connected", "world feed refresh queued" and "dashboard audio muted".
+- A refused order no longer empties OPERATOR PRODUCTIVITY or SELF-HEALING, and what you typed stays in its field.
+- The speaker test says why nothing is heard: sound muted, volume at 0 or no voice on this computer.
+- Shutting down: when BUCS stops before it can confirm, the page asks whether it is still there instead of assuming a clean stop.
+- Tests: `tests/test_v1011_orders.py`.
+
 ## 2026-12-24 — v10.1.0 · BUCS says what it knows, and says when it doesn't · a page that rests
 - **The page does less than half the work.** Doing nothing, it kept the browser's main thread busy 97% of the time; now 45%, measured in turns on the same laptop on battery.
   - What is off the screen rests: animations, gauges and the 3D globe. It wakes just before you see it. What only breathes is drawn together, 30 times a second; what you touch still gets 60.

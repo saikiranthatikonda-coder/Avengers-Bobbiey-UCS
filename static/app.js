@@ -6,15 +6,48 @@
    happened 4× for /api/models, /api/status, /api/fleet and /api/health on every load), they now
    share ONE network request; each caller gets its own copy of the response. Only identical,
    in-flight, same-origin GETs without a body are shared; nothing is cached afterwards.
-   v10: they travel over the live line (liveline.js) when it is up, so they no longer queue for the browser's six connections. */
+   v10: they travel over the live line (liveline.js) when it is up, so they no longer queue for the browser's six connections.
+   v10.1.1 · an ORDER (POST, PUT, DELETE) always comes back with an answer: when BUCS does not reply, the caller gets
+   {ok: false, error, lost: true} like any refusal, so no button stays locked. And when the section of the pressed button does
+   not show the reason itself, orderNote() does: nothing fails in silence. */
 (() => {
   const nativeFetch = window.fetch.bind(window), inflight = new Map();
+  const LOST = "BUCS did not answer, so this may not have been done.";
+  const OWN = /\/api\/(dashboard\/screen|livefacts|presence|alert|geo\/device|eyes\/camera|dictate)\b/;      // the page sends these by itself: nobody waits for them
+  let press = null;                                                                 // the last thing pressed, with its words from before the press
+  const seen = e => {
+    const b = e.target && e.target.closest && e.target.closest("button, select, summary, a, form, input, [role=button], [role=switch], [role=tab]"); if (!b) return;
+    const by = e.submitter || b, field = by.matches("select, input, form");
+    press = { by, at: performance.now(), name: String(by.getAttribute("aria-label") || (field ? by.title : by.textContent) || "").trim().replace(/\s+/g, " ").slice(0, 44) };
+  };
+  for (const ev of ["click", "change", "submit"]) window.addEventListener(ev, seen, true);
+  async function refusal(r) {
+    let d = null; try { d = await r.json(); } catch (e) { return r.ok ? "" : `HTTP ${r.status}`; }
+    if (r.ok && !(d && d.ok === false)) return "";
+    const w = d && (d.error || d.detail || d.message);
+    return String((Array.isArray(w) ? (w[0] || {}).msg : w) || (r.ok ? "BUCS refused this without a reason." : `HTTP ${r.status}`));
+  }
+  const told = (by, why) => [by.isConnected && by.closest(".ss-shell, section, .panel, dialog, [role=dialog]"), document.getElementById("modal-body"), document.getElementById("alert-stack")]
+    .some(x => x && x.getClientRects().length && x.textContent.includes(why.slice(0, 60)));
+  async function order(url, input, init) {
+    const who = press && performance.now() - press.at < 1500 && !OWN.test(url) ? press : null;
+    let r;
+    try { r = await nativeFetch(input, init); }
+    catch (e) {
+      if (e && e.name === "AbortError") throw e;
+      r = new Response(JSON.stringify({ ok: false, error: LOST, lost: true }), { status: 503, headers: { "content-type": "application/json" } });
+    }
+    if (who && (!r.ok || /json/.test(r.headers.get("content-type") || "")))
+      refusal(r.clone()).then(why => { if (why) setTimeout(() => { if (!told(who.by, why)) orderNote(who.name, why); }, 900); });      // the section speaks first
+    return r;
+  }
   window.fetch = function (input, init) {
     try {
       const url = typeof input === "string" ? input : input && input.url;
       const method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
-      const sameApi = url && method === "GET" && !(init && init.body) && !(init && init.signal) &&
-        (url.startsWith("/api/") || url.startsWith(location.origin + "/api/"));
+      const api = !!url && (url.startsWith("/api/") || url.startsWith(location.origin + "/api/"));
+      if (api && method !== "GET" && method !== "HEAD") return order(url, input, init);
+      const sameApi = api && method === "GET" && !(init && init.body) && !(init && init.signal);
       if (!sameApi) return nativeFetch(input, init);
       const key = url + "|" + ((init && init.cache) || "");
       let p = inflight.get(key);
@@ -31,6 +64,27 @@
 const $ = (s) => document.querySelector(s);
 const escapeHTML = (s) =>
   (s || "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+
+// what a pressed button could not do, at the bottom of the screen (v10.1.1)
+function orderNote(name, why) {
+  let n = document.getElementById("order-note");
+  if (!n) { n = document.createElement("div"); n.id = "order-note"; n.setAttribute("role", "status"); n.addEventListener("click", () => { n.hidden = true; }); }
+  (document.fullscreenElement || document.body).append(n);
+  n.hidden = false; n.innerHTML = `${name ? `<b>${escapeHTML(name)}</b>` : ""}${escapeHTML(why.length > 220 ? why.slice(0, 219) + "…" : why)}`;
+  clearTimeout(orderNote.t); orderNote.t = setTimeout(() => { n.hidden = true; }, 7000);
+}
+// one order and its answer: {ok: false, error} when it was refused or BUCS did not reply
+async function bucsOrder(url, body, method = "POST") {
+  const r = await fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+  let d = null; try { d = await r.json(); } catch (e) {}
+  return r.ok ? d || { ok: true } : { ...d, ok: false, error: (d && (d.error || (typeof d.detail === "string" && d.detail))) || `HTTP ${r.status}` };
+}
+// the event stream's line about an order: what was done, or that it was not and why (`done` and `not` are ready HTML)
+function logOrder(tag, r, done, not) {
+  const ok = !!r && r.ok !== false;
+  logEvent(`<span class="tag">[${tag}]</span> ${ok ? done : `${not}: ${escapeHTML((r && r.error) || "refused")}`}`, ok ? "info" : "warn");
+  return ok;
+}
 
 // ── source links: external data opens its original source (http(s) only, new tab, no opener/referrer).
 // Data without a web source gets a plain "SOURCE · …" label instead — never a guessed URL.
@@ -678,7 +732,8 @@ document.addEventListener("click", e => {
 document.addEventListener("submit", async e => {
   if (!e.target || e.target.id !== "dev-ask") return;
   e.preventDefault(); const i = document.getElementById("dev-input"); const t = i.value.trim(); if (!t) return; i.value = "";
-  await fetch("/api/dev/diagnose", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ request: t }) });
+  const r = await bucsOrder("/api/dev/diagnose", { request: t });
+  if (r.ok === false && !i.value) i.value = t;                 // refused: your words stay
 });
 
 // v9.3: the pointer-driven 3D card tilt was removed. Rotating a card moved its buttons under the
@@ -716,7 +771,9 @@ var CommanderProfile = {
     document.getElementById("cp-save").addEventListener("click", () => this.save(ta.value, document.querySelector('input[name="cp-mode"]:checked').value));
     document.getElementById("cp-clear").addEventListener("click", async () => {
       if (!confirm("Delete the stored commander profile? (Facts and observations are kept.)")) return;
-      await fetch("/api/memory/profile/clear", { method: "POST" }); ta.value = ""; upd(); this.status("profile cleared", ""); this.refresh();
+      const r = await bucsOrder("/api/memory/profile/clear");
+      if (r.ok === false) return this.status("not cleared: " + r.error, "bad");
+      ta.value = ""; upd(); this.status("profile cleared", ""); this.refresh();
     });
     this.titles(await this.refresh());
   },
@@ -1078,6 +1135,7 @@ async function refreshConnectivity() {
     else              { $("#ping-val").textContent = `${p} ms`; pingRow.classList.add("bad");  pingRow.classList.remove("ok","warn"); }
 
     if (d.net) applyNetSnapshot(d.net);
+    return true;
   } catch (e) {}
 }
 refreshConnectivity(); setInterval(refreshConnectivity, 30000);
@@ -1368,36 +1426,24 @@ document.querySelectorAll(".quick-btn").forEach(btn => {
     const action = btn.dataset.action;
     try {
       if (action === "worldmonitor") {
-        await fetch("/api/browser/open", {
-          method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ url: "https://www.worldmonitor.app", fullscreen: false, app_mode: true }),
-        });
-        logEvent('<span class="tag">[quick]</span> launching worldmonitor.app');
+        logOrder("quick", await bucsOrder("/api/browser/open", { url: "https://www.worldmonitor.app", fullscreen: false, app_mode: true }),
+          "launching worldmonitor.app", "worldmonitor.app was not opened");
       } else if (action === "refresh-news") {
-        await fetch("/api/news/refresh", { method: "POST" });
-        logEvent('<span class="tag">[quick]</span> world feed refresh queued');
+        const r = await bucsOrder("/api/news/refresh");
+        logOrder("quick", r, r.count ? `world feed refreshed: ${many(+r.count, "headline")}` : "no news source answered just now", "world feed not refreshed");
       } else if (action === "system-scan") {
-        const r = await fetch("/api/ask", {
-          method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ prompt: "Run a system scan and report any concerns in one sentence.", agent: "stark" }),
-        });
-        const d = await r.json();
-        if (d.reply) logEvent(`<span class="tag">[stark]</span> ${escapeHTML(d.reply)}`);
+        const d = await bucsOrder("/api/ask", { prompt: "Run a system scan and report any concerns in one sentence.", agent: "stark" });
+        logOrder("stark", d, escapeHTML(d.reply || "no answer"), "no system scan");
       } else if (action === "briefing") {
         logEvent('<span class="tag">[quick]</span> compiling executive briefing…');
-        const r = await fetch("/api/briefing", { method: "POST" });
-        const d = await r.json();
-        if (d.insight) logEvent(`<span class="tag">[briefing]</span> ${escapeHTML(d.insight)}`);
+        const d = await bucsOrder("/api/briefing");
+        if (d.insight || d.ok === false) logOrder("briefing", d, escapeHTML(d.insight || ""), "no briefing");
       } else if (action === "network-diag") {
-        await refreshConnectivity();
-        logEvent('<span class="tag">[quick]</span> network diagnostic complete');
+        const ok = await refreshConnectivity();
+        logEvent(`<span class="tag">[quick]</span> ${ok ? "network measured: see CONNECTIVITY" : "network not measured: BUCS did not answer"}`, ok ? "info" : "warn");
       } else if (action === "security-sweep") {
-        const r = await fetch("/api/ask", {
-          method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ prompt: "Security sweep: any anomalies on your end? One sentence.", agent: "hawkeye" }),
-        });
-        const d = await r.json();
-        if (d.reply) logEvent(`<span class="tag">[hawkeye]</span> ${escapeHTML(d.reply)}`);
+        const d = await bucsOrder("/api/ask", { prompt: "Security sweep: any anomalies on your end? One sentence.", agent: "hawkeye" });
+        logOrder("hawkeye", d, escapeHTML(d.reply || "no answer"), "no security sweep");
       }
     } catch (e) {
       logEvent("quick-action failed: " + escapeHTML(e.message), "error");
@@ -3067,8 +3113,8 @@ function openVoiceEngineModal() {
     </div>`);
   $("#hf-idle-save")?.addEventListener("click", () => ConversationMode.patch({ idle_sleep_min: +($("#hf-idle")?.value || 0) }));
   $("#tts-test-btn")?.addEventListener("click", () => {
-    fetch("/api/speak", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: "Voice engine test. All channels operational, sir." }) }).catch(() => {});
+    bucsOrder("/api/speak", { text: "Voice engine test. All channels operational, sir." })
+      .then(r => { if (!r.spoken && r.ok !== false) orderNote("RUN SPEAKER TEST", r.error || "Nothing was spoken."); });
   });
 }
 
@@ -3466,14 +3512,8 @@ $("#mem-add-form")?.addEventListener("submit", async (e) => {
   const text = (inp?.value || "").trim();
   if (!text) return;
   inp.value = "";
-  try {
-    await fetch("/api/memory/fact", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text }),
-    });
-    logEvent(`<span class="tag">[memory]</span> learned: ${escapeHTML(text)}`);
-    refreshMemory(true);
-  } catch (e2) {}
+  if (logOrder("memory", await bucsOrder("/api/memory/fact", { text }), `learned: ${escapeHTML(text)}`, "not learned")) refreshMemory(true);
+  else if (!inp.value) inp.value = text;                       // refused: your words stay
 });
 
 // — "what do you know about me?" (spoken) —
@@ -4196,12 +4236,9 @@ async function w3Connect(detail) {
   try {
     const accounts = await prov.request({ method: "eth_requestAccounts" });
     const chainHex = await prov.request({ method: "eth_chainId" });
-    await fetch("/api/web3/wallet", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        address: accounts[0], chain_id: parseInt(chainHex, 16),
-        label: (W3Wallets.selected && W3Wallets.selected.info.name) || "injected",
-      }),
+    const saved = await bucsOrder("/api/web3/wallet", {
+      address: accounts[0], chain_id: parseInt(chainHex, 16),
+      label: (W3Wallets.selected && W3Wallets.selected.info.name) || "injected",
     });
     // react to the user changing account/network in the wallet itself
     if (!prov.__bucsBound) {
@@ -4210,7 +4247,7 @@ async function w3Connect(detail) {
       prov.on && prov.on("chainChanged", () => w3Connect());
     }
     const picker = $("#w3-wallet-picker"); if (picker) picker.hidden = true;
-    logEvent('<span class="tag">[web3]</span> wallet connected');
+    logOrder("web3", saved, "wallet connected", "wallet not connected");
   } catch (e) {
     logEvent('<span class="tag">[web3]</span> wallet connection cancelled', "warn");
   }
@@ -4577,8 +4614,8 @@ const AudioCtl = {
       const d = await (await fetch("/api/audio", { method: "POST",
         headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
       if (seq !== this._seq) return;
-      if (d && d.ok) { this.muted = !!d.muted; this.volume = d.volume ?? this.volume; this.paint(); }
-      else this.load();
+      if (d && d.ok) { this.muted = !!d.muted; this.volume = d.volume ?? this.volume; this.paint(); return true; }
+      throw new Error((d && d.error) || "refused");
     } catch (e) {
       logEvent(`<span class="tag">[audio]</span> audio setting not saved: ${escapeHTML(e.message)}`, "warn");
       this.load();
@@ -4588,8 +4625,7 @@ const AudioCtl = {
     this.muted = !this.muted;
     if (this.muted && typeof AlertSystem !== "undefined") { try { AlertSystem.stopSiren?.(); } catch (e) {} }
     this.paint();
-    await this.push({ muted: this.muted });
-    logEvent(`<span class="tag">[audio]</span> dashboard audio ${this.muted ? "muted" : "unmuted"}`);
+    if (await this.push({ muted: this.muted })) logEvent(`<span class="tag">[audio]</span> dashboard audio ${this.muted ? "muted" : "unmuted"}`);
   },
   async setVolume(v) {
     this.volume = Math.max(0, Math.min(100, parseInt(v, 10) || 0));
@@ -4672,8 +4708,8 @@ refreshRecs(); setInterval(refreshRecs, 30000);
 
 $("#btn-briefing")?.addEventListener("click", async () => {
   const b = $("#btn-briefing"); b.disabled = true; b.textContent = "◈ COMPILING…";
-  try { await fetch("/api/briefing", { method: "POST" }); } catch (e) {}
-  setTimeout(() => { b.disabled = false; b.textContent = "◈ EXECUTIVE BRIEFING"; }, 4000);
+  const r = await bucsOrder("/api/briefing");
+  setTimeout(() => { b.disabled = false; b.textContent = "◈ EXECUTIVE BRIEFING"; }, r.ok === false ? 0 : 4000);
 });
 
 // ── product evolution (live roadmap) ─────────────────
@@ -4850,6 +4886,7 @@ async function prodAction(body) {
     const d = await (await fetch("/api/productivity", { method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body) })).json();
+    if (d.ok === false) return;                                // refused: the running session and its numbers stay on screen
     d._rx = Date.now();
     renderProd(d);
   } catch (e) {}
@@ -4992,7 +5029,7 @@ $("#ent-op-form")?.addEventListener("submit", async (e) => {
     const d = await (await fetch("/api/operators", { method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name, role: "observer" }) })).json();
-    if (!d.ok && d.error) logEvent(`<span class="tag">[rbac]</span> ${escapeHTML(d.error)}`, "warn");
+    if (!d.ok && d.error) { logEvent(`<span class="tag">[rbac]</span> ${escapeHTML(d.error)}`, "warn"); $("#ent-op-input").value ||= name; }
   } catch (err) {}
   refreshEnterprise();
 });
@@ -5754,7 +5791,11 @@ const PowerCtl = {
   },
   async go() {
     const go = $("#power-go"); if (go) { go.disabled = true; go.textContent = "STOPPING…"; }
-    const r = await fetch("/api/system/shutdown", { method: "POST" }).then(x => x.json()).catch(() => ({ ok: true }));
+    const r = await fetch("/api/system/shutdown", { method: "POST" }).then(x => x.json()).catch(() => ({ ok: false, lost: true, error: "BUCS did not answer" }));
+    for (let i = 0; r.lost && !r.ok && i < 5; i++) {           // the answer gets lost when BUCS stops first: is it still there?
+      await new Promise(res => setTimeout(res, 1500));
+      r.ok = await fetch("/api/system/version", { cache: "no-store" }).then(() => false, () => true);
+    }
     if (r.ok === false) {
       if (go) { go.disabled = false; go.textContent = "⏻ SHUT DOWN"; }
       this.close(true);
@@ -5762,7 +5803,7 @@ const PowerCtl = {
     }
     this.close();
     try { ws && ws.close(); } catch (e) {}
-    sysOverlay("⏻", "BUCS is shut down", "Everything stopped cleanly. You can close this tab.<br>To start again, double-click <b>BUCS</b> on your desktop.");
+    sysOverlay("⏻", r.lost ? "BUCS no longer answers" : "BUCS is shut down", (r.lost ? "It stopped before it could confirm, or this device has lost its connection to it." : "Everything stopped cleanly. You can close this tab.") + "<br>To start again, double-click <b>BUCS</b> on your desktop.");
   },
 };
 $("#sys-power")?.addEventListener("click", (e) => { e.stopPropagation(); $("#power-pop")?.hidden ? PowerCtl.open() : PowerCtl.close(true); });
@@ -5830,7 +5871,7 @@ setInterval(refreshSysMod, 1500); refreshSysMod();
 const HEAL_NAMES = { event_loop: "EVENT LOOP", cpu: "CPU", memory: "MEMORY", tasks: "BACKGROUND TASKS",
   scheduler: "SCHEDULER", weather: "WEATHER FEED", news: "NEWS FEED", google: "GOOGLE SYNC", brain: "AI BRAIN" };
 function renderHeal(d) {
-  if (!d || !$("#heal-grid")) return;
+  if (!d || d.ok === false || !$("#heal-grid")) return;      // a refusal is no result: the last checks stay
   const ov = $("#heal-overall"); ov.textContent = (d.overall || "—").toUpperCase(); ov.className = "heal-st-" + d.overall;
   $("#heal-auto").textContent = d.auto ? "ON" : "OFF";
   $("#heal-toggle").textContent = d.auto ? "AUTO-REPAIR: ON" : "AUTO-REPAIR: OFF";
@@ -5861,11 +5902,12 @@ $("#heal-diag")?.addEventListener("click", async (e) => {
   e.target.textContent = "AI DIAGNOSE"; refreshHeal();
 });
 $("#heal-eng")?.addEventListener("click", async (e) => {
-  e.target.textContent = "SENT…";
+  e.target.textContent = "SENDING…";
   const r = await _healPost("/api/health/engineer").catch(err => ({ ok: false, error: err.message }));
   logEvent(`<span class="tag">[self-heal]</span> ${r.ok === false ? escapeHTML(r.error || "engineering refused")
     : "diagnosis handed to engineering mode: review the proposal in the ENGINEERING panel"}`, r.ok === false ? "warn" : "info");
-  setTimeout(() => { e.target.textContent = "SEND TO ENGINEERING"; }, 2500);
+  if (r.ok !== false) e.target.textContent = "SENT ✓";
+  setTimeout(() => { e.target.textContent = "SEND TO ENGINEERING"; }, r.ok === false ? 0 : 2500);
 });
 $("#heal-toggle")?.addEventListener("click", async () => {
   const on = $("#heal-auto").textContent !== "ON";

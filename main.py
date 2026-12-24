@@ -1027,6 +1027,8 @@ async def speak(payload: dict):
     text = (payload or {}).get("text", "").strip()
     if not text:
         return {"spoken": False, "error": "empty text"}
+    if why := state["tts"].silent_because():
+        return {"spoken": False, "error": why}
     await state["tts"].say(text, channel="conversation")
     return {"spoken": True}
 

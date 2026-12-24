@@ -415,6 +415,10 @@ The senses are separate modules; `connection.py` only collects what they say.
   labelled with source and time. No 3D globe library.
 
 ### 6l. v10.1 — known, unknown, and a page that rests — rules that must hold
+- **An order always has an answer (v10.1.1).** Every POST/PUT/DELETE to `/api/` passes the wrapper at the top of `static/app.js`: no reply becomes `{ok: false, error, lost: true}`,
+  so handlers look at `r.ok`, never at an exception. New code sends orders with `bucsOrder(url, body)` and reports them with `logOrder()`; it never writes a success it has not read
+  from the answer, least of all "stopped", "cancelled", "removed" or "cleared". A reason the pressed button's section doesn't show appears by itself (`orderNote`); orders the page sends
+  on its own belong on its `OWN` list.
 
 - **Instant answers** (`intents.py`, `facts.py`): a rule answers only when it understands the *whole* sentence. One unknown word and the
   question goes to the agent. A how-to question never acts, an approval counts only when nothing else is said. Every new phrase

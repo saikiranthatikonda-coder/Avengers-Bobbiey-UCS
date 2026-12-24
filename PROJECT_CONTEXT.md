@@ -212,6 +212,12 @@ These each cost significant time. They are not obvious.
 - **FastAPI walks through every value of an answer.** Big ones held the whole program up for 100 ms and
   more; `nethttp.quick_json` doesn't.
 
+### Orders and their answers (v10.1.1)
+`window.fetch` is wrapped once, at the top of `static/app.js`. Reads (GET) may travel over the live line; orders (POST, PUT, DELETE) always come
+back with an answer: when BUCS does not reply, the caller gets status 503 with `{ok: false, error, lost: true}`. The wrapper remembers the last
+thing pressed; if the order fails and that button's section (or the open dialog, or the alert stack) does not show the reason within 0.9 s,
+`orderNote()` shows it at the bottom of the screen. The page's own background orders are on the `OWN` list and never shown.
+
 ### Places and browser speed (v10.1)
 - **Open-Meteo's place list knows no Indian or US states and no older names:** "Goa" became Genoa, "California" a town in Missouri.
   Nominatim knows them and rates how important a hit is; it wants a client name and at most one request a second.

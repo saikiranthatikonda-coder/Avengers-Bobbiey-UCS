@@ -366,7 +366,7 @@
   async function submit(e) {
     const f = e.target.dataset.form; if (!f) return; e.preventDefault();
     const v = n => (e.target.elements[n] ? e.target.elements[n].value.trim() : ""), b = $("button[type=submit]", e.target);
-    if (f === "answer") { const t = $("input", e.target).value.trim(); if (t) { b.disabled = true; await post("/api/sidekick/decide", { id: d.waiting.id, yes: true, text: t }); } }
+    if (f === "answer") { const t = $("input", e.target).value.trim(); if (t) { b.disabled = true; const r = await post("/api/sidekick/decide", { id: d.waiting.id, yes: true, text: t }); if (r.ok === false) { note(r.error); b.disabled = false; } } }
     else if (f === "cosy") { document.activeElement.blur(); mouth({ url: v("url"), speaker: v("speaker"), ...(v("url") ? { engine: "cosyvoice" } : {}) }); }
     else if (f === "web" && v("t")) { const r = await post("/api/webhands/task", { task: v("t") }); if (r.ok === false) note(r.error); else e.target.reset(); }
     else if (f === "see" && v("q")) { b.disabled = true; $("#hc-ans").textContent = "reading…"; const r = await post("/api/eyes/ask", { about: v("about"), question: v("q") }); $("#hc-ans").textContent = r.answer || r.error || "no answer"; b.disabled = false; }
