@@ -385,16 +385,19 @@ def home(url: str, container: str = "") -> None:
                 return m["result"]
             rooms = {a["name"]: a["area_id"] for a in await ask("config/area_registry/list")}  # its first set-up makes a few, all empty
             room = rooms.get("Kitchen") or (await ask("config/area_registry/create", name="Kitchen"))["area_id"]
-            want, have = ["light.kitchen_lights", "light.ceiling_lights", "cover.kitchen_window"], set()
+            want, have = ["light.kitchen_lights", "light.ceiling_lights", "cover.kitchen_window"], {}
             for _ in range(60):                               # the web page answers before the demo home is complete
-                have = {e["entity_id"] for e in await ask("config/entity_registry/list")}
-                if have.issuperset(want):
+                have = {e["entity_id"]: e.get("device_id") for e in await ask("config/entity_registry/list")}
+                if set(want) <= set(have):
                     break
                 await asyncio.sleep(1)
             else:
-                raise RuntimeError(f"not in the demo home: {sorted(set(want) - have)}; there are {len(have)}: {', '.join(sorted(have)[:40])}")
-            for e in want:
-                await ask("config/entity_registry/update", entity_id=e, area_id=room)
+                raise RuntimeError(f"not in the demo home: {sorted(set(want) - set(have))}; there are {len(have)}: {', '.join(sorted(have)[:40])}")
+            for e in want:                                    # the room belongs to the device; only a thing without one has its own
+                if have[e]:
+                    await ask("config/device_registry/update", device_id=have[e], area_id=room)
+                else:
+                    await ask("config/entity_registry/update", entity_id=e, area_id=room)
             return await ask("auth/long_lived_access_token", client_name="BUCS", lifespan=3650)
     token = asyncio.run(lasting())
     state = lambda e: ha("/api/states/" + e, token=token)["state"]
@@ -407,7 +410,7 @@ def home(url: str, container: str = "") -> None:
                 break
             time.sleep(0.2)
         rooms = {x["name"]: len(x["items"]) for x in h.get("rooms") or []}
-        note("BUCS connects to Home Assistant", h.get("connected") and h.get("things", 0) > 10 and rooms.get("Kitchen") == 3, f"version {h.get('version')}, {h.get('things')} things, {h.get('sensors')} sensors, rooms {rooms} {r.get('error') or h.get('error') or ''}")
+        note("BUCS connects to Home Assistant", h.get("connected") and h.get("things", 0) > 10 and rooms.get("Kitchen", 0) >= 3, f"version {h.get('version')}, {h.get('things')} things, {h.get('sensors')} sensors, rooms {rooms} {r.get('error') or h.get('error') or ''}")
         a = b.say("turn on the kitchen lights")
         on = state("light.kitchen_lights")
         c = b.say("turn off the kitchen lights")

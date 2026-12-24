@@ -1608,7 +1608,8 @@ async function refreshToolCardStats() {
   if (g && g.lat != null) set("#og-coord", `${Math.abs(g.lat).toFixed(1)}°${g.lat >= 0 ? "N" : "S"}`);
   // orb flank: real Wi-Fi channel + link security (was hardcoded SEC-7 / AES-256)
   const w = (s.conn || {}).wifi || {};
-  set("#fl-chan", w.channel ? `CH ${w.channel}` : ((s.conn || {}).link || {}).type ? String(s.conn.link.type).toUpperCase() : "—");
+  const link = String(((s.conn || {}).link || {}).type || "").toUpperCase();
+  set("#fl-chan", w.channel ? `CH ${w.channel}` : link === "ETHERNET" ? "LAN" : link.slice(0, 8) || "—");      // "ETHERNET" ran into its label
   const enc = $("#fl-enc");
   if (enc) { enc.textContent = w.auth ? String(w.auth).toUpperCase().slice(0, 12) : "WIRED";
              enc.classList.toggle("ok", !!w.auth && !/open/i.test(w.auth));
