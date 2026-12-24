@@ -34,6 +34,7 @@ from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
+import nethttp
 
 HERE = Path(__file__).resolve().parent
 CABLE_CACHE = HERE / ".update" / "osint_cables.json"
@@ -366,7 +367,7 @@ class Osint:
             if int(self.now()) % 600 < 60:                     # persist roughly every 10 min, not every minute
                 self._save_state()
         except Exception as e:
-            self.mil = {**self.mil, "status": "stale" if self.mil.get("fetched_at") else "error", "error": str(e)[:120]}
+            self.mil = {**self.mil, "status": "stale" if self.mil.get("fetched_at") else "error", "error": nethttp.why(e)}
 
     async def _gdelt(self, params: dict):
         wait = GDELT_GAP - (self.now() - self._gdelt_last)
@@ -397,9 +398,9 @@ class Osint:
                 try:
                     entry["surge"] = surge(await self._gdelt({"query": q, "mode": "timelinevolinfo", "timespan": "3d"}))
                 except Exception as e:
-                    entry["surge_error"] = str(e)[:80]
+                    entry["surge_error"] = nethttp.why(e)[:80]
             except Exception as e:
-                entry.update(status="stale" if entry.get("fetched_at") else "error", error=(str(e) or type(e).__name__)[:120])
+                entry.update(status="stale" if entry.get("fetched_at") else "error", error=nethttp.why(e))
             self.pulse[key] = entry
         bad = [k for k, _, _ in TOPICS if (self.pulse.get(k) or {}).get("status") != "ok"]
         self._tries = self._tries + 1 if bad else 0
@@ -427,7 +428,7 @@ class Osint:
             self.cable_meta = {"status": "ok", "fetched_at": CABLE_CACHE.stat().st_mtime if CABLE_CACHE.exists() else self.now(),
                                "count": len(self.cable_idx)}
         except Exception as e:
-            self.cable_meta = {**self.cable_meta, "status": "stale" if self.cable_idx else "error", "error": str(e)[:120]}
+            self.cable_meta = {**self.cable_meta, "status": "stale" if self.cable_idx else "error", "error": nethttp.why(e)}
 
     def _disasters(self) -> list[dict]:
         eng = self.state.get("disaster")

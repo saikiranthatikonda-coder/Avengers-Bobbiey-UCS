@@ -188,7 +188,7 @@
     $("#gm-layers").innerHTML = LAYERS.map(([k, label]) => {
       const info = L[k];
       let st = info ? info.status : (LOCAL_LAYERS[k] ? "ok" : "pending");
-      let count = info ? info.count : "";
+      let count = info ? (info.count || !/^(unavailable|pending|limited)$/.test(info.status) ? info.count : info.status === "pending" ? "" : "—") : "";     // v10.1: no answer is not a 0
       let sub = info ? srcLine(info, k) : (k === "daynight" ? "solar position · local" : "");
       if (k === "clouds") { st = S.cloudAt ? "ok" : S.cloudErr ? "unavailable" : "pending"; sub = "EUMETSAT · " + (S.cloudAt ? ago(S.cloudAt) : S.cloudErr ? "unavailable" : "loading…"); }
       if (k === "fleet") {
@@ -200,7 +200,7 @@
       if (k === "flights" && !S.on.flights) sub = "off · no OpenSky calls";
       return `<button type="button" class="gm-lyr ${S.on[k] ? "on" : ""} st-${st} ${S.hl === k ? "hl" : ""}" data-l="${k}" aria-pressed="${S.on[k]}"
         title="${esc(info ? info.sources.join(", ") + " · " + st + (info.fetched_at ? " · fetched " + utc(info.fetched_at) : "") : (LOCAL_LAYERS[k] || ""))}">
-        <i style="--c:${LAYER_COLOR[k]}"></i><span class="gm-ln">${label}</span><b>${count === "" ? "" : Number(count).toLocaleString()}</b>
+        <i style="--c:${LAYER_COLOR[k]}"></i><span class="gm-ln">${label}</span><b>${typeof count === "number" ? count.toLocaleString() : count}</b>
         <span class="gm-st" aria-label="${st}"></span><small>${sub}</small></button>`;
     }).join("");
     $("#gm-lyr-n").textContent = `${LAYERS.filter(([k]) => S.on[k]).length} of ${LAYERS.length} on`;
@@ -236,7 +236,7 @@
     evRows = topEvents(30, 6);
     $("#gm-evs").innerHTML = evRows.map((i, n) => `<button type="button" class="gm-ev${S.selected && S.selected.it === i ? " on" : ""}" data-n="${n}" style="--c:${i.layer === "outages" ? LAYER_COLOR.outages : SEV[i.severity]}" title="${esc(i.title)}">
       <b>${S.fresh.has(i.id) ? "<em>NEW</em> " : ""}${esc(i.title)}</b><small>${esc(layerName(i.layer))}${i.time ? " · " + ago(i.time) : ""}${S.op ? " · " + Math.round(km(S.op.lat, S.op.lon, i.lat, i.lon)).toLocaleString() + " km" : ""}</small></button>`).join("")
-      || `<p class="gm-ev-none">${S.data ? "No events in the layers that are switched on." : "waiting for the first feeds…"}</p>`;
+      || `<p class="gm-ev-none">${!S.data ? "waiting for the first feeds…" : LAYERS.some(([k]) => S.on[k] && ((S.data.layers || {})[k] || {}).status === "ok") ? "No events in the layers that are switched on." : "Unknown: none of the feeds that are switched on gives an answer."}</p>`;
   }
   $("#gm-evs").addEventListener("click", e => { const b = e.target.closest(".gm-ev"), i = b && evRows[+b.dataset.n]; if (i) { stopTour(); api.focus({ id: i.id, lat: i.lat, lon: i.lon, layer: i.layer }); } });
 
@@ -1030,23 +1030,32 @@
     const m = e.detail; if (!m || m.type !== "travel") return;
     setTimeout(async () => { await locate(); if (dash) trackDashboard(); }, 400);
   });
-  // fly to a named place (voice: "show Tokyo on the map") — Open-Meteo geocoding, keyless
+  // fly to a named place (voice: "show Goa on the map"). v10.1: BUCS's own finder (/api/places/find, OpenStreetMap) knows states, older names and sights; a server
+  // without it: the list of towns, as before
+  async function findPlace(q) {
+    const r = await fetch("/api/places/find?q=" + encodeURIComponent(q));
+    if (r.status !== 404) {
+      const p = await r.json(); if (!p.ok) { if (/no such/.test(p.error || "")) return null; throw new Error(p.error || "HTTP " + r.status); }
+      const k = p.kind, big = /^(country|archipelago)$/.test(k), wide = /^(state|region|province|territory|state_district|island)$/.test(k), town = /^(city|town|municipality|county|district|borough)$/.test(k);
+      return { name: p.short, full: p.name, country: p.country, lat: p.lat, lon: p.lon, big: big || wide, k: big ? 4 : wide ? 8 : town ? 14 : 22, z: big ? 5 : wide ? 6.8 : town ? 11 : /^(village|suburb|hamlet|city_district|neighbourhood|quarter)$/.test(k) ? 13 : 16, by: p.source };
+    }
+    const d = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=${encodeURIComponent(q)}`, { referrerPolicy: "no-referrer", credentials: "omit" })).json();
+    const g = d && d.results && d.results[0]; if (!g) return null;
+    const big = /^PCL|^ADM1/.test(g.feature_code || ""), many = (g.population || 0) > 1e6;
+    return { name: g.name, full: [g.name, g.admin1, g.country].filter(Boolean).join(", "), country: g.country, lat: g.latitude, lon: g.longitude, big, k: big ? 4 : many ? 14 : 22, z: big ? 5 : many ? 10.5 : 12.5, by: "Open-Meteo" };
+  }
   async function flyToPlace(q) {
     q = String(q || "").trim(); if (!q) return null; stopTour();
     msg.textContent = `finding ${q}…`;
     try {
-      const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=${encodeURIComponent(q)}`,
-        { referrerPolicy: "no-referrer", credentials: "omit" });
-      const d = await r.json(), g = d && d.results && d.results[0];
+      const g = await findPlace(q);
       if (!g) { msg.textContent = `couldn't find “${q}”`; return null; }
-      const big = /^PCL|^ADM1/.test(g.feature_code || "");
-      const k = big ? 4 : (g.population || 0) > 1e6 ? 14 : 22;
-      if (S.mode === "sat") satFly(g.latitude, g.longitude, big ? 5 : (g.population || 0) > 1e6 ? 10.5 : 12.5);
-      else if (S.mode === "2d") zoomTo(g.latitude, g.longitude, k);
-      else if (P && big) P.fly({ lat: g.latitude, lon: g.longitude, dist: 1.75, tilt: 0, bearing: 0 }); else if (P) landAt(g.latitude, g.longitude, (g.population || 0) > 1e6 ? 10.5 : 12.5);
-      msg.textContent = `◎ ${[g.name, g.admin1, g.country].filter(Boolean).join(", ")} · geocoding: Open-Meteo`;
+      if (S.mode === "sat") satFly(g.lat, g.lon, g.z);
+      else if (S.mode === "2d") zoomTo(g.lat, g.lon, g.k);
+      else if (P && g.big) P.fly({ lat: g.lat, lon: g.lon, dist: g.z > 6 ? 1.45 : 1.75, tilt: 0, bearing: 0 }); else if (P) landAt(g.lat, g.lon, g.z);
+      msg.textContent = `◎ ${g.full} · place: ${g.by}`;
       setTimeout(() => { if (msg.textContent.startsWith("◎")) msg.textContent = ""; }, 7000);
-      return { name: g.name, country: g.country, lat: g.latitude, lon: g.longitude };
+      return { name: g.name, country: g.country, lat: g.lat, lon: g.lon };
     } catch (e) { msg.textContent = `place search failed (${e.message})`; return null; }
   }
   $("#gm-reset").addEventListener("click", () => {

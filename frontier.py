@@ -30,6 +30,7 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+import nethttp
 
 ROOT = Path(__file__).parent
 FILE = ROOT / ".update" / "frontier.json"
@@ -150,7 +151,7 @@ class Frontier:
             items = await fn()
             e = {"items": items, "ok_at": time.time(), "error": None}
         except Exception as ex:
-            e = {"items": prev.get("items", []), "ok_at": prev.get("ok_at"), "error": str(ex)[:160] or type(ex).__name__}
+            e = {"items": prev.get("items", []), "ok_at": prev.get("ok_at"), "error": nethttp.why(ex)}
         self.cache[key] = e
         return e
 
@@ -174,16 +175,20 @@ class Frontier:
                     return sorted(out, key=lambda r: -r["stars"])[:20]
 
                 async def releases():
-                    out = []
+                    out, silent = [], None
                     for repo in self.cfg["watch"][:MAX_WATCH]:
                         try:
                             d = await self._get(c, f"{GH}/repos/{repo}/releases/latest")
                             out.append(shape_release(repo, d))
                         except Exception as ex:
-                            if "rate limit" in str(ex):
-                                raise
-                            out.append({"id": f"rel:{repo}:none", "repo": repo, "tag": "", "name": "no published release",
-                                        "url": f"https://github.com/{repo}", "published": None, "notes": "", "relevance": relevance(repo)})
+                            none = getattr(getattr(ex, "response", None), "status_code", None) == 404      # GitHub's word for "nothing published"
+                            if not none and (silent or "rate limit" in str(ex)):
+                                raise                              # two in a row without an answer: the list stays as it was
+                            silent = None if none else ex
+                            old = None if none else next((r for r in (self.cache.get("releases") or {}).get("items") or [] if r["repo"] == repo), None)
+                            out.append(old or {"id": f"rel:{repo}:none", "repo": repo, "tag": "",
+                                               "name": "no published release" if none else f"release unknown: {nethttp.why(ex)}",
+                                               "url": f"https://github.com/{repo}", "published": None, "notes": "", "relevance": relevance(repo)})
                     return sorted(out, key=lambda r: -(r["published"] or 0))
 
                 async def models():
@@ -193,11 +198,15 @@ class Frontier:
 
                 rp, rl, md = await asyncio.gather(self._source("repos", repos), self._source("releases", releases),
                                                   self._source("models", models))
+            # a list that is read for the very first time is the starting point: "47 new since your last look" would be about no look at all
+            for kind, src in (("repo:", rp), ("rel:", rl), ("model:", md)):
+                if src["items"] and not any(s.startswith(kind) for s in self.cfg["seen"]):
+                    self.mark_seen([it["id"] for it in src["items"]])
             seen = set(self.cfg["seen"])
             new_ids = []
             for src in (rp, rl, md):
                 for it in src["items"]:
-                    it["new"] = it["id"] not in seen
+                    it["new"] = it["id"] not in seen and not it["id"].endswith(":none")
                     if it["new"]:
                         new_ids.append(it["id"])
             now = time.time()

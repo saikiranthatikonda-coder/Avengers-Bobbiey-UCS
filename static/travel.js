@@ -131,12 +131,13 @@
     const h = data && data.hazards, host = $("#tv-haz");
     $("#tv-src-h").textContent = h ? (h.status === "ok" ? "Disaster Response feeds · live" : "UNAVAILABLE") : "";
     if (!h) { host.innerHTML = ""; return; }
-    if (h.status !== "ok") { host.innerHTML = unavailable(h, "Hazard feeds"); return; }
+    if (h.status !== "ok") { host.innerHTML = `<div class="tv-empty bad">Hazards here are unknown${h.error ? `: ${esc(h.error)}` : ""}. Try ↻ REFRESH.</div>`; return; }
     host.innerHTML = h.items.length ? h.items.map(i => `<div class="tv-row">
         <span class="tv-sev s${i.severity || 0}">${esc(i.sev_label || "")}</span>
         <span class="tv-name">${esc(i.title)} <small>${i.distance_km} km · ${esc(i.source || "")}${i.stale ? " · stale" : ""}</small></span>
         ${i.url ? `<a class="sl-ib" href="${esc(i.url)}" target="_blank" rel="noopener">SOURCE ↗</a>` : ""}</div>`).join("")
-      : `<div class="tv-empty ok">No earthquakes, storms, floods, fires or official alerts within ${h.radius_km} km right now.</div>`;
+      : `<div class="tv-empty${h.gap ? "" : " ok"}">No earthquakes, storms, floods, fires or official alerts within ${h.radius_km} km${h.gap ? " in the feeds that answered" : " right now"}.</div>`;
+    if (h.gap) host.innerHTML += `<div class="tv-empty">${esc(h.gap)}</div>`;      // v10.1: what this list leaves out
   }
 
   function renderNews() {

@@ -112,7 +112,7 @@ def words(s: str) -> list[str]:
 
 def filler(s: str) -> bool:
     """Only words that change nothing: the rest of a sentence a rule has understood."""
-    return all(w in FILL or w in {"a", "you", "us", "sir", "jarvis", "all", "status", "now", "today", "right", "so", "far", "just", "quick", "again", "can", "could", "s"} for w in words(clean(s)))
+    return all(w in FILL or w in {"a", "an", "you", "us", "sir", "jarvis", "all", "status", "now", "today", "right", "so", "far", "just", "quick", "again", "can", "could", "s"} for w in words(clean(s)))
 
 
 def clean(text: str) -> str:
@@ -212,6 +212,8 @@ async def _place_weather(ctx, ask):
     import travel
     if not ask.place:
         d = await travel.dashboard_weather(ctx)
+        if d is None and travel.dashboard_location(ctx) is None and not getattr(ctx.get("weather"), "chosen", True):
+            return "nowhere", None
         return d, ((d or {}).get("city") or "").split(",")[0] or "your area"
     import places
     try:
@@ -286,6 +288,8 @@ def _rain_line(pct, mm, umbrella, day, where) -> str:
 
 async def _weather(ctx, ask):
     d, where = await _place_weather(ctx, ask)
+    if d == "nowhere":
+        return _r("I don't know where you are yet. Set your place in TRAVEL MODE or allow your location, or ask me for a city.", target="travel", intent="weather")
     if where is None:
         return None
     if d is None:
@@ -536,6 +540,10 @@ async def _hazards(ctx, ask):
     if not ask.here:
         line += f" Worldwide: {len(items)} in the feeds, the most serious: {items[0]['title']}." if items else f" No {name} in the feeds worldwide."
     return _r(f"{line} {snap.get('gap') or ''}".strip(), "hawkeye", "disaster", "hazards")
+
+
+async def hazards(ctx, near=False) -> dict:
+    return await _hazards(ctx, Ask("hazards", "hazards", here=near))
 
 
 async def _services(ctx, ask):

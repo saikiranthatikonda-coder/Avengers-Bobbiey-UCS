@@ -445,28 +445,38 @@
     if (s) { const a = (s.brg - 90) * RAD; g.strokeStyle = "#ffd84d"; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + (r1 + 1) * Math.cos(a), cy + (r1 + 1) * Math.sin(a)); g.lineTo(cx + (r1 + 7) * Math.cos(a), cy + (r1 + 7) * Math.sin(a)); g.stroke(); }
     g.textAlign = "center"; g.textBaseline = "middle";
     g.fillStyle = "#00d9ff"; g.font = "bold 9px Consolas, monospace"; g.fillText("N", cx, 5);
-    g.fillStyle = "#d8f3ff"; g.font = "bold 13px Consolas, monospace"; g.fillText(String(total), cx, cy - 3);
+    g.fillStyle = "#d8f3ff"; g.font = "bold 13px Consolas, monospace"; g.fillText(airDown() && !total ? "—" : String(total), cx, cy - 3);
     g.fillStyle = "rgba(143,179,196,.9)"; g.font = "7px Consolas, monospace"; g.fillText(sector == null ? "AIRBORNE" : COMPASS[sector], cx, cy + 8);
     g.textAlign = "left"; g.textBaseline = "alphabetic";
     const note = $("#rd-sec-note");
     if (note) {
       const best = counts.indexOf(max);
-      note.textContent = total ? `busiest sector ${COMPASS[best]} (${counts[best]}) · click a wedge to filter` : "sector density · no airborne contacts";
+      note.textContent = total ? `busiest sector ${COMPASS[best]} (${counts[best]}) · click a wedge to filter` : airDown() ? "sector density · unknown, the aircraft feed gives no answer" : "sector density · no airborne contacts";
     }
   }
 
   /* ---------- text panels ---------- */
+  // v10.1: a feed that gives no answer is not an empty sky, and silent hazard feeds are no "all clear"
+  const airDown = () => !!(data && data.aircraft && data.aircraft.status !== "ok");
+  const hazNote = s => data.hazards_known === false ? "unknown · no feed answers" : data.events[0] ? `${data.events[0].type} · ${Math.round(data.events[0].km)} km ${data.events[0].dir}`
+    : data.hazards_gap ? "none listed · some feeds silent" : `all clear · ${s.zones} zone${s.zones === 1 ? "" : "s"}`;
   function stats() {
     const el = $("#rd-stats");
     if (!data || data.status !== "ok") { el.innerHTML = ""; return; }
     const s = data.summary, nc = s.next_cpa;
     const card = (n, l, sub, cls = "", k = "") => `<div class="rd-stat ${cls}"${k ? ` data-sel="${esc(k)}" role="button" tabindex="0"` : ""}><b data-count="${typeof n === "number" ? n : ""}">${esc(n)}</b><span>${esc(l)}</span><em>${esc(sub || "")}</em></div>`;
+    const haz = card(s.emergency ? s.emergency : data.hazards_known === false ? "—" : s.events, s.emergency ? "EMERGENCY" : "HAZARDS", s.emergency ? "squawk / transponder alert" : hazNote(s), s.emergency ? "em" : s.events ? "hot" : "");
+    if (airDown() && !s.aircraft) {
+      const u = data.aircraft.error || "no answer";
+      el.innerHTML = card("—", "AIRBORNE", "unknown: " + u, "warn") + card("—", "INBOUND", "unknown") + card("—", "NEAREST", "unknown") + card("—", "NEXT CPA (EST.)", "unknown") + card("—", "CLIMB ▲ / DESC ▼", "unknown") + haz;
+      return;
+    }
     el.innerHTML = card(s.aircraft, "AIRBORNE", `${s.on_ground} ground · ${s.military} military`)
       + card(s.inbound, "INBOUND", s.closing[0] ? `${s.closing[0].label} · ${Math.round(s.closing[0].km)} km${s.closing[0].eta_min != null ? ` · ~${s.closing[0].eta_min} min` : ""}` : "none closing", s.inbound ? "warn" : "")
       + card(s.nearest ? `${Math.round(s.nearest.km)} km` : "—", "NEAREST", s.nearest ? `${s.nearest.label} · ${s.nearest.dir} · ${ft(s.nearest.alt_ft)}` : "none in range")
       + card(nc ? `${nc.cpa_km} km` : "—", "NEXT CPA (EST.)", nc ? `${nc.label} in ${nc.cpa_min} min` : "nothing passing ≤ 15 km", nc && nc.cpa_km < 5 ? "warn" : "", nc ? "a:" + nc.id : "")
       + card(`${s.climbing || 0}/${s.descending || 0}`, "CLIMB ▲ / DESC ▼", "vertical rate ≥ 300 fpm")
-      + card(s.emergency ? s.emergency : s.events, s.emergency ? "EMERGENCY" : "HAZARDS", s.emergency ? "squawk / transponder alert" : (data.events[0] ? `${data.events[0].type} · ${Math.round(data.events[0].km)} km ${data.events[0].dir}` : `all clear · ${s.zones} zone${s.zones === 1 ? "" : "s"}`), s.emergency ? "em" : s.events ? "hot" : "");
+      + haz;
     if (window.BUCSFX && window.BUCSFX.countUp) el.querySelectorAll("b[data-count]").forEach(b => { if (b.dataset.count !== "") window.BUCSFX.countUp(b, +b.dataset.count); });
   }
 
@@ -492,7 +502,7 @@
           <span class="rd-l">${esc(c.label)}${c.military ? " <small>MIL</small>" : ""}${c.emergency ? ` <small class="em">${esc(c.squawk || "EMRG")}</small>` : ""}</span>
           <span class="rd-m">${esc(c.type || "?")} · ${ft(c.alt_ft)}${c.vtrend && c.vtrend !== "level" ? ` <span class="v-${c.vtrend}">${trendIcon(c.vtrend)}</span>` : ""} · ${c.gs_kt != null ? Math.round(c.gs_kt) + " kt" : "—"}${c.cpa_km != null ? ` · CPA ${c.cpa_km} km/${c.cpa_min} min` : ""}${c.inbound ? ` · <b>inbound${c.eta_min != null ? ` ~${c.eta_min} min` : ""}</b>` : ""}</span>
           <span class="rd-d">${Math.round(c.km)} km ${esc(c.dir)}</span></button>`).join("")
-      || `<div class="rd-empty">${filter === "inbound" ? "nothing heading toward you" : sector != null ? `nothing in sector ${COMPASS[sector]}` : "nothing in this range right now"}</div>`;
+      || `<div class="rd-empty">${filter === "inbound" ? "nothing heading toward you" : sector != null ? `nothing in sector ${COMPASS[sector]}` : airDown() ? "the aircraft feed gives no answer right now, so the sky around you is unknown" : "nothing in this range right now"}</div>`;
     if (follow) centreRow();
   }
   function centreRow() {
@@ -565,7 +575,7 @@
     if (!data || data.status !== "ok") return;
     const n = C.filter(c => c.kind === "aircraft").length;
     $("#rd-hud-tl").innerHTML = `<b>◉ ${esc((data.centre.label || "YOUR LOCATION").toUpperCase())}</b><span>RANGE ${data.range_km} KM</span>`;
-    $("#rd-hud-tr").innerHTML = `<b class="${data.aircraft.status === "ok" ? "ok" : "bad"}">${data.aircraft.status === "ok" ? "● LIVE ADS-B" : "● FEED DOWN"}</b><span>${n} aircraft · ${(data.events || []).length} hazards</span>`;
+    $("#rd-hud-tr").innerHTML = `<b class="${data.aircraft.status === "ok" ? "ok" : "bad"}">${data.aircraft.status === "ok" ? "● LIVE ADS-B" : "● FEED DOWN"}</b><span>${airDown() && !n ? "aircraft unknown" : n + " aircraft"} · ${data.hazards_known === false ? "hazards unknown" : (data.events || []).length + " hazards"}</span>`;
   }
 
   function render() {

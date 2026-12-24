@@ -44,6 +44,7 @@ from pydantic import BaseModel
 
 import disaster
 from atomicio import atomic_write_text
+import nethttp
 
 STORE = Path(__file__).resolve().parent / ".update" / "travel.json"
 UA = "BUCS-Travel/1.0 (+local dashboard; read-only)"
@@ -347,6 +348,8 @@ async def dashboard_weather(state: dict | None) -> dict | None:
     if w is None:
         return None
     here = dashboard_location(state)
+    if here is None and not getattr(w, "chosen", True):
+        return None                                            # no place is known: no weather of some example city as if it were yours
     d = await (w.get(lat=here["lat"], lon=here["lon"]) if here else w.get())
     if not d or d.get("error"):
         return None
@@ -498,7 +501,7 @@ class Travel:
             data = await fn()
             c = {"status": "ok", "data": data, "source": source, "link": link, "fetched_at": self.now(), "error": None}
         except Exception as e:  # keep the last good copy, marked stale
-            err = f"{type(e).__name__}: {str(e)[:120]}"
+            err = nethttp.why(e)
             if c and c.get("data") is not None:
                 c = {**c, "status": "stale", "error": err}
             else:
@@ -607,13 +610,13 @@ class Travel:
                 try:
                     return await by_category(name, one, gap, PHOTON_LIMIT)
                 except Exception as e:
-                    errs.append(str(e))
+                    errs.append(f"{name}: {nethttp.why(e)}")
             for url in OVERPASS_URLS:
                 host = url.split("/")[2]
                 try:
                     code, d = await self._get("essentials", url, None, {"data": overpass_query(rl, ro)}, timeout=OVERPASS_TIMEOUT)
                 except Exception as e:
-                    errs.append(f"{host}: {type(e).__name__}")
+                    errs.append(f"{host}: {nethttp.why(e)}")
                     continue
                 if code == 200 and isinstance(d, dict) and isinstance(d.get("elements"), list):
                     return {**parse_overpass(d, rl, ro), "server": host}
@@ -648,7 +651,7 @@ class Travel:
         try:
             items = d.items({"lat": lat, "lon": lon})
         except Exception as e:
-            return {"status": "unavailable", "source": "Disaster Response", "error": type(e).__name__, "items": []}
+            return {"status": "unavailable", "source": "Disaster Response", "error": nethttp.why(e), "items": []}
         gap = disaster.gap(self.state)
         if not disaster.known(self.state):           # v10.1: an empty list from silent feeds is no all-clear
             return {"status": "unavailable", "source": "Disaster Response", "error": "no feed answers right now", "items": []}

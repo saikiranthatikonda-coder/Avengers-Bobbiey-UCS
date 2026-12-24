@@ -352,19 +352,21 @@ ${esc(i.source)}${i.distance_km != null ? " · " + i.distance_km.toLocaleString(
   }
 
   // ── panels ────────────────────────────────────────────
+  // v10.1: has any feed (of this kind) ever answered? If not, a 0 would be an all-clear nobody gave
+  const read = cat => data.sources.some(s => (s.last_ok || s.status === "ok") && (!cat || s.category === cat));
   function renderCounts() {
-    const c = data.counts, sev = c.by_severity;
+    const c = data.counts, sev = c.by_severity, no = "—", all = read(), phy = read("physical");
     const on = (k, v) => filter.k === k && filter.v === v ? " on" : "";
     const tile = (k, v, n, lab, cls, tip) =>
       `<button type="button" class="ft-stat${cls ? " " + cls : ""}${on(k, v)}" data-fk="${k}" data-fv="${v == null ? "" : v}" title="${esc(tip)}">
         <b>${n}</b><span>${lab}</span></button>`;
     document.getElementById("dis-counts").innerHTML =
-      tile("all", undefined, c.total, "EVENTS", filter.k === "all" ? "on" : "", "Show every event") +
-      tile("sev", 4, sev.CRITICAL, "CRITICAL", "crit", "Show critical events only") +
-      tile("sev", 3, sev.HIGH, "HIGH", "high", "Show high-severity events only") +
-      tile("near", undefined, c.near, `WITHIN ${data.near_km} KM`, "near", data.location ? "Events near your location" : "Location unknown") +
-      tile("cat", "physical", c.physical, "PHYSICAL", "", "Natural hazards") +
-      tile("cat", "digital", c.digital, "DIGITAL", "", "Exploited CVEs, service and internet outages");
+      tile("all", undefined, all ? c.total : no, "EVENTS", filter.k === "all" ? "on" : "", all ? "Show every event" : "No feed answers right now") +
+      tile("sev", 4, all ? sev.CRITICAL : no, "CRITICAL", "crit", "Show critical events only") +
+      tile("sev", 3, all ? sev.HIGH : no, "HIGH", "high", "Show high-severity events only") +
+      tile("near", undefined, phy && data.location ? c.near : no, `WITHIN ${data.near_km} KM`, "near", !data.location ? "Location unknown" : phy ? "Events near your location" : "No hazard feed answers right now") +
+      tile("cat", "physical", phy ? c.physical : no, "PHYSICAL", "", phy ? "Natural hazards" : "No hazard feed answers right now") +
+      tile("cat", "digital", read("digital") ? c.digital : no, "DIGITAL", "", "Exploited CVEs, service and internet outages");
     const types = Object.entries(c.by_type).sort((a, b) => b[1] - a[1]);
     document.getElementById("dis-types").innerHTML = types.map(([t, n]) =>
       `<button type="button" class="dis-chip${filter.k === "type" && filter.v === t ? " on" : ""}" data-type="${esc(t)}" title="Show only ${esc(t)} events">
@@ -377,7 +379,7 @@ ${esc(i.source)}${i.distance_km != null ? " · " + i.distance_km.toLocaleString(
     document.getElementById("dis-fn").textContent = items.length;
     document.getElementById("dis-clear").hidden = filter.k === "all";
     if (!items.length) {
-      host.innerHTML = `<div class="tf-empty">${filter.k === "near" ? (data.location ? "nothing within " + data.near_km + " km of you right now" : "location unknown: distance unavailable") : "no events match this filter from the reachable feeds"}</div>`;
+      host.innerHTML = `<div class="tf-empty">${filter.k === "near" ? (data.location ? (read("physical") ? "nothing within " + data.near_km + " km of you right now" : "hazards near you are unknown: no hazard feed answers right now") : "location unknown: distance unavailable") : read() ? "no events match this filter from the reachable feeds" : "no feed answers right now, so there is nothing to list"}</div>`;
       return;
     }
     host.innerHTML = items.slice(0, 80).map(i => {
@@ -481,9 +483,9 @@ ${esc(i.source)}${i.distance_km != null ? " · " + i.distance_km.toLocaleString(
     card.classList.toggle("is-degraded", okN < data.sources.length);
     document.getElementById("dis-kicker").textContent =
       `${okN === data.sources.length ? "LIVE" : okN ? "PARTIAL" : "OFFLINE"} · ${okN}/${data.sources.length} FEEDS · UPDATED ${clock(data.generated)}`;
-    document.getElementById("dis-sub").textContent = c.total
-      ? `${c.total} events · ${c.by_severity.CRITICAL} critical · ${c.near} within ${data.near_km} km of ${loc ? loc.label : "you (location unknown)"}`
-      : "No events reported by the reachable feeds right now.";
+    document.getElementById("dis-sub").textContent = (c.total
+      ? `${c.total} event${c.total === 1 ? "" : "s"} · ${c.by_severity.CRITICAL} critical · ${loc ? `${c.near} within ${data.near_km} km of ${loc.label}` : "your location is unknown"}`
+      : read() ? "No events reported by the feeds that answer." : "No feed answers right now, so current events are unknown.") + (data.gap && read() ? " · " + data.gap : "");
     document.getElementById("dis-nearkm").textContent = data.near_km;
     document.getElementById("dis-loc").textContent = loc ? `YOU · ${loc.label}` : "YOU · LOCATION UNKNOWN";
     renderCounts(); renderList(); renderServices(); renderPrep(); renderSources(); renderSettings(); renderMap();

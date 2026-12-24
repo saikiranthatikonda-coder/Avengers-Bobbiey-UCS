@@ -496,14 +496,14 @@ async def src_status(get: Fetcher) -> dict:
             return parse_statuspage(name, st, un, base)
         except Exception as e:
             return ({"name": name, "indicator": "unavailable", "severity": 0, "incidents": 0,
-                     "description": f"unreachable ({type(e).__name__})", "url": base}, [])
+                     "description": f"status unknown: {nethttp.why(e)}", "url": base}, [])
 
     async def slack():
         try:
             return parse_slack(await get("https://status.slack.com/api/v2.0.0/current"))
         except Exception as e:
             return ({"name": "Slack", "indicator": "unavailable", "severity": 0, "incidents": 0,
-                     "description": f"unreachable ({type(e).__name__})", "url": "https://slack-status.com/"}, [])
+                     "description": f"status unknown: {nethttp.why(e)}", "url": "https://slack-status.com/"}, [])
 
     res = await asyncio.gather(*(one(n, b) for n, b in STATUSPAGES), slack())
     services = [r[0] for r in res]
@@ -719,7 +719,7 @@ class Disaster:
             c.update(items=res.get("items", []), status="ok", last_ok=now, error=None,
                      meta=res.get("meta"), services=res.get("services"))
         except Exception as e:          # stale-while-error: keep last good items, say so
-            c["error"] = _txt(f"{type(e).__name__}: {e}", 160)
+            c["error"] = _txt(nethttp.why(e), 160)
             c["status"] = "stale" if c["last_ok"] else "unavailable"
 
     async def poll(self, force: bool = False) -> None:
@@ -764,7 +764,7 @@ class Disaster:
             return {"lat": float(g["lat"]), "lon": float(g["lon"]), "label": g.get("city") or "host",
                     "source": g.get("source") or "geo"}
         w = self.state.get("weather")
-        if w is not None and _valid_ll(getattr(w, "lat", None), getattr(w, "lon", None)):
+        if w is not None and getattr(w, "chosen", True) and _valid_ll(getattr(w, "lat", None), getattr(w, "lon", None)):
             return {"lat": float(w.lat), "lon": float(w.lon), "label": getattr(w, "city", None) or "configured",
                     "source": "weather config"}
         return None

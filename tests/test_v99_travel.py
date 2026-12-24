@@ -180,7 +180,7 @@ class Surroundings(unittest.TestCase):
         s = run(e.surroundings())
         self.assertEqual(s["air"]["status"], "unavailable")
         self.assertIsNone(s["air"]["data"])
-        self.assertIn("simulated outage", s["air"]["error"])
+        self.assertIn("no answer in time", s["air"]["error"])
         self.assertEqual(s["weather"]["status"], "ok")
         n = len(f.calls)
         run(e.surroundings())                                   # cached: only the failed source retries

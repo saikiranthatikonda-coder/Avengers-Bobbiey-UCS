@@ -396,21 +396,15 @@ async def r_agenda(state, q, cmd):
 
 
 async def r_weather(state, q, cmd):
-    w = _need(state, "weather")
-    try:
-        from travel import dashboard_location
-        here = dashboard_location(state)
-    except Exception:
-        here = None
-    latest = None
+    _need(state, "weather")
+    import travel
+    here = travel.dashboard_location(state)
     try:                                         # the weather of the place the dashboard is set to (v9.17)
-        latest = await (w.get(lat=here["lat"], lon=here["lon"]) if here else w.get())
+        latest = await travel.dashboard_weather(state)
     except Exception:
         latest = None
-    if not latest or latest.get("error"):
-        raise Unavailable("weather not fetched yet")
-    if here and here.get("name"):
-        latest = {**latest, "city": here["name"]}
+    if not latest:
+        raise Unavailable("the weather service doesn't answer right now" if here else "no place is known yet: the operator can set one in TRAVEL MODE or allow the location")
     return {"source": "Open-Meteo (/api/weather)", "as_of": _ts(latest.get("fetched_at")) or _now_s(),
             "location_source": {"gps": "this device's GPS", "travel": "TRAVEL MODE", "set": "set on the dashboard"}.get((here or {}).get("source"), "detected"),
             **_pick(latest, ("city", "temp_c", "feels_c", "label", "humidity", "wind_kmh",

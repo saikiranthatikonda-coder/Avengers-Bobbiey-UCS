@@ -449,7 +449,7 @@ async def i_intel93(ctx, text, low):
         if b is None:
             return _r("The situation brief isn't loaded on this install.", "captain")
         br = await b.compose("on demand")
-        return _r(br["spoken"][:1500], "captain", ui=[{"type": "dash-cmd", "target": "brief"}], action={"name": "brief.now"})
+        return _r(br["spoken"][:1500], None if re.search(r"status report|sit ?rep", low) else "captain", ui=[{"type": "dash-cmd", "target": "brief"}], action={"name": "brief.now"})
     if _only(r"\b(what happened (overnight|last night|while i was (away|asleep|out)|today|earlier)|anything happen(ed)? (overnight|while i was away)|"
                  r"time machine|replay (the )?(night|day))\b", low):
         tm = ctx.get("timemachine")
@@ -647,7 +647,7 @@ async def i_ui(ctx, text, low):
         or re.search(rf"^(?:fly|zoom|take the map|move the map|pan)\s+(?:me\s+)?(?:in\s+)?(?:the map\s+)?to\s+([^:?]{{2,60}}?)(?:\s+on\s+{_MAPWORD})?$", low)
     if m:
         place = m.group(1).strip(" .?!")
-        if place and place not in ("my location", "me"):
+        if place and place not in ("my location", "me") and not re.search(r"\b(?:lyrics|song|moon|mars|stars)\b", place):
             return _r(f"Flying the map to {place}.", ui=[{"type": "ui", "action": "map-fly", "q": place}],
                       action={"name": "dashboard.map_fly", "target": place[:60]})
     # theme
@@ -785,21 +785,13 @@ _TRV_CAT = {"hospital": "medical", "clinic": "medical", "pharmacy": "pharmacy", 
 _TRV_NOT_PLACES = {"home", "the office", "office", "a meeting", "the car", "trouble", "charge", "control", "the zone", "a call", "bed", "work"}
 
 
-async def _trv_geocode(q: str, recent: list | None = None) -> dict | None:
-    import httpx
+async def _trv_geocode(q: str, recent: list | None = None, home: str = "") -> dict | None:
+    import places
     from travel import place_lookup
     known = place_lookup(q, recent)  # coordinates, or a place you set before (private trip file)
     if known:
         return known[0]
-    try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=4.0)) as c:
-            r = await c.get("https://geocoding-api.open-meteo.com/v1/search", params={"name": q, "count": 1, "language": "en", "format": "json"})
-            p = (r.json().get("results") or [None])[0]
-    except Exception:
-        return None
-    if not p or p.get("latitude") is None:
-        return None
-    return {"name": ", ".join(x for x in (p.get("name"), p.get("admin1"), p.get("country")) if x)[:80], "lat": p["latitude"], "lon": p["longitude"]}
+    return await places.find(q, home)
 
 
 async def i_travel(ctx, text, low):
@@ -821,7 +813,11 @@ async def i_travel(ctx, text, low):
         days = int(n) if n and n.isdigit() else _TRV_NUM.get(n or "", 3)
         if not n and re.match(r"^(?:jarvis[, ]+)?pin\b", clean):
             days = 0                 # "pin my location to …" = until changed
-        hit = await ctx["_geocode"](place) if ctx.get("_geocode") else await _trv_geocode(place, eng.recent)
+        import places
+        try:
+            hit = await ctx["_geocode"](place) if ctx.get("_geocode") else await _trv_geocode(place, eng.recent, places.home_country(ctx))
+        except places.Unreachable:
+            return _r(f"The place search doesn't answer right now, so I couldn't look up {place}. Try again in a minute.", "jarvis", ui=ui, action={"name": "travel.start"})
         if not hit:
             return _r(f"I couldn't find a place called {place}. Type it in TRAVEL MODE and pick it from the list.", "jarvis", ui=ui,
                       action={"name": "travel.start"})
@@ -869,8 +865,10 @@ async def i_travel(ctx, text, low):
         bits.append(f"Nearest hospital or clinic: {med['nearest'][0]['name']}, about {med['nearest'][0]['km']} km.")
     hz = s.get("hazards") or {}
     if hz.get("status") == "ok":
-        bits.append(f"{hz['count']} active hazard{'s' if hz['count'] != 1 else ''} within {hz['radius_km']} km." if hz["count"] else
-                    f"No active hazards within {hz['radius_km']} km.")
+        bits.append((f"{hz['count']} active hazard{'s' if hz['count'] != 1 else ''} within {hz['radius_km']} km." if hz["count"] else
+                     f"No active hazards within {hz['radius_km']} km.") + (f" {hz['gap']}" if hz.get("gap") else ""))
+    else:
+        bits.append("Hazards are unknown: no feed answers right now.")
     return _r(" ".join(bits), "jarvis", ui=ui, action={"name": "travel.brief"})
 
 
@@ -971,8 +969,44 @@ async def i_brain(ctx, text, low):
               action={"name": "brain.switch", "target": pid})
 
 
-_DEV_VERB =r"\b(fix|debug|troubleshoot|diagnose|repair|investigate|not (working|showing|loading|updating|responding)|isn't (working|showing|loading)|doesn't (work|show|load)|won't (work|show|load|open)|broken|error|bug|crash(es|ing)?|implement|add (a |an )?(new )?(feature|panel|section|button|widget)|remove (the )?.{0,30}(section|panel|button|widget))\b"
-_DEV_SUBJECT = r"\b(bucs|ucs|dashboard|panel|section|button|tile|widget|orb|agenda|inbox|calendar|news|feed|digest|vision|voice|mic|jarvis|agent|map|globe|ui|page|screen|icon|code|feature|server|engine|console|weather|network|fleet)\b"
+# v10.1 · ENGINEERING: a job starts only for a request about a part of BUCS itself. Before, any sentence with a word like "error" and a word like
+# "page" or "news" started one ("there was a crash on the highway, any news"), and "should I apply for this job" applied the waiting change.
+_DEV_OWN = re.compile(r"\b(?:bucs|ucs|sidekick|orb|hud|command cent(?:er|re)|(?:the|this|your) dashboard)\b")
+_DEV_PART = re.compile(r"\b(?:panel|section|card|tile|widget|button|digest)\b")
+_DEV_MAKE = re.compile(r"^(?:fix|debug|troubleshoot|diagnose|repair|investigate|implement)\b|\bfix (?:it|that|this)$")
+_DEV_DEFECT = re.compile(r"\b(?:not|never|no longer|stopped|(?:is|are|does|do|wo|can|did)n'?t)\s+(?:\w+\s+)?(?:work|show|load|updat|respond|open|refresh|appear|display)\w*|"
+                         r"\bwhy\s+(?:is|are|does|do|wo|can|did|has|have)n'?t\b.*\b(?:work|show|load|updat|respond|open|refresh|appear|display)\w*|"
+                         r"\b(?:broken|frozen|stuck|crash(?:es|ed|ing)?|buggy)\b")
+_DEV_STATE = re.compile(r"\b(?:blank|empty|wrong|errors?|bugs?)\b")
+_DEV_NEW = re.compile(r"^(?:add|implement|build|create)\s+(?:(?:a|an|another|one more)\s+)?(?:new\s+)?(?:[\w-]+\s+){0,3}?(?:panel|section|widget|tile|(?:dashboard )?feature)\b")
+_DEV_OUT = re.compile(r"^remove\s+(?:the\s+)?(.{2,30}?)\s+(?:section|panel|card|tile|widget)$")
+_DEV_ELSE = re.compile(r"\b(?:my (?!dashboard)\w+ (?:code|script|app|site|page|project)|python|javascript|java|html|css|essay|thesis|homework|resume|cv|document|docs?|report|letter|website|slides?|presentation|spreadsheet|excel|"
+                       r"apps?|phone|car|vehicle|tesla|power ?bi|tableau|analytics|sales|solar)\b")
+_DEV_WORDS = set("""the a an my your our this that it its is are was be has have had not isn isnt doesn doesnt won wont can cant don dont aren arent didn didnt t s never no longer anymore any anything nothing something everything
+ data still again always often sometimes since today now yesterday morning why what when whenever i we you open opens opening click clicks press work works working show shows showing load loads loading update updates updating
+ respond responds responding refresh refreshes refreshing appear appears display displays displaying broken frozen stuck crash crashes crashed crashing buggy blank empty wrong with error errors bug bugs fix debug troubleshoot
+ diagnose repair investigate please jarvis stark tony sir and or but in on of for to at from all properly correctly right panel section card tile widget button digest feed page view list live mode there seems looks stopped just
+ very so does do did will could would should inbox mic microphone voice vision clock chat conversation search weather network fleet system""".split())
+
+
+def dev_request(low: str) -> bool:
+    s = re.sub(r"[^\w\s'-]", " ", normalize(low)).strip()
+    s = re.sub(r"\s+", " ", s)
+    if _DEV_ELSE.search(s):
+        return False
+    if _DEV_NEW.search(s):
+        return True
+    m = _DEV_OUT.match(s)
+    if m:
+        return bool(section_named(m.group(1)) or _DEV_OWN.search(s))
+    make, defect, state = _DEV_MAKE.search(s), _DEV_DEFECT.search(s), _DEV_STATE.search(s)
+    if _DEV_OWN.search(s):
+        return bool(make or defect or state)
+    if not (make or defect or (state and _DEV_PART.search(s))):
+        return False
+    names = {w for name in (*VOICE_SECTIONS, *ALONE_SECTIONS) for w in name.split()}
+    words = re.findall(r"[a-z0-9]+", s)
+    return any(w in names or w in ("inbox", "mic", "microphone", "vision", "voice", "weather") for w in words) and all(w in _DEV_WORDS or w in names for w in words)
 
 
 async def i_dev(ctx, text, low):
@@ -981,11 +1015,13 @@ async def i_dev(ctx, text, low):
         return None
     lic = ctx.get("licensing")
     if lic is not None and not lic.allows("engineering"):
-        if re.search(_DEV_VERB, low) and re.search(_DEV_SUBJECT, low):
+        if dev_request(low):
             return _r("Engineering mode is part of BUCS Pro, sir. Activate a licence in the LICENSE panel.")
         return None
     # approvals for the open engineering job
-    if dev.job and dev.job.get("stage") == "proposed" and re.search(r"\b(apply|do it|go ahead|implement it|make the (fix|change))\b", low):
+    stage = (dev.job or {}).get("stage")
+    if stage == "proposed" and _only(r"\b(?:(?:go ahead|yes|okay|ok|sure)[\s,]+(?:and\s+)?)*(?:apply(?: it| that| this| (?:the|that|this|your) (?:fix|change|patch))?|do it|go ahead|implement (?:it|that|this|the (?:fix|change))|"
+                                     r"make the (?:fix|change))\b", low):
         async def run(progress):
             await progress("applying the approved fix…")
             r = await dev.apply()
@@ -995,17 +1031,17 @@ async def i_dev(ctx, text, low):
             return (f"Applied — {len(r['changed'])} file{'s' if len(r['changed']) != 1 else ''} changed, tests "
                     f"{'passing' if t['ok'] else 'FAILING'}. Say keep it, undo that, or ship it.")
         return _r("Applying the fix now, sir.", slow=True, run=run, action={"name": "dev.apply"})
-    if dev.job and dev.job.get("stage") == "applied":
-        for pat, fn, say in ((r"\b(undo|revert|roll ?back)\b", dev.undo, "Reverted."),
-                             (r"\b(ship it|commit and push|push it)\b", dev.ship, None),
-                             (r"\b(keep it|keep the (fix|change)|looks good)\b", dev.keep, "Kept.")):
-            if re.search(pat, low):
+    if stage == "applied":
+        for pat, fn, say in ((r"\b(?:undo|revert|roll ?back)(?: it| that| this| (?:the|that|this|your) (?:fix|change|patch))?\b", dev.undo, "Reverted."),
+                             (r"\b(?:ship it|commit and push(?: it)?|push it)\b", dev.ship, None),
+                             (r"\b(?:(?:looks|that is|that's|it is) good[\s,]+(?:and\s+)?)?(?:keep it|keep the (?:fix|change))\b|\b(?:that |it |this )?looks good\b", dev.keep, "Kept.")):
+            if _only(pat, low):
                 r = await fn()
                 msg = say if r.get("ok") and say else (
                     f"Shipped as {r['commit']}{'' if r.get('pushed') else ' — push failed, check GitHub access'}."
                     if r.get("ok") else r.get("error", "That didn't work."))
                 return _r(msg, action={"name": f"dev.{fn.__name__}"})
-    if not (re.search(_DEV_VERB, low) and re.search(_DEV_SUBJECT, low)):
+    if not dev_request(low):
         return None
 
     async def run(progress):
@@ -1171,6 +1207,9 @@ async def i_browser(ctx, text, low):
 _OPEN_SECTION = re.compile(r"^(?:open|show|display|bring up|pull up|launch|see|view)(?: up)?(?: me)?\s+(.+)$")
 
 
+_SEC_WORD = re.compile(r"(?:threat|map|insight|feed|camera|agent|mission|schedule|calendar|alert)s?|security|global|agenda|intel(?:ligence)?|news|operator|roster|readiness|cent(?:er|re)|status|list|overview|matrix|board|and|the|my|all")
+
+
 async def i_dashboard(ctx, text, low):
     if not re.search(_OPEN, low):
         return None
@@ -1180,8 +1219,8 @@ async def i_dashboard(ctx, text, low):
     if sec and sec not in ("top", "bottom"):                  # v10: every section opens by its own name
         return _r(f"Here's the {_SEC_PRE.sub('', _SEC_POST.sub('', what))}.", ui=[{"type": "dash-cmd", "target": sec}],
                   action={"name": "dashboard.open", "target": sec})
-    if len(_SEC_PRE.sub("", _SEC_POST.sub("", what or low)).split()) > 3:
-        return None                                           # a whole sentence is a question or a task, not the name of a section
+    if not all(_SEC_WORD.fullmatch(w) for w in _SEC_PRE.sub("", _SEC_POST.sub("", what or low)).split()):
+        return None                                           # anything else in it: a question or a task, not the name of a section
     for word, target in _SECTIONS.items():
         if re.search(rf"\b{word}", low):
             return _r(f"Bringing up {target} now, sir.", ui=[{"type": "dash-cmd", "target": target}],
@@ -1209,8 +1248,8 @@ async def match(ctx: dict, text: str) -> dict | None:
     low = re.sub(r"\s+", " ", (text or "").lower()).strip()
     if not low:
         return None
-    if _HOWTO.search(low) and not re.search(r"\bhow do i look\W*$", low):
-        return None                                           # v10.1: "how do I lock my computer automatically?" used to lock it
+    if _HOWTO.search(low) and not re.search(r"\bhow do i look\W*$", low):      # v10.1: "how do I lock my computer automatically?" used to lock it
+        return await _match_once(ctx, text, low, [i_dev]) if re.match(r"\W*(?:\w+\W+)?why\b", low) and dev_request(low) else None
     res = await _match_once(ctx, text, low)
     if res is None:
         norm = normalize(text)
@@ -1221,8 +1260,8 @@ async def match(ctx: dict, text: str) -> dict | None:
     return res
 
 
-async def _match_once(ctx: dict, text: str, low: str) -> dict | None:
-    for h in HANDLERS:
+async def _match_once(ctx: dict, text: str, low: str, handlers: list | None = None) -> dict | None:
+    for h in handlers or HANDLERS:
         try:
             res = await h(ctx, text, low)
         except Exception as e:                    # a broken handler must never block the LLM path

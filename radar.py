@@ -31,6 +31,7 @@ import time
 from fastapi import APIRouter
 
 import disaster
+import nethttp
 
 ADSB_POINT = "https://api.adsb.lol/v2/point/{lat}/{lon}/{nm}"
 UA = "BUCS-Radar/1.0 (+local dashboard; read-only)"
@@ -249,7 +250,7 @@ class Radar:
                     if "payload" in hit:
                         self._remember(hit["payload"], hit["t"])
                 except Exception as e:
-                    hit = {"t": self.now(), "error": type(e).__name__}
+                    hit = {"t": self.now(), "error": nethttp.why(e)}
                 self.air = {k: v for k, v in self.air.items() if self.now() - v["t"] < 120}
                 self.air[key] = hit
         if "error" in hit:

@@ -56,9 +56,11 @@ class WeatherService:
     can re-fetch when the user's geolocation is detected. Each coord pair has
     its own short-lived cache."""
 
-    def __init__(self, lat: float = 17.385, lon: float = 78.4867,
+    def __init__(self, lat: float | None = None, lon: float | None = None,
                  city: str = "Hyderabad", hub=None) -> None:
-        self.lat, self.lon, self.city, self.hub = lat, lon, city, hub
+        self.chosen = lat is not None and lon is not None      # the built-in city is only an example, never "where you are"
+        self.lat, self.lon = (lat, lon) if self.chosen else (17.385, 78.4867)
+        self.city, self.hub = city, hub
         self._cache: dict[str, tuple[dict, float]] = {}
         self._inflight: dict[str, asyncio.Future] = {}
         self._stale: dict[str, tuple[dict, float]] = {}

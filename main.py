@@ -1,4 +1,5 @@
 import asyncio
+import json
 import mimetypes
 import os
 import time
@@ -1208,17 +1209,24 @@ async def processes_endpoint():
     return {"top_cpu": by_cpu, "top_mem": by_mem, "gpu": _gpu_cache["pct"]}
 
 
+@app.get("/api/metrics/history")
+async def metrics_history():
+    """The last half hour of CPU and memory, one point per 10 s: the forecast card starts with it instead of with nothing."""
+    m = state["sysmon"]
+    return {"step_s": m.STEP, "points": [list(p) for p in m.history]}
+
+
 # ── real geolocation (public-IP based, cached long) ─────────────
 _geo_cache = {"ts": 0.0, "data": None}
 
 
+GEO_LAST = ROOT / ".update" / "geo_last.json"      # private: the place found last, for a start without internet
+
+
 async def _resolve_geo() -> dict:
-    """Approximate location from the host's public IP — real city/region/ISP
-    and coordinates. Falls back to the configured city if the lookup fails."""
+    """Approximate location from the host's public IP: real city, region, ISP and coordinates. When the lookup fails: the place found
+    last ("last-known"), else "unknown" without any place. (Until v10.0 a failed lookup claimed Hyderabad for an hour, wherever BUCS was.)"""
     import httpx as _httpx
-    fallback = {"city": "Hyderabad", "region": "Telangana", "country": "India",
-                "lat": 17.385, "lon": 78.4867, "isp": None, "ip": None,
-                "source": "default"}
     for url, mapper in (
         ("http://ip-api.com/json/?fields=status,country,regionName,city,lat,lon,isp,query",
          lambda d: {"city": d.get("city"), "region": d.get("regionName"),
@@ -1232,10 +1240,19 @@ async def _resolve_geo() -> dict:
                 r.raise_for_status()
                 m = mapper(r.json())
                 if m and m.get("lat") is not None:
+                    try:
+                        GEO_LAST.parent.mkdir(exist_ok=True)
+                        GEO_LAST.write_text(json.dumps({**m, "ts": time.time()}), encoding="utf-8")
+                    except Exception:
+                        pass
                     return {**m, "source": "ip-geo"}
         except Exception:
             continue
-    return fallback
+    try:
+        last = _geo_cache["data"] if (_geo_cache["data"] or {}).get("lat") is not None else json.loads(GEO_LAST.read_text(encoding="utf-8"))
+        return {**{k: last.get(k) for k in ("city", "region", "country", "lat", "lon", "isp", "ip")}, "source": "last-known"}
+    except Exception:
+        return {"city": None, "region": None, "country": None, "lat": None, "lon": None, "isp": None, "ip": None, "source": "unknown"}
 
 
 def _travel_geo() -> dict | None:
@@ -1251,7 +1268,7 @@ async def geo_endpoint():
     import time as _t
     import devicefix
     mode = devicefix.mode(state)
-    if _geo_cache["data"] is None or _t.time() - _geo_cache["ts"] > 3600:
+    if _geo_cache["data"] is None or _t.time() - _geo_cache["ts"] > (3600 if _geo_cache["data"]["source"] == "ip-geo" else 60):
         _geo_cache["data"] = await _resolve_geo()
         _geo_cache["ts"] = _t.time()
         state["geo"] = _geo_cache["data"]       # the detected location, for travel.dashboard_location()
@@ -1376,6 +1393,8 @@ def _scan_hardware() -> dict:
                 if a.family == _sock.AF_INET:
                     ip = a.address
                     break
+            if ip.startswith("127.") or name.lower() in ("lo", "lo0") or "loopback" in name.lower():
+                continue                                      # the computer talking to itself is no network
             nets.append({"name": name[:22], "speed_mbps": st.speed or 0, "addr": ip})
         nets.sort(key=lambda n: (-(n["speed_mbps"] or 0), n["name"]))
     except Exception:
@@ -2474,9 +2493,8 @@ async def fleet_endpoint():
         _geo_cache["data"] = state["geo"] = geo
         import time as _t
         _geo_cache["ts"] = _t.time()
-    base_lat = geo.get("lat") or 17.385
-    base_lon = geo.get("lon") or 78.4867
-    for n in snap.get("nodes", []):
+    base_lat, base_lon = geo.get("lat"), geo.get("lon")          # no location known: no pin, never a made-up one
+    for n in snap.get("nodes", []) if base_lat is not None and base_lon is not None else []:
         h = sum(ord(c) for c in (n.get("node_id") or "x"))
         n["lat"] = round(base_lat + ((h % 21) - 10) * 0.013, 4)
         n["lon"] = round(base_lon + (((h // 21) % 21) - 10) * 0.013, 4)

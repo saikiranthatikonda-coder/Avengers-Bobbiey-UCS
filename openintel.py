@@ -290,7 +290,7 @@ class OpenIntel:
             raise
         except Exception as e:              # stale-while-error: keep the last good data and say so
             c["fails"] += 1
-            c["error"] = os_._txt(f"{type(e).__name__}: {e}", 160)
+            c["error"] = os_._txt(nethttp.why(e), 160)
             c["status"] = "stale" if c["last_ok"] else "error"
             wait = min(MAX_BACKOFF, max(c["floor"], 60 * 2 ** min(c["fails"], 6)))
             ra = getattr(e, "retry_after", None)

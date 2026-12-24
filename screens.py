@@ -232,7 +232,8 @@ class Screens:
         w = st.get("weather")
         if w is not None:
             try:
-                wx = await w.get()
+                import travel
+                wx = await travel.dashboard_weather(st)          # v10.1: the dashboard's place, not the built-in city
                 if isinstance(wx, dict) and not wx.get("error"):
                     out["weather"] = {k: wx.get(k) for k in ("city", "temp_c", "feels_c", "humidity", "wind_kmh",
                                                              "label", "glyph", "fetched_at", "stale") if wx.get(k) is not None}

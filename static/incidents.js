@@ -62,19 +62,20 @@
     M.getSource("iz-inc").setData(fc((inc ? inc.open : []).filter(i => i.lat != null).map(i => ({ type: "Feature", properties: { id: i.id, c: SEV[i.severity] || "#ff8c42", t: i.title }, geometry: { type: "Point", coordinates: [i.lon, i.lat] } }))));
   }
   function renderInc() {
-    const o = inc.open;
-    $("iz-n").textContent = o.length;
+    const o = inc.open, dark = inc.known === false && !o.length;      // v10.1: silent hazard feeds are no "no incidents"
+    $("iz-n").textContent = dark ? "—" : o.length;
     $("iz-inc").innerHTML = o.length ? o.map(i => `<details class="iz-i" style="--c:${SEV[i.severity] || "#ff8c42"}"><summary><b>${esc(i.title)}</b>
         <small>${esc(i.rule)} · confidence ${esc(i.confidence)} · since ${ago(i.first_seen)}</small></summary>
         <ul>${i.evidence.map(e => `<li>${safe(e.link) ? `<a href="${esc(e.link)}" target="_blank" rel="noopener noreferrer">${esc(e.title)} ↗</a>` : esc(e.title)} <small>${esc(e.source || "")}${e.time ? " · " + ago(e.time) : ""}</small></li>`).join("")}</ul>
         ${i.lat != null ? `<button type="button" class="cmd-btn" data-fly="${i.lat},${i.lon}">SHOW ON MAP</button>` : ""}</details>`).join("")
-      : `<div class="tf-empty">no correlated incidents right now · rules: ${esc(inc.rules.join(", "))}</div>`;
+      : `<div class="tf-empty">${dark ? "incidents are unknown: no hazard feed answers right now" : "no correlated incidents right now"} · rules: ${esc(inc.rules.join(", "))}</div>`;
+    if (inc.gap && !dark) $("iz-inc").innerHTML += `<div class="tf-empty">${esc(inc.gap)}</div>`;
   }
   function renderZones() {
     $("iz-zones").innerHTML = zon.zones.length ? zon.zones.map(z => {
       const w = z.weather || {};
       return `<div class="iz-z${inside[z.id] ? " in" : ""}"><b>${esc(z.name)}</b> <small>${z.radius_km} km · ${esc((z.channels || []).join(", "))}</small>
-        <span>${w.temperature_2m != null ? `${Math.round(w.temperature_2m)}°C · wind ${Math.round(w.wind_speed_10m || 0)} km/h${w.precipitation ? ` · rain ${w.precipitation} mm` : ""}` : w.error ? "weather unavailable" : "weather pending"} · ${z.alerts_24h} alert(s) 24 h${inside[z.id] ? " · <em>YOU ARE HERE</em>" : ""}</span>
+        <span>${w.temperature_2m != null ? `${Math.round(w.temperature_2m)}°C · wind ${Math.round(w.wind_speed_10m || 0)} km/h${w.precipitation ? ` · rain ${w.precipitation} mm` : ""}` : w.error ? "weather unavailable" : "weather pending"} · ${z.alerts_24h} alert${z.alerts_24h === 1 ? "" : "s"} in 24 h${inside[z.id] ? " · <em>YOU ARE HERE</em>" : ""}</span>
         <button type="button" data-zfly="${z.lat},${z.lon},${z.radius_km}" title="Show">◎</button><button type="button" data-zrm="${esc(z.id)}" title="Remove" aria-label="Remove ${esc(z.name)}">✕</button></div>`;
     }).join("") : `<div class="tf-empty">no zones yet: add home, office or family</div>`;
     $("iz-alerts").innerHTML = zon.alerts.length ? zon.alerts.slice(0, 12).map(a => `<div class="iz-a" style="--c:${SEV[a.severity] || "#ffd84d"}"><em>${esc(a.zone)}</em><span>${esc(a.text)}</span><small>${esc(a.source)} · ${ago(a.ts)}</small></div>`).join("")
@@ -84,7 +85,8 @@
   async function load() {
     try {
       [inc, zon] = await Promise.all([fetch("/api/incidents").then(r => r.json()), fetch("/api/zones").then(r => r.json())]);
-      $("iz-sub").textContent = `${inc.open.length} open incident(s) · ${zon.zones.length} zone(s) · ${zon.alerts.filter(a => Date.now() / 1000 - a.ts < 86400).length} zone alert(s) in 24 h · engine ran ${ago(inc.ran_at)}`;
+      const many = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+      $("iz-sub").textContent = `${inc.known === false && !inc.open.length ? "incidents unknown, no hazard feed answers" : many(inc.open.length, "open incident")} · ${many(zon.zones.length, "zone")} · ${many(zon.alerts.filter(a => Date.now() / 1000 - a.ts < 86400).length, "zone alert")} in 24 h · engine ran ${ago(inc.ran_at)}`;
       renderInc(); renderZones(); draw();
     } catch (e) { $("iz-sub").textContent = "unavailable · " + e.message; }
   }

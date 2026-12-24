@@ -161,7 +161,7 @@ class GlobalMap:
                      next_at=now + c["ttl"])
         except Exception as e:              # stale-while-error: keep last good data, say so
             c["fails"] += 1
-            c["error"] = gs._txt(f"{type(e).__name__}: {e}", 160)
+            c["error"] = gs._txt(nethttp.why(e), 160)
             c["status"] = "stale" if c["last_ok"] else "unavailable"
             c["next_at"] = now + min(max(c["ttl"], 120), 60 * 2 ** min(c["fails"], 5))
         finally:
