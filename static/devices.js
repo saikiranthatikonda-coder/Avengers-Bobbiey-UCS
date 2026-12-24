@@ -449,7 +449,7 @@
     try {
       const r = await api("/api/devices/discover", {});
       if (r.ok === false) log(`Discovery: ${r.error}`, "warn");
-      else { data.discovery = r; log(`LAN discovery: ${(r.items || []).length} device(s) found`); }
+      else { data.discovery = r; log(`LAN discovery: ${many((r.items || []).length, "device")} found`); }
     } catch (e) { log("Discovery failed: server unreachable", "warn"); }
     finally { b.disabled = false; b.textContent = "⌕ SCAN LAN"; renderDiscovery(); }
   });

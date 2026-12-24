@@ -83,7 +83,7 @@
 .rm-ext button:hover { border-color: #00d9ff; color: #fff; }
 .rm-ext button.hot { border-color: #ff8c42; color: #ffd0b0; background: rgba(255, 140, 66, 0.12); }
 .rm-src { font-size: 0.5rem; color: #6f8e9c; }
-.rm-src a { color: #8fd4ef; }
+.rm-src a { color: #8fd4ef; } .rm-src .bad { color: #ff8c9c; }
 .rm-chip { display: flex; align-items: center; gap: 3px; padding: 1px 4px 1px 2px; border-radius: 9px; cursor: pointer; border: 1px solid color-mix(in srgb, var(--c) 70%, transparent);
   background: rgba(2, 12, 22, 0.78); color: #fff; font-family: var(--font-display, monospace); font-size: 9px; line-height: 1.2; white-space: nowrap; box-shadow: 0 0 8px color-mix(in srgb, var(--c) 40%, transparent); }
 .rm-chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); }

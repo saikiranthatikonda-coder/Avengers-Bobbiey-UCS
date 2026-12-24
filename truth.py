@@ -26,6 +26,7 @@ from email.utils import parsedate_to_datetime
 
 import httpx
 from fastapi import APIRouter, Request
+import plain
 
 FRESH, AGING, STALE, DOWN, OFF, PENDING = "fresh", "aging", "stale", "down", "not set up", "pending"
 CACHE_S = 10.0
@@ -45,7 +46,7 @@ def grade(age_s, budget_s, status: str = "ok") -> str:
     if age_s is None:
         return PENDING if status in ("pending", "idle", "starting") else DOWN
     if age_s <= budget_s:
-        return FRESH
+        return AGING if status == "partial" else FRESH          # v10: a feed with missing parts is never called fresh
     if age_s <= budget_s * 3:
         return AGING
     return STALE
@@ -109,8 +110,9 @@ def r_osint(d, now):
     return [
         _row("osint-mil", "Military aircraft by theatre", "WORLD", "adsb.lol", m.get("fetched_at"), budget=300,
              status=m.get("status") or "ok", count=len(m.get("rows") or []), error=m.get("error")),
-        _row("osint-pulse", "News surges (GDELT)", "WORLD", "GDELT", p.get("fetched_at") or p.get("last_ok"), budget=1800,
-             status=p.get("status") or "ok", error=p.get("error")),
+        _row("osint-pulse", "News surges (GDELT)", "WORLD", "GDELT", p.get("oldest") or p.get("fetched_at") or p.get("last_ok"), budget=2400,
+             status="partial" if p.get("failed") and p.get("status") == "ok" else p.get("status") or "ok", error=p.get("error"),
+             note=p.get("error") or ""),                       # as old as its oldest topic; a full round takes a few minutes
         _row("osint-cables", "Submarine cables", "WORLD", "TeleGeography", c.get("fetched_at") or c.get("last_ok"), budget=86400,
              status=c.get("status") or "ok", error=c.get("error")),
     ]
@@ -227,7 +229,7 @@ class Truth:
                        "grade": FRESH if abs(drift) <= 2 else AGING if abs(drift) <= 30 else STALE}
                 break
             except Exception as e:
-                res = {"ok": False, "error": type(e).__name__}
+                res = {"ok": False, "error": plain.why(e)}
         self.clock = (time.time(), res)
         return res
 
@@ -251,7 +253,7 @@ class Truth:
                                            error=f"HTTP {r.status_code}")}]
                     except Exception as e:
                         ms = (time.perf_counter() - t0) * 1000
-                        got = [_row(path.strip("/").replace("/", "-"), path, "BUCS CORE", "BUCS API", status="error", error=type(e).__name__)]
+                        got = [_row(path.strip("/").replace("/", "-"), path, "BUCS CORE", "BUCS API", status="error", error=plain.why(e))]
                     for g in got:
                         g["latency_ms"] = round(ms)
                     lat[path] = round(ms)

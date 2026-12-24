@@ -42,6 +42,7 @@ from agentos_providers import PULL_SUGGESTIONS, build_adapters
 from agentos_router import POLICIES, TASKS, ProviderHub, Router
 from agentos_tools import Tool, ToolContext, ToolRegistry, builtin_tools, run_tool_loop
 from agentos_workflows import Studio
+import plain
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / ".update" / "agentos"
@@ -492,7 +493,7 @@ def build_router(ctx) -> APIRouter:
         b = await _body(request)
         res = core().set_folders([str(x) for x in (b.get("folders") or []) if str(x).strip()])
         if res.get("ok"):
-            await audit("agentos.folders", f"{len(res['folders'])} approved folder(s)")
+            await audit("agentos.folders", f"{plain.many(len(res['folders']), 'approved folder')}")
             await core().broadcast_change()
         return res
 
@@ -552,7 +553,7 @@ def build_router(ctx) -> APIRouter:
             return _locked()
         res = core().memory.forget(iid)
         if res.get("ok"):
-            await audit("agentos.memory", f"forgot #{iid} ({res['removed']} item(s))")
+            await audit("agentos.memory", f"forgot #{iid} ({plain.many(res['removed'], 'item')})")
             await core().broadcast_change()
         return res
 

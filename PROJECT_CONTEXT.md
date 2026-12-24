@@ -40,7 +40,7 @@ CONNECTION**: the person and the AI listen, see, think, speak, act and run the h
 | Repo | `saikiranthatikonda-coder/Avengers-Bobbiey-UCS` |
 | Site | https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/ (GitHub Pages from `/docs`; Netlify removed in v9.0) |
 | Server | FastAPI + uvicorn, single asyncio process, port 8765 |
-| Dashboard cache-bust | `?v=<VERSION>` on every script and style |
+| Dashboard cache-bust | `?v=<VERSION>` on every script and style, plus the file's own time when the page is sent (`pagefiles.py`) |
 
 ### Phase status
 1. **AI Command Dashboard** ✅ — telemetry, 8 agents, voice, vision, Google
@@ -94,6 +94,10 @@ routines.py        APScheduler: agent ticks, syncs, orchestration, decisions
 services.py        SystemMonitor + NewsService
 connectivity.py    wifi/bluetooth/ping/active-uplink detection
 weather.py         Open-Meteo client
+facts.py           v10.1: instant answers, only when the whole sentence is understood
+places.py          v10.1: the one place finder (name → coordinates)
+plain.py           v10.1: errors and counts in plain words
+pagefiles.py       v10.1: page files with their own time in the address
 voice.py / tts.py  faster-whisper STT + wake words / cross-platform TTS
 connection.py      v10: HUMAN × AI CONNECTION, the six senses and the work in one place
 ears.py            v10: Silero VAD, is somebody speaking?
@@ -179,9 +183,8 @@ These each cost significant time. They are not obvious.
   still *existed*, because declarations hoist — only their invocations were
   skipped). **If lower-half panels ever go blank, suspect a TDZ from an early
   call into a function that uses a late `let`.**
-- **Always bump `?v=` on `app.js`/`style.css`** after UI changes. Browsers cached
-  a stale `app.js` and silently dropped new panels. `no-cache` headers are also
-  set on `/` and `/static/`.
+- **A stale `app.js` silently dropped new panels.** Since v10.1 every script and style has its own time in its address
+  (`pagefiles.py`), so a changed file is always loaded and an unchanged one never asked for again. `?v=` still equals `VERSION`.
 - **`ghost-btn` is a 22px icon square with a rotate-on-hover** — never use it for
   text labels. Use `cmd-btn`. Reusing `ghost-btn` produced badly overlapping
   buttons across every new panel.
@@ -208,6 +211,15 @@ These each cost significant time. They are not obvious.
 - **Windows takes over two seconds to refuse a local connection.** Ask `nethttp.listening(url)` first.
 - **FastAPI walks through every value of an answer.** Big ones held the whole program up for 100 ms and
   more; `nethttp.quick_json` doesn't.
+
+### Places and browser speed (v10.1)
+- **Open-Meteo's place list knows no Indian or US states and no older names:** "Goa" became Genoa, "California" a town in Missouri.
+  Nominatim knows them and rates how important a hit is; it wants a client name and at most one request a second.
+- **An animation costs even when nobody sees it.** Each page frame restyles every running CSS animation on the page. With 80 blocks
+  on the page that was most of the work. Pausing what is off the screen (`.is-away`) and drawing on one shared beat halved it.
+- **Things that quietly ask for 60 frames a second:** a `transition` for its whole length, the Web Animations API when its time is set by
+  script, a `requestAnimationFrame` loop that skips frames, `ctx.font = …` on a canvas in the page (it forces a style pass).
+- **A "browser location" can be the server's own estimate** coming back: the page used one variable for both. Now `userFix` tells them apart.
 
 ### Real engines (v10)
 - **A fake server hides faults.** The unit tests' Home Assistant answered a ping with "result"; the real one

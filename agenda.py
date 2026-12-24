@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from source_links import safe_url
+import plain
 
 
 @dataclass
@@ -273,7 +274,7 @@ class Agenda:
                 else:
                     prep.append("Wrap the current task now")
         if conflicts:
-            prep.append(f"Resolve {conflicts} overlap(s) before they collide")
+            prep.append(f"Resolve {plain.many(conflicts, 'overlap')} before they collide")
         return {
             "meetings_today": len(today),
             "meeting_minutes": total_min,

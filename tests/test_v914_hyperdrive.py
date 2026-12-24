@@ -158,10 +158,11 @@ class FrontierLogic(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp()) / "frontier.json"
         f = frontier.Frontier({}, path=tmp)
         now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        later = []
 
         async def fetch(url, params=None):
             if "search" in url:
-                return {"items": [{"full_name": "a/agentic", "html_url": "https://github.com/a/agentic", "description": "multi-agent swarm",
+                return {"items": later + [{"full_name": "a/agentic", "html_url": "https://github.com/a/agentic", "description": "multi-agent swarm",
                                    "stargazers_count": 50, "created_at": now_iso, "topics": ["llm"]},
                                   {"full_name": "spam/uncensored-ai", "html_url": "x", "description": "", "stargazers_count": 999}]}
             if "releases" in url:
@@ -174,12 +175,40 @@ class FrontierLogic(unittest.TestCase):
         self.assertEqual(names, ["a/agentic"])
         self.assertEqual([m["name"] for m in s["models"]["items"]], ["org/m-GGUF"])
         self.assertEqual(s["models"]["items"][0]["ollama"], "hf.co/org/m-GGUF")
-        self.assertTrue(all(r["new"] for r in s["repos"]["items"]))
+        self.assertEqual((s["new_count"], [r["new"] for r in s["repos"]["items"]]), (0, [False]))       # v10.1: the first list is where "new" starts
+        later.append({"full_name": "b/fresh", "html_url": "https://github.com/b/fresh", "description": "a new agent", "stargazers_count": 80, "created_at": now_iso})
+        f.cache.clear()
+        s = asyncio.run(f.snapshot())
+        self.assertEqual((s["new_count"], [(r["name"], r["new"]) for r in s["repos"]["items"]]), (1, [("b/fresh", True), ("a/agentic", False)]))
         f.mark_seen([r["id"] for r in s["repos"]["items"]])
         f.cache.clear()
         s2 = asyncio.run(f.snapshot())
         self.assertFalse(s2["repos"]["items"][0]["new"])
         self.assertTrue(tmp.exists())
+
+    def test_no_release_is_only_said_when_github_said_so(self):
+        import httpx
+        f = frontier.Frontier({}, path=Path(tempfile.mkdtemp()) / "f.json")
+        f.cfg["watch"] = ["x/none", "x/slow", "x/ok"]
+        out = {"x/none": httpx.HTTPStatusError("x", request=httpx.Request("GET", "http://a"), response=httpx.Response(404)), "x/slow": httpx.ReadTimeout("")}
+
+        async def fetch(url, params=None):
+            if "releases" in url:
+                bad = next((e for k, e in out.items() if k in url), None)
+                if bad:
+                    raise bad
+                return {"tag_name": "v1"}
+            return {"items": []} if "search" in url else []
+        f.fetch = fetch
+        s = asyncio.run(f.snapshot())
+        names = {r["repo"]: r["name"] for r in s["releases"]["items"]}
+        self.assertEqual((names["x/none"], names["x/slow"], names["x/ok"]), ("no published release", "release unknown: no answer in time", "v1"))
+        self.assertEqual(s["new_count"], 0)
+        out["x/ok"] = out["x/none"] = out["x/slow"] = httpx.ConnectError("[Errno 11001] getaddrinfo failed")     # offline: the last list stays, with the reason
+        f.cache["releases"]["ok_at"] = 1.0
+        s = asyncio.run(f.snapshot())
+        self.assertEqual({r["repo"]: r["name"] for r in s["releases"]["items"]}, names)
+        self.assertEqual(s["releases"]["error"], "not reachable (no internet connection?)")
 
     def test_failed_source_keeps_last_list(self):
         f = frontier.Frontier({}, path=Path(tempfile.mkdtemp()) / "f.json")

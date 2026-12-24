@@ -140,7 +140,7 @@
           <button class="ca-mini" type="button" data-act="breset" data-id="${esc(b.key)}" ${b.overridden ? "" : "disabled"}>RESET TO DEFAULT</button></div></div>`).join("");
     $c("ca-aicore-det").hidden = !d.aicore.length;
     $c("ca-aicore").innerHTML = d.aicore.map((a) => `<div class="ca-item"><div class="ca-item-h"><b>${esc(a.name)}</b><span class="ca-dim">${esc(a.role || "AI CORE agent")}</span>
-      <span class="ca-dim">${a.tools.length} tool(s)</span><button class="ca-mini ca-r" type="button" data-act="promote" data-id="${esc(a.id)}">ADD TO TEAM</button></div></div>`).join("");
+      <span class="ca-dim">${many(a.tools.length, "tool")}</span><button class="ca-mini ca-r" type="button" data-act="promote" data-id="${esc(a.id)}">ADD TO TEAM</button></div></div>`).join("");
   }
 
   /* ── editor ── */
@@ -275,7 +275,7 @@
           <span>FIRST TOKEN ${ms(r.first_token_ms)}</span><span>DASHBOARD FACTS ${r.sections && r.sections.length ? esc(r.sections.join(", ")) : "none used"}</span></div>
         ${r.fallback ? `<div class="ca-warn">The agent's own provider / tool loop did not answer, so the active brain replied instead.</div>` : ""}
         ${(r.steps || []).length ? `<div class="ca-steps">${r.steps.map((s) => `<div><b>${esc(s.tool)}</b> <span class="ca-tier ${esc(s.tier || "")}">${esc(TIER[s.tier] || s.tier || "")}</span> ${s.ok ? "ok" : esc(s.error || "refused")}</div>`).join("")}</div>` : ""}
-        ${(r.approvals || []).length ? `<div class="ca-warn">${r.approvals.length} tool call(s) are waiting for your approval in AI CORE.</div>` : ""}
+        ${(r.approvals || []).length ? `<div class="ca-warn">${many(r.approvals.length, "tool call")} are waiting for your approval in AI CORE.</div>` : ""}
         ${r.error ? `<div class="ca-err">${esc(r.error)}</div>` : ""}`;
       load(true);
     });

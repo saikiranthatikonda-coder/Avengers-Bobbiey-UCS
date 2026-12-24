@@ -153,6 +153,9 @@
   mount.classList.add("gm-panel");
   const root = $("#gm-root"), stage = $("#gm-stage"), cv = $("#gm-cv"), ctx = cv.getContext("2d"), globeEl = $("#gm-globe");
   const tip = $("#gm-tip"), card = $("#gm-card"), msg = $("#gm-msg");
+  // the bar breaks into two or three lines on narrow screens: what hangs below it starts where it really ends
+  const bar = mount.querySelector(".gm-bar");
+  new ResizeObserver(() => { if (bar.offsetHeight) stage.style.setProperty("--gm-bar", bar.offsetTop + bar.offsetHeight + "px"); }).observe(bar);
   // one view fades into the next; the old one stays until the new one has something to show
   function reveal(el) {
     for (const v of [cv, globeEl, $("#gm-satv")]) {
@@ -185,7 +188,7 @@
     $("#gm-layers").innerHTML = LAYERS.map(([k, label]) => {
       const info = L[k];
       let st = info ? info.status : (LOCAL_LAYERS[k] ? "ok" : "pending");
-      let count = info ? info.count : "";
+      let count = info ? (info.count || !/^(unavailable|pending|limited)$/.test(info.status) ? info.count : info.status === "pending" ? "" : "—") : "";     // v10.1: no answer is not a 0
       let sub = info ? srcLine(info, k) : (k === "daynight" ? "solar position · local" : "");
       if (k === "clouds") { st = S.cloudAt ? "ok" : S.cloudErr ? "unavailable" : "pending"; sub = "EUMETSAT · " + (S.cloudAt ? ago(S.cloudAt) : S.cloudErr ? "unavailable" : "loading…"); }
       if (k === "fleet") {
@@ -197,7 +200,7 @@
       if (k === "flights" && !S.on.flights) sub = "off · no OpenSky calls";
       return `<button type="button" class="gm-lyr ${S.on[k] ? "on" : ""} st-${st} ${S.hl === k ? "hl" : ""}" data-l="${k}" aria-pressed="${S.on[k]}"
         title="${esc(info ? info.sources.join(", ") + " · " + st + (info.fetched_at ? " · fetched " + utc(info.fetched_at) : "") : (LOCAL_LAYERS[k] || ""))}">
-        <i style="--c:${LAYER_COLOR[k]}"></i><span class="gm-ln">${label}</span><b>${count === "" ? "" : Number(count).toLocaleString()}</b>
+        <i style="--c:${LAYER_COLOR[k]}"></i><span class="gm-ln">${label}</span><b>${typeof count === "number" ? count.toLocaleString() : count}</b>
         <span class="gm-st" aria-label="${st}"></span><small>${sub}</small></button>`;
     }).join("");
     $("#gm-lyr-n").textContent = `${LAYERS.filter(([k]) => S.on[k]).length} of ${LAYERS.length} on`;
@@ -233,7 +236,7 @@
     evRows = topEvents(30, 6);
     $("#gm-evs").innerHTML = evRows.map((i, n) => `<button type="button" class="gm-ev${S.selected && S.selected.it === i ? " on" : ""}" data-n="${n}" style="--c:${i.layer === "outages" ? LAYER_COLOR.outages : SEV[i.severity]}" title="${esc(i.title)}">
       <b>${S.fresh.has(i.id) ? "<em>NEW</em> " : ""}${esc(i.title)}</b><small>${esc(layerName(i.layer))}${i.time ? " · " + ago(i.time) : ""}${S.op ? " · " + Math.round(km(S.op.lat, S.op.lon, i.lat, i.lon)).toLocaleString() + " km" : ""}</small></button>`).join("")
-      || `<p class="gm-ev-none">${S.data ? "No events in the layers that are switched on." : "waiting for the first feeds…"}</p>`;
+      || `<p class="gm-ev-none">${!S.data ? "waiting for the first feeds…" : LAYERS.some(([k]) => S.on[k] && ((S.data.layers || {})[k] || {}).status === "ok") ? "No events in the layers that are switched on." : "Unknown: none of the feeds that are switched on gives an answer."}</p>`;
   }
   $("#gm-evs").addEventListener("click", e => { const b = e.target.closest(".gm-ev"), i = b && evRows[+b.dataset.n]; if (i) { stopTour(); api.focus({ id: i.id, lat: i.lat, lon: i.lon, layer: i.layer }); } });
 
@@ -315,9 +318,9 @@
       how = `set by you · ${pinned}${g.trip && g.trip.pinned ? " (pinned)" : g.trip ? " · " + g.trip.left_label : ""}`;
     }
     if (lat == null) {
-      try { if (typeof userLat !== "undefined" && userLat != null && typeof userLon !== "undefined") { lat = userLat; lon = userLon; how = "dashboard location"; } } catch (e) { /* not exposed */ }
+      try { if (typeof userFix !== "undefined" && userFix) { lat = userLat; lon = userLon; how = "your GPS position"; } } catch (e) { /* not exposed */ }
     }
-    if (lat == null && g && g.lat != null) { lat = g.lat; lon = g.lon; how = g.source === "ip-geo" ? "public-IP geolocation (city-level)" : "configured location"; }
+    if (lat == null && g && g.lat != null) { lat = g.lat; lon = g.lon; how = placeFrom(g.source); }
     if (lat == null) return;
     if (!S.op || S.op.lat !== lat || S.op.lon !== lon || S.op.how !== how) {
       S.op = { lat, lon, how, pinned, p: proj ? proj([lon, lat]) : null };
@@ -867,7 +870,7 @@
     if (o.kind === "item") { const i = o.it; return { title: i.title, sub: `${layerName(i.layer)} · ${SEV_NAME[i.severity]} · ${ago(i.time)}`, col: SEV[i.severity] }; }
     if (o.kind === "flight") { const r = S.flights.rows[o.n]; return { title: r[1] || r[0], sub: `AIRCRAFT · ${r[2]} · ${r[5] != null ? Math.round(r[5] * 3.281).toLocaleString() + " ft" : "alt —"}`, col: LAYER_COLOR.flights }; }
     if (o.kind === "sat") { const q = S.satPos.find(q => q.s.id === o.id); return q ? { title: q.s.name, sub: `SATELLITE · ${Math.round(q.alt)} km · ${q.s.group}`, col: LAYER_COLOR.satellites } : null; }
-    if (o.kind === "fleet") return { title: `BUCS fleet · ${S.fleet.nodes.length} node(s)`, sub: `${S.fleet.online} online · ${S.fleet.city}`, col: S.accent };
+    if (o.kind === "fleet") return { title: `BUCS fleet · ${many(S.fleet.nodes.length, "node")}`, sub: `${S.fleet.online} online · ${S.fleet.city}`, col: S.accent };
     if (o.kind === "op") return { title: "Your location", sub: S.op.how, col: "#fff" };
     return null;
   }
@@ -939,7 +942,7 @@
         <p class="gm-nosrc">SOURCE · BUCS fleet registry (/api/fleet node reports; no web page)</p>`;
     } else if (o.kind === "op") {
       h = `<div class="gm-card-h" style="--c:#fff"><span>OPERATOR</span><em>${S.op.pinned ? "📌 PINNED" : "YOU"}</em></div><h3>${S.op.pinned ? esc(S.op.pinned) + " · " : ""}${ll(S.op.lat, S.op.lon)}</h3>
-        <dl>${row("FROM", esc(S.op.how))}${row(`WITHIN ${NEAR_KM} KM`, nearCount() + " event(s)")}</dl>
+        <dl>${row("FROM", esc(S.op.how))}${row(`WITHIN ${NEAR_KM} KM`, many(nearCount(), "event"))}</dl>
         <p class="gm-nosrc">SOURCE · ${S.op.pinned ? "TRAVEL MODE (the location you set on this PC)" : "this browser / this machine"} (location; no web page)</p>`;
     }
     openCard(h); invalidate(); satSel(); planetSel(); if (o.kind === "item") renderEvents();
@@ -1007,7 +1010,7 @@
     if (pos) { lat = pos.coords.latitude; lon = pos.coords.longitude; acc = Math.round(pos.coords.accuracy); how = `browser location · ±${acc.toLocaleString()} m`; }
     else {
       if (!S.op) { msg.textContent = "location unavailable (permission declined and no IP location)"; if (btn) btn.classList.remove("busy"); return null; }
-      lat = S.op.lat; lon = S.op.lon; how = S.op.pinned ? S.op.how : `${S.op.how} · city-level (allow location for exact)`;
+      lat = S.op.lat; lon = S.op.lon; how = S.op.pinned || /GPS/.test(S.op.how) ? S.op.how : `${S.op.how} · city-level (allow location for exact)`;
     }
     S.op = { lat, lon, how, acc, pinned: pos ? null : S.op && S.op.pinned, p: proj ? proj([lon, lat]) : null };
     invalidate(true); syncViews();
@@ -1027,23 +1030,32 @@
     const m = e.detail; if (!m || m.type !== "travel") return;
     setTimeout(async () => { await locate(); if (dash) trackDashboard(); }, 400);
   });
-  // fly to a named place (voice: "show Tokyo on the map") — Open-Meteo geocoding, keyless
+  // fly to a named place (voice: "show Goa on the map"). v10.1: BUCS's own finder (/api/places/find, OpenStreetMap) knows states, older names and sights; a server
+  // without it: the list of towns, as before
+  async function findPlace(q) {
+    const r = await fetch("/api/places/find?q=" + encodeURIComponent(q));
+    if (r.status !== 404) {
+      const p = await r.json(); if (!p.ok) { if (/no such/.test(p.error || "")) return null; throw new Error(p.error || "HTTP " + r.status); }
+      const k = p.kind, big = /^(country|archipelago)$/.test(k), wide = /^(state|region|province|territory|state_district|island)$/.test(k), town = /^(city|town|municipality|county|district|borough)$/.test(k);
+      return { name: p.short, full: p.name, country: p.country, lat: p.lat, lon: p.lon, big: big || wide, k: big ? 4 : wide ? 8 : town ? 14 : 22, z: big ? 5 : wide ? 6.8 : town ? 11 : /^(village|suburb|hamlet|city_district|neighbourhood|quarter)$/.test(k) ? 13 : 16, by: p.source };
+    }
+    const d = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=${encodeURIComponent(q)}`, { referrerPolicy: "no-referrer", credentials: "omit" })).json();
+    const g = d && d.results && d.results[0]; if (!g) return null;
+    const big = /^PCL|^ADM1/.test(g.feature_code || ""), many = (g.population || 0) > 1e6;
+    return { name: g.name, full: [g.name, g.admin1, g.country].filter(Boolean).join(", "), country: g.country, lat: g.latitude, lon: g.longitude, big, k: big ? 4 : many ? 14 : 22, z: big ? 5 : many ? 10.5 : 12.5, by: "Open-Meteo" };
+  }
   async function flyToPlace(q) {
     q = String(q || "").trim(); if (!q) return null; stopTour();
     msg.textContent = `finding ${q}…`;
     try {
-      const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=${encodeURIComponent(q)}`,
-        { referrerPolicy: "no-referrer", credentials: "omit" });
-      const d = await r.json(), g = d && d.results && d.results[0];
+      const g = await findPlace(q);
       if (!g) { msg.textContent = `couldn't find “${q}”`; return null; }
-      const big = /^PCL|^ADM1/.test(g.feature_code || "");
-      const k = big ? 4 : (g.population || 0) > 1e6 ? 14 : 22;
-      if (S.mode === "sat") satFly(g.latitude, g.longitude, big ? 5 : (g.population || 0) > 1e6 ? 10.5 : 12.5);
-      else if (S.mode === "2d") zoomTo(g.latitude, g.longitude, k);
-      else if (P && big) P.fly({ lat: g.latitude, lon: g.longitude, dist: 1.75, tilt: 0, bearing: 0 }); else if (P) landAt(g.latitude, g.longitude, (g.population || 0) > 1e6 ? 10.5 : 12.5);
-      msg.textContent = `◎ ${[g.name, g.admin1, g.country].filter(Boolean).join(", ")} · geocoding: Open-Meteo`;
+      if (S.mode === "sat") satFly(g.lat, g.lon, g.z);
+      else if (S.mode === "2d") zoomTo(g.lat, g.lon, g.k);
+      else if (P && g.big) P.fly({ lat: g.lat, lon: g.lon, dist: g.z > 6 ? 1.45 : 1.75, tilt: 0, bearing: 0 }); else if (P) landAt(g.lat, g.lon, g.z);
+      msg.textContent = `◎ ${g.full} · place: ${g.by}`;
       setTimeout(() => { if (msg.textContent.startsWith("◎")) msg.textContent = ""; }, 7000);
-      return { name: g.name, country: g.country, lat: g.latitude, lon: g.longitude };
+      return { name: g.name, country: g.country, lat: g.lat, lon: g.lon };
     } catch (e) { msg.textContent = `place search failed (${e.message})`; return null; }
   }
   $("#gm-reset").addEventListener("click", () => {
@@ -1389,7 +1401,7 @@
       globeEl.hidden = false; P.size(); P.limits(orbit ? 1.9 : 1.42, orbit ? 14 : 9); const home = homeView();
       if (first && whole && !reduced) P.fly({ lat: 6, lon: home.lon + 80, dist: home.dist * 2.1, tilt: 0, bearing: 0 }, 0);
       else if (at && !whole && from !== "3d" && from !== "orbit") P.fly({ lat: at.lat, lon: at.lon, dist: Math.max(1.45, Math.min(9, distOfZ(at.z, at.lat))), tilt: 0, bearing: lean }, 0);
-      planetSync(); ctl(); P.play(); reveal(globeEl); tickClock();
+      planetSync(); ctl(); if (S.visible) P.play(); reveal(globeEl); tickClock();        // off the screen it waits: until v10.0 it drew 60 pictures a second far below the window
       const keep = !whole && !orbit && from !== "orbit" && at.z > 2.2, hop = from === "3d" || from === "orbit" ? { lat: at.lat, lon: at.lon, dist: home.dist, tilt: 0, bearing: 0 } : home;
       if (!keep) goHome(hop, first && whole ? 2600 : null).then(idleSpin);
       else if (from === "sat") P.go({ dist: Math.min(home.dist, P.view.dist * 1.25), bearing: 0 });
@@ -1803,13 +1815,12 @@
     try { g = await getJSON("/api/geo"); } catch (e) { /* reported below */ }
     if (!g || g.lat == null || !isFinite(+g.lat) || !isFinite(+g.lon)) { satInfo("◎ dashboard location unavailable (/api/geo returned no position)"); return; }
     const place = [g.city, g.region, g.country].filter(Boolean).join(", ") || ll(+g.lat, +g.lon);
-    const how = g.source === "ip-geo" ? "IP-based, city-level · approximate (public-IP lookup of this host)"
-      : g.source === "travel" ? `set by you in TRAVEL MODE · ${g.trip && g.trip.pinned ? "pinned" : g.trip ? g.trip.left_label : ""} · ${(+g.lat).toFixed(4)}, ${(+g.lon).toFixed(4)}`
-      : g.source === "default" ? "configured default city · NOT measured (IP lookup failed)" : "source: " + (g.source || "unknown");
+    const how = g.source === "travel" ? `set by you in TRAVEL MODE · ${g.trip && g.trip.pinned ? "pinned" : g.trip ? g.trip.left_label : ""} · ${(+g.lat).toFixed(4)}, ${(+g.lon).toFixed(4)}`
+      : (placeFrom(g.source) || "source unknown") + (g.source === "ip-geo" || g.source === "last-known" ? ": the town, not the street" : "");
     dash = { lat: +g.lat, lon: +g.lon, place, how };
     setData("gm-dash", [pt(dash.lon, dash.lat)]);
     satInfo(`◎ <b>${esc(place)}</b> · ${esc(how)}`);
-    satFly(dash.lat, dash.lon, g.source === "travel" ? 15 : g.source === "ip-geo" ? 10.5 : 9);   // city-level zoom: no false street precision
+    satFly(dash.lat, dash.lon, g.source === "travel" || g.source === "gps" ? 15 : g.source === "ip-geo" ? 10.5 : 9);   // city-level zoom: no false street precision
   }
   function setOrbit(on) {
     orbitOn = !!on;
@@ -1838,8 +1849,9 @@
   }
   // Fullscreen API on the whole map panel; CSS fallback (.gm-fs) when the API is missing, refused,
   // or silently ignored (embedded webviews leave the promise pending)
+  let fsWait = 0;                                                // the fallback waits for the browser's own answer; an answer, or leaving, ends the wait
   function toggleFull() {
-    const on = document.fullscreenElement === mount || mount.classList.contains("gm-fs");
+    const on = document.fullscreenElement === mount || mount.classList.contains("gm-fs"); clearTimeout(fsWait);
     if (on) {
       if (document.fullscreenElement === mount) document.exitFullscreen().catch(() => {});
       mount.classList.remove("gm-fs"); fsLabel(); scheduleResize(); return;
@@ -1847,16 +1859,16 @@
     const fb = () => { if (document.fullscreenElement !== mount && !mount.classList.contains("gm-fs")) { mount.classList.add("gm-fs"); fsLabel(); scheduleResize(); } };
     if (!mount.requestFullscreen) return fb();
     try { const p = mount.requestFullscreen(); if (p && p.catch) p.catch(fb); } catch (e) { return fb(); }
-    setTimeout(fb, 700);
+    fsWait = setTimeout(fb, 700);
   }
   function fsLabel() {
     const on = document.fullscreenElement === mount || mount.classList.contains("gm-fs");
     const b = satv.querySelector('[data-sa="fs"]'); if (b) b.textContent = on ? "✕ EXIT FULLSCREEN" : "⛶ FULLSCREEN";
   }
-  document.addEventListener("fullscreenchange", fsLabel);
+  document.addEventListener("fullscreenchange", () => { clearTimeout(fsWait); fsLabel(); });
   // CSS-fallback full screen has no browser Esc handling: exit it here (an open detail card closes first)
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && mount.classList.contains("gm-fs") && card.hidden) { mount.classList.remove("gm-fs"); fsLabel(); scheduleResize(); }
+    if (e.key === "Escape" && mount.classList.contains("gm-fs") && card.hidden) { clearTimeout(fsWait); mount.classList.remove("gm-fs"); fsLabel(); scheduleResize(); }
   }, true);
   satv.addEventListener("click", e => {
     const m = e.target.closest("[data-sm]");

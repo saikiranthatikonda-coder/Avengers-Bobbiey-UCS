@@ -30,6 +30,15 @@ One command centre around SIDEKICK's face: six senses, the conversation, running
 - **Live line:** the data of every section arrives over one open connection and is pushed when it changes.
 - **Tested with the real programs** on Windows, macOS and Linux: [the latest run](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml) lists every result with its measured time.
 
+### 🎯 Answers you can rely on (new in v10.1)
+| Feature | What it does | Data / engine |
+|---|---|---|
+| **INSTANT ANSWERS** | "Do I need an umbrella tomorrow?", "weather in Goa this weekend", "time in Tokyo", "when is my next meeting?", "any earthquakes near me?", "is my battery charging?": answered at once, without an AI. Only when BUCS understood the whole sentence; one unknown word, and the agent answers | BUCS's own live data (`facts.py`) |
+| **ONE PLACE FINDER** | The same finder for weather, time, TRAVEL MODE, the maps and the agents. It knows countries, states, towns and older names, and forgives typing errors | OpenStreetMap (Nominatim, Photon), Open-Meteo (`places.py`) |
+| **HOW SURE IS IT?** | Every distance says what it is measured from: your GPS position, the middle of a place, or an estimate from your internet address. A feed that is silent is called unknown, never "all clear" | `travel.py`, `disaster.py`, every section's reader |
+| **BATTERY WARNINGS** | At 15% and once more at 7%, by voice and on the page | `alwayson.py` |
+| **A PAGE THAT RESTS** | Whatever is off the screen stops moving and wakes just before you see it, so the browser has its strength for what you look at | `static/sectionshell.js`, `static/app.js` |
+
 ### ⚡ AI at the speed of thought (v9.13 – v9.20)
 | Feature | What it does | Data / engine |
 |---|---|---|
@@ -103,7 +112,7 @@ One command centre around SIDEKICK's face: six senses, the conversation, running
 World Monitor-class open-source intelligence. Only free, keyless sources are used, each verified live before it was added:
 - **Military air:** military aircraft broadcasting ADS-B (adsb.lol), grouped by theatre (Europe, Middle East, Indo-Pacific…) and role (tanker, ISR, AWACS, transport, fighter, helicopter, trainer, VIP). Emergency squawks are flagged. Many military flights don't broadcast, so absence proves nothing; the panel says so.
 - **News pulse:** five topics from GDELT (conflict, protest, cyber, disaster, energy), with the latest headlines and a **SURGE** ratio (last 6 h coverage ÷ 3-day average). It also counts **hotspots**: countries named in the headlines.
-- **Country risk index:** an indicative 0–100 score per country, built only from these live signals plus BUCS's disaster and internet-outage feeds. Every factor is shown, and it is labelled as indicative, not an official rating.
+- **Country risk index:** an indicative 0–100 score per country on a fixed scale, built only from these live signals plus BUCS's disaster and internet-outage feeds. Every factor is shown, and it is labelled as indicative, not an official rating.
 - **Submarine cables** (TeleGeography) on the map. **Cables at risk** flags any M6+ quake or high-severity disaster within 250 km of a cable route.
 - **Live news TV** (Al Jazeera, DW, France 24, Sky, WION, NDTV, ABC AU, Bloomberg, euronews) in YouTube's privacy-enhanced player. Nothing plays until you click.
 - The feeds are polled only while the panel is on screen or an agent asks. DOOM answers "give me an intel brief".
@@ -202,6 +211,7 @@ Browser HUD (static/: index.html · app.js · globalmap.js · immersivemap.js ·
 FastAPI · main.py (loopback-only by default; auth_gate · origin_guard · licence_gate)
    ├─ agents.py · brain.py · local_brain.py · orchestrator.py · intents.py · voice.py · tts.py
    ├─ dashboard_context.py   live panel facts for the agents (injection-shielded)
+   ├─ facts.py · places.py · plain.py · pagefiles.py    instant answers · one place finder · plain words · page files (v10.1)
    ├─ globalmap*.py · regionmap.py · disaster.py · openintel.py      live maps & feeds
    ├─ osint.py · devicemesh.py                                       OSINT theatre · device mesh
    ├─ correlate.py · zones.py · timemachine.py · brief.py · trips.py  intelligence layer
@@ -222,6 +232,7 @@ Details are in [`ARCHITECTURE.md`](ARCHITECTURE.md), and every release is in [`C
 ## 🔒 Security & privacy
 
 - **Local-first:** telemetry, camera, voice and your live position are processed on your device.
+- **Your place:** without GPS and without a place you set, BUCS asks ip-api.com once an hour in which town your internet connection seems to be. A place you ask about goes to OpenStreetMap or Open-Meteo as a name only, never together with where you are.
 - **Secure by default:** the server binds `127.0.0.1`. Remote access is off until you set a password, then needs a login or token. Cross-site and DNS-rebinding requests are refused, and DOOM records every refusal.
 - **Signed updates:** releases are signed on the owner's machine only (`updater.verify_manifest`).
 - **No secrets in git:** `.env`, credentials, tokens, licences, memory files and the `.update/` state are git-ignored. The cyber analyst checks this continuously.

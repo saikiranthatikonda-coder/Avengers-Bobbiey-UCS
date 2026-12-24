@@ -6,7 +6,7 @@
 
 **You talk. It listens, sees, thinks, speaks and acts, with your approval. Ten AI agents behind one face, your whole world on one live dashboard, on your own PC, with any model.**
 
-[![Release](https://img.shields.io/badge/release-v10.0.0-00d9ff?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v10.1.0-00d9ff?style=flat-square)](CHANGELOG.md)
 [![Tests](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml/badge.svg)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 ![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-0b2236?style=flat-square)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-2bd46f?style=flat-square)
@@ -32,12 +32,14 @@ BUCS now listens, sees, thinks, speaks, acts and runs your home, in one place an
 | **YOLO** ([YOLOX](https://github.com/Megvii-BaseDetection/YOLOX), or [your own model](https://github.com/ultralytics/ultralytics)) | Names what the camera sees | two cats on a sofa in 0.05 to 0.12 s |
 | [**Home Assistant**](https://github.com/home-assistant/core) | Lights, locks and sensors by plain sentences, without an AI | a change shows after 0.007 s; unlocking waited for a yes |
 | [**Playwright MCP**](https://github.com/microsoft/playwright-mcp) | A browser window of its own; your mouse stays free | a form with five fields in 0.2 to 0.4 s |
-| [**Piper**](https://github.com/OHF-Voice/piper1-gpl) | Speaks naturally without the internet | 2.6 s of speech made in 0.2 to 0.6 s |
+| [**Piper**](https://github.com/OHF-Voice/piper1-gpl) | Speaks naturally without the internet | 2.6 s of speech made in 0.2 to 0.5 s, 1 s on a busy laptop |
 | [**CosyVoice**](https://github.com/FunAudioLLM/CosyVoice) | Speaks through your own voice server | both test sentences understood word for word; without a graphics card it needs 6 s per second of speech |
 
 - **Faster than a hand.** On Windows, SIDEKICK presses the real buttons and fills the real fields of a program: five steps in 0.03 to 0.04 s. No pointer to chase, no picture to guess from.
 - **Always your decision.** Send, delete, pay and unlock ask first. Password fields are never filled in or read. **EMERGENCY STOP** ends everything at once.
 - **Nothing hidden.** Every sense shows if it is on, what it is made of and how fast it really is. Optional parts come with one click, their licence and their size, and leave with one click.
+- **Says when it doesn't know (v10.1).** Weather, time, meetings, battery, hazards and aircraft are answered at once, without an AI, but only when BUCS understood the whole sentence. A silent feed is called unknown, never "all clear", and every distance says what it is measured from.
+- **Light on your computer (v10.1).** What is off the screen rests. In the same test the page kept the browser busy 45% of the time instead of 97%.
 - **A new planet.** The 3D globe is redrawn from scratch: today's clouds, the real sun, city lights and northern lights. Zoom in and you dive to street level.
 
 <p align="center"><img src="docs/assets/readme/earth.jpg" alt="The 3D globe with today's clouds, day and night, and live events" width="100%"></p>

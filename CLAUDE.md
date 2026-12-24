@@ -105,6 +105,10 @@ Flat Python layout. Everything runs in one process from `main.py`.
 | `tts.py` | Cross-platform TTS (Windows System.Speech via PowerShell, macOS `say`, Linux `spd-say`) with mute/volume in `audio_pref.json`; `mouth.py` adds Piper and CosyVoice |
 | `services.py` | `SystemMonitor` (psutil telemetry every 2 s) + `NewsService` (NewsAPI) |
 | `weather.py` | Open-Meteo client |
+| `facts.py` | Instant answers from live data, only when the whole sentence is understood (§6l) |
+| `places.py` | The one place finder: a name → coordinates (OpenStreetMap, Photon, Open-Meteo) |
+| `plain.py` | `why(error)` and `many(n, "alert")`: errors and counts in plain words |
+| `pagefiles.py` | Page files carry their own time in their address, so the browser keeps them until they change |
 | `connectivity.py` | Wi-Fi / Bluetooth / ping / active-uplink detection |
 | `peripherals.py` | What is plugged in, asked from the system directly (milliseconds) |
 | `connection.py` | HUMAN × AI CONNECTION: the six senses, the work and the emergency stop in one place (§6k lists the sense modules) |
@@ -410,6 +414,28 @@ The senses are separate modules; `connection.py` only collects what they say.
 - **The planet** (`static/planet.js`) is BUCS's own WebGL2 drawing with NASA, EUMETSAT and NOAA pictures loaded from their servers and
   labelled with source and time. No 3D globe library.
 
+### 6l. v10.1 — known, unknown, and a page that rests — rules that must hold
+
+- **Instant answers** (`intents.py`, `facts.py`): a rule answers only when it understands the *whole* sentence. One unknown word and the
+  question goes to the agent. A how-to question never acts, an approval counts only when nothing else is said. Every new phrase
+  goes into `tests/fixtures/sentences.txt` with what it may and may not do.
+- **Unknown is a value.** A silent source is never 0, "clear", "none" or "normal". Readers raise `dashboard_context.Unavailable("…")`;
+  `disaster.known(state)` and `disaster.gap(state)` say which hazard feeds answer; the page shows "—" or says what is missing.
+- **One place, one finder, one word for how sure it is.** Where the dashboard is: `travel.dashboard_location(state)`. A name → coordinates:
+  `places.py` (`Unreachable` is "no answer", not "no such place"; Nominatim allows one request a second and refuses anonymous clients).
+  What a distance is worth: `travel.basis(source)` = `exact` · `centre` · `estimate`. `WeatherService.chosen` is False for the
+  built-in example city: that is never "where you are".
+- **In the page** `userLat`/`userLon` is the place shown; only `userFix` says that it is this device's own GPS. Send it to the server as
+  the browser's position only then. `placeFrom(source)` names a source in words.
+- **Words:** `plain.why(error)`, `plain.many(3, "alert")`, in the page `many(3, "alert")`. No Python error texts, no "(s)": BUCS reads its texts aloud.
+- **The page rests.** `sectionshell.js` gives every block off the screen `.is-away`, which stops its animations. Drawings use
+  `frameLoop(canvas, draw)` or `onBeat(fn)` (one shared beat, 30 a second), never an endless `requestAnimationFrame` of their own.
+  60 frames only while something is touched or really moves. The reason: every page frame makes the browser restyle *all* running
+  CSS animations, also those off the screen, and setting `ctx.font` on a visible canvas does the same.
+- **Full screen:** a parent with `transform`, `filter` or `backdrop-filter` traps `position: fixed`; `agentlink.js` gives the parents `.fs-host`.
+- **Page files** (`pagefiles.py`): each `/static/…?v=` address gets the file's own time when the page is sent, and such an address is kept
+  for good. A changed file needs no new number; `?v=` equals `VERSION` at a release.
+
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 
 - `VERSION` is the product version (semver). Every customer-facing change ships as a release:
@@ -502,7 +528,8 @@ Current `.env` on this machine is an unmodified copy of `.env.example`
 (plus others in `.gitignore`: `notes.json`, `productivity.json`,
 `team_memory.json`, `operators.json`, `decisions.json`, `billing.json`,
 `web3_config.json`, `treasury.json`, `marketplace.json`,
-`web3_analytics.json`, `waitlist.jsonl`, `node_token.txt`, `vision_frame.jpg`).
+`web3_analytics.json`, `waitlist.jsonl`, `node_token.txt`, `vision_frame.jpg`, and everything in
+`.update/`, for example `geo_last.json`, the place found last).
 All are gitignored. Keep it that way.
 
 ---
@@ -656,8 +683,8 @@ code.** The most important:
   `lastWeatherOk`, …) must be declared **at the top of `app.js`**. An early
   call into a function that uses a late `let` throws and silently blanks the
   lower half of the dashboard.
-- **Cache-busting:** bump `?v=` on `app.js` / `style.css` in
-  `static/index.html` after UI changes (it equals `VERSION`; tests check it).
+- **Cache-busting:** `?v=` in `static/index.html` equals `VERSION` (tests check it): change it at a release. In between, a changed
+  file gets a new address by itself (`pagefiles.py`).
 - **CSS classes:** `ghost-btn` is a 22px icon square. Use `cmd-btn` for text buttons.
 - **Async renders can overwrite live data** (e.g. atlas render resetting the fleet badge).
 - **`asyncio.TimeoutError` is an `OSError`** since Python 3.11 (it is the built-in `TimeoutError`). Catch it *before*

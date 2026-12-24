@@ -10,6 +10,8 @@ What stops a long-running BUCS, and what this module does about each:
   awake while it runs. The display may still turn off. Closing the lid, pressing the power
   button or a nearly empty battery still sleep the PC: keep it plugged in. When the PC
   wakes, the dashboard reconnects by itself.
+* The battery runs empty. BUCS says so in time, by voice and on the dashboard: at 15% and
+  once more at 7% (v10.1, whether or not ALWAYS ON is set).
 * The PC restarts (Windows Update, power cut). With ALWAYS ON, BUCS starts again when you
   sign in to Windows, from a small script in your Startup folder. Turning ALWAYS ON off
   removes that script.
@@ -253,6 +255,59 @@ class AlwaysOn:
         }
 
 
+def battery() -> dict | None:
+    """{percent, plugged, left (seconds, or None)} · None on a computer without a battery."""
+    try:
+        import psutil
+        b = psutil.sensors_battery()
+    except Exception:
+        return None
+    if b is None:
+        return None
+    return {"percent": round(b.percent), "plugged": bool(b.power_plugged), "left": b.secsleft if b.secsleft and 0 < b.secsleft < 2 * 86400 else None}
+
+
+def lasting(seconds) -> str:
+    """25 minutes · 2 hours 10 minutes"""
+    m = round(seconds / 60)
+    h = m // 60
+    return " ".join(x for x in (f"{h} hour{'s' if h != 1 else ''}" if h else "", f"{m % 60} minute{'s' if m % 60 != 1 else ''}" if m % 60 or not h else "") if x)
+
+
+class BatteryWatch:
+    """Nobody should lose work because nobody said anything: one word at 15%, one more at 7%, then quiet until the charger was in."""
+    LEVELS = (15, 7)
+
+    def __init__(self, read=battery) -> None:
+        self.read = read
+        self.said: int | None = None
+
+    def check(self) -> dict | None:
+        b = self.read()
+        if b is None:
+            return None
+        if b["plugged"] or b["percent"] > self.LEVELS[0] + 5:
+            self.said = None
+            return None
+        step = min((x for x in self.LEVELS if b["percent"] <= x), default=None)
+        if step is None or (self.said is not None and step >= self.said):
+            return None
+        self.said = step
+        left = f", about {lasting(b['left'])} left" if b["left"] else ""
+        return {"urgent": step == self.LEVELS[-1], "title": f"Battery at {b['percent']}%{left}", "say": f"Your battery is at {b['percent']} percent{left}. Please connect the charger."}
+
+    async def tell(self, state) -> None:
+        w = await asyncio.to_thread(self.check)
+        if w is None:
+            return
+        hub, tts = state.get("hub"), state.get("tts")
+        if hub is not None:
+            await hub.broadcast({"type": "alert", "severity": "critical" if w["urgent"] else "warning", "title": w["title"], "source": "battery",
+                                 "detail": "BUCS and everything it is doing stop when this computer goes off.", "action": "Connect the charger."})
+        if tts is not None:                          # the last warning is also spoken while background voices are off
+            await tts.say(w["say"], channel="conversation" if w["urgent"] else "ambient")
+
+
 def get(state) -> AlwaysOn:
     ao = state.get("alwayson")
     if ao is None:
@@ -303,7 +358,13 @@ async def start(ctx) -> None:
     if under_launcher():
         ao.quickedit_off = disable_quickedit() or ao.quickedit_off
     await asyncio.to_thread(ao.apply)
+    watch = BatteryWatch()
     try:
-        await asyncio.Event().wait()             # hold until shutdown, then release the power request
+        while True:                              # hold until shutdown, then release the power request
+            await asyncio.sleep(60)
+            try:
+                await watch.tell(ctx["state"])
+            except Exception as e:
+                print(f"[alwayson] battery watch: {type(e).__name__}: {e}")
     finally:
         ao.keep.stop()

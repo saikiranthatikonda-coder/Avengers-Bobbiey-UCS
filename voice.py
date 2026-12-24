@@ -154,19 +154,6 @@ HOTWORDS = ("Jarvis Stark Tony Captain Cap Steve Widow Natasha Hawkeye Clint "
             "calendar meetings inbox weather news briefing scroll up down top bottom full screen "
             "operator view global activity map OSINT radar brief")
 
-INITIAL_PROMPT_LEGACY = (
-    "Indian English speaker at Stark Industries Hyderabad. "
-    "Hey Jarvis, hey Stark, hey Tony, Iron Man, "
-    "hey Captain, hey Cap, hey Steve, Captain America, "
-    "hey Widow, hey Natasha, Black Widow, "
-    "hey Hawkeye, hey Clint, hey Barton, "
-    "hey Hulk, hey Banner, hey Bruce, "
-    "hey Thor, hey Vision. "
-    "Sir asks Stark about CPU, memory, disk, network, system status, "
-    "weather in Hyderabad, latest news, schedule, meetings, AISIN, "
-    "open WorldMonitor, brief me, what is the time, kindly check, "
-    "do the needful, please proceed, fire it up."
-)
 INITIAL_PROMPT = "Hey Jarvis. Hey Stark, what's the CPU load? Hey Cap, open threat intelligence."
 
 

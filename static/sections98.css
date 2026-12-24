@@ -140,4 +140,4 @@ button.tm-m { background: transparent; color: inherit; font: inherit; text-align
 #pv-card .pv-table { max-height: 150px; }
 #pv-filt { flex-wrap: wrap; margin-bottom: .25rem; }
 #pv-filt .s98-tab { flex: 0 0 auto; }
-.pv-h .s98-tab { margin-left: auto; }
+.pv-h .s98-tab { margin-left: auto; flex: 0 0 auto; white-space: nowrap; }

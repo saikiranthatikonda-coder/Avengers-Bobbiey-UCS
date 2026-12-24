@@ -340,7 +340,7 @@ class LiveEndpoints(unittest.TestCase):
 
     def test_weather_payload_names_its_source(self):
         try:
-            d = self.s._req("GET", "/api/weather", timeout=20)
+            d = self.s._req("GET", "/api/weather?lat=18.52&lon=73.86", timeout=20)
         except Exception as e:
             self.skipTest(f"weather endpoint unreachable: {e}")
         if not isinstance(d, dict) or d.get("error"):

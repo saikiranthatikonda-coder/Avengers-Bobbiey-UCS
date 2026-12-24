@@ -17,6 +17,7 @@ import socket
 import time
 
 import connectivity
+import plain
 
 OS = platform.system()
 PORT = os.getenv("JARVIS_PORT", "8765")
@@ -287,7 +288,7 @@ async def probe_bluetooth() -> dict:
     if bt.get("count") is None:
         return _entry("bluetooth", "Bluetooth", "unknown", bt.get("note") or "Bluetooth could not be read", steps)
     return _entry("bluetooth", "Bluetooth", "available" if bt.get("count") else "unknown",
-                  f"{bt.get('count', 0)} connected device(s)", steps)
+                  f"{plain.many(bt.get('count', 0), 'connected device')}", steps)
 
 
 async def probe_wifi() -> dict:

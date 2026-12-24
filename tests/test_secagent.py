@@ -178,7 +178,7 @@ class Secrets(unittest.TestCase):
         for v in (FAKE_AWS, FAKE_ANTHROPIC, "zzz", FAKE_AWS[4:12]):
             self.assertNotIn(v, blob, "a secret value leaked into a finding")
         aws = next(f for f in fs if f["id"] == "secret:pattern:app.py:aws_access_key_id")
-        self.assertIn("line(s) 1", aws["evidence"])
+        self.assertIn("line 1 matches rule", aws["evidence"])
 
     def test_secagent_source_does_not_match_its_own_rules(self):
         src = Path(secagent.__file__)

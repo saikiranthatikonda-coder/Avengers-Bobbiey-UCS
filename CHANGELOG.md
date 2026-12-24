@@ -5,6 +5,34 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-24 — v10.1.0 · BUCS says what it knows, and says when it doesn't · a page that rests
+- **The page does less than half the work.** Doing nothing, it kept the browser's main thread busy 97% of the time; now 45%, measured in turns on the same laptop on battery.
+  - What is off the screen rests: animations, gauges and the 3D globe. It wakes just before you see it. What only breathes is drawn together, 30 times a second; what you touch still gets 60.
+  - The globe's arrival flight starts when you get there. Before, it was over long before anybody saw it. The clock's ring no longer jumps.
+  - The browser keeps BUCS's scripts and styles until they really change. Before, it asked about each of the 80 files at every opening. An edited file is new at once.
+  - The radar has its first sweep ready when you reach it.
+- **An instant answer only when BUCS understood the whole sentence.** The old rules looked for one word anywhere: "write an email to my manager" got a count of the inbox and "how do I free up disk space?" got "disk at 38%", even with Claude connected. Now one unknown word sends the question to the agent.
+  - At once, without an AI: the weather now, tonight, on Friday or at the weekend, here or in any place; rain; the time anywhere; the date; computer, battery and network; meetings; inbox; hazards; aircraft; news; threats.
+  - A question about how to do something never does it. Only requests about BUCS itself become engineering work, and "yes" or "go ahead" approves something only when nothing else is said.
+- **Where you are, and how sure that is.**
+  - When BUCS didn't know the place, it used its built-in example city as if you were there. Now it says that no place is known.
+  - It finds the place without an open page too, and remembers the last one for a start without internet.
+  - Every distance says what it is measured from: your GPS position, the middle of a place, or an estimate from your internet address, which can be another town. The radar used to call that estimate your GPS position.
+  - One place finder for weather, time, TRAVEL MODE, the maps and the agents. Goa is in India again, not in Italy; states and older names like Ooty are found. A slow service gets a second try, and "no answer" is no longer reported as "no such place".
+  - Instant answers, TV screens and the agents' tools give the weather of the place the dashboard is set to. The forecast shows seven days.
+- **An unknown is called unknown.**
+  - No "all clear" while the hazard feeds are silent, neither on the page nor in the briefing or an agent's answer.
+  - The country risk index has a fixed scale. It was relative to the highest country, so one country was always at the top of the scale, even on a quiet day.
+  - "Inbound" on the radar means that the aircraft's straight path passes within 15 km.
+  - The news topics show which of them have answered and when the next try is. AI FRONTIER's "new" means new since your last look. The forecast card is drawn from minutes that were measured. The moon shows after sunset.
+  - Errors in plain words instead of "[Errno 11001] getaddrinfo failed", and "1 incident" instead of "1 incident(s)".
+- **Battery warnings** at 15% and 7%, by voice and on the page.
+- **"Full screen the India map"** and the same for the global map, radar, news, agenda, threats and the Agent Army now fill the whole screen. Some stayed in their column, and a map you had not scrolled to yet stayed invisible. Leaving full screen quickly no longer jumps back into it.
+- **Overlaps fixed:** the map's buttons on tablets start below its bar, the floating ⌕ button moves aside for every control, panel headers wrap instead of being squeezed, small buttons keep their words on one line.
+- **Website:** the download buttons always lead to the newest installers, also when GitHub's version service doesn't answer.
+- The public tests try again by themselves when GitHub has no free Mac.
+- Tests: `tests/test_v101_known.py`, `tests/test_v101_sentences.py` (361 sentences and what each may and may not do).
+
 ## 2026-12-24 — v10.0.0 · HUMAN × AI CONNECTION · six senses · real controls · your home, live · a new planet
 - **HUMAN × AI CONNECTION (SIDEKICK CORE grown into the command centre).** Six senses around the orb: LISTEN, SEE and THINK on one side, SPEAK, ACT and HOME on the other. Each shows whether it is on, what it is made of and its measured time, with its switch right there. A light runs along a line only when that sense really did something.
   - Below: the conversation with the time each answer took, running work with its progress, what waits for your YES, and PAUSE, INTERRUPT and EMERGENCY STOP. EMERGENCY STOP ends speech, answers, screen and browser tasks, agent missions and AI CORE runs at once.

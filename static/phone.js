@@ -298,7 +298,7 @@
   $p("ph-tun-stop").addEventListener("click", async (e) => { await act(e.currentTarget, "/api/phone/tunnel/stop", {}, "tunnel stopped"); refresh(); });
   $p("ph-verify").addEventListener("click", async (e) => {
     const r = await act(e.currentTarget, "/api/phone/verify", {});
-    if (r.ok) log(`Twilio verified: ${(r.numbers || []).length} number(s)`);
+    if (r.ok) log(`Twilio verified: ${many((r.numbers || []).length, "number")}`);
     refresh();
   });
   $p("ph-point").addEventListener("click", async (e) => { await act(e.currentTarget, "/api/phone/numbers/point", {}, "number now points at this BUCS"); refresh(); });

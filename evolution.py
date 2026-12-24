@@ -44,6 +44,7 @@ from pydantic import BaseModel
 import evolution_core as core
 from evolution_core import scrub
 from source_links import safe_url as _safe_url
+import plain
 
 
 def _pypi_url(name: str) -> str | None:
@@ -455,7 +456,7 @@ class Evolution:
             self.save()
             await self._broadcast("beat", stage="done", new=len(res["new"]))
             if res["new"]:
-                await self._log(f"heartbeat: {len(res['new'])} new improvement(s) identified")
+                await self._log(f"heartbeat: {plain.many(len(res['new']), 'new improvement')} identified")
             return {"ok": True, "ms": ms, **{k: len(v) for k, v in res.items()}}
 
     async def _maybe_scheduled(self) -> None:

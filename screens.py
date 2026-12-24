@@ -38,7 +38,9 @@ import time
 from pathlib import Path
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
+
+import pagefiles
 
 ROOT = Path(__file__).resolve().parent
 STORE = ROOT / ".update" / "screens.json"
@@ -232,7 +234,8 @@ class Screens:
         w = st.get("weather")
         if w is not None:
             try:
-                wx = await w.get()
+                import travel
+                wx = await travel.dashboard_weather(st)          # v10.1: the dashboard's place, not the built-in city
                 if isinstance(wx, dict) and not wx.get("error"):
                     out["weather"] = {k: wx.get(k) for k in ("city", "temp_c", "feels_c", "humidity", "wind_kmh",
                                                              "label", "glyph", "fetched_at", "stale") if wx.get(k) is not None}
@@ -358,7 +361,7 @@ def build_router(ctx) -> APIRouter:
 
     @r.get("/display")
     async def display_page():
-        return FileResponse(ROOT / "static" / "display.html", headers={"Cache-Control": "no-cache"})
+        return HTMLResponse(pagefiles.page("display.html"), headers={"Cache-Control": "no-cache"})
 
     @r.post("/api/screens/display/hello")
     async def hello(request: Request):

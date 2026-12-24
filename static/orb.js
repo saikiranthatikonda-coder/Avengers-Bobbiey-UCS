@@ -93,13 +93,16 @@
   const lively = n => n - ptr.t < 1500 || [...orbs].some(o => o.on && (o.st.voice || o.st.busy || n - o.poke < 1500 || n - o.tap < 400));
   function loop(ms) {
     raf = 0; ms = ms || performance.now();
-    if (!reduced && ms - last < 30 && !lively(ms)) return kick();
     const dt = Math.min(0.1, (ms - last) / 1000); last = ms; ptr.v *= Math.exp(-dt * 3.2);
     for (const o of orbs) { if (!o.cv.isConnected) orbs.delete(o); else if (o.on) draw(o, reduced ? 1 : ms / 1000, dt); }
     if (moved || ms - seenAt > 1000) setTimeout(measure);
     kick();
   }
-  function kick() { if (raf || !seen()) return; raf = reduced ? setTimeout(loop, 250) : requestAnimationFrame(loop); }
+  // at rest it asks for a frame only when one is due (on the page's common beat, if there is one)
+  function kick() {
+    if (raf || !seen()) return;
+    raf = reduced ? setTimeout(loop, 250) : lively(performance.now()) ? requestAnimationFrame(loop) : typeof onBeat === "function" ? onBeat(loop) : setTimeout(() => requestAnimationFrame(loop), 25);
+  }
   document.addEventListener("visibilitychange", kick);
 
   /* badges: what each agent does, in a hexagon of its own colour */

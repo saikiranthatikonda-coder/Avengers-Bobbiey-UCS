@@ -396,27 +396,20 @@ async def r_agenda(state, q, cmd):
 
 
 async def r_weather(state, q, cmd):
-    w = _need(state, "weather")
-    try:
-        from travel import dashboard_location
-        here = dashboard_location(state)
-    except Exception:
-        here = None
-    latest = None
+    _need(state, "weather")
+    import travel
+    here = travel.dashboard_location(state)
     try:                                         # the weather of the place the dashboard is set to (v9.17)
-        latest = await (w.get(lat=here["lat"], lon=here["lon"]) if here else w.get())
+        latest = await travel.dashboard_weather(state)
     except Exception:
         latest = None
-    if not latest or latest.get("error"):
-        raise Unavailable("weather not fetched yet")
-    if here and here.get("name"):
-        latest = {**latest, "city": here["name"]}
+    if not latest:
+        raise Unavailable("the weather service doesn't answer right now" if here else "no place is known yet, TRAVEL MODE or allowing the location sets one")
     return {"source": "Open-Meteo (/api/weather)", "as_of": _ts(latest.get("fetched_at")) or _now_s(),
             "location_source": {"gps": "this device's GPS", "travel": "TRAVEL MODE", "set": "set on the dashboard"}.get((here or {}).get("source"), "detected"),
-            **_pick(latest, ("city", "temp_c", "feels_c", "label", "humidity", "wind_kmh", "precip_mm",
-                             "uv", "high_c", "low_c", "sunrise", "sunset")),
-            "forecast": [(_pick(d, ("day", "date", "high_c", "low_c", "label", "rain_pct")) if isinstance(d, dict) else d)
-                         for d in (latest.get("daily") or latest.get("forecast") or [])[:4]]}
+            **_pick(latest, ("city", "temp_c", "feels_c", "label", "humidity", "wind_kmh",
+                             "uv", "high_c", "low_c", "sunrise", "sunset")), **({"stale": True} if latest.get("stale") else {}),
+            "forecast_today_first": [_pick(d, ("day", "date", "high_c", "low_c", "label", "rain_pct")) for d in (latest.get("daily") or [])[:7]]}
 
 
 async def r_news(state, q, cmd):
@@ -450,7 +443,10 @@ async def r_devices(state, q, cmd):
 
 
 async def r_disaster(state, q, cmd):
+    import disaster
     d = _need(state, "disaster")
+    if not disaster.known(state):
+        raise Unavailable("no hazard feed answers right now, so hazards are UNKNOWN: say that, never that there are none")
     s = d.snapshot()
     items = s.get("items") or []
     low = (q or "").lower()
@@ -467,7 +463,7 @@ async def r_disaster(state, q, cmd):
     return {"source": "disaster monitor (USGS, GDACS, NASA EONET, NDMA, status pages · /api/disaster)",
             "as_of": _ts(s.get("generated")) or _now_s(),
             "your_location": _pick(loc, ("label", "city", "source")), "near_km": s.get("near_km"),
-            "counts": s.get("counts"), "filter": want,
+            "counts": s.get("counts"), "filter": want, **({"not_covered": s["gap"]} if s.get("gap") else {}),
             "matching": len(sel), "near_you": len(near),
             "nearest": [{**_pick(i, ("title", "type", "sev_label", "distance_km", "source")), "at": _ts(i.get("ts"))}
                         for i in sorted(sel, key=lambda i: (i.get("distance_km") is None, i.get("distance_km") or 0))[:5]],
@@ -802,7 +798,7 @@ async def r_incidents(state, q, cmd):
     out = {"source": "Correlation engine (rules over disaster, outage, OSINT and cable feeds) + watch zones",
            "open_incidents": [{"title": i["title"], "rule": i["rule"], "confidence": i["confidence"], "since": _ts(i["first_seen"]),
                                "evidence": [f"{e.get('source')}: {e.get('title')}" for e in i["evidence"][:4]]} for i in s["open"][:6]],
-           "closed_recently": [i["title"] for i in s["closed"][:4]]}
+           "closed_recently": [i["title"] for i in s["closed"][:4]], **({"not_covered": s["gap"]} if s.get("gap") else {})}
     if z is not None:
         zs = z.snapshot()
         out["watch_zones"] = [f"{x['name']} ({x['radius_km']} km)" for x in zs["zones"]]
@@ -836,6 +832,7 @@ async def r_osint(state, q, cmd):
             "military_emergencies": [f"{e.get('cs') or e.get('hex')} {e.get('type') or ''} {e.get('emergency')} ({e.get('theatre')})" for e in m.get("emergencies") or []][:5],
             "military_fetched": _ts(m.get("fetched_at")), "military_note": m.get("note"),
             "news_surges": {v.get("label"): (v.get("surge") or {}).get("ratio") for v in s["pulse"].values() if v.get("surge")},
+            **({"news_missing": s["pulse_meta"].get("error")} if s["pulse_meta"].get("failed") else {}),
             "top_headlines": [f"[{a['topic']}] {a['title']} ({a.get('domain')})" for a in s["headlines"][:8]],
             "hotspots": [f"{h['country']} {h['n']}" for h in s["hotspots"][:8]],
             "country_risk": [f"{r['country']} {r['score']} {r['level']}" for r in s["risk"]["countries"][:8]], "risk_note": s["risk"]["note"],
@@ -898,6 +895,7 @@ async def r_regions(state, q, cmd):
                     "weather_fetched": s["weather"].get("fetched_at"), "stale": s["weather"].get("stale"),
                     "alerts_inside": [{"title": i["title"], "severity": i["sev_label"], "source": i["source"]}
                                       for i in s["events"]["items"] if i["inside"]][:8],
+                    **({"alerts_not_covered": s["events"]["gap"]} if s["events"].get("gap") else {}),
                     "asked_about": [{"name": p["name"], "temp_c": p["wx"]["t"], "sky": p["wx"]["desc"], "rain_mm": p["wx"]["rain"],
                                      "wind_kmh": p["wx"]["wind"], "aqi": (p.get("aq") or {}).get("aqi")} for p in named[:4]],
                     "points_measured": len(pts), "point_note": s["point_note"]}

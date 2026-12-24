@@ -34,6 +34,7 @@ from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
+import plain
 
 HERE = Path(__file__).resolve().parent
 PERIMETER_FILES = ("main.py", "doomgate.py", "updater.py", "secagent.py", "doomsentinel.py", "licensing.py",
@@ -246,23 +247,23 @@ class Sentinel:
             crit = (ss.get("counts") or {}).get("critical", 0)
             sc = ss.get("score")
             if crit:
-                reasons.append((2, f"{crit} critical finding(s) from the cyber analyst"))
+                reasons.append((2, f"{plain.many(crit, 'critical finding')} from the cyber analyst"))
             if sc is not None and sc < 60:
                 reasons.append((3, f"cyber analyst score {sc}/100"))
             elif sc is not None and sc < 80:
                 reasons.append((4, f"cyber analyst score {sc}/100"))
         if integ.get("verdict") == "review":
             n = len(integ.get("modified", [])) + len(integ.get("deleted", [])) + len(integ.get("untracked_exec", []))
-            reasons.append((3 if integ.get("untracked_exec") else 4, f"{n} code file(s) changed outside a commit"
-                            + (f", incl. {len(integ['untracked_exec'])} new untracked executable/script(s)" if integ.get("untracked_exec") else "")))
+            reasons.append((3 if integ.get("untracked_exec") else 4, f"{plain.many(n, 'code file')} changed outside a commit"
+                            + (f", incl. {plain.many(len(integ['untracked_exec']), 'new untracked program or script', 'new untracked programs or scripts')}" if integ.get("untracked_exec") else "")))
         lh = sum(1 for e in self.events if t - e["t"] <= 3600)
         if lh >= 20:
             reasons.append((3, f"{lh} perimeter refusals in the last hour"))
         elif lh:
-            reasons.append((4, f"{lh} perimeter refusal(s) in the last hour"))
+            reasons.append((4, f"{plain.many(lh, 'perimeter refusal')} in the last hour"))
         inj = self.injection()["last_24h"]
         if inj:
-            reasons.append((4, f"{inj} prompt-injection attempt(s) neutralised in 24 h"))
+            reasons.append((4, f"{plain.many(inj, 'prompt-injection attempt')} neutralised in 24 h"))
         ps = self.state.get("privacy")
         try:
             psc = ps.snapshot().get("score") if ps else None

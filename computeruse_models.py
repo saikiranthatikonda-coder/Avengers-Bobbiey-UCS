@@ -24,6 +24,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
+import plain
 from computeruse_core import ActionError, CLICKS, Frame, parse_model_reply, validate_action
 
 ANTHROPIC_MODEL = os.getenv("BUCS_COMPUTERUSE_MODEL", "claude-opus-5-5")
@@ -398,7 +399,7 @@ async def ollama_vision_models(base_url: str) -> tuple[list[str], str]:
                 if "vision" in caps or (not caps and VISION_NAME.search(name or "")):
                     found.append(name)
             if not found:
-                err = f"Ollama is running but none of its {len(tags)} model(s) has vision — `ollama pull qwen2.5vl:7b`"
+                err = f"Ollama is running but none of its {plain.many(len(tags), 'model')} has vision — `ollama pull qwen2.5vl:7b`"
     except Exception:
         err = "Ollama not reachable"
     _ollama_cache.update(ts=time.time(), models=found, error=err)

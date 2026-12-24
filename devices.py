@@ -38,6 +38,7 @@ from fastapi.responses import JSONResponse
 import devices_link
 import devices_net
 from atomicio import atomic_write_text
+import plain
 
 STORE = Path(__file__).resolve().parent / ".update" / "devices.json"
 TIMEOUT = 5.0
@@ -445,7 +446,7 @@ async def check(d: dict) -> dict:
             lights = [{"id": k, "name": str(v.get("name", k))[:40], "on": bool(v.get("state", {}).get("on")),
                        "bri": v.get("state", {}).get("bri"), "reachable": v.get("state", {}).get("reachable")}
                       for k, v in (j or {}).items()][:60]
-            return {"online": True, "detail": f"{len(lights)} light(s) · {sum(l['on'] for l in lights)} on", "lights": lights}
+            return {"online": True, "detail": f"{plain.many(len(lights), 'light')} · {sum(l['on'] for l in lights)} on", "lights": lights}
         if kind == "shelly":
             gen = await _shelly_gen(d)
             if gen >= 2:

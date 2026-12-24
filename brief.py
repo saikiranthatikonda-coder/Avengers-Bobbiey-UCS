@@ -75,17 +75,21 @@ class Brief:
         greet = "Good morning" if hr < 12 else "Good afternoon" if hr < 17 else "Good evening"
         sections: list[dict] = []
 
-        def add(key, title, text, source):
+        def add(key, title, text, source, known=True):
             if text:
-                sections.append({"key": key, "title": title, "text": text.strip(), "source": source})
+                sections.append({"key": key, "title": title, "text": text.strip(), "source": source, **({} if known else {"known": False})})
+        import disaster
+        import facts
+        dark = st.get("disaster") is not None and not disaster.known(st)       # v10.1: no hazard feed answers: said once, not by every section
         try:
             a = await dc.r_agenda(st, "", True)
             ev = a.get("events") or []
             today = a.get("events_today")
-            t = (f"{today} meeting(s) still ahead today." if today else "No more meetings today.") + (
+            linked = a.get("connected") or a.get("events_added_in_bucs")
+            t = (f"{today} meeting{'s' if today != 1 else ''} still ahead today." if today else "No more meetings today." if linked else "No calendar is connected.") + (
                 f" Next: {ev[0]['title']} at {ev[0]['start'][11:16]}." if ev else "")
             if a.get("priority_unread"):
-                t += f" {a['priority_unread']} priority email(s) waiting."
+                t += f" {a['priority_unread']} priority email{'s' if a['priority_unread'] != 1 else ''} waiting."
             add("agenda", "AGENDA", t, "connected calendars and mail")
         except Exception:
             pass
@@ -96,22 +100,34 @@ class Brief:
                 add("changes", "WHAT CHANGED", " ".join(f"{c['text']} ({c['source']})." for c in ch[-5:]), "agenda change feed")
         try:
             w = await dc.r_weather(st, "", True)
-            t = f"{w.get('city') or 'Here'}: {w.get('temp_c')}°C, {str(w.get('label') or '').lower()}"
+            t = f"{w.get('city') or 'Here'}: {w.get('temp_c')}°C{facts._sky(w)}"
             if w.get("high_c") is not None:
                 t += f", high {w.get('high_c')}°, low {w.get('low_c')}°"
-            fc = w.get("forecast") or []
-            if fc and isinstance(fc[0], dict) and fc[0].get("rain_pct") is not None:
-                t += f", {fc[0]['rain_pct']}% chance of rain"
+            fc = w.get("forecast_today_first") or []
+            if fc and fc[0].get("rain_pct") is not None:
+                t += f", {fc[0]['rain_pct']:.0f}% chance of rain"
+            if hr >= 17 and len(fc) > 1 and fc[1].get("high_c") is not None:      # in the evening tomorrow matters more
+                t += f". Tomorrow {fc[1]['low_c']:.0f} to {fc[1]['high_c']:.0f}°{facts._sky(fc[1])}" + (f", {fc[1]['rain_pct']:.0f}% chance of rain" if fc[1].get("rain_pct") is not None else "")
             add("weather", "WEATHER", t + ".", "Open-Meteo")
+        except dc.Unavailable as e:                              # v10.1: say what is not known instead of leaving it out
+            if st.get("weather") is not None:
+                add("weather", "WEATHER", f"Unknown: {e}.", "Open-Meteo", known=False)
         except Exception:
             pass
+        if dark:
+            add("hazards", "HAZARDS AND INCIDENTS", "Unknown: no hazard feed answers right now.", "USGS · GDACS · NASA EONET · SACHET", known=False)
+        elif st.get("disaster") is not None:
+            try:
+                add("hazards", "HAZARDS NEAR YOU", (await facts.hazards(st, near=True))["say"], "USGS · GDACS · NASA EONET · SACHET")
+            except Exception:
+                pass
         for key, title, obj, src in (("zones", "WATCH ZONES", st.get("zones"), "watch zones"),
                                      ("incidents", "INCIDENTS", st.get("correlate"), "correlation engine"),
                                      ("osint", "WORLD", st.get("osint"), "adsb.lol · GDELT · TeleGeography"),
                                      ("security", "SECURITY", st.get("doomsentinel"), "DOOM Sentinel"),
                                      ("mesh", "DEVICES", st.get("mesh"), "device mesh"),
                                      ("trips", "MY TRIPS", st.get("trips"), "your mail and calendar · adsb.lol")):
-            if obj is None:
+            if obj is None or key == "incidents" and dark:
                 continue
             try:
                 text = obj.summary()

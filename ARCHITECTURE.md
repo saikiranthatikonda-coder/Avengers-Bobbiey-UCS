@@ -23,6 +23,8 @@
 │  tts.py            SAPI voice output (per-utterance process)                    │
 │  services.py       psutil telemetry + NewsAPI                                   │
 │  weather.py        Open-Meteo                                                   │
+│  facts.py          instant answers, only for sentences understood completely    │
+│  places.py         one place finder (OpenStreetMap, Photon, Open-Meteo)         │
 │  connectivity.py   netsh WiFi / Bluetooth / ping                                │
 │  routines.py       APScheduler: agent rotation, syncs, ticks, 08:30 briefing    │
 └─────────────────────────────────────────────────────────────────────────────────┘
@@ -56,7 +58,7 @@ goes through **one pipeline**, `realtime.Engine.submit()`:
 | Piece | File | Role |
 |---|---|---|
 | Engine | `realtime.py` | Lifecycle, events, cancellation, shared context, latency stats (`/api/engine`) |
-| Fast path | `intents.py` | Deterministic handlers (time, telemetry, network, weather, news, agenda, threats, fleet, missions, dashboard, browser, Windows actions, cancel) + `delegate()` routing table |
+| Fast path | `intents.py`, `facts.py` | Deterministic handlers, only for sentences they understand completely (time, telemetry, network, weather, news, agenda, threats, fleet, missions, dashboard, browser, Windows actions, cancel) + `delegate()` routing table |
 | Actions | `win_actions.py` | Allow-listed Windows actions (apps, folders, media/volume keys, lock). Never arbitrary commands. Audited |
 | Streaming | `brain.py` / `llm_local.py` | `Brain.stream()`: Claude `--output-format stream-json`, stop reading at message end (saves ~2 s), Ollama SSE |
 | Speech | `tts.py` | Persistent PowerShell speaker (~1.4 s vs 2.8 s/utterance), `cancel()` barge-in in ~10 ms, real playback-start callback |
@@ -101,7 +103,7 @@ command centre, for the agents and for "what can you see?".
 
 **Measured 2026-12-24.** Owner's laptop: first word of an answer 0.8–1.7 s from the waiting session, 1.6–2.4 s without it.
 GitHub's machines (Windows, macOS, Linux): text in a picture 0.13–0.28 s (fast) and 0.31–0.67 s (accurate), objects in a photo
-0.05–0.12 s, a sentence spoken by Piper 0.2–0.6 s once it is running, a form with five fields and buttons in a web page 0.2–0.4 s, five steps
+0.05–0.12 s, a sentence spoken by Piper 0.2–0.5 s once it is running (1 s on a busy laptop), a form with five fields and buttons in a web page 0.2–0.4 s, five steps
 in a Windows program 0.03–0.04 s, a change in Home Assistant visible after 0.007 s. CosyVoice needs a graphics card: on a
 plain processor each second of speech took six.
 

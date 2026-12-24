@@ -1,9 +1,9 @@
 /* BUCS downloads (Windows, macOS, Linux): detects the visitor's OS (and Apple Silicon vs Intel where the browser
-   allows it) and offers the matching native installer, but only when that exact asset
-   exists on the latest GitHub release. Installers are uploaded by CI after they pass
-   install tests, so nothing here assumes an installer is available. Without a matching
-   asset (or if the API is unreachable) the platform shows "Installer in final testing"
-   and the ZIP package stays the working path. */
+   allows it) and offers the matching native installer. GitHub's API says which version is the
+   newest, its date and its sizes. When the API doesn't answer (it allows 60 questions an hour per
+   network), the buttons lead to releases/latest/download/…, which is always the newest installer.
+   CI publishes a release only when all four installers passed their install tests; should one be
+   missing all the same, that platform says so and the ZIP package is offered instead. */
 (() => {
   "use strict";
   const REPO = "saikiranthatikonda-coder/Avengers-Bobbiey-UCS";
@@ -18,6 +18,8 @@
     linux: "BUCS-Linux-x64.AppImage",
     sums: "SHA256SUMS.txt",
   };
+  const NEWEST = `https://github.com/${REPO}/releases/latest`;
+  const DIRECT = Object.fromEntries(Object.entries(ASSETS).map(([key, name]) => [key, { name, url: `${NEWEST}/download/${name}`, size: 0 }]));
   const CACHE_KEY = "bucs-release-v2", CACHE_MS = 10 * 60 * 1000;
   const $ = (s, r = document) => r.querySelector(s);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -97,7 +99,7 @@
     return {
       version: String(r.tag_name || r.name || "").replace(/^v/i, ""),
       date: String(r.published_at || "").slice(0, 10),
-      page: /^https:\/\/github\.com\//.test(r.html_url || "") ? r.html_url : `https://github.com/${REPO}/releases/latest`,
+      page: /^https:\/\/github\.com\//.test(r.html_url || "") ? r.html_url : NEWEST,
       assets: found,
     };
   }
@@ -111,19 +113,19 @@
   function button(asset, label, primary) {
     const a = el("a", "btn dl-btn " + (primary ? "primary" : "ghost"));
     a.href = asset.url; a.rel = "noopener";
-    a.append(el("span", "dl-btn-l", label), el("span", "dl-btn-s", `${asset.name} · ${mb(asset.size)}`));
+    a.append(el("span", "dl-btn-l", label), el("span", "dl-btn-s", asset.size ? `${asset.name} · ${mb(asset.size)}` : asset.name));
     return a;
   }
   function pending(label) {
     const d = el("div", "dl-pending");
     d.setAttribute("aria-disabled", "true");
-    d.append(el("span", "dl-pend-l", label), el("span", "dl-pend-s", "Installer in final testing"));
+    d.append(el("span", "dl-pend-l", label), el("span", "dl-pend-s", "No installer in the newest release"));
     return d;
   }
 
   function render(rel, os, mac) {
     const desk = os === "win" || os === "mac" || os === "linux";
-    const A = (rel && rel.assets) || {};
+    const A = rel ? rel.assets : DIRECT;
     const winBox = $("#dl-win"), macBox = $("#dl-mac"), linBox = $("#dl-linux");
     if (!winBox || !macBox || !linBox) return;
 
@@ -155,13 +157,13 @@
     if (meta) {
       meta.replaceChildren();
       const any = A.win || A.macArm || A.macIntel || A.linux;
-      if (rel && rel.version && any) {
-        meta.append(el("span", "dl-ver", "v" + rel.version));
-        const d = niceDate(rel.date); if (d) meta.append(el("span", null, "Released " + d));
+      if (any) {
+        meta.append(el("span", "dl-ver", rel && rel.version ? "v" + rel.version : "Newest version"));
+        const d = rel && niceDate(rel.date); if (d) meta.append(el("span", null, "Released " + d));
         if (A.sums) { const s = el("a", null, "SHA-256 checksums"); s.href = A.sums.url; s.rel = "noopener"; meta.append(s); }
-        const n = el("a", null, "Release notes"); n.href = rel.page; n.target = "_blank"; n.rel = "noopener"; meta.append(n);
+        const n = el("a", null, "Release notes"); n.href = rel ? rel.page : NEWEST; n.target = "_blank"; n.rel = "noopener"; meta.append(n);
       } else {
-        meta.append(el("span", "dl-ver", "Native installers"), el("span", null, "in final testing · the ZIP package works today"));
+        meta.append(el("span", "dl-ver", "Native installers"), el("span", null, "none in the newest release · the ZIP package works"));
       }
     }
 
@@ -174,12 +176,12 @@
       if (os === "linux") { asset = A.linux; label = "DOWNLOAD FOR LINUX"; }
       if (asset) {
         main.href = asset.url; main.removeAttribute("data-scroll");
-        sub = `${os === "mac" ? (intelFirst ? "Intel · " : "Apple Silicon · ") : os === "linux" ? "AppImage · x64 · " : "64-bit · "}${rel.version ? "v" + rel.version + " · " : ""}${mb(asset.size)}`;
+        sub = [os === "mac" ? (intelFirst ? "Intel" : "Apple Silicon") : os === "linux" ? "AppImage · x64" : "64-bit", rel && rel.version && "v" + rel.version, asset.size && mb(asset.size)].filter(Boolean).join(" · ");
       } else {
         main.href = "#get";
-        if (os === "win") { label = "GET BUCS FOR WINDOWS"; sub = "Installer in final testing · ZIP available now"; }
-        if (os === "mac") { label = "GET BUCS FOR MACOS"; sub = "Installer in final testing · ZIP available now"; }
-        if (os === "linux") { label = "GET BUCS FOR LINUX"; sub = "AppImage in final testing · ZIP available now"; }
+        if (os === "win") { label = "GET BUCS FOR WINDOWS"; sub = "ZIP package"; }
+        if (os === "mac") { label = "GET BUCS FOR MACOS"; sub = "ZIP package"; }
+        if (os === "linux") { label = "GET BUCS FOR LINUX"; sub = "ZIP package"; }
         if (os === "mobile") { label = "GET BUCS"; sub = "Desktop app for Windows, macOS and Linux"; }
       }
       main.textContent = label;
@@ -232,7 +234,7 @@
   async function boot() {
     wireTabs();
     if (os === "mac") mac = await detectMacChip();
-    render(null, os, mac);                        // honest default immediately, upgraded when the API answers
+    render(null, os, mac);                        // the newest installers at once; version and sizes when the API answers
     zipMeta();
     refresh(true);
   }

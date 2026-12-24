@@ -56,6 +56,7 @@
     btn.classList.add("on"); btn.setAttribute("aria-pressed", "true");
   }
   function onExit() {
+    clearTimeout(wait);                 // left again before the fallback was due
     frame.classList.remove("camfs-active", "camfs-on");
     document.querySelectorAll(".camfs-host").forEach(e => e.classList.remove("camfs-host"));
     document.documentElement.classList.remove("camfs-lock");
@@ -63,6 +64,7 @@
     btn.classList.remove("on"); btn.setAttribute("aria-pressed", "false");
   }
 
+  let wait = 0;
   function enter() {
     if (!isLive() || isFull()) return;
     const req = frame.requestFullscreen || frame.webkitRequestFullscreen;
@@ -79,7 +81,7 @@
       const p = req.call(frame);
       if (p && typeof p.then === "function") p.then(onEnter, fallback);
     } catch (e) { return fallback(); }
-    setTimeout(fallback, 700);          // some embedded webviews ignore the request without rejecting
+    wait = setTimeout(fallback, 700);   // some embedded webviews ignore the request without rejecting
   }
   function exit() {
     if (document.fullscreenElement === frame && document.exitFullscreen) document.exitFullscreen().catch(() => {});

@@ -41,6 +41,8 @@ const safeHttpUrl = (u) => {
   try { const p = new URL(s); return (p.protocol === "http:" || p.protocol === "https:") && p.hostname ? s : null; }
   catch (e) { return null; }
 };
+// "1 event", "3 events" (v10.1): every page script may use it
+function many(n, word, words) { return `${n} ${+n === 1 ? word : words || word + "s"}`; }
 function srcLink(url, label, cls = "src-link") {
   const u = safeHttpUrl(url), l = escapeHTML(String(label || "source"));
   return u ? `<a class="${cls}" href="${escapeHTML(u)}" target="_blank" rel="noopener noreferrer" title="Open the original source (new tab)">${l} ↗</a>`
@@ -244,18 +246,31 @@ function renderNews(items) {
   }
 }
 
-// v9.5 · animation loop helper: capped frame rate, paused while the canvas is off screen or the
-// tab is hidden (a 45-min soak test found the orb globe + waveform spending ~35% of a CPU core)
-function frameLoop(canvas, fps, draw) {
-  let on = true, last = 0;
-  if ("IntersectionObserver" in window) new IntersectionObserver(es => { on = es[0].isIntersecting; }).observe(canvas);
-  const step = ts => {
-    requestAnimationFrame(step);
-    if (!on || document.hidden || ts - last < 1000 / fps - 1) return;
-    last = ts; draw();
-  };
-  requestAnimationFrame(step);
+// One beat for everything that only breathes (the globe, the voice wave, the title, the resting SIDEKICK icon, the radar):
+// 30 frames a second, all in the same frames. A page frame makes the browser look at every running animation again, so a
+// frame that is asked for and then skipped costs as much as one that draws; until v10.0 these loops asked for 60.
+const beat = { due: [], timer: 0, at: 0 };
+function onBeat(fn) {
+  beat.due.push(fn);
+  if (!beat.timer) beat.timer = setTimeout(() => requestAnimationFrame(ts => {
+    const due = beat.due; beat.due = []; beat.timer = 0; beat.at = ts;
+    for (const f of due) try { f(ts); } catch (e) { console.error(e); }          // one broken drawing does not stop the others
+  }), Math.max(0, Math.min(33, beat.at + 25 - performance.now())));               // 25 ms after the last one: the next screen refresh but one
+  return true;
 }
+// draws on the beat while the canvas is on the screen; a hidden tab gets no frames at all
+function frameLoop(canvas, draw) {
+  let on = !("IntersectionObserver" in window), going = false;
+  const step = () => { going = on; if (on) { draw(); onBeat(step); } };
+  const kick = () => { if (on && !going) { going = true; onBeat(step); } };
+  if (on) kick(); else new IntersectionObserver(es => { on = es[es.length - 1].isIntersecting; kick(); }).observe(canvas);
+}
+// the shimmer of the title moves on the same beat: as an animation of its own it asks for 60 frames a second, all day long
+(function () {
+  const title = $(".le-terms"); if (!title) return;
+  const still = matchMedia("(prefers-reduced-motion: reduce)"); title.classList.add("on-beat");
+  frameLoop(title, () => { if (!still.matches) title.style.setProperty("--shimmer", (performance.now() % 6000 / 30).toFixed(1) + "%"); });     // once across in 6 s
+})();
 
 // ── voice waveform ───────────────────────────────────
 class Waveform {
@@ -281,7 +296,7 @@ class Waveform {
     else if (state === "processing") { this.amp = 0.32; this.color = "#ffb86c"; }
     else { this.amp = 0.08; this.color = s.getPropertyValue("--accent").trim() || "#00d9ff"; }
   }
-  start() { frameLoop(this.c, 30, () => this.draw()); }
+  start() { frameLoop(this.c, () => this.draw()); }
   draw() {
     this.t += 2; this.ampCur += (this.amp - this.ampCur) * 0.13;
     const ctx = this.ctx, w = this.cssW, h = this.cssH, cy = h/2;
@@ -366,7 +381,7 @@ class OrbEarth {
     const d = x.getImageData(0, 0, this.W, this.H).data; this.map = new Uint8Array(this.W * this.H);
     for (let i = 0; i < this.map.length; i++) this.map[i] = d[i * 4 + 3];
   }
-  start() { frameLoop(this.c, 30, () => this.draw()); }
+  start() { frameLoop(this.c, () => this.draw()); }
   draw() {
     this.t += 2;                                  // 30 fps since v9.5: same apparent speed
     const ctx = this.ctx, s = this.size, col = this._col, m = s / 2, deg = this.t * 0.18;       // spin W→E with a slight axial tilt
@@ -950,8 +965,11 @@ function renderTelanganaMap() {
 renderRealWorldMap();
 
 // ── weather ──────────────────────────────────────────
-let userLat = null, userLon = null;
-let weatherCity = "HYDERABAD";
+let userLat = null, userLon = null, userFix = false;   // the place this page shows; userFix: it is this device's own GPS position, not the server's (set or estimated) one
+const PLACE_FROM = { gps: "your GPS position", "device GPS": "your GPS position", dashboard: "your GPS position", travel: "TRAVEL MODE", set: "the place you set", "set on the dashboard": "the place you set",
+  "saved home": "your saved home", "weather config": "the place in the settings", "ip-geo": "estimated from your internet address", "last-known": "the last place BUCS found" };
+const placeFrom = source => PLACE_FROM[source] || source || "";
+let weatherCity = "";               // the place the weather card shows; empty until one is known
 // module-scope live-data stashes — declared HERE (early) so functions called
 // during load (refreshWeather via initGeo, etc.) never hit a temporal-dead-zone
 // ReferenceError, which would halt all remaining top-level init.
@@ -988,8 +1006,8 @@ async function _refreshWeather(force = false) {
     const d = await r.json();
     if (!d || d.error) {
       lastWeatherOk = false;
-      setWeatherState("error", "unavailable");
-      $("#weather-update").textContent = "ERR · " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+      setWeatherState("error", d && d.location_mode === "unknown" ? "no place known yet: set it in ⌖ LOCATION" : "unavailable");
+      $("#weather-update").textContent = d && d.location_mode === "unknown" ? "NO PLACE" : "ERR · " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
       return;
     }
     lastWeatherOk = true;
@@ -1114,7 +1132,7 @@ async function initGeo() {
   try {
     const g = await (await fetch("/api/geo")).json();
     if (g && g.lat != null) {
-      userLat = g.lat; userLon = g.lon;
+      userLat = g.lat; userLon = g.lon; userFix = false;
       window._geo = g;
       const parts = [g.city, g.region, g.country].filter(Boolean);
       if (parts.length) updateLocation(parts.map(s => String(s).toUpperCase()).join(" · "));
@@ -1179,7 +1197,7 @@ function detectLocation() {
     // A PC without GPS gets a Wi-Fi/IP guess that can be 50 km off; it must not replace the IP city with a
     // different wrong place. Pin the exact spot in TRAVEL MODE instead.
     if (accuracy > 5000) { console.info(`browser location ignored: ±${Math.round(accuracy / 1000)} km is too coarse`); return; }
-    userLat = latitude; userLon = longitude;
+    userLat = latitude; userLon = longitude; userFix = true;
     updateLocation(null, `${latitude.toFixed(2)}°${latitude>=0?"N":"S"} · ${longitude.toFixed(2)}°${longitude>=0?"E":"W"}`);
     // re-fetch weather for the detected coords
     refreshWeather(true);
@@ -1444,7 +1462,7 @@ const TOOL_DATA = {
         ${_stat("TOTAL RAM", agg.mem_total_gb != null ? agg.mem_total_gb + " GB" : "—")}
         ${_stat("AVG CPU", agg.avg_cpu != null ? agg.avg_cpu + "%" : "—")}
         ${_stat("REPORTS", f.reports_total ?? "—")}
-        ${_stat("SITE", (f.site || {}).name || "local")}
+        ${_stat("SITE", (f.site || {}).city || "local")}
       </div><div class="mb-list">
         ${nodes.length ? nodes.map(n => _row(`<strong>${escapeHTML(n.name || n.node_id)}</strong> · ${escapeHTML(n.platform || "")} · CPU ${n.cpu ?? "—"}% · MEM ${n.mem ?? "—"}%`,
           `${escapeHTML(n.status || "online").toUpperCase()} · LAST REPORT ${_ago(n.ts)} · UP ${n.uptime_min != null ? Math.round(n.uptime_min / 60) + " h" : "—"}`)).join("")
@@ -1528,7 +1546,7 @@ const TOOL_DATA = {
         ${_row(`SSID ${escapeHTML(w.ssid || "—")} · channel ${escapeHTML(w.channel || "—")} · security <b style="color:var(${secure ? "--success" : "--warn"})">${escapeHTML(w.auth || "unknown")}</b>`, secure ? "ENCRYPTED LINK" : "UNENCRYPTED WI-FI · USE A VPN ON THIS NETWORK")}
         ${sp && sp.ok ? _row(`Speed test · ${/cloudflare/i.test(sp.server || "") ? srcLink("https://speed.cloudflare.com/", sp.server) : escapeHTML(sp.server)} · ${Math.round(sp.bytes_used / 1e6)} MB used`, `MEASURED ${_ago(sp.ts)}`) : ""}
         ${top ? _row(`Busiest process: ${escapeHTML(top.name)} · CPU ${top.cpu}% · ${Math.round(top.mem_mb)} MB`, "LIVE PROCESS SWEEP") : ""}
-        ${_row(`Bluetooth: ${((c.bluetooth || {}).count ?? "unknown")} paired device(s)`, "ADAPTER")}
+        ${_row(`Bluetooth: ${(c.bluetooth || {}).count == null ? "paired devices unknown" : many(c.bluetooth.count, "paired device")}`, "ADAPTER")}
       </div>
       <button class="cmd-btn" id="speedtest-btn" ${net.testing ? "disabled" : ""}>${net.testing ? "SPEED TEST RUNNING…" : "RUN SPEED TEST NOW (~33 MB)"}</button>`;
     },
@@ -2185,8 +2203,7 @@ function updateAiopsTele(msg) {
   // orb flank: CORE INTEGRITY = real stability (100 - anomaly index)
   const fc = $("#fl-core"); if (fc) fc.textContent = Math.round(100 - anom) + "%";
   // feed predictive analytics + mission readiness
-  metricHist.cpu.push(msg.cpu); metricHist.mem.push(msg.mem);
-  if (metricHist.cpu.length > 120) { metricHist.cpu.shift(); metricHist.mem.shift(); }
+  metricPush(Date.now() / 1000, msg.cpu, msg.mem);
   try { updateMissionReadiness(ready, anom); } catch (e) {}
 }
 
@@ -2195,8 +2212,30 @@ function updateAiopsTele(msg) {
 let agentsOnline = 0;          // set by renderAgents (snapshot)
 let pendingActions = 0;        // set by refreshAgenda
 
+// v10.1 · the forecast: one point per 10 s (the mean), half an hour, filled from the server at the start. Until v10.0 the card stretched the last 90
+// seconds over 15 minutes, so a short peak became "CPU rising toward 100%".
+const FC_STEP = 10, FC_KEEP = 180, FC_NEED = 30, FC_USE = 90;       // 30 min kept · 5 min needed · 15 min used
 const metricHist = { cpu: [], mem: [] };
-let forecastChart = null;
+let metricSum = { from: null, n: 0, cpu: 0, mem: 0 }, forecastChart = null;
+function metricPush(now, cpu, mem) {
+  const s = metricSum;
+  if (s.from == null || now - s.from > 6 * FC_STEP) metricSum = { from: now, n: 1, cpu, mem };        // a sleeping computer or a lost connection starts a new point
+  else {
+    s.n++; s.cpu += cpu; s.mem += mem;
+    if (now - s.from >= FC_STEP) {
+      for (const k of ["cpu", "mem"]) { metricHist[k].push(s[k] / s.n); if (metricHist[k].length > FC_KEEP) metricHist[k].shift(); }
+      metricSum = { from: now, n: 0, cpu: 0, mem: 0 };
+    }
+  }
+}
+(async () => {
+  try {
+    const r = await fetch("/api/metrics/history"); if (!r.ok) return;                                 // an older server: the card collects on its own
+    const p = (await r.json()).points || [];
+    metricHist.cpu = [...p.map(x => x[1]), ...metricHist.cpu].slice(-FC_KEEP); metricHist.mem = [...p.map(x => x[2]), ...metricHist.mem].slice(-FC_KEEP);
+    updateForecast();
+  } catch (e) { /* the card fills by itself */ }
+})();
 
 function ensureForecastChart() {
   if (forecastChart || typeof Chart === "undefined") return;
@@ -2216,51 +2255,43 @@ function ensureForecastChart() {
   });
 }
 
-function slopePerMin(arr) {
-  // least-squares slope over ~2s samples → % per minute
-  const n = arr.length;
-  if (n < 8) return 0;
-  let sx = 0, sy = 0, sxy = 0, sxx = 0;
-  for (let i = 0; i < n; i++) { sx += i; sy += arr[i]; sxy += i * arr[i]; sxx += i * i; }
-  const slope = (n * sxy - sx * sy) / (n * sxx - sx * sx || 1);
-  return slope * 30;   // 30 samples per minute at 2s cadence
+// What the last points say about the next minutes. A direction is only named when it is clear: the first, middle and last third all go that way, and the straight
+// line explains most of the movement. Otherwise the honest answer is the usual level with its range.
+function trendOf(arr, ahead) {
+  const y = arr.slice(-FC_USE), n = y.length;
+  if (n < FC_NEED) return null;
+  const mean = y.reduce((a, b) => a + b, 0) / n, mx = (n - 1) / 2;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++) { sxy += (i - mx) * (y[i] - mean); sxx += (i - mx) ** 2; syy += (y[i] - mean) ** 2; }
+  const slope = sxy / sxx, r2 = syy ? sxy * sxy / (sxx * syy) : 0, k = Math.floor(n / 3), third = a => a.reduce((p, c) => p + c, 0) / a.length;
+  const [a, b, c] = [third(y.slice(0, k)), third(y.slice(k, n - k)), third(y.slice(n - k))], up = slope > 0;
+  const at = mean + slope * mx, steps = Math.min(ahead * 60 / FC_STEP, n), next = Math.max(0, Math.min(100, at + slope * steps));      // never further ahead than BUCS has looked back
+  const clear = r2 > .8 && (up ? a < b && b < c : a > b && b > c) && Math.abs(slope * steps) >= 2, s = [...y].sort((p, q) => p - q);
+  return { clear, now: at, mean, slope, steps, next: clear ? next : mean, low: s[Math.floor(n * .1)], high: s[Math.ceil(n * .9) - 1], minutes: Math.round(n * FC_STEP / 60), ahead: Math.round(steps * FC_STEP / 60) };
 }
-// d15 = projected change in percentage points over 15 min, clamped to what is
-// physically possible from the current value (0-100 %)
-const trendGlyph = (d15, now) => {
-  if (now != null) d15 = Math.max(-now, Math.min(100 - now, d15));
-  return d15 > 2 ? `↗ +${d15.toFixed(0)} pts` : d15 < -2 ? `↘ ${d15.toFixed(0)} pts` : "→ STABLE";
-};
+const trendGlyph = t => !t.clear ? (t.high - t.low < 3 ? "→ STEADY" : "→ NO TREND") : `${t.slope > 0 ? "↗ +" : "↘ −"}${Math.abs(t.next - t.now).toFixed(0)} pts`;
+const trendWords = (name, t) => t.clear ? `${name} ${t.slope > 0 ? "rising" : "falling"}: ${t.now.toFixed(0)}% now, about ${t.next.toFixed(0)}% in ${t.ahead} minutes`
+  : t.high - t.low < 3 ? `${name} steady at ${t.mean.toFixed(0)}%` : `${name} without a clear direction, mostly ${t.low.toFixed(0)} to ${t.high.toFixed(0)}%`;
 
 function updateForecast() {
   ensureForecastChart();
   if (!forecastChart) return;
-  const hist = metricHist.cpu.slice(-45);
-  if (hist.length < 8) return;
-  const cpuPerMin = slopePerMin(hist);
-  const memPerMin = slopePerMin(metricHist.mem.slice(-45));
-  const cpu15 = cpuPerMin * 15, mem15 = memPerMin * 15;
-  const last = hist[hist.length - 1];
-  const proj = [];
-  for (let i = 1; i <= 15; i++) proj.push(Math.max(0, Math.min(100, last + cpuPerMin * i)));
-  forecastChart.data.labels = new Array(hist.length + 15).fill("");
-  forecastChart.data.datasets[0].data = [...hist, ...new Array(15).fill(null)];
-  forecastChart.data.datasets[1].data = [...new Array(hist.length - 1).fill(null), last, ...proj];
+  const hist = metricHist.cpu.slice(-FC_USE), cpu = trendOf(metricHist.cpu, 15), mem = trendOf(metricHist.mem, 15), ft = $("#forecast-text"), sub = $("#intel-predict .bs-sub");
+  const ahead = cpu ? Math.round(cpu.steps) : 0;
+  forecastChart.data.labels = new Array(hist.length + ahead).fill("");
+  forecastChart.data.datasets[0].data = [...hist, ...new Array(ahead).fill(null)];
+  forecastChart.data.datasets[1].data = !cpu ? [] : [...new Array(hist.length - 1).fill(null), cpu.clear ? cpu.now : cpu.mean,
+    ...Array.from({ length: ahead }, (_, i) => Math.max(0, Math.min(100, cpu.clear ? cpu.now + cpu.slope * (i + 1) : cpu.mean)))];
   forecastChart.update("none");
-
-  const tc = $("#trend-cpu"); if (tc) tc.textContent = trendGlyph(cpu15, last);
-  const tm = $("#trend-mem"); if (tm) tm.textContent = trendGlyph(mem15, metricHist.mem[metricHist.mem.length - 1]);
-  const ft = $("#forecast-text");
-  if (ft) {
-    const memNow = metricHist.mem[metricHist.mem.length - 1] || 0;
-    const cpuMsg = Math.abs(cpu15) < 2
-      ? `CPU holding near ${last.toFixed(0)}%`
-      : `CPU ${cpu15 > 0 ? "rising toward" : "easing toward"} ${Math.max(0, Math.min(100, last + cpu15)).toFixed(0)}%`;
-    const memMsg = Math.abs(mem15) < 2
-      ? `memory steady near ${memNow.toFixed(0)}%`
-      : `memory ${mem15 > 0 ? "climbing to" : "falling to"} ~${Math.max(0, Math.min(100, memNow + mem15)).toFixed(0)}%`;
-    ft.textContent = `Projection: ${cpuMsg}, ${memMsg} within 15 minutes.`;
+  if (!cpu || !mem) {
+    const min = hist.length * FC_STEP / 60;
+    if (ft) ft.textContent = `Measuring: ${min < 1 ? "less than 1" : Math.floor(min)} of 5 minutes. A forecast from less would be a guess.`;
+    return;
   }
+  const tc = $("#trend-cpu"); if (tc) tc.textContent = trendGlyph(cpu);
+  const tm = $("#trend-mem"); if (tm) tm.textContent = trendGlyph(mem);
+  if (sub) sub.textContent = `TREND FORECAST · NEXT ${cpu.ahead} MIN · FROM THE LAST ${cpu.minutes}`;
+  if (ft) ft.textContent = `${trendWords("CPU", cpu)}. ${trendWords("Memory", mem)}.`;
 }
 setInterval(updateForecast, 10000);
 
@@ -2707,11 +2738,16 @@ function renderCalIntel(d) {
     el.textContent = "analyzing schedule…"; return;
   }
   const bits = [];
-  bits.push(`${intel.meetings_today} mtgs today`);
-  if (intel.density) bits.push(`${intel.density} load`);
-  if (intel.largest_free_block_min != null) bits.push(`focus block ${intel.largest_free_block_min}m`);
-  if (intel.conflicts) bits.push(`⚠ ${intel.conflicts} conflict${intel.conflicts > 1 ? "s" : ""}`);
-  if (intel.readiness != null) bits.push(`readiness ${intel.readiness}%`);
+  // v10.1: without a calendar "0 meetings today, readiness 100%" would be a guess
+  const linked = d.source === "google" || d.source === "connected" || (d.sources || []).length > 0, known = linked || !!d.local_events;
+  if (!known) bits.push("no calendar connected: add an event below, or link one in CONNECTIONS");
+  else {
+    bits.push(`${intel.meetings_today} meeting${intel.meetings_today === 1 ? "" : "s"} today`);
+    if (intel.density) bits.push(`${intel.density} load`);
+    if (intel.largest_free_block_min != null) bits.push(`focus block ${intel.largest_free_block_min}m`);
+    if (intel.conflicts) bits.push(`⚠ ${intel.conflicts} conflict${intel.conflicts > 1 ? "s" : ""}`);
+    if (intel.readiness != null) bits.push(`readiness ${intel.readiness}%`);
+  }
   el.innerHTML = bits.join(" · ") +
     `<span class="cal-src${d.source === "google" || d.source === "connected" ? " ok" : ""}">${((d.sources || []).length > 1 ? (d.sources.length + " accounts") : d.source === "google" ? "google" : d.source === "connected" ? "connected" : d.local_events ? "local" : d.source || "disconnected").toUpperCase()}</span>`;
   el.classList.toggle("warn", !!intel.conflicts);
@@ -4269,7 +4305,7 @@ async function refreshWeb3() {
       } else {
         const n = W3Wallets.providers.length;
         wb.innerHTML = n || window.ethereum
-          ? `<div class="tf-empty">${n ? n + " wallet(s) detected" : "wallet detected"} — click Connect</div>`
+          ? `<div class="tf-empty">${n ? many(n, "wallet") + " detected" : "wallet detected"} — click Connect</div>`
           : '<div class="tf-empty">no browser wallet detected — install MetaMask (or any EIP-6963 wallet) to connect</div>';
         if (cbtn) cbtn.hidden = false; if (dbtn) dbtn.hidden = true; if (rbtn) rbtn.hidden = true;
       }
@@ -4709,9 +4745,10 @@ async function refreshLocalAI() {
         const isClaude = m.name === "claude";
         // a custom / smart provider answers even with force_local off → then neither row is active
         const viaProvider = /^(provider:|smart$)/.test(models.active_brain || "");
-        const activeNow = isClaude ? (!models.force_local && !viaProvider)
+        const offline = isClaude && models.cloud_claude === false;
+        const activeNow = isClaude ? (!offline && !models.force_local && !viaProvider)
                                    : (models.force_local && m.name === models.selected);
-        const spec = isClaude ? "ANTHROPIC · CLOUD"
+        const spec = isClaude ? (offline ? "ANTHROPIC · NOT CONNECTED" : "ANTHROPIC · CLOUD")
           : [m.param_size, m.quant, m.size_gb ? m.size_gb + "GB" : null].filter(Boolean).join(" · ");
         return `<div class="lai-model${activeNow ? " active" : ""}" data-model="${escapeHTML(m.name)}" tabindex="0" role="button">
           <span class="lai-m-name">${escapeHTML(m.name)}</span>
@@ -5011,7 +5048,7 @@ async function refreshHardware() {
     // network interfaces
     const nh = $("#hw-nets");
     if (nh) {
-      const nets = d.net || [];
+      const nets = (d.net || []).filter(n => !/loopback/i.test(n.name || "") && !/^lo0?$/i.test(n.name || "") && !/^127\./.test(n.addr || ""));
       const nn = $("#hw-net-n"); if (nn) nn.textContent = nets.length;
       nh.innerHTML = nets.map(n =>
         `<span class="hw-net"><b>${escapeHTML(n.name)}</b>${n.speed_mbps ? " · " + n.speed_mbps + "M" : ""}${n.addr ? " · " + escapeHTML(n.addr) : ""}</span>`).join("");
@@ -6206,10 +6243,14 @@ const TimeModule = (() => {
   const btn = () => document.getElementById("time-mod");
   let open = false;
 
+  // the ring runs with the seconds, a quarter of a second at a time, in frames the page draws anyway
+  const ring = document.getElementById("tm-ring"), still = matchMedia("(prefers-reduced-motion: reduce)");
+  let ringAt = -1;
+  const turnRing = () => { const q = Math.floor(Date.now() % 60000 / 250) / 4; if (q !== ringAt) { ringAt = q; ring.setAttribute("stroke-dasharray", `${q} 60`); } };
+  if (ring) frameLoop(ring, () => { if (!still.matches) turnRing(); });
+
   function tick() {
-    const now = new Date();
-    const r = document.getElementById("tm-ring");
-    if (r) r.setAttribute("stroke-dasharray", `${now.getSeconds() + 1} 60`);
+    if (ring && still.matches) turnRing();
     const z = document.getElementById("tm-tz"); if (z && z.textContent === "—") z.textContent = tzShort(localTz);
     if (tm.running && Date.now() >= tm.end) {
       tm.running = false; saveClock(); beep();

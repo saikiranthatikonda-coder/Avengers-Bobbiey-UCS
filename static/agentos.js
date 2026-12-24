@@ -528,7 +528,7 @@
       case "madd": {
         const r = await post("/api/agentos/memory", { kind: $a("ao-akind").value, title: $a("ao-atitle").value, text: $a("ao-atext").value, pinned: $a("ao-apin").checked });
         if (r.ok) { $a("ao-atext").value = ""; $a("ao-atitle").value = ""; }
-        done(r, r.ok ? (r.chunks ? `document stored in ${r.chunks} chunk(s)` : r.duplicate ? "already remembered" : "remembered") : null); loadMemory(); break;
+        done(r, r.ok ? (r.chunks ? `document stored in ${many(r.chunks, "chunk")}` : r.duplicate ? "already remembered" : "remembered") : null); loadMemory(); break;
       }
       case "m-pin": done(await post(`/api/agentos/memory/${id}`, { pinned: el.dataset.on === "1" })); loadMemory(); break;
       case "m-forget": if (confirm(`Forget M${id}? (documents are forgotten as a whole)`)) { done(await post(`/api/agentos/memory/${id}/forget`), "forgotten"); loadMemory(); } break;

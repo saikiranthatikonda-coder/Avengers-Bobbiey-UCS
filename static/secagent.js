@@ -173,7 +173,7 @@
         <span class="sa-chk-n">${esc(CAT[k] || k.toUpperCase())}</span><span class="sa-chk-d">${esc(v.detail)}</span></div>`).join("");
     renderList();
     const acc = d.accepted || [];
-    $s("sa-acc-n").textContent = acc.length + (d.accepted_rules && d.accepted_rules.length ? ` · ${d.accepted_rules.length} rule(s)` : "");
+    $s("sa-acc-n").textContent = acc.length + (d.accepted_rules && d.accepted_rules.length ? ` · ${many(d.accepted_rules.length, "rule")}` : "");
     $s("sa-acc").innerHTML = acc.length ? acc.map((f) => {
       const a = f.accepted || {}, ruleWide = (d.accepted_rules || []).includes(f.rule);
       return `<div class="sa-acc-i"><span class="sa-badge ${esc(f.severity)}">${esc(f.severity.toUpperCase())}</span>

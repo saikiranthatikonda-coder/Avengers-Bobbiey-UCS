@@ -1,0 +1,363 @@
+# What BUCS answers at once and what goes to the agent. One line: the rule that may take it (several with /; AI = none) | the sentence.
+# Until v10.0 one in five of these went to a wrong rule. Used by tests/test_v101_sentences.py.
+weather|How is the weather?
+weather|What's the weather like today?
+weather|weather
+weather|What's the weather
+weather|what is the temperature outside?
+weather|How hot is it outside?
+weather|Is it raining?
+weather|is it raining outside right now?
+weather|Will it rain today?
+weather|Will it rain tomorrow?
+weather|Do I need an umbrella today?
+weather|What's the forecast for tomorrow?
+weather|What will the weather be tomorrow?
+weather|how cold will it be tonight?
+weather|when is sunset?
+weather|what time is sunrise tomorrow?
+weather|How is the air quality?
+weather|is the air safe to breathe?
+facts|What's the weather in London?
+facts|weather in Mumbai today
+AI|What causes rain?
+AI|Why is the sky hot today in the news?
+AI|What temperature should I bake bread at?
+AI|Write a poem about rain
+AI|what is the boiling temperature of water?
+AI|what's the best weather app?
+time|What time is it?
+time|what's the time?
+time|what is the date?
+time|what's today's date?
+time|what day is it?
+time|what day is it today?
+time|tell me the time
+facts|What's the time in New York?
+AI|What is the time complexity of quicksort?
+AI|what is the date of Diwali this year?
+AI/facts|what is the day after tomorrow's plan?
+AI|what's the time difference between India and Germany?
+AI|what is the date format in ISO 8601?
+system|How much battery do I have?
+system|what's my cpu usage?
+system|how much memory is free?
+system|how is my disk?
+system|system status
+system|how is my computer doing?
+system|is my laptop healthy?
+AI|How do I free up disk space?
+AI|what is the best cpu for gaming?
+AI|How does memory work in Python?
+AI|what is a good battery for a solar panel?
+AI|How do I check the battery health of an iPhone?
+AI|what is RAM?
+AI|explain what a cpu does
+AI|how much memory does a 7b model need?
+AI|how do I report a bug in the storage driver?
+news|news
+news|what's the news?
+news|any news today?
+news|give me the headlines
+news|what's happening in the world?
+AI|What's the news about Tesla?
+AI|write a news article about our launch
+AI|is the New York Times news any good?
+AI|summarise the latest news on AI chips in 3 bullets
+AI|what is a newsletter headline formula?
+threats|any threats?
+threats|what's the risk level?
+threats|security status
+AI|What is a threat model?
+AI|what are the threats to coral reefs?
+AI|is there any threat of rain at the match?
+calendar|what's on my calendar today?
+calendar|do I have any meetings today?
+calendar|what's my next meeting?
+calendar|how many meetings do I have?
+AI|What should I prepare for my meeting with Asha?
+AI|write an agenda for a meeting about hiring
+AI|what is a good schedule for learning Spanish?
+AI|how do I share my calendar in Outlook?
+AI|what is the chinese calendar?
+AI|draft a message to cancel today's meeting
+inbox|any new emails?
+inbox|check my inbox
+inbox|do I have mail?
+inbox|what's in my inbox?
+AI|Write an email to my manager about leave
+AI|draft an email to Asha saying I'm late
+AI|what is a professional email signature?
+AI|how do I set up email on my phone?
+AI|is email secure?
+network|how fast is my internet?
+network|what's my ping?
+network|what's my internet speed?
+AI|why is my network slow at night?
+AI|what is network latency in simple words?
+AI|how do I make my wifi fast?
+AI|explain the speed of light and network cables
+AI|table tennis: what is ping pong?
+sentinel|are we under attack?
+sentinel|is my system safe?
+sentinel|any attacks?
+AI|what is an injection attack?
+AI|did the attacks in Kyiv stop?
+memory|what do you know about me?
+AI|how do I improve my memory?
+intel93|brief me
+intel93|give me the morning brief
+intel93|what happened overnight?
+intel93|what happened today?
+AI|What happened today in the cricket match?
+AI|What happened last night in Paris?
+AI|How do I write a situation brief for my boss?
+intel93|any incidents?
+AI|any incidents at the Bengaluru airport this week?
+intel93|what's going on in the world?
+AI|Explain how a time machine would work
+AI|Who wrote The Time Machine?
+intel93|where is my flight?
+osint_mesh|intel brief
+AI|what is the country risk premium in finance?
+osint_mesh|what is online?
+AI|What is online learning?
+AI|What is connected speech in English?
+osint_mesh|device mesh status
+connections|what changed in my agenda?
+AI|what is new in the Google Calendar app?
+AI|any updates to the IPL schedule?
+AI|How do I connect my Outlook account to Teams?
+connections|connect my outlook
+AI|add accounts receivable to the balance sheet
+facts|any planes overhead?
+facts|what planes are near me?
+travel/AI|what's around me?
+AI|What is around the corner for AI in 2027?
+AI|anything near the Eiffel Tower worth seeing?
+AI|how do radar status lights work in cars?
+facts|radar status
+privacy|privacy report
+AI|write a privacy report for our website
+AI|What data leaves my phone when I use WhatsApp?
+AI|what is the best privacy score tool for websites?
+memory|who am i?
+AI|who am I meeting tomorrow?
+AI|How do I improve my memory for exams?
+vision|what am I doing?
+AI|What am I doing wrong in this code?
+vision|what do you see?
+AI|What do you see as the future of AI?
+AI|How do I look up a word in Hindi?
+AI|How do I look for a job in Berlin?
+missions|mission status
+missions|what are the agents doing?
+AI|what are the agents doing in the film Men in Black?
+windows|open notepad
+windows|open the calculator
+windows|please open the task manager
+windows|launch paint for me
+windows|start the camera app
+AI|How do I start a paint business?
+AI|Show me how to draw a cat in paint
+AI|show me the best camera under 20000 rupees
+AI|How do I run the camera of a film set?
+AI|Can you show me what settings are good for night photography?
+AI|How do I open a terminal in VS Code?
+AI|What does it mean to launch a rocket?
+windows|open my downloads
+windows|open the documents folder
+AI|open source documents folder structure best practice
+browser|open youtube
+browser|open github
+browser|open google maps
+browser|go to wikipedia.org
+AI|How do I start a YouTube channel?
+AI|show me how google makes money
+AI|show me the history of LinkedIn
+AI|How do I run ads on Google?
+AI|what time does the spotify launch event start?
+windows|volume up
+windows|turn the volume down
+AI|the volume up north is higher than in the south, why?
+windows|mute
+windows|pause
+AI|pause and think: what is 17 times 23?
+AI|resume tips for a designer
+AI|skip song lyrics and tell me what the chorus means
+windows|lock my computer
+AI|how do I lock my computer automatically?
+network|run a speed test
+AI|How do I run a speed test on my phone?
+AI|perform a speed test analysis of these two cars
+audio|audio status
+AI|what mic are you recommending for podcasts?
+screens|which screens are connected?
+AI|what screens are on in the Pune cinema?
+travel/AI|nearest pharmacy
+AI|what is the nearest star?
+AI|what is the nearest hospital to the Taj Mahal?
+AI|is there an ATM inside Pune airport?
+ui|scroll down
+ui|go to the top
+ui|show Goa on the map
+ui|fly to Paris
+AI|How do I fly to Paris cheaply?
+AI|zoom to the point: what is quantum computing?
+dashboard/ui|open the threats panel
+dashboard/ui/facts|show the calendar
+AI|show me the money quote from Jerry Maguire
+AI|how do I open the map in my car?
+AI|show me a list of missions to Mars
+AI|What is the agenda of the G20 summit?
+AI|Tell me about the weather in the Middle Ages
+AI|Is there a forecast for the gold price?
+AI|what is the risk of heart disease?
+AI|what are the risks?
+AI|Is it free?
+AI|Is it safe?
+AI|how is the weather there?
+AI|what time is it there?
+AI|do i have a chance against him?
+AI|my battery is low
+AI|I have a meeting at 5
+AI|the internet is slow today
+AI|why is my computer slow?
+AI|what is using my memory?
+AI|is Claude better than ChatGPT?
+facts|is github down?
+facts|is chatgpt working?
+facts|any earthquakes near me?
+facts|are there any floods nearby?
+AI|what should I do in an earthquake?
+AI|was there an earthquake in Nepal in 2015?
+facts|am I free tomorrow?
+facts|what's my first meeting tomorrow?
+facts|what do I have on Friday?
+facts|what does my day look like?
+AI|when am I free?
+facts|will it be cold this weekend?
+facts|how's the weather on Friday?
+facts|weather tomorrow evening
+facts|weather in Goa
+facts|what will the weather be like in Delhi tomorrow?
+facts|mumbai weather
+AI|nice weather
+facts|what time is it in Tokyo?
+facts|what's the time in New York?
+AI|how long does it take to boil an egg?
+facts|what day is tomorrow?
+facts|what date is Friday?
+AI|how many days until Christmas?
+facts|are we safe?
+AI|is the vaccine safe?
+AI|is Goa safe for tourists?
+facts|how long has my computer been on?
+facts|battery
+facts|how much disk space is left?
+AI|clear my disk
+AI|delete my emails
+AI|new email
+AI|reply to my last email
+AI|tell me a joke about robots
+AI|remind me to check my email at 5
+AI|good morning
+AI|thanks
+remember/AI|remember that I prefer short answers
+AI|do you remember the title of that film?
+AI|remember the Titans is a good film, right?
+brain/AI|switch the brain to ollama
+AI|How does the brain switch between tasks?
+AI|use a model rocket as an example
+computeruse/AI|book me a table for two
+AI|what is hands free driving?
+AI|How do I turn off hands-free mode in my car?
+AI|is conversation mode on my phone useful?
+AI|scan the horizon meaning
+AI|what is a theme park?
+AI|switch to a cheerful tone
+AI|what does the stock market show today?
+AI|what does the engine light mean?
+AI|explain the threat of inflation
+browser|open example.com
+browser|go to youtube
+browser|open youtube in full screen
+AI|summarise https://example.com/article and show me the key points
+AI|show me the reviews of amazon.com
+AI|open youtube.com and search for cats
+AI|does openai.com show my usage?
+windows|open file explorer
+windows|can you open notepad for me?
+windows|Jarvis, open the calculator please
+AI|open notepad and write a poem
+AI|open a bank account
+AI|launch my startup
+AI|run a marathon
+AI|start a new project plan
+windows|turn up the volume
+windows|volume down a bit
+windows|next song
+windows|pause the music
+windows|play music
+AI|pause my newspaper subscription
+AI|play music from the 80s
+facts|any storms near me?
+facts|is there a cyclone?
+AI|is there a storm coming?
+facts|status of github
+AI|github
+AI|claude
+facts|is the internet down?
+facts|am I online?
+facts|how's my wifi?
+facts|check the news
+facts|read me the headlines
+facts|any new mail?
+facts|do i have any important emails?
+AI|any mail from Asha?
+facts|good battery level?
+facts|is it hot outside?
+facts|temperature
+facts|how humid is it?
+facts|how windy is it?
+facts|what's the UV index?
+facts|will it rain this weekend?
+facts|will it rain in the next few days?
+facts|will it rain in the morning?
+facts|will it rain in Goa tomorrow?
+AI|will it rain on my wedding day?
+AI|what is the weather like in general?
+AI|what is the best time to visit Goa?
+AI|what time does the sun set in summer?
+facts|sunset time
+facts|when does the sun rise tomorrow?
+facts|air quality
+facts|air quality in Delhi
+AI|what is air quality?
+AI|what is weather?
+facts|what is weather today?
+facts|date
+facts|today's date please
+facts|what month is it?
+AI|what month is best for mangoes?
+facts|what is today?
+AI|is it friday today?
+facts|is my laptop charging?
+facts|how much ram do i have?
+AI|how much ram do i need for video editing?
+AI|how much ram does chrome use?
+AI|check my essay
+AI|read my book
+AI|show me my notes
+AI|tell me the news about India
+AI|news in Hindi
+AI|give me the status of project Apollo
+AI|what are the risks of this plan?
+AI|system design interview tips
+AI|computer science
+AI|is my computer good for gaming?
+intel93|status report
+dashboard/ui|open the weather
+AI|what did the weather do yesterday?
+AI|how was the weather yesterday?
+AI|compare the weather in Goa and Delhi

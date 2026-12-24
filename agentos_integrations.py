@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
+import plain
 
 ROOT = Path(__file__).resolve().parent
 KEY_ENVS = [("ANTHROPIC_API_KEY", "Anthropic API", "console.anthropic.com → API keys"),
@@ -70,7 +71,7 @@ async def detect(state: dict, hub=None, force: bool = False) -> dict:
             tools = [s.model for s in models if "tools" in s.caps]
             if h.get("ok"):
                 st = "ok" if models and emb and tools else "partial"
-                det = (f"v{getattr(oll, 'version', '?')} · {len(models)} model(s): "
+                det = (f"v{getattr(oll, 'version', '?')} · {plain.many(len(models), 'model')}: "
                        + ", ".join(s.model for s in models[:6]) + (f" · embeddings: {', '.join(emb)}" if emb else
                                                                    " · no embedding model (memory uses BM25)"))
                 setup = [] if emb else ["ollama pull nomic-embed-text  (semantic memory search)"]

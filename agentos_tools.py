@@ -490,15 +490,19 @@ def builtin_tools(state: dict, memory=None, folders_fn=lambda: []) -> list[Tool]
         lat = lon = None
         name = None
         if city:
-            async with httpx.AsyncClient(timeout=8) as c:
-                r = await c.get("https://geocoding-api.open-meteo.com/v1/search",
-                                params={"name": city, "count": 1, "language": "en", "format": "json"})
-                hits = (r.json() or {}).get("results") or []
-            if not hits:
+            import places
+            try:
+                h = await places.find(city, places.home_country(state))
+            except places.Unreachable as e:
+                return {"error": str(e)}
+            if not h:
                 return {"error": f"place '{city}' not found"}
-            h = hits[0]
-            lat, lon = h["latitude"], h["longitude"]
-            name = ", ".join(x for x in (h.get("name"), h.get("admin1"), h.get("country")) if x)
+            lat, lon, name = h["lat"], h["lon"], h["name"]
+        else:                                                  # no city named: the place the dashboard is set to
+            import travel
+            here = travel.dashboard_location(state)
+            if here:
+                lat, lon, name = here["lat"], here["lon"], here.get("name") or None
         if w is not None:
             res = await w.get(lat, lon)
         else:

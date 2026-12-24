@@ -29,6 +29,7 @@ from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
+import plain
 
 HERE = Path(__file__).resolve().parent
 SAMPLE_S = 30
@@ -258,7 +259,7 @@ class PrivacyShield:
         if unl:
             d = min(25, 5 * len(unl))
             score -= d
-            factors.append({"delta": -d, "why": f"{len(unl)} outbound host(s) without a known purpose"})
+            factors.append({"delta": -d, "why": f"{plain.many(len(unl), 'outbound host')} without a known purpose"})
         if exposed:
             d = min(30, 15 * len(exposed))
             score -= d

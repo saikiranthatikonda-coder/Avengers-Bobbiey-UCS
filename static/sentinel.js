@@ -96,7 +96,7 @@
       <div class="s98-h">INPUTS (MEASURED NOW)</div>${kv([["cyber analyst", inp.cyber_score != null ? inp.cyber_score + " / 100" : "not scored yet"], ["privacy", inp.privacy_score != null ? inp.privacy_score + " / 100" : "—"],
         ["code integrity", esc(inp.integrity || "pending")], ["refusals 1 h", inp.refusals_last_hour], ["injections 24 h", inp.injections_24h]])}
       <div class="s98-acts">${jump("#secagent-mount", "CYBER ANALYST")}${jump("#privacy-mount", "PRIVACY SHIELD")}<button type="button" class="cmd-btn" data-sn-ev="all">REFUSALS</button></div>
-      <div class="s98-h">LAST 24 H</div>${dtrend && dtrend.length >= 2 ? spark(dtrend, "s98-chart", true) + `<div class="s98-note">higher line = more severe (lower DEFCON) · worst: ${Math.min(...dtrend.map(p => p[1]))}</div>` : `<div class="s98-empty">the Time Machine records DEFCON every 5 minutes; ${(dtrend || []).length} sample(s) so far</div>`}
+      <div class="s98-h">LAST 24 H</div>${dtrend && dtrend.length >= 2 ? spark(dtrend, "s98-chart", true) + `<div class="s98-note">higher line = more severe (lower DEFCON) · worst: ${Math.min(...dtrend.map(p => p[1]))}</div>` : `<div class="s98-empty">the Time Machine records DEFCON every 5 minutes; ${many((dtrend || []).length, "sample")} so far</div>`}
       <div class="s98-acts"><button type="button" class="cmd-btn" data-sn-ask="@doom why are we at DEFCON ${D.level} and what should I do first?">ASK DOOM</button></div>`);
   }
   async function loadTrend() {
@@ -156,7 +156,7 @@
       const res = await fetch("/api/sections/sentinel/shield-test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: t }) });
       const r = res.status === 404 ? { ok: false, error: "shield test not installed on this server yet" } : await res.json();
       if (!r.ok) { out.innerHTML = `<div class="s98-msg bad">${esc(r.error)}</div>`; return; }
-      out.innerHTML = r.hits.length ? `<div class="s98-msg bad">⚠ ${r.hits.length} pattern(s) fired: ${r.hits.map(esc).join(", ")}</div><div class="s98-h">WHAT THE AGENT WOULD SEE</div><div class="s98-fix">${esc(r.clean)}</div>`
+      out.innerHTML = r.hits.length ? `<div class="s98-msg bad">⚠ ${many(r.hits.length, "pattern")} fired: ${r.hits.map(esc).join(", ")}</div><div class="s98-h">WHAT THE AGENT WOULD SEE</div><div class="s98-fix">${esc(r.clean)}</div>`
         : `<div class="s98-msg ok">✓ clean: no injection pattern fired</div>`;
     } catch (e) { out.innerHTML = `<div class="s98-msg bad">failed: ${esc(e.message)}</div>`; }
   }
@@ -175,11 +175,11 @@
       : `<li class="ok">✓ no threat measured: perimeter quiet, code intact, no injections</li>`;
     $("sn-int-n").textContent = `${I.total_24h} refused · ${I.last_hour} last hour`;
     const mx = Math.max(1, ...I.hourly);
-    $("sn-spark").innerHTML = I.hourly.map((v, k) => `<button type="button" class="sn-hb" data-sn-h="${k}" aria-label="${v} refusal(s) ${23 - k} h ago" title="${v} refusal(s) ${23 - k === 0 ? "this hour" : (23 - k) + " h ago"} · click for the list"><i style="height:${Math.max(4, v / mx * 100)}%" class="${v ? "on" : ""}"></i></button>`).join("");
+    $("sn-spark").innerHTML = I.hourly.map((v, k) => `<button type="button" class="sn-hb" data-sn-h="${k}" aria-label="${many(v, "refusal")} ${23 - k} h ago" title="${many(v, "refusal")} ${23 - k === 0 ? "this hour" : (23 - k) + " h ago"} · click for the list"><i style="height:${Math.max(4, v / mx * 100)}%" class="${v ? "on" : ""}"></i></button>`).join("");
     $("sn-kinds").innerHTML = Object.entries(I.by_kind).map(([k, v]) => `<button type="button" data-sn-kind="${esc(k)}" title="${esc(v.label)} · click for the list"><span>${esc(v.label)} <b>${v.n}</b></span></button>`).join("");
     $("sn-src").innerHTML = I.top_sources.length ? I.top_sources.map(s => `<button type="button" class="pv-row ${s.n >= 12 ? "unl" : ""}" data-sn-ip="${esc(s.ip)}" title="Every refusal from ${esc(s.ip)}"><b>${esc(s.ip)}</b>
         <span>${s.n} refused · ${esc(s.kinds.join(", "))}</span><small>${ago(s.last)}</small></button>`).join("")
-      + (I.bursts.length ? `<div class="sn-burst">⚠ ${I.bursts.length} intrusion burst(s) in 24 h · latest ${esc(I.bursts[0].ip)} (${I.bursts[0].n} in 5 min)</div>` : "")
+      + (I.bursts.length ? `<div class="sn-burst">⚠ ${many(I.bursts.length, "intrusion burst")} in 24 h · latest ${esc(I.bursts[0].ip)} (${I.bursts[0].n} in 5 min)</div>` : "")
       : `<div class="tf-empty">no refused requests in 24 h: nobody has knocked</div>`;
     const v = G.verdict || "pending";
     const vcol = { intact: "ok", review: "warn", tampered: "bad", partial: "warn", pending: "" }[v];

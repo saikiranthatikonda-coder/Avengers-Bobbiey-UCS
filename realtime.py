@@ -271,6 +271,9 @@ class Engine:
                 await intents.match(self.state, cmd.text)
             if res and able and talk.missed(cmd.text, res):
                 res = None
+            if res is None and member is None and not cmd.note and cmd.agent in (None, "", "jarvis") and getattr(self.state.get("brain"), "mode", "") in ("local", "offline"):
+                import facts                                   # v10.1: no AI at all: what BUCS can read about it is better than "I can't"
+                res = await facts.nearest(self.state, cmd.text)
             cmd.marks["route_ms"] = round((time.perf_counter() - t) * 1000, 2)
             if res:
                 await self._fast(cmd, res, speak)

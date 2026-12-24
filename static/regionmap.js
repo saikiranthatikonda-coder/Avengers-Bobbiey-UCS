@@ -159,6 +159,7 @@
       const ex = data && data.extremes;
       const w = data && data.weather, a = data && data.air;
       const nIn = data ? data.events.items.filter(i => i.inside).length : 0, nNear = data ? data.events.items.length - nIn : 0;
+      const dark = !!data && data.events.ok === false && !data.events.items.length;      // v10.1: no feed answers, so "0 alerts" would be a guess
       read.innerHTML = `
         <div class="rm-scale"><em>${esc(mt.label)} · ${esc(mt.unit)}</em>${stops.join("")}</div>
         ${ex ? `<div class="rm-ext">
@@ -166,18 +167,18 @@
           ${ex.coolest ? `<button type="button" data-go="${esc(ex.coolest.name)}">❄ <b>${esc(ex.coolest.name)}</b> ${Math.round(ex.coolest.t)}°</button>` : ""}
           ${ex.worst_air ? `<button type="button" data-go="${esc(ex.worst_air.name)}">◍ <b>${esc(ex.worst_air.name)}</b> AQI ${ex.worst_air.aqi}</button>` : ""}
           ${ex.wettest ? `<button type="button" data-go="${esc(ex.wettest.name)}">☂ <b>${esc(ex.wettest.name)}</b> ${ex.wettest.rain} mm</button>` : ""}
-          <button type="button" data-go="__alerts" class="${nIn ? "hot" : ""}">⚠ <b>${nIn}</b> alert${nIn === 1 ? "" : "s"} inside${nNear ? ` · ${nNear} near` : ""}</button>
+          <button type="button" data-go="__alerts" class="${nIn ? "hot" : ""}">⚠ ${dark ? "alerts <b>unknown</b>" : `<b>${nIn}</b> alert${nIn === 1 ? "" : "s"} inside${nNear ? ` · ${nNear} near` : ""}`}</button>
         </div>` : ""}
         <div class="rm-src">${w ? `<a href="${esc(w.url)}" target="_blank" rel="noopener">Open-Meteo</a> ${w.ok ? ago(w.fetched_at) : "unavailable"}${w.stale ? " · STALE" : ""}` : ""}
           ${a ? ` · <a href="${esc(a.url)}" target="_blank" rel="noopener">CAMS air</a> ${a.ok ? ago(a.fetched_at) : "unavailable"}` : ""}
-          · hazards: USGS · GDACS · EONET · NDMA SACHET${airOn && lastFlights ? ` · ✈ ${lastFlights.rows.length} aircraft (OpenSky ${lastFlights.time ? ago(lastFlights.time) : "…"})` : ""}</div>`;
+          · hazards: USGS · GDACS · EONET · NDMA SACHET${data && data.events.gap ? ` · <span class="bad">${esc(data.events.gap)}</span>` : ""}${airOn && lastFlights ? ` · ✈ ${lastFlights.rows.length} aircraft (OpenSky ${lastFlights.time ? ago(lastFlights.time) : "…"})` : ""}</div>`;
     }
     read.addEventListener("click", e => {
       const b = e.target.closest("[data-go]"); if (!b || !data || !ctl) return;
       if (b.dataset.go === "__alerts") {
         const top = data.events.items[0];
         if (top) { ctl.flyTo(top.lat, top.lon, key === "india" ? 7 : 10); openEvent(top); }
-        else ctl.setCaption("no active hazard alerts inside or near the boundary right now");
+        else ctl.setCaption(data.events.ok === false ? "hazard alerts are unknown: no feed answers right now" : `no active hazard alerts inside or near the boundary right now${data.events.gap ? " · " + data.events.gap : ""}`);
         return;
       }
       const p = data.points.find(x => x.name === b.dataset.go);
@@ -259,7 +260,7 @@
       const el = youMarker.getElement();
       el.classList.toggle("set", set);
       el.title = set ? `You · ${name} · set by you in TRAVEL MODE${g.trip && g.trip.pinned ? " (pinned)" : ""} · ${(+g.lat).toFixed(4)}, ${(+g.lon).toFixed(4)}`
-        : `This dashboard · ${name} · ${g.source === "ip-geo" ? "public-IP location, city-level (approximate)" : g.source || "location"}`;
+        : `This dashboard · ${name} · ${placeFrom(g.source) || "location"}`;
       youMarker.setLngLat([+g.lon, +g.lat]).addTo(ctl.map);
       settle();
     }
@@ -273,7 +274,7 @@
         if (airOn && data.flights) { lastFlights = data.flights; drawFlights(); }
         renderEvents(); paint();
         const n = data.events.items.filter(i => i.inside).length;
-        if (badge) badge.textContent = `LIVE · ${data.points.filter(p => p.kind !== "city").length} ${R.unitName.toUpperCase()}${n ? ` · ⚠ ${n}` : ""}`;
+        if (badge) badge.textContent = `${data.weather && data.weather.ok === false ? "NO WEATHER ANSWER" : "LIVE"} · ${data.points.filter(p => p.kind !== "city").length} ${R.unitName.toUpperCase()}${n ? ` · ⚠ ${n}` : ""}`;
       } catch (e) {
         read.innerHTML = `<span class="rm-wait bad">live region data unavailable · ${esc(e.message)} · retrying</span>`;
       }

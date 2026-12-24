@@ -151,6 +151,18 @@
     shells.forEach(queueOverflow);
   }
 
+  // ── what is off the screen rests: its small animations stop and its gauges jump instead of gliding (style.css, .is-away).
+  // Every frame the browser draws, it looks at all running animations again, also at those nobody can see.
+  const FULL = ":fullscreen, .camfs-on, .voice-fs, .gm-fs";
+  function rest() {
+    if (!("IntersectionObserver" in window)) return;
+    const fills = el => { try { return !!el.querySelector(FULL); } catch (e) { return false; } };       // a part of it fills the whole screen
+    const io = new IntersectionObserver(es => { for (const e of es) e.target.classList.toggle("is-away", !e.isIntersecting && !fills(e.target)); }, { rootMargin: "120px" });
+    document.querySelectorAll(".ss-shell, .map-row > *, #lp-strip, main.hud-grid > section > *").forEach(b => io.observe(b));      // the three columns: card by card
+    const wake = () => document.querySelectorAll(".is-away").forEach(b => { if (fills(b)) b.classList.remove("is-away"); });
+    for (const n of ["fullscreenchange", "resize"]) addEventListener(n, wake);
+  }
+
   function shellOf(el) {
     const sh = el.closest && el.closest(".ss-shell");
     return sh ? byId.get(sh.dataset.ssId) : null;
@@ -380,7 +392,7 @@
   }
 
   function init() {
-    build();
+    build(); rest();
     window.SectionShell = {
       focus, next, prev, close, list,
       collapse: (id, on) => { const s = resolve(id); return s ? setCollapsed(s, on === undefined ? !s.collapsed : on) : false; },

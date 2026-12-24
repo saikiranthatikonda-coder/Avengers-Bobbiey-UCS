@@ -263,7 +263,7 @@ class EngineTests(unittest.TestCase):
         run(e.tick())
         info = e.source_info("usgs")
         self.assertEqual(info["status"], "stale")
-        self.assertIn("ConnectionError", info["error"])
+        self.assertEqual(info["error"], "down")          # v10.1: plain words, no Python names
         self.assertEqual(e.layer_info("quakes")["count"], 2, "last good data kept")
         self.assertTrue(all(i.get("stale") for i in e.layer_items("quakes")), "and marked stale")
         # back-off: not retried immediately

@@ -1,6 +1,7 @@
 import asyncio
 import platform
 import time
+from collections import deque
 
 import httpx
 import psutil
@@ -10,11 +11,24 @@ from source_links import safe_url
 
 
 class SystemMonitor:
+    STEP = 10.0
+
     def __init__(self, hub: Hub, interval: float = 2.0) -> None:
         self.hub = hub
         self.interval = interval
         self.latest: dict = {}
+        self.history: deque = deque(maxlen=180)       # (time, cpu, mem), each the mean of 10 s: half an hour for the forecast card
+        self._sum: list = []
+        self._from: float | None = None
         self.disk_path = "C:\\" if platform.system() == "Windows" else "/"
+
+    def remember(self, now: float, cpu: float, mem: float) -> None:
+        self._from = now - self.interval if self._from is None else self._from
+        self._sum.append((now, cpu, mem))
+        if now - self._from >= self.STEP - self.interval / 2:
+            n = len(self._sum)
+            self.history.append((round(now, 1), round(sum(s[1] for s in self._sum) / n, 1), round(sum(s[2] for s in self._sum) / n, 1)))
+            self._sum, self._from = [], now
 
     async def run(self) -> None:
         psutil.cpu_percent(interval=None)
@@ -41,6 +55,7 @@ class SystemMonitor:
                 "net_up": round(up, 1),
                 "net_down": round(down, 1),
             }
+            self.remember(now, cpu, mem)
             await self.hub.broadcast({"type": "metrics", **self.latest})
 
 

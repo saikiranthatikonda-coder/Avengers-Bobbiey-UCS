@@ -33,6 +33,23 @@ WMO_GLYPH = {
     85: "🌨", 86: "❄",
     95: "⛈", 96: "⛈", 99: "⛈",
 }
+NIGHT_GLYPH = {0: "🌙", 1: "🌙", 2: "☁", 51: "🌧", 53: "🌧", 80: "🌧"}       # v10.1: no sun in the picture after sunset
+
+
+DAILY = {"code": "weather_code", "high_c": "temperature_2m_max", "low_c": "temperature_2m_min", "rain_pct": "precipitation_probability_max", "rain_mm": "precipitation_sum",
+         "uv": "uv_index_max", "sunrise": "sunrise", "sunset": "sunset", "wind_kmh": "wind_speed_10m_max"}
+
+
+def days(payload: dict) -> list[dict]:
+    """The next seven days, today first (v10.1). Sunrise and sunset are the place's own clock time."""
+    d = (payload or {}).get("daily") or {}
+    out = []
+    for i, day in enumerate(d.get("time") or []):
+        row = {k: (d.get(f) or [])[i] if i < len(d.get(f) or []) else None for k, f in DAILY.items()}
+        code = row.pop("code")
+        out.append({"date": day, "day": time.strftime("%A", time.strptime(day, "%Y-%m-%d")), "label": WMO_LABELS.get(code, "—") if code is not None else None,
+                    **row, "sunrise": (row["sunrise"] or "")[-5:] or None, "sunset": (row["sunset"] or "")[-5:] or None})
+    return out
 
 
 class WeatherService:
@@ -40,9 +57,11 @@ class WeatherService:
     can re-fetch when the user's geolocation is detected. Each coord pair has
     its own short-lived cache."""
 
-    def __init__(self, lat: float = 17.385, lon: float = 78.4867,
+    def __init__(self, lat: float | None = None, lon: float | None = None,
                  city: str = "Hyderabad", hub=None) -> None:
-        self.lat, self.lon, self.city, self.hub = lat, lon, city, hub
+        self.chosen = lat is not None and lon is not None      # the built-in city is only an example, never "where you are"
+        self.lat, self.lon = (lat, lon) if self.chosen else (17.385, 78.4867)
+        self.city, self.hub = city, hub
         self._cache: dict[str, tuple[dict, float]] = {}
         self._inflight: dict[str, asyncio.Future] = {}
         self._stale: dict[str, tuple[dict, float]] = {}
@@ -80,7 +99,8 @@ class WeatherService:
                         "latitude": use_lat,
                         "longitude": use_lon,
                         "current": "temperature_2m,relative_humidity_2m,"
-                                   "weather_code,wind_speed_10m,apparent_temperature",
+                                   "weather_code,wind_speed_10m,apparent_temperature,is_day",
+                        "daily": ",".join(DAILY.values()),
                         "timezone": "auto",
                     },
                 )
@@ -99,7 +119,9 @@ class WeatherService:
                 return {**last[0], "stale": True}
             return {"error": "weather service unreachable — retrying shortly"}
 
-        code = int(data.get("weather_code") or 0)
+        code = data.get("weather_code")
+        code = int(code) if isinstance(code, (int, float)) else None        # v10.1: no code is "unknown", it used to become 0 = "Clear"
+        day = data.get("is_day") != 0
         result = {
             "city": self.city if (lat is None and lon is None) else "Your location",
             "lat": use_lat,
@@ -109,12 +131,16 @@ class WeatherService:
             "humidity": data.get("relative_humidity_2m"),
             "wind_kmh": data.get("wind_speed_10m"),
             "code": code,
+            "is_day": day,
             "label": WMO_LABELS.get(code, "—"),
-            "glyph": WMO_GLYPH.get(code, "◐"),
+            "glyph": (None if day else NIGHT_GLYPH.get(code)) or WMO_GLYPH.get(code, "◐"),
+            "daily": days(payload),
+            "utc_offset_s": payload.get("utc_offset_seconds"),
             "fetched_at": time.time(),
             "source": "Open-Meteo",
             "source_url": open_meteo_url(use_lat, use_lon),
         }
+        result |= {k: result["daily"][0].get(k) for k in ("high_c", "low_c", "rain_pct", "uv", "sunrise", "sunset")} if result["daily"] else {}
         # 5-minute cache per coord pair; the last good reading is kept for outages
         self._cache[key] = (result, time.time() + 300)
         self._stale[key] = (result, 0)

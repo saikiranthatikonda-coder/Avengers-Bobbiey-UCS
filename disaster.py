@@ -33,6 +33,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 import nethttp
+import plain
 import source_links as sl
 from atomicio import atomic_write_text
 
@@ -385,7 +386,7 @@ def parse_slack(payload: dict) -> tuple[dict, list[dict]]:
             source="Slack Status", link=_url(inc.get("url")) or "https://slack-status.com/"))
     sev = 0 if s == "ok" else max([i["severity"] for i in items] or [2])
     svc = {"name": "Slack", "indicator": "none" if s == "ok" else "major" if sev >= 3 else "minor",
-           "description": "All systems operational" if s == "ok" else f"{len(items)} active incident(s)",
+           "description": "All systems operational" if s == "ok" else f"{plain.many(len(items), 'active incident')}",
            "severity": sev, "incidents": len(items), "url": "https://slack-status.com/"}
     return svc, items
 
@@ -496,14 +497,14 @@ async def src_status(get: Fetcher) -> dict:
             return parse_statuspage(name, st, un, base)
         except Exception as e:
             return ({"name": name, "indicator": "unavailable", "severity": 0, "incidents": 0,
-                     "description": f"unreachable ({type(e).__name__})", "url": base}, [])
+                     "description": f"status unknown: {plain.why(e)}", "url": base}, [])
 
     async def slack():
         try:
             return parse_slack(await get("https://status.slack.com/api/v2.0.0/current"))
         except Exception as e:
             return ({"name": "Slack", "indicator": "unavailable", "severity": 0, "incidents": 0,
-                     "description": f"unreachable ({type(e).__name__})", "url": "https://slack-status.com/"}, [])
+                     "description": f"status unknown: {plain.why(e)}", "url": "https://slack-status.com/"}, [])
 
     res = await asyncio.gather(*(one(n, b) for n, b in STATUSPAGES), slack())
     services = [r[0] for r in res]
@@ -572,6 +573,31 @@ PREPAREDNESS["rain"] = PREPAREDNESS["flood"]
 PREPAREDNESS_SOURCE = "Summarised from NDMA (ndma.gov.in) public guidelines and CISA advisories."
 
 # ───────────────────────── engine ─────────────────────────
+
+
+def known(state: dict | None) -> bool:
+    """v10.1: False while no hazard feed has answered. Then "no hazards near you" would be a guess, and nobody may say it."""
+    d = (state or {}).get("disaster")
+    if d is None:
+        return False
+    cov = d.coverage() if hasattr(d, "coverage") else {"feeds": 0}
+    return not cov["feeds"] or cov["read"] > 0
+
+
+def gap(state: dict | None) -> str:
+    """What a list of hazards leaves out, in plain words; "" when every feed has answered lately. Everybody who reports hazards
+    (this section, TRAVEL MODE, the radar, the region maps, incidents, the brief and the agents) says it with the list."""
+    if not known(state):
+        return "No hazard feed answers right now, so hazards are unknown."
+    d = state["disaster"]
+    cov = d.coverage() if hasattr(d, "coverage") else {"silent": [], "age_min": None}
+    bits = []
+    if cov["silent"]:
+        n = cov["silent"]
+        bits.append(f"{', '.join(n[:-1]) + ' and ' + n[-1] if len(n) > 1 else n[0]} did not answer, so something may be missing.")
+    if (cov["age_min"] or 0) >= 90:
+        bits.append(f"The hazard data is {round(cov['age_min'] / 60)} hours old.")
+    return " ".join(bits)
 
 
 class Disaster:
@@ -694,7 +720,7 @@ class Disaster:
             c.update(items=res.get("items", []), status="ok", last_ok=now, error=None,
                      meta=res.get("meta"), services=res.get("services"))
         except Exception as e:          # stale-while-error: keep last good items, say so
-            c["error"] = _txt(f"{type(e).__name__}: {e}", 160)
+            c["error"] = _txt(plain.why(e), 160)
             c["status"] = "stale" if c["last_ok"] else "unavailable"
 
     async def poll(self, force: bool = False) -> None:
@@ -739,7 +765,7 @@ class Disaster:
             return {"lat": float(g["lat"]), "lon": float(g["lon"]), "label": g.get("city") or "host",
                     "source": g.get("source") or "geo"}
         w = self.state.get("weather")
-        if w is not None and _valid_ll(getattr(w, "lat", None), getattr(w, "lon", None)):
+        if w is not None and getattr(w, "chosen", True) and _valid_ll(getattr(w, "lat", None), getattr(w, "lon", None)):
             return {"lat": float(w.lat), "lon": float(w.lon), "label": getattr(w, "city", None) or "configured",
                     "source": "weather config"}
         return None
@@ -760,6 +786,13 @@ class Disaster:
                 out.append(it)
         return sort_items(dedupe_quakes(out))
 
+    def coverage(self, category: str = "physical") -> dict:
+        """Which feeds have answered at all, and how old the oldest answer is."""
+        cs = [c for c in self.cache.values() if c["category"] == category]
+        t = [c["last_ok"] for c in cs if c["last_ok"]]
+        return {"feeds": len(cs), "read": len(t), "silent": [c["label"] for c in cs if not c["last_ok"]],
+                "age_min": round((time.time() - min(t)) / 60) if t else None}
+
     def snapshot(self, lat=None, lon=None) -> dict:
         loc = self.location(lat, lon)
         items = self.items(loc)
@@ -772,7 +805,7 @@ class Disaster:
         types_present = {i["type"] for i in items if i["severity"] >= 1}
         return {
             "generated": time.time(), "poll_s": POLL_EVERY, "near_km": self.near_km, "location": loc,
-            "settings": self.settings(),
+            "settings": self.settings(), "gap": gap({"disaster": self}),
             "items": items,
             "counts": {"total": len(items), "physical": sum(i["category"] == "physical" for i in items),
                        "digital": sum(i["category"] == "digital" for i in items),

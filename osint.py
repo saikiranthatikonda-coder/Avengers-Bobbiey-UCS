@@ -34,6 +34,7 @@ from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
+import plain
 
 HERE = Path(__file__).resolve().parent
 CABLE_CACHE = HERE / ".update" / "osint_cables.json"
@@ -42,7 +43,9 @@ UA = "BUCS-OSINT/1.0 (+local dashboard; read-only)"
 DEMAND_WINDOW = 900
 MIL_TTL, PULSE_TTL, CABLE_TTL = 60, 1800, 86400
 GDELT_GAP = 12.0          # GDELT asks for ≤1 request / 5 s; shared IPs need more headroom
+PULSE_RETRY = 300         # v10: a topic that got no answer is asked again after 5 min, then 10, 20; the others wait for their turn
 RISK_KM = 250
+RISK_SCALE = 20.0         # points for a score of 63; see risk_index
 
 MIL_URL = "https://api.adsb.lol/v2/mil"
 GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
@@ -239,7 +242,11 @@ def risk_index(pulse: dict, disasters: list[dict], baseline: dict | None = None)
       · before that: the conflict+protest share of the country's own headlines (a country that is
         only in the news for cyber or energy stories gets no headline pressure)
     Hard signals are not coverage-biased and count as they are: internet outages ×2, disaster
-    alerts (≥ medium) ×1.5. Cyber / disaster / energy headlines add only ×0.3 each."""
+    alerts (≥ medium) ×1.5. Cyber / disaster / energy headlines add only ×0.3 each.
+
+    v10: the scale is fixed. It used to be relative to the top country, so somebody was always at
+    100 and HIGH, even on a day with one single alert. Now one alert is 7, one outage 10, eight
+    conflict headlines about nothing else 70 (HIGH), and nothing reaches 100 by itself."""
     counts = mention_counts(pulse)
     base = baseline or {}
     acc: dict[str, dict] = {}
@@ -271,17 +278,12 @@ def risk_index(pulse: dict, disasters: list[dict], baseline: dict | None = None)
             elif it.get("category") == "physical" and (it.get("severity") or 0) >= 2:
                 r["factors"]["disaster alerts (≥ medium)"] = r["factors"].get("disaster alerts (≥ medium)", 0) + 1
                 r["raw"] += 1.5
-    acc = {k: v for k, v in acc.items() if v["raw"] > 0}
-    if not acc:
-        return []
-    top = max(r["raw"] for r in acc.values()) or 1
     out = []
-    for r in acc.values():
-        score = round(100 * math.log1p(r["raw"]) / math.log1p(top))
+    for r in sorted((r for r in acc.values() if r["raw"] > 0), key=lambda r: -r["raw"])[:25]:
+        score = round(100 * (1 - math.exp(-r["raw"] / RISK_SCALE)))
         out.append({"country": r["country"], "score": score, "level": "HIGH" if score >= 70 else "ELEVATED" if score >= 40 else "WATCH",
                     "factors": dict(sorted(r["factors"].items(), key=lambda kv: -kv[1]))})
-    out.sort(key=lambda r: -r["score"])
-    return out[:25]
+    return out
 
 
 def update_baseline(hist: dict, pulse: dict, day: str) -> dict:
@@ -312,6 +314,7 @@ class Osint:
         self.cable_idx: list[dict] = []
         self.cable_meta: dict = {"status": "pending"}
         self._gdelt_last = 0.0
+        self._tries = 0
         self._task = None
         self.baseline_hist: dict = {}
         self.baseline: dict = {}
@@ -364,7 +367,7 @@ class Osint:
             if int(self.now()) % 600 < 60:                     # persist roughly every 10 min, not every minute
                 self._save_state()
         except Exception as e:
-            self.mil = {**self.mil, "status": "stale" if self.mil.get("fetched_at") else "error", "error": str(e)[:120]}
+            self.mil = {**self.mil, "status": "stale" if self.mil.get("fetched_at") else "error", "error": plain.why(e)}
 
     async def _gdelt(self, params: dict):
         wait = GDELT_GAP - (self.now() - self._gdelt_last)
@@ -382,9 +385,11 @@ class Osint:
             raise RuntimeError(f"GDELT HTTP {code}")
         return d
 
-    async def refresh_pulse(self) -> None:
-        errs = 0
+    async def refresh_pulse(self, only: list | None = None) -> None:
+        """Every topic, or only the ones that got no answer last time."""
         for key, label, q in TOPICS:
+            if only and key not in only:
+                continue
             entry = dict(self.pulse.get(key) or {"label": label})
             try:
                 arts = parse_artlist(await self._gdelt({"query": q + " sourcelang:english", "mode": "artlist", "maxrecords": "30",
@@ -393,13 +398,18 @@ class Osint:
                 try:
                     entry["surge"] = surge(await self._gdelt({"query": q, "mode": "timelinevolinfo", "timespan": "3d"}))
                 except Exception as e:
-                    entry["surge_error"] = str(e)[:80]
+                    entry["surge_error"] = plain.why(e)[:80]
             except Exception as e:
-                errs += 1
-                entry.update(status="stale" if entry.get("fetched_at") else "error", error=str(e)[:120])
+                entry.update(status="stale" if entry.get("fetched_at") else "error", error=plain.why(e))
             self.pulse[key] = entry
-        self.pulse_meta = {"status": "ok" if errs < len(TOPICS) else "error", "fetched_at": self.now(), "errors": errs}
-        if errs < len(TOPICS):
+        bad = [k for k, _, _ in TOPICS if (self.pulse.get(k) or {}).get("status") != "ok"]
+        self._tries = self._tries + 1 if bad else 0
+        self.pulse_meta = {"status": "ok" if len(bad) < len(TOPICS) else "error", "fetched_at": self.now(), "errors": len(bad), "failed": bad,
+                           "oldest": min((v["fetched_at"] for v in self.pulse.values() if v.get("fetched_at")), default=None)}
+        if bad:
+            self.pulse_meta.update(error=f"{len(bad)} of {len(TOPICS)} topics got no answer ({self.pulse[bad[0]].get('error')})",
+                                   next_try=self.now() + min(PULSE_RETRY * 2 ** (self._tries - 1), PULSE_TTL))
+        if len(bad) < len(TOPICS):
             self.baseline = update_baseline(self.baseline_hist, self.pulse, time.strftime("%Y-%m-%d", time.localtime(self.now())))
         self._save_state()
 
@@ -418,7 +428,7 @@ class Osint:
             self.cable_meta = {"status": "ok", "fetched_at": CABLE_CACHE.stat().st_mtime if CABLE_CACHE.exists() else self.now(),
                                "count": len(self.cable_idx)}
         except Exception as e:
-            self.cable_meta = {**self.cable_meta, "status": "stale" if self.cable_idx else "error", "error": str(e)[:120]}
+            self.cable_meta = {**self.cable_meta, "status": "stale" if self.cable_idx else "error", "error": plain.why(e)}
 
     def _disasters(self) -> list[dict]:
         eng = self.state.get("disaster")
@@ -441,6 +451,7 @@ class Osint:
                 h = hot.setdefault(c, {"country": c, "n": 0, "topics": {}})
                 h["n"] += 1
                 h["topics"][a["topic"]] = h["topics"].get(a["topic"], 0) + 1
+        unread = [l.lower() for k, l, _ in TOPICS if k in ("conflict", "protest") and not (self.pulse.get(k) or {}).get("fetched_at")]
         return {
             "generated": self.now(),
             "military": {k: v for k, v in self.mil.items() if k != "rows"} | {"rows": self.mil.get("rows", [])[:1500],
@@ -455,7 +466,9 @@ class Osint:
                        "at_risk": risk, "risk_km": RISK_KM},
             "risk": {"countries": risk_index(self.pulse, dis, self.baseline),
                      "baseline_days": max((v.get("days", 0) for v in self.baseline.values()), default=0),
-                     "note": "BUCS indicative index from live public signals (24 h), corrected for news-coverage bias; not an official rating"},
+                     "unread": unread,                      # the headlines that weigh most are missing: the scores are too low then
+                     "note": "BUCS indicative index from live public signals (24 h), corrected for news-coverage bias; not an official rating"
+                             + (f". Without {' and '.join(unread)} news so far" if unread else "")},
             "tv": [{"name": n, "channel": c} for n, c in CHANNELS],
         }
 
@@ -464,6 +477,7 @@ class Osint:
         m = s["military"]
         surges = [f"{v.get('label')} ×{v['surge']['ratio']}" for v in self.pulse.values() if (v.get("surge") or {}).get("ratio") and v["surge"]["ratio"] >= 1.3]
         top = ", ".join(f"{r['country']} {r['score']}" for r in s["risk"]["countries"][:3])
+        mute = ", ".join(l.lower() for k, l, _ in TOPICS if k in (self.pulse_meta.get("failed") or []))      # no answer is not "no surge"
         if m.get("status") in ("ok", "stale"):
             air = f"{m.get('airborne', 0)} military aircraft airborne on ADS-B"
         elif m.get("status") == "cached" and m.get("fetched_at"):
@@ -473,7 +487,8 @@ class Osint:
         return (f"OSINT: {air}"
                 + (f", {len(m.get('emergencies') or [])} squawking emergency" if m.get("emergencies") else "")
                 + (f"; news surges: {', '.join(surges)}" if surges else "; no news surges" if self.pulse_meta.get("status") == "ok" else "; news pulse still loading")
-                + (f"; top risk: {top}" if top else "") + (f"; {len(s['cables']['at_risk'])} event(s) near submarine cables" if s["cables"]["at_risk"] else "") + ".")
+                + (f" (no answer yet for {mute})" if mute and self.pulse_meta.get("status") == "ok" else "")
+                + (f"; top risk: {top}" if top else "") + (f"; {plain.many(len(s['cables']['at_risk']), 'event')} near submarine cables" if s["cables"]["at_risk"] else "") + ".")
 
     async def loop(self) -> None:
         last = {"mil": 0.0, "pulse": 0.0, "cables": 0.0}
@@ -488,9 +503,12 @@ class Osint:
                     if t - last["mil"] > MIL_TTL:
                         last["mil"] = t
                         await self.refresh_mil()
-                    if t - last["pulse"] > PULSE_TTL and (self._task is None or self._task.done()):
-                        last["pulse"] = t
-                        self._task = asyncio.ensure_future(self.refresh_pulse())
+                    if self._task is None or self._task.done():
+                        if t - last["pulse"] > PULSE_TTL:
+                            last["pulse"] = t
+                            self._task = asyncio.ensure_future(self.refresh_pulse())
+                        elif self.pulse_meta.get("next_try") and t >= self.pulse_meta["next_try"]:
+                            self._task = asyncio.ensure_future(self.refresh_pulse(self.pulse_meta["failed"]))
             except Exception as e:
                 print(f"[osint] {type(e).__name__}: {e}")
             await asyncio.sleep(10)

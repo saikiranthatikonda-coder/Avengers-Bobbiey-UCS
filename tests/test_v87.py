@@ -138,7 +138,7 @@ class Privacy(unittest.TestCase):
         self.assertIsNone(hosts["8.8.4.4"]["purpose"])                    # shown as UNLABELLED
         whys = " ".join(f["why"] for f in snap["factors"])
         self.assertIn("AI prompts go to Claude (cloud)", whys)
-        self.assertIn("1 outbound host(s) without a known purpose", whys)
+        self.assertIn("1 outbound host without a known purpose", whys)
         self.assertEqual(snap["score"], 100 - 20 - 5 - sum(15 for f in snap["at_rest"]["files"] if f.get("git_ignored") is False)
                          - (15 if snap["at_rest"].get("update_dir_ignored") is False else 0))
 
