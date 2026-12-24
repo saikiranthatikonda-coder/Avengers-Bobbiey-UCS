@@ -45,7 +45,7 @@ def grade(age_s, budget_s, status: str = "ok") -> str:
     if age_s is None:
         return PENDING if status in ("pending", "idle", "starting") else DOWN
     if age_s <= budget_s:
-        return FRESH
+        return AGING if status == "partial" else FRESH          # v10: a feed with missing parts is never called fresh
     if age_s <= budget_s * 3:
         return AGING
     return STALE
@@ -109,8 +109,9 @@ def r_osint(d, now):
     return [
         _row("osint-mil", "Military aircraft by theatre", "WORLD", "adsb.lol", m.get("fetched_at"), budget=300,
              status=m.get("status") or "ok", count=len(m.get("rows") or []), error=m.get("error")),
-        _row("osint-pulse", "News surges (GDELT)", "WORLD", "GDELT", p.get("fetched_at") or p.get("last_ok"), budget=1800,
-             status=p.get("status") or "ok", error=p.get("error")),
+        _row("osint-pulse", "News surges (GDELT)", "WORLD", "GDELT", p.get("oldest") or p.get("fetched_at") or p.get("last_ok"), budget=2400,
+             status="partial" if p.get("failed") and p.get("status") == "ok" else p.get("status") or "ok", error=p.get("error"),
+             note=p.get("error") or ""),                       # as old as its oldest topic; a full round takes a few minutes
         _row("osint-cables", "Submarine cables", "WORLD", "TeleGeography", c.get("fetched_at") or c.get("last_ok"), budget=86400,
              status=c.get("status") or "ok", error=c.get("error")),
     ]

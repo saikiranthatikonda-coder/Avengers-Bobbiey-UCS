@@ -28,6 +28,7 @@ import time
 
 from fastapi import APIRouter
 
+import disaster
 import osint as osint_mod
 
 EVERY = 120
@@ -186,11 +187,15 @@ class Correlator:
         open_ = sorted(self.incidents.values(), key=lambda i: (-i["severity"], -i["first_seen"]))
         return {"open": open_, "closed": sorted(self.closed.values(), key=lambda i: -i["closed_at"])[:15], "ran_at": self.ran_at,
                 "rules": ["cable-risk", "disaster-outage", "developing-crisis", "military-emergency", "major-event"],
+                "known": disaster.known(self.state), "gap": disaster.gap(self.state),
                 "note": "Rules join live signals; each incident states only what was observed and lists its evidence."}
 
     def summary(self) -> str:
-        o = self.snapshot()["open"]
-        return (f"{len(o)} open incident(s): " + "; ".join(f"{i['title']} ({i['confidence']})" for i in o[:3]) + ".") if o else "No correlated incidents are open."
+        s = self.snapshot()
+        o = s["open"]
+        if o:
+            return (f"{len(o)} open incident{'s' if len(o) > 1 else ''}: " + "; ".join(f"{i['title']} ({i['confidence']})" for i in o[:3]) + ". " + s["gap"]).strip()
+        return ("No correlated incidents are open. " + s["gap"]).strip() if s["known"] else "Incidents are unknown: no hazard feed answers right now."
 
     async def loop(self) -> None:
         await asyncio.sleep(45)

@@ -30,6 +30,8 @@ import time
 
 from fastapi import APIRouter
 
+import disaster
+
 ADSB_POINT = "https://api.adsb.lol/v2/point/{lat}/{lon}/{nm}"
 UA = "BUCS-Radar/1.0 (+local dashboard; read-only)"
 RANGES = (25, 50, 100, 150, 250, 400)
@@ -322,6 +324,7 @@ class Radar:
         nearest = rows[0] if rows else None
         return {
             "status": "ok", "generated": self.now(), "range_km": rng, "ranges": RANGES,
+            "hazards_known": disaster.known(self.state), "hazards_gap": disaster.gap(self.state),
             "centre": {"label": c.get("label"), "source": c.get("source"), "lat": round(clat, 2), "lon": round(clon, 2)},
             "aircraft": air, "events": ev, "zones": zs,
             "summary": {"aircraft": len(airborne), "on_ground": len(rows) - len(airborne), "inbound": len(inb),
@@ -340,7 +343,7 @@ class Radar:
                          "status": air["status"], "error": air.get("error"), "fetched_at": air.get("fetched_at"),
                          "privacy": "queried around the centre rounded to 0.1° (~11 km)"},
                         {"name": "Disaster Response feeds", "what": "USGS · GDACS · NASA EONET · NDMA SACHET (already running in BUCS)",
-                         "status": "ok" if self.state.get("disaster") is not None else "off"}],
+                         "status": "off" if self.state.get("disaster") is None else "ok" if disaster.known(self.state) else "no answer"}],
         }
 
     def summary_text(self, snap: dict) -> str:
@@ -356,7 +359,12 @@ class Radar:
                 n = s["nearest"]
                 alt = f" at {int(n['alt_ft']):,} feet" if isinstance(n.get("alt_ft"), (int, float)) else ""
                 bits.append(f"Nearest is {n['label']}, {n['km']:.0f} kilometres {n['dir']}{alt}.")
-        bits.append(f"{s['events']} hazard event{'s' if s['events'] != 1 else ''} in range." if s["events"] else "No hazard events in range.")
+        if s["events"]:
+            bits.append(f"{s['events']} hazard event{'s' if s['events'] != 1 else ''} in range.")
+        elif snap.get("hazards_known", True):
+            bits.append("No hazard events in range.")
+        if snap.get("hazards_gap"):
+            bits.append(snap["hazards_gap"])
         if snap["alerts"]:
             bits.append("Alert: " + snap["alerts"][0] + ".")
         return " ".join(bits)

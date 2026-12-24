@@ -42,6 +42,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+import disaster
 from atomicio import atomic_write_text
 
 STORE = Path(__file__).resolve().parent / ".update" / "travel.json"
@@ -337,6 +338,20 @@ def dashboard_location(state: dict | None) -> dict | None:
         name = ", ".join(x for x in (g.get("city"), g.get("region"), g.get("country")) if x)
         return {"lat": g["lat"], "lon": g["lon"], "name": name, "source": g.get("source") or "detected", "pinned": False}
     return None
+
+
+async def dashboard_weather(state: dict | None) -> dict | None:
+    """The weather of the place the dashboard is set to, under that place's name; None when the service is silent. (Until v10.0 the instant
+    answers, the big screens and the agents' weather tool gave the weather of the installation's default city.)"""
+    w = (state or {}).get("weather")
+    if w is None:
+        return None
+    here = dashboard_location(state)
+    d = await (w.get(lat=here["lat"], lon=here["lon"]) if here else w.get())
+    if not d or d.get("error"):
+        return None
+    return {**d, "city": here["name"]} if here and here.get("name") else d
+
 
 class Travel:
     def __init__(self, state: dict | None = None, store: Path | None = STORE,
@@ -634,12 +649,15 @@ class Travel:
             items = d.items({"lat": lat, "lon": lon})
         except Exception as e:
             return {"status": "unavailable", "source": "Disaster Response", "error": type(e).__name__, "items": []}
+        gap = disaster.gap(self.state)
+        if not disaster.known(self.state):           # v10.1: an empty list from silent feeds is no all-clear
+            return {"status": "unavailable", "source": "Disaster Response", "error": "no feed answers right now", "items": []}
         near = [i for i in items if i.get("category") == "physical" and i.get("distance_km") is not None
                 and i["distance_km"] <= HAZARD_KM and not i.get("muted")]
         near.sort(key=lambda i: (-int(i.get("severity") or 0), i["distance_km"]))
         keep = ("id", "title", "type", "severity", "sev_label", "source", "distance_km", "lat", "lon", "url", "ts", "stale")
         return {"status": "ok", "source": "USGS · GDACS · NASA EONET · NDMA Sachet (Disaster Response)",
-                "radius_km": HAZARD_KM, "items": [{k: i.get(k) for k in keep} for i in near[:8]], "count": len(near)}
+                "radius_km": HAZARD_KM, "items": [{k: i.get(k) for k in keep} for i in near[:8]], "count": len(near), "gap": gap}
 
     async def _home_geo(self) -> dict | None:
         w = self.state.get("weather")

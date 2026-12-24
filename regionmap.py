@@ -28,6 +28,8 @@ from pathlib import Path
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
+import disaster
+
 GEO = Path(__file__).resolve().parent / "static" / "geo" / "india_ts_ll.json"
 UA = "BUCS-RegionMap/1.0 (+local dashboard; read-only)"
 WX_TTL, AQ_TTL, HTTP_TIMEOUT = 600, 1800, 15.0
@@ -225,7 +227,7 @@ class RegionMaps:
         out.sort(key=lambda i: (-(i["severity"] or 0), -(i["time"] or 0)))
         srcs = [{"label": c.get("label"), "status": c.get("status"), "fetched_at": c.get("fetched_at")}
                 for c in getattr(eng, "cache", {}).values() if c.get("category") == "physical"]
-        return {"ok": True, "items": out[:200], "near_km": near, "sources": srcs}
+        return {"ok": disaster.known(self.state), "items": out[:200], "near_km": near, "sources": srcs, "gap": disaster.gap(self.state)}
 
     def flights(self, region: str) -> dict:
         eng = self.state.get("globalmap")
@@ -296,7 +298,7 @@ class RegionMaps:
                 hot = max(pts, key=lambda t: t[1]["t"])
                 bits.append(f"hottest {hot[0]['name']} {hot[1]['t']:.0f}°C")
         n_in = sum(1 for i in ev.get("items", []) if i["inside"])
-        bits.append(f"{n_in} active hazard alert(s) inside {name}")
+        bits.append(f"{n_in} active hazard alert{'' if n_in == 1 else 's'} inside {name}" if ev.get("ok") else "hazard alerts unknown (no feed answers)")
         return f"{name} map: " + ", ".join(bits) + "."
 
 

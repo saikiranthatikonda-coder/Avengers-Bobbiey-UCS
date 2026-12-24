@@ -50,8 +50,12 @@ class Osint(unittest.TestCase):
         dis = [{"title": "M6.1 - Hokkaido, Japan", "category": "physical", "severity": 3, "type": "earthquake"},
                {"title": "Internet outage", "detail": "Iran national connectivity drop", "type": "outage", "category": "digital"}]
         r = {x["country"]: x for x in osint.risk_index(pulse, dis)}
-        self.assertEqual(r["Ukraine"]["score"], 100)                             # 3 conflict headlines outweigh 3 cyber ones
+        self.assertEqual((r["Ukraine"]["score"], r["Ukraine"]["level"]), (36, "WATCH"))      # 3 conflict headlines outweigh 3 cyber ones
         self.assertLess(r["United States"]["score"], r["Ukraine"]["score"])
+        # v10: a fixed scale. The country on top is not "100, HIGH" because nobody else is there
+        self.assertEqual([(x["country"], x["score"], x["level"]) for x in osint.risk_index({}, dis)], [("Iran", 10, "WATCH"), ("Japan", 7, "WATCH")])
+        war = osint.risk_index({"conflict": {"articles": [{"mentions": ["Ukraine"]}] * 19}}, [])[0]
+        self.assertEqual((war["score"], war["level"]), (94, "HIGH"))
         self.assertEqual(r["Iran"]["factors"], {"internet outages": 1})
         self.assertEqual(r["Japan"]["factors"], {"disaster alerts (≥ medium)": 1})
         # v9.5 bias correction: cyber-only coverage carries no conflict pressure
@@ -61,6 +65,7 @@ class Osint(unittest.TestCase):
         quiet = osint.risk_index({"conflict": {"articles": [{"mentions": ["Ukraine"]}] * 6}}, [], {"Ukraine": {"cp_avg": 0.5, "days": 5}})
         self.assertIn("usual 10.0/day", next(iter(loud[0]["factors"])))
         self.assertIn("×4.0", next(iter(quiet[0]["factors"])))
+        self.assertLess(loud[0]["score"], quiet[0]["score"])
 
     def test_baseline_keeps_daily_max_and_14_days(self):
         hist = {}
@@ -93,6 +98,34 @@ class Osint(unittest.TestCase):
             run(o._gdelt({"query": "x", "mode": "artlist"}))
         self.assertEqual(len(calls), 2)
         self.assertIn(30, [c.args[0] for c in sl.await_args_list])
+
+    def test_a_topic_without_an_answer_is_asked_again_soon_and_nobody_calls_it_fresh(self):
+        import truth
+        asked, busy, clock = [], {"cyberattack"}, [50_000.0]
+
+        async def fake(url, params):
+            asked.append(params["query"])
+            if any(w in params["query"] for w in busy):
+                return 429, "too many"
+            return 200, {"articles": [], "timeline": []}
+        o = osint.Osint({}, fetch=fake, now=lambda: clock[0])
+        o.pulse, o.pulse_meta = {}, {"status": "pending"}
+        grade = lambda: next(r for r in truth.r_osint({"pulse_meta": o.snapshot()["pulse_meta"]}, 0) if r["id"] == "osint-pulse")
+        with mock.patch.object(osint.asyncio, "sleep", new=mock.AsyncMock()), mock.patch.object(osint.Osint, "_save_state"), mock.patch.object(truth.time, "time", lambda: clock[0]):
+            run(o.refresh_pulse())
+            m = o.pulse_meta
+            self.assertEqual((m["status"], m["failed"], m["next_try"] - clock[0]), ("ok", ["cyber"], 300))
+            self.assertIn("1 of 5 topics", m["error"])
+            self.assertIn("no answer yet for cyber", o.summary())
+            self.assertEqual(grade()["grade"], truth.AGING)
+            run(o.refresh_pulse(m["failed"]))                      # still busy: ten minutes now
+            self.assertEqual(o.pulse_meta["next_try"] - clock[0], 600)
+            busy.clear(); asked.clear()
+            run(o.refresh_pulse(o.pulse_meta["failed"]))
+        self.assertTrue(asked and all("cyberattack" in q for q in asked))      # only the missing one
+        self.assertEqual((o.pulse_meta["failed"], o.pulse_meta.get("next_try")), ([], None))
+        with mock.patch.object(truth.time, "time", lambda: clock[0]):
+            self.assertEqual(grade()["grade"], truth.FRESH)
 
     def test_demand_driven(self):
         o = osint.Osint({}, now=lambda: 10_000.0)

@@ -47,7 +47,7 @@ def _f(v):
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-def build_hours(fc: dict, aq: dict | None, now: float) -> list[dict]:
+def build_hours(fc: dict, aq: dict | None, now: float, n: int = HOURS + 1) -> list[dict]:
     h = (fc or {}).get("hourly") or {}
     times = h.get("time") or []
     aqi = {}
@@ -61,7 +61,7 @@ def build_hours(fc: dict, aq: dict | None, now: float) -> list[dict]:
         t = int(t)
         if t < start:
             continue
-        if len(out) >= HOURS + 1:
+        if len(out) >= n:
             break
         g = lambda k: (h.get(k) or [None] * len(times))[i] if i < len(h.get(k) or []) else None
         out.append({"t": t, "temp": _f(g("temperature_2m")), "feels": _f(g("apparent_temperature")),
@@ -200,7 +200,8 @@ class Horizon:
                 ag = {}
         return {"geo": g if isinstance(g, dict) else {}, "agenda": ag if isinstance(ag, dict) else {}}
 
-    async def _fetch(self, lat: float, lon: float):
+    async def hourly(self, lat: float, lon: float):
+        """(forecast, air quality, when read, error) of a place for two days; cached."""
         key = f"{lat:.2f},{lon:.2f}"
         hit = self.cache.get(key)
         if hit and time.time() - hit[0] < CACHE_S:
@@ -231,7 +232,7 @@ class Horizon:
         lat, lon = _f(g.get("lat")), _f(g.get("lon"))
         if lat is None or lon is None:
             return {"ok": False, "error": "no location yet: set one in TRAVEL MODE or allow location"}
-        fc, aq, fetched, err = await self._fetch(lat, lon)
+        fc, aq, fetched, err = await self.hourly(lat, lon)
         if fc is None:
             return {"ok": False, "error": err}
         now = time.time()

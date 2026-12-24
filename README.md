@@ -22,7 +22,7 @@
 
 <p align="center"><img src="docs/assets/readme/core.jpg" alt="HUMAN × AI CONNECTION: six senses around SIDEKICK's face, the conversation, running work and a YES or NO that waits for you" width="100%"></p>
 
-BUCS now listens, sees, thinks, speaks, acts and runs your home, in one place and with your approval. Eight open-source projects are wired into it. Each one is measured on real Windows, macOS and Linux machines, and [every result is public](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml).
+BUCS now listens, sees, thinks, speaks, acts and runs your home, in one place and with your approval. Eight open-source projects are wired into it. Each one was measured with the real program, on Windows, macOS and Linux (Home Assistant and CosyVoice as servers on Linux), and [every result is public](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml).
 
 | Project | What it does in BUCS | Measured |
 |---|---|---|
@@ -30,10 +30,10 @@ BUCS now listens, sees, thinks, speaks, acts and runs your home, in one place an
 | [**Whisper**](https://github.com/openai/whisper) | Writes down what you say, on your own computer | both test sentences word for word |
 | [**PaddleOCR**](https://github.com/PaddlePaddle/PaddleOCR) | Reads your screen, photos and scanned PDFs, with permission | all text of the test pages, 0.1 to 0.7 s a page |
 | **YOLO** ([YOLOX](https://github.com/Megvii-BaseDetection/YOLOX), or [your own model](https://github.com/ultralytics/ultralytics)) | Names what the camera sees | two cats on a sofa in 0.05 to 0.12 s |
-| [**Home Assistant**](https://github.com/home-assistant/core) | Lights, locks and sensors by plain sentences, without an AI | a change shows after 0.006 s |
+| [**Home Assistant**](https://github.com/home-assistant/core) | Lights, locks and sensors by plain sentences, without an AI | a change shows after 0.007 s; unlocking waited for a yes |
 | [**Playwright MCP**](https://github.com/microsoft/playwright-mcp) | A browser window of its own; your mouse stays free | a form with five fields in 0.2 to 0.4 s |
-| [**Piper**](https://github.com/OHF-Voice/piper1-gpl) | Speaks naturally without the internet | 2.6 s of speech made in 0.2 to 0.6 s |
-| [**CosyVoice**](https://github.com/FunAudioLLM/CosyVoice) | Speaks through your own voice server | @@COSY@@ |
+| [**Piper**](https://github.com/OHF-Voice/piper1-gpl) | Speaks naturally without the internet | 2.6 s of speech made in 0.2 to 0.5 s, 1 s on a busy laptop |
+| [**CosyVoice**](https://github.com/FunAudioLLM/CosyVoice) | Speaks through your own voice server | both test sentences understood word for word; without a graphics card it needs 6 s per second of speech |
 
 - **Faster than a hand.** On Windows, SIDEKICK presses the real buttons and fills the real fields of a program: five steps in 0.03 to 0.04 s. No pointer to chase, no picture to guess from.
 - **Always your decision.** Send, delete, pay and unlock ask first. Password fields are never filled in or read. **EMERGENCY STOP** ends everything at once.

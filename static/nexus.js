@@ -257,9 +257,31 @@
     const b = document.createElement("button");
     b.id = "nx-launch"; b.type = "button"; b.title = "Command Nexus (Ctrl+K)"; b.setAttribute("aria-label", "Open the command box, Control K");
     b.innerHTML = `<span>⌕</span><i>COMMAND <kbd>Ctrl K</kbd></i>`;
-    setTimeout(() => b.classList.add("mini"), 9000);      // it floats over the page: once seen, it folds to its icon and covers next to nothing
+    setTimeout(() => { b.classList.add("mini"); setTimeout(settle, 450); }, 9000);      // it floats over the page: once seen, it folds to its icon and covers next to nothing
     b.addEventListener("click", () => show());
     document.body.append(b);
+    // v10: it never lies on a control. When the page comes to rest it looks what is under it and takes the nearest free spot
+    const CTL = "button,a[href],input,select,textarea,summary,label,[role=button],[role=switch],[role=tab],[role=slider]";
+    const spots = [];
+    for (let up = 0; up <= 288; up += 24) for (let left = 0; left <= 192; left += 48) spots.push([left, up, Math.hypot(left * 1.25, up)]);
+    spots.sort((a, c) => a[2] - c[2]);
+    const free = (x, y, w, h) => [[.5, .5], [.12, .12], [.88, .12], [.12, .88], [.88, .88], [.5, 0], [.5, 1], [0, .5], [1, .5]].every(([px, py]) => {
+      const e = document.elementsFromPoint(x + px * w, y + py * h).find(n => !b.contains(n)), c = e && e.closest(CTL);
+      return !c || c.offsetWidth > 240;                     // a wide row can be pressed anywhere else
+    });
+    let timer = 0, at = spots[0];
+    function settle(stay) {
+      if (document.hidden) return;
+      const w = b.offsetWidth, h = b.offsetHeight, x = innerWidth - 18 - w, y = innerHeight - 18 - h;
+      const ok = ([left, up]) => x - left > 8 && y - up > 8 && free(x - left, y - up, w, h);
+      if (stay && (b.matches(":hover") || ok(at))) return;    // without a scroll it only leaves a spot that was taken
+      at = spots.find(ok) || spots[0];
+      b.style.transform = at[0] || at[1] ? `translate(${-at[0]}px, ${-at[1]}px)` : "";
+    }
+    const later = () => { clearTimeout(timer); timer = setTimeout(() => settle(), 140); };
+    addEventListener("scroll", later, { passive: true, capture: true });
+    addEventListener("resize", later, { passive: true });
+    setInterval(() => settle(true), 5000);                  // sections grow and shrink without a scroll
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", launcher, { once: true }); else launcher();
   window.Nexus = { open: show, close, _score: score };

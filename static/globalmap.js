@@ -153,6 +153,9 @@
   mount.classList.add("gm-panel");
   const root = $("#gm-root"), stage = $("#gm-stage"), cv = $("#gm-cv"), ctx = cv.getContext("2d"), globeEl = $("#gm-globe");
   const tip = $("#gm-tip"), card = $("#gm-card"), msg = $("#gm-msg");
+  // the bar breaks into two or three lines on narrow screens: what hangs below it starts where it really ends
+  const bar = mount.querySelector(".gm-bar");
+  new ResizeObserver(() => { if (bar.offsetHeight) stage.style.setProperty("--gm-bar", bar.offsetTop + bar.offsetHeight + "px"); }).observe(bar);
   // one view fades into the next; the old one stays until the new one has something to show
   function reveal(el) {
     for (const v of [cv, globeEl, $("#gm-satv")]) {

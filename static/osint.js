@@ -56,12 +56,14 @@
   function stats(d) {
     const m = d.military, cr = d.cables.at_risk || [], top = d.risk.countries[0];
     const surges = Object.entries(d.pulse).filter(([, v]) => v.surge && v.surge.ratio >= 1.3);
+    // nothing read yet is "—", never "0 · all normal"
+    const all = d.pulse_meta.topics.length, trend = Object.values(d.pulse).filter(v => v.surge && v.surge.ratio).length, read = Object.values(d.pulse).filter(v => v.fetched_at).length;
     $("os-stats").innerHTML = [
       [m.status === "ok" ? m.airborne : "—", "MILITARY AIRBORNE", m.emergencies && m.emergencies.length ? `${m.emergencies.length} squawking emergency` : `${Object.keys(m.by_theatre || {}).length} theatres`, m.emergencies && m.emergencies.length ? "crit" : ""],
-      [surges.length, "NEWS SURGES", surges.map(([k, v]) => `${v.label} ×${v.surge.ratio}`).join(" · ") || "coverage at normal levels", surges.length ? "high" : ""],
-      [top ? top.score : "—", "TOP RISK", top ? `${top.country} · ${top.level}` : "building from live signals", top && top.score >= 70 ? "high" : ""],
-      [cr.length, "CABLES AT RISK", cr.length ? `${cr[0].n_cables} cable(s) near ${cr[0].event}`.slice(0, 60) : `${d.cables.count || "—"} cables watched`, cr.length ? "crit" : ""],
-      [d.hotspots.length, "HOTSPOTS", d.hotspots.slice(0, 3).map(h => h.country).join(" · ") || "—", ""],
+      [trend ? surges.length : "—", "NEWS SURGES", surges.map(([k, v]) => `${v.label} ×${v.surge.ratio}`).join(" · ") || (trend === all ? "coverage at normal levels" : trend ? `normal in ${trend} of ${all} topics` : "waiting for GDELT"), surges.length ? "high" : ""],
+      [top ? top.score : "—", "TOP RISK", top ? `${top.country} · ${top.level}${(d.risk.unread || []).length ? " · without news yet" : ""}` : "building from live signals", top && top.score >= 70 ? "high" : ""],
+      [d.cables.count ? cr.length : "—", "CABLES AT RISK", cr.length ? `${cr[0].n_cables} cable${cr[0].n_cables === 1 ? "" : "s"} near ${cr[0].event}`.slice(0, 60) : d.cables.count ? `${d.cables.count} cables watched` : "cable map not read yet", cr.length ? "crit" : ""],
+      [read ? d.hotspots.length : "—", "HOTSPOTS", d.hotspots.slice(0, 3).map(h => h.country).join(" · ") || (read ? "no country stands out" : "waiting for GDELT"), ""],
     ].map(([n, l, s, c]) => `<div class="ft-stat ${c}"><b>${esc(n)}</b><span>${esc(l)}</span><small>${esc(s)}</small></div>`).join("");
   }
   function pane() {
@@ -69,14 +71,17 @@
     const d = data; if (!d) return;
     let h = "";
     if (tab === "pulse") {
+      const next = d.pulse_meta.next_try ? Math.max(1, Math.ceil((d.pulse_meta.next_try - Date.now() / 1000) / 60)) : 0;
+      const why = v => !v.error ? "no headlines yet" : (/429/.test(v.error) ? "GDELT is busy: too many requests from this network." : `GDELT gave no answer (${v.error}).`) + (next ? ` Next try in ${next} min.` : "");
+      const word = { error: "no answer", stale: "older", cached: "saved", ok: "no trend yet" };
       h = d.pulse_meta.topics.map(t => {
         const v = d.pulse[t.key] || {}, s = v.surge || {}, col = TOPIC_C[t.key];
         const arts = (v.articles || []).slice(0, 3);
-        return `<div class="os-topic" style="--c:${col}"><div class="os-th"><b>${esc(t.label)}</b>${s.ratio ? `<span class="os-surge ${s.ratio >= 1.3 ? "up" : s.ratio <= 0.8 ? "down" : ""}">${s.ratio >= 1 ? "▲" : "▼"} ×${s.ratio} vs 3-day avg</span>` : `<span class="os-surge">${esc(v.status || "pending")}</span>`}${spark(s.spark, col)}</div>
-          ${arts.map(a => `<a class="os-art" ${safe(a.url) ? `href="${esc(a.url)}" target="_blank" rel="noopener noreferrer"` : ""}><span>${esc(a.title)}</span><small>${esc(a.domain || "")} · ${esc(a.country || "")} · ${ago(a.ts)}</small></a>`).join("") || `<div class="tf-empty">${esc(v.error || "no headlines yet")}</div>`}</div>`;
+        return `<div class="os-topic" style="--c:${col}"><div class="os-th"><b>${esc(t.label)}</b>${s.ratio ? `<span class="os-surge ${s.ratio >= 1.3 ? "up" : s.ratio <= 0.8 ? "down" : ""}">${s.ratio >= 1 ? "▲" : "▼"} ×${s.ratio} vs 3-day avg</span>` : `<span class="os-surge">${esc(word[v.status] || v.status || "pending")}</span>`}${spark(s.spark, col)}</div>
+          ${arts.map(a => `<a class="os-art" ${safe(a.url) ? `href="${esc(a.url)}" target="_blank" rel="noopener noreferrer"` : ""}><span>${esc(a.title)}</span><small>${esc(a.domain || "")} · ${esc(a.country || "")} · ${ago(a.ts)}</small></a>`).join("") || `<div class="tf-empty">${esc(why(v))}</div>`}</div>`;
       }).join("") + `<div class="os-hot"><div class="pv-h">HOTSPOTS · COUNTRIES IN THE HEADLINES (24 H)</div>${d.hotspots.map(x => `<span>${esc(x.country)} <b>${x.n}</b></span>`).join("") || "<i>none yet</i>"}</div>`;
     } else if (tab === "risk") {
-      h = `<div class="os-note">${esc(d.risk.note)}. Conflict ×3 and protest ×2 headlines are scaled by how unusual they are for that country (${d.risk.baseline_days >= 3 ? `vs its own ${d.risk.baseline_days}-day average` : "by their share of its headlines, until 3 days of history exist"}); internet outages ×2, disaster alerts ×1.5, other headlines ×0.3.</div>` +
+      h = `<div class="os-note">${esc(d.risk.note)}. Conflict ×3 and protest ×2 headlines are scaled by how unusual they are for that country (${d.risk.baseline_days >= 3 ? `vs its own ${d.risk.baseline_days}-day average` : "by their share of its headlines, until 3 days of history exist"}); internet outages ×2, disaster alerts ×1.5, other headlines ×0.3. The scale is fixed: one alert alone is 7, eight conflict headlines are 70.</div>` +
         (d.risk.countries.map(r => `<div class="os-risk ${r.level.toLowerCase()}"><b>${esc(r.country)}</b><i style="--w:${r.score}%"></i><em>${r.score}</em>
           <small>${Object.entries(r.factors).map(([k, v]) => `${v} ${esc(k)}`).join(" · ")}</small></div>`).join("") || `<div class="tf-empty">waiting for the news pulse and disaster feeds</div>`);
     } else if (tab === "mil") {

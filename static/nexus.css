@@ -51,7 +51,7 @@
 .nx-foot span:last-child { margin-left: auto; }
 #nx-launch { position: fixed; right: 18px; bottom: 18px; z-index: 800; display: flex; align-items: center; gap: .5rem; cursor: pointer;
   font-family: var(--font-display); font-size: .55rem; letter-spacing: .2em; color: var(--accent); padding: .55rem .8rem; border-radius: 999px;
-  background: color-mix(in srgb, var(--bg) 85%, transparent); border: 1px solid var(--panel-edge-bright); box-shadow: 0 0 18px -6px var(--accent-glow); backdrop-filter: blur(6px); }
+  background: color-mix(in srgb, var(--bg) 85%, transparent); border: 1px solid var(--panel-edge-bright); box-shadow: 0 0 18px -6px var(--accent-glow); backdrop-filter: blur(6px); transition: transform .22s ease-out; }
 #nx-launch span { font-size: .95rem; letter-spacing: 0; }
 #nx-launch i { display: flex; align-items: center; gap: .5rem; font-style: normal; white-space: nowrap; overflow: hidden; max-width: 12rem; transition: max-width .4s ease, opacity .25s; }
 #nx-launch.mini { gap: 0; min-width: 42px; height: 42px; justify-content: center; }
@@ -59,5 +59,5 @@
 #nx-launch:hover { border-color: var(--accent); box-shadow: 0 0 22px -4px var(--accent-glow); }
 .nx-flash { animation: nx-flash 1.6s ease-out 1; }
 @keyframes nx-flash { 0%, 30% { box-shadow: 0 0 0 2px var(--accent), 0 0 40px -6px var(--accent-glow); } 100% { box-shadow: none; } }
-@media (prefers-reduced-motion: reduce) { #nexus .nx-box, #nx-launch i { transition: none; } #nexus.busy .nx-box::before, .nx-spin, .nx-flash { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #nexus .nx-box, #nx-launch, #nx-launch i { transition: none; } #nexus.busy .nx-box::before, .nx-spin, .nx-flash { animation: none; } }
 @media (max-width: 640px) { #nexus { padding-top: 4vh; } .nx-foot span:last-child { display: none; } #nx-launch kbd { display: none; } }

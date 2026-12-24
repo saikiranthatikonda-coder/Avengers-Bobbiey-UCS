@@ -574,6 +574,31 @@ PREPAREDNESS_SOURCE = "Summarised from NDMA (ndma.gov.in) public guidelines and 
 # ───────────────────────── engine ─────────────────────────
 
 
+def known(state: dict | None) -> bool:
+    """v10.1: False while no hazard feed has answered. Then "no hazards near you" would be a guess, and nobody may say it."""
+    d = (state or {}).get("disaster")
+    if d is None:
+        return False
+    cov = d.coverage() if hasattr(d, "coverage") else {"feeds": 0}
+    return not cov["feeds"] or cov["read"] > 0
+
+
+def gap(state: dict | None) -> str:
+    """What a list of hazards leaves out, in plain words; "" when every feed has answered lately. Everybody who reports hazards
+    (this section, TRAVEL MODE, the radar, the region maps, incidents, the brief and the agents) says it with the list."""
+    if not known(state):
+        return "No hazard feed answers right now, so hazards are unknown."
+    d = state["disaster"]
+    cov = d.coverage() if hasattr(d, "coverage") else {"silent": [], "age_min": None}
+    bits = []
+    if cov["silent"]:
+        n = cov["silent"]
+        bits.append(f"{', '.join(n[:-1]) + ' and ' + n[-1] if len(n) > 1 else n[0]} did not answer, so something may be missing.")
+    if (cov["age_min"] or 0) >= 90:
+        bits.append(f"The hazard data is {round(cov['age_min'] / 60)} hours old.")
+    return " ".join(bits)
+
+
 class Disaster:
     def __init__(self, state: dict | None = None, fetch: Fetcher | None = None,
                  sources: list | None = None, store: Path | None = None) -> None:
@@ -760,6 +785,13 @@ class Disaster:
                 out.append(it)
         return sort_items(dedupe_quakes(out))
 
+    def coverage(self, category: str = "physical") -> dict:
+        """Which feeds have answered at all, and how old the oldest answer is."""
+        cs = [c for c in self.cache.values() if c["category"] == category]
+        t = [c["last_ok"] for c in cs if c["last_ok"]]
+        return {"feeds": len(cs), "read": len(t), "silent": [c["label"] for c in cs if not c["last_ok"]],
+                "age_min": round((time.time() - min(t)) / 60) if t else None}
+
     def snapshot(self, lat=None, lon=None) -> dict:
         loc = self.location(lat, lon)
         items = self.items(loc)
@@ -772,7 +804,7 @@ class Disaster:
         types_present = {i["type"] for i in items if i["severity"] >= 1}
         return {
             "generated": time.time(), "poll_s": POLL_EVERY, "near_km": self.near_km, "location": loc,
-            "settings": self.settings(),
+            "settings": self.settings(), "gap": gap({"disaster": self}),
             "items": items,
             "counts": {"total": len(items), "physical": sum(i["category"] == "physical" for i in items),
                        "digital": sum(i["category"] == "digital" for i in items),

@@ -35,6 +35,22 @@ WMO_GLYPH = {
 }
 
 
+DAILY = {"code": "weather_code", "high_c": "temperature_2m_max", "low_c": "temperature_2m_min", "rain_pct": "precipitation_probability_max", "rain_mm": "precipitation_sum",
+         "uv": "uv_index_max", "sunrise": "sunrise", "sunset": "sunset", "wind_kmh": "wind_speed_10m_max"}
+
+
+def days(payload: dict) -> list[dict]:
+    """The next seven days, today first (v10.1). Sunrise and sunset are the place's own clock time."""
+    d = (payload or {}).get("daily") or {}
+    out = []
+    for i, day in enumerate(d.get("time") or []):
+        row = {k: (d.get(f) or [])[i] if i < len(d.get(f) or []) else None for k, f in DAILY.items()}
+        code = row.pop("code")
+        out.append({"date": day, "day": time.strftime("%A", time.strptime(day, "%Y-%m-%d")), "label": WMO_LABELS.get(code, "—") if code is not None else None,
+                    **row, "sunrise": (row["sunrise"] or "")[-5:] or None, "sunset": (row["sunset"] or "")[-5:] or None})
+    return out
+
+
 class WeatherService:
     """Open-Meteo client. Accepts ad-hoc lat/lon at call time so the dashboard
     can re-fetch when the user's geolocation is detected. Each coord pair has
@@ -81,6 +97,7 @@ class WeatherService:
                         "longitude": use_lon,
                         "current": "temperature_2m,relative_humidity_2m,"
                                    "weather_code,wind_speed_10m,apparent_temperature",
+                        "daily": ",".join(DAILY.values()),
                         "timezone": "auto",
                     },
                 )
@@ -111,10 +128,13 @@ class WeatherService:
             "code": code,
             "label": WMO_LABELS.get(code, "—"),
             "glyph": WMO_GLYPH.get(code, "◐"),
+            "daily": days(payload),
+            "utc_offset_s": payload.get("utc_offset_seconds"),
             "fetched_at": time.time(),
             "source": "Open-Meteo",
             "source_url": open_meteo_url(use_lat, use_lon),
         }
+        result |= {k: result["daily"][0].get(k) for k in ("high_c", "low_c", "rain_pct", "uv", "sunrise", "sunset")} if result["daily"] else {}
         # 5-minute cache per coord pair; the last good reading is kept for outages
         self._cache[key] = (result, time.time() + 300)
         self._stale[key] = (result, 0)

@@ -668,7 +668,7 @@ async def ask(req: Ask, request: Request):
                 "available": list(team.keys())}
 
     # ── browser intent fast-path ──────────────────────────────────
-    intent = browser.parse_browser_intent(req.prompt)
+    intent = intents.browser_intent(req.prompt)
     if intent:
         try:
             result = browser.open_url(intent["url"], fullscreen=intent["fullscreen"])

@@ -2695,8 +2695,8 @@ button.mx-row:hover { background: linear-gradient(90deg, color-mix(in srgb, var(
   background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 6%, rgba(4, 12, 22, 0.88)), rgba(4, 10, 18, 0.9) 55%);
   border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--panel-edge)); transition: border-color 0.3s, box-shadow 0.3s; }
 .ft-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--panel-edge)); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35), 0 0 24px color-mix(in srgb, var(--accent) 10%, transparent); }
-.ft-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.8rem; margin-bottom: 0.75rem; }
-.ft-head-txt { min-width: 0; flex: 1; }
+.ft-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.6rem 0.8rem; margin-bottom: 0.75rem; }
+.ft-head-txt { min-width: 0; flex: 1 1 20rem; }        /* buttons that don't fit beside this much text go on a line of their own */
 .ft-head .bs-title { font-size: 0.86rem; letter-spacing: 0.16em; margin: 0.15rem 0 0.25rem; }
 .ft-head .bs-sub { white-space: normal; font-family: var(--font-body, inherit); font-size: 0.78rem; letter-spacing: 0.02em; color: var(--text-dim); text-transform: none; }
 .ft-kicker { font-family: var(--font-display); font-size: 0.5rem; letter-spacing: 0.3em; color: #ffc857; text-shadow: 0 0 8px rgba(255, 200, 87, 0.35); }
@@ -2729,7 +2729,7 @@ a.cmd-btn { display: inline-flex; align-items: center; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .ft-skel { animation: none; } .ft-stat:hover { transform: none; } }
 @media (max-width: 640px) {
   .ft-card { padding: 0.8rem 0.75rem; border-radius: 12px; }
-  .ft-head { flex-direction: column; }
+  .ft-head { flex-direction: column; } .ft-head-txt { flex: none; }
   .ft-actions { justify-content: flex-start; }
   .ft-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

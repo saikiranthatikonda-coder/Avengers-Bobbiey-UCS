@@ -189,7 +189,13 @@ class Answers(unittest.IsolatedAsyncioTestCase):
         self.assertIn("I can't hear you", r["say"])
         self.assertIn("my eyes are closed", (await self.ask("can you see my screen", {"eyes": eyes()}))["say"])
         self.assertIn("I can't hear you", (await self.ask("what can you do right now"))["say"])
-        for t in ("can you see me tomorrow", "are you listening to spotify", "can you read my screen and summarise it", "what can you do with python"):
+        for t in ("what can you see?", "Jarvis, what can you see right now", "can you see anything", "can you see?", "are your eyes open"):
+            self.assertIn("my eyes are closed", (await self.ask(t, {"eyes": eyes()}))["say"], t)
+            self.assertEqual((await self.ask(t, {"eyes": eyes(screen=True, camera=True)}))["say"],
+                             "I can see the window in front of you and what is in front of the camera, but no AI is connected to describe it.", t)
+            self.assertIn("add PaddleOCR", (await self.ask(t, {"eyes": eyes(screen=True, text=False)}))["say"], t)
+            self.assertIsNone(await self.ask(t, {"eyes": eyes(screen=True), "brain": NS(mode="llm")}), t)      # the agent looks for itself
+        for t in ("can you see if it will rain", "what can you see in this report", "can you see me tomorrow", "are you listening to spotify", "can you read my screen and summarise it", "what can you do with python"):
             self.assertIsNone(await self.ask(t), t)
 
     async def test_a_sentence_is_the_same_with_two_small_mistakes(self):

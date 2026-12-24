@@ -1,15 +1,15 @@
 {
   "kind": "bucs-release",
-  "version": "9.20.0",
-  "date": "2026-12-23",
-  "commit": "6ff925d",
+  "version": "10.0.0",
+  "date": "2026-12-24",
+  "commit": "39ea3ef",
   "notes": [
-    "One face: the SIDEKICK orb is now the logo, the loading screen and the centre of the new SIDEKICK CORE section, with your Agent Army around it",
-    "A faster SIDEKICK window: eyes that follow your pointer, a card with your words and what it is doing, and you can throw it",
-    "SCAN EVERYTHING reads every section and lists what needs you; maps appear sooner, fill their frames and no longer depend on outside code"
+    "HUMAN × AI CONNECTION: one command centre for six senses. BUCS listens, sees, thinks, speaks, acts and runs your home, and says honestly what is on, what is off and why",
+    "SIDEKICK presses the real buttons and fills the real fields of Windows programs, five steps in under 0.05 seconds; paying, deleting, sending and unlocking still wait for your yes",
+    "The GLOBAL ACTIVITY MAP has a new 3D planet and a satellite view in which every option works; answers start sooner and sections load over one live line"
   ],
-  "url": "releases/bucs-9.20.0.zip",
-  "sha256": "91c88fdedf0f53a41cd59af5c172c84b4eccfbc21c650dc748ba6ca576ff132b",
-  "size": 3016063,
-  "sig": "LGIaQX9lSgiRLa22knN1wrDKZidyFGxFme5F3AxASuqkN1HFB1CZHLOaNxo9LOmjdfzuClZKNQa4jdpzKOU6Bw"
+  "url": "releases/bucs-10.0.0.zip",
+  "sha256": "75aa2eec6ff6418a88a44f16d5db5555ead3bebbcb482314b303b34b5e21fae4",
+  "size": 2660400,
+  "sig": "_A9srOf0WjR7d5UEswemLiZxFUEHCRk6FZt1hxPssFu8OFOwyP9QqIYk63zbw6ONH30RThlvQKagJGbKYiTSAw"
 }

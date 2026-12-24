@@ -181,9 +181,10 @@
   .gm-rt { display: inline-block; }
   .gm-bar { grid-template-columns: auto minmax(0, 1fr); }
   .gm-modes { grid-row: 1; grid-column: 1 / -1; justify-self: center; }
-  .gm-sat-ctl { top: 88px; max-width: calc(100% - 24px); } .gm-ctl { top: 88px; right: 12px; }
+  /* the bar has two lines or three, whatever fits: globalmap.js measures where it ends (--gm-bar) */
+  .gm-sat-ctl { top: calc(var(--gm-bar, 76px) + 12px); max-width: calc(100% - 24px); } .gm-ctl { top: calc(var(--gm-bar, 76px) + 12px); right: 12px; }
   .gm[data-mode="sat"] .gm-rail { bottom: 132px; } .gm[data-rail="layers"] :is(.gm-sat-ctl, .gm-sat-top), .gm[data-rail="events"] :is(.gm-ctl, .gm-sat-ctl) { visibility: hidden; }
-  .gm-rail, .gm-card { top: 88px; } .gm-rail-r { top: 88px !important; } .gm-card { max-height: calc(100% - 148px); } .gm-msg { top: 122px; max-width: calc(100% - 40px); }
+  .gm-rail, .gm-card { top: calc(var(--gm-bar, 76px) + 12px); } .gm-rail-r { top: calc(var(--gm-bar, 76px) + 12px) !important; } .gm-card { max-height: calc(100% - var(--gm-bar, 76px) - 72px); } .gm-msg { top: calc(var(--gm-bar, 76px) + 46px); max-width: calc(100% - 40px); }
 }
 @media (max-width: 560px) {
   .gm-stage { height: clamp(430px, 74vh, 640px); }
@@ -192,8 +193,7 @@
   .gm-bar .gm-btn { flex: 1 1 auto; order: 5; font-size: 0.44rem; padding: 0 0.25rem; } .gm-bar .gm-btn.gm-rt { order: 1; flex: 0 0 5.4rem; }
   .gm-bar .gm-chip { order: 2; flex: 1 1 6rem; min-width: 0; overflow: hidden; } .gm-utc { display: none; }
   .gm-rail { left: 12px; right: 12px; width: auto; }
-  .gm-ctl, .gm-sat-ctl { top: 122px; } .gm-sat-ctl .gm-btn { font-size: 0.42rem; padding: 0 0.35rem; }
-  .gm-rail { top: 126px; } .gm-rail-r { top: 126px !important; } .gm-msg { top: 160px; }
+  .gm-sat-ctl .gm-btn { font-size: 0.42rem; padding: 0 0.35rem; }
   .gm-tlabel, .gm-foot { display: none; } .gm-time { bottom: 10px; } .gm-rail { bottom: 46px; }
   .gm-card { left: 12px; right: 12px; width: auto; top: auto; bottom: 46px; max-height: 52%; }
 }
@@ -255,7 +255,7 @@
 .gm-satv .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 20px; }
 .gm-satv > .lt-panel { left: calc(var(--rail) + 24px); top: 88px; }
 .gm[data-lens="live"][data-mode="sat"] .gm-rail-r { display: none; }        /* the webcams of the place take the events' side */
-@media (max-width: 1100px) { .gm-cams { top: 122px !important; max-height: 34% !important; } .gm-sat-top { left: 12px; right: 12px; } .gm .gm-sat-top .gm-live { position: static; width: auto; flex-flow: row wrap; gap: 0.1rem 1.1rem; justify-content: center; } .gm-satv > .lt-panel { top: 124px; left: 12px; } }
+@media (max-width: 1100px) { .gm-cams { top: calc(var(--gm-bar, 76px) + 46px) !important; max-height: 34% !important; } .gm-sat-top { left: 12px; right: 12px; } .gm .gm-sat-top .gm-live { position: static; width: auto; flex-flow: row wrap; gap: 0.1rem 1.1rem; justify-content: center; } .gm-satv > .lt-panel { top: calc(var(--gm-bar, 76px) + 48px); left: 12px; } }
 @media (max-width: 760px) { .gm-sat-modes { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; } .gm-sat-modes button { flex: none; width: 72px; height: 42px; font-size: 0.48rem !important; } }
 @media (max-width: 560px) { .gm-sat-top { bottom: 46px; } .gm-sat-label { font-size: 0.52rem; } .gm-sat-modes { position: relative; } .gm-bar .gm-chip { font-size: 0.56rem; letter-spacing: 0; }
   .gm[data-lens="live"] .gm-satv .maplibregl-ctrl-bottom-right { bottom: auto; top: 210px; right: auto; left: 12px; } }

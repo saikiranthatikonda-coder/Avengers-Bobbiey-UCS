@@ -215,7 +215,9 @@ These each cost significant time. They are not obvious.
 - **Home Assistant makes the rooms Living Room, Kitchen and Bedroom itself** during its first set-up, empty.
 - **Piper's very first start can take over half a minute** (37 s on a new Mac). `mouth.py` lets the system voice speak
   after 6 s and goes on getting ready.
-- **CosyVoice's own server needs `python-multipart`**, which its requirements only bring in through the demo page.
+- **CosyVoice's own server needs `python-multipart`**, which its requirements only bring in through the demo page. Measured on
+  GitHub's processors (2026-12-24, CosyVoice-300M-SFT): 1.8 s of speech in 9.8 s, 3.2 s in 19.0 s, both understood word for word. So `mouth.PATIENCE_S`
+  hands over to the system voice there; it is meant for a machine with a graphics card. Its installation needs PyPI beside PyTorch's own index.
 - **Whisper writes "3.30" for "three thirty".** Compare what was meant, not letters.
 
 ### Windows / PowerShell
