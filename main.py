@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import browser
+import intents
 import connectivity
 from agenda import Agenda
 from audit import Audit

@@ -382,8 +382,9 @@ async def _system(ctx, ask):
     m = getattr(ctx.get("sysmon"), "latest", None) or {}
     if "cpu" not in m:
         return _r("The first readings of this computer are still coming in. Ask me again in a moment.", "stark", intent="system")
-    s, out = ask.text, []
+    s, out, low = ask.text, [], ""
     import psutil
+    import alwayson
     gb = lambda v: f"{v / 2**30:.0f}" if v >= 20 * 2**30 else f"{v / 2**30:.1f}"
     everything = not re.search(r"\b(?:cpu|processor|memory|ram|disk|drive|storage|battery|charging|charged|plugged|uptime|long)\b", s)
     if everything or re.search(r"\bcpu\b|\bprocessor\b", s):
@@ -399,24 +400,23 @@ async def _system(ctx, ask):
             free = ""
         out.append(f"disk at {m['disk']:.0f}%{free}")
     if re.search(r"\bbattery\b|\bcharging\b|\bcharged\b|\bplugged\b", s) or everything:
-        try:
-            b = psutil.sensors_battery()
-        except Exception:
-            b = None
+        b = alwayson.battery()
         if b is not None:
-            left = f", about {b.secsleft // 3600} h {b.secsleft % 3600 // 60} min left" if not b.power_plugged and 0 < b.secsleft < 86400 * 2 else ""
-            out.append(f"battery at {b.percent:.0f}%{', charging' if b.power_plugged and b.percent < 99 else ', plugged in' if b.power_plugged else left}")
+            left = f", about {alwayson.lasting(b['left'])} left" if b["left"] else ", not charging"
+            out.append(f"battery at {b['percent']}%{', charging' if b['plugged'] and b['percent'] < 99 else ', plugged in' if b['plugged'] else left}")
+            if not b["plugged"] and b["percent"] <= 15:
+                low = "The battery is nearly empty: please connect the charger. "
         elif not everything:
             out.append("this computer reports no battery")
     if re.search(r"\buptime\b|\blong\b", s):
         up = time.time() - psutil.boot_time()
         out.append(f"running for {up // 86400:.0f} days {up % 86400 // 3600:.0f} hours" if up >= 86400 else f"running for {up // 3600:.0f} h {up % 3600 // 60:.0f} min")
     line = "; ".join(out)
-    judge = ""
     if everything:
-        full = [w for w, v, lim in (("memory", m["mem"], 92), ("the disk", m["disk"], 92), ("the processor", m["cpu"], 90)) if v >= lim]
-        judge = f"{_and(full).capitalize()} {'are' if len(full) > 1 else 'is'} nearly full. " if full else "All in order. "
-    return _r(f"{judge}{line[0].upper()}{line[1:]}.", "hulk" if re.search(r"\bmemory\b|\bram\b", s) and "cpu" not in s else "stark", "readiness", "system")
+        full = [w for w, v, lim in (("memory", m["mem"], 92), ("the disk", m["disk"], 92)) if v >= lim]
+        low += (f"{_and(full).capitalize()} {'are' if len(full) > 1 else 'is'} nearly full. " if full else "") + ("The processor is very busy. " if m["cpu"] >= 90 else "")
+        low = low or "All in order. "
+    return _r(f"{low}{line[0].upper()}{line[1:]}.", "hulk" if re.search(r"\bmemory\b|\bram\b", s) and "cpu" not in s else "stark", "readiness", "system")
 
 
 async def _network(ctx, ask):

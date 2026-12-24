@@ -15,8 +15,10 @@ import re
 import time
 from datetime import datetime
 
+from alwayson import battery, lasting
+
 INSIGHT_SYS = (
-    "You are JARVIS, the AI core of sir's command center in Hyderabad. "
+    "You are JARVIS, the AI core of the operator's command center. "
     "You receive one telemetry snapshot and produce ONE sharp, butler-toned "
     "observation. Reply with STRICT JSON only, no prose around it: "
     '{"insight": "<one sentence>", "recommendation": "<one short action>", '
@@ -47,6 +49,7 @@ class InsightsEngine:
         self.presence = {"state": "offline", "motion": 0.0, "since": time.time()}
         self._last_greet = 0.0
         self._recent_template_keys: list[str] = []
+        self.battery = battery
         self.status: dict = {
             "source": "template", "model": None, "last_run": None,
             "latency_ms": None, "state": "idle", "confidence": None,
@@ -78,6 +81,7 @@ class InsightsEngine:
             "cal_focus_block": intel.get("largest_free_block_min"),
             "cal_readiness": intel.get("readiness"),
             "cal_source": intel.get("source", "mock"),
+            "cal_connected": ag.get("source") == "google" or bool(ag.get("sources")) or bool(events),
             "risk_score": thr.get("risk_score", 0),
             "risk_level": thr.get("level", "secure"),
             "threat_count": len(thr.get("events") or []),
@@ -352,6 +356,10 @@ class InsightsEngine:
             elif m <= 60:
                 add("warn", 3, f"Next: \"{s['next_meeting']}\" in {m:.0f} min",
                     "A prep block now beats a scramble later.")
+        b = self.battery()
+        if b and not b["plugged"] and b["percent"] <= 15:
+            add("critical", 1, f"Battery at {b['percent']}%" + (f", {lasting(b['left'])} left" if b["left"] else ""),
+                "Connect the charger: BUCS stops when this computer goes off.")
         if s["disk"] > 92:
             add("critical", 1, f"Storage critical — {s['disk']:.0f}%",
                 "Run a cleanup; saves and updates may fail.")
@@ -407,7 +415,7 @@ class InsightsEngine:
         if not recs:
             add("info", 5, "All clear — no action required",
                 f"CPU {s['cpu']:.0f}%, risk {s.get('risk_score', 0)}/100, "
-                "calendar under control.")
+                + ("calendar under control." if s["cal_connected"] else "no calendar connected."))
         recs.sort(key=lambda r: r["rank"])
         return recs[:8]
 
