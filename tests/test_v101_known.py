@@ -274,6 +274,29 @@ class Radar(unittest.TestCase):
         s = run(radar.Radar({"weather": NS(lat=17.385, lon=78.4867, city="Testville")}, fetch=fetch).snapshot(150))
         self.assertEqual(s["summary"]["inbound"], sum(r["inbound"] for r in s["aircraft"]["rows"]))
 
+    def test_it_says_what_the_distances_are_measured_from(self):
+        """"7 km from you" only when BUCS knows where you are; otherwise from the centre of the place."""
+        async def fetch(url):
+            return 200, {"ac": []}
+        trip = lambda source: NS(active=lambda: {"lat": 18.5, "lon": 73.8, "name": "Pune", "source": source})   # noqa: E731
+        for state, want in (({"weather": NS(lat=18.5, lon=73.8, city="Pune")}, "centre"), ({"geo": {"lat": 18.5, "lon": 73.8, "city": "Pune", "source": "ip-geo"}}, "estimate"),
+                            ({"geo": {"lat": 18.5, "lon": 73.8, "city": "Pune", "source": "last-known"}}, "estimate"), ({"travel": trip("search")}, "centre"), ({"travel": trip("gps")}, "exact")):
+            tmp = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, tmp, True)
+            st = dict(state); st["disaster"] = disaster.Disaster(st, store=tmp / "d.json")
+            self.assertEqual(run(radar.Radar(st, fetch=fetch).snapshot(150))["centre"]["basis"], want, state)
+        self.assertEqual([radar.Radar({}).basis(x) for x in ("device GPS", "dashboard", "saved home", None)], ["exact", "exact", "centre", "estimate"])
+        self.assertIn('data.centre.basis !== "exact" ? "the centre" : "you"', (ROOT / "static" / "radar.js").read_text(encoding="utf-8"))
+
+    def test_the_page_passes_on_only_its_own_gps_position(self):
+        """The estimated town used to be sent back as "browser location" and counted as GPS."""
+        js = {n: (ROOT / "static" / f"{n}.js").read_text(encoding="utf-8") for n in ("app", "radar", "disaster", "globalmap", "regionmap")}
+        self.assertIn("userLat = g.lat; userLon = g.lon; userFix = false;", js["app"])
+        self.assertIn("userLat = latitude; userLon = longitude; userFix = true;", js["app"])
+        for n in ("radar", "disaster", "globalmap"):
+            self.assertRegex(js[n], r"userFix\)", n); self.assertNotIn("userLat != null", js[n], n)
+        for n in ("radar", "disaster", "globalmap", "regionmap"):
+            self.assertIn("placeFrom(", js[n], n)
+
 
 class Words(unittest.TestCase):
     def test_why(self):

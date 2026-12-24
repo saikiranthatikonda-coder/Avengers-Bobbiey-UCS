@@ -965,7 +965,10 @@ function renderTelanganaMap() {
 renderRealWorldMap();
 
 // ── weather ──────────────────────────────────────────
-let userLat = null, userLon = null;
+let userLat = null, userLon = null, userFix = false;   // the place this page shows; userFix: it is this device's own GPS position, not the server's (set or estimated) one
+const PLACE_FROM = { gps: "your GPS position", "device GPS": "your GPS position", dashboard: "your GPS position", travel: "TRAVEL MODE", set: "the place you set", "set on the dashboard": "the place you set",
+  "saved home": "your saved home", "weather config": "the place in the settings", "ip-geo": "estimated from your internet address", "last-known": "the last place BUCS found" };
+const placeFrom = source => PLACE_FROM[source] || source || "";
 let weatherCity = "";               // the place the weather card shows; empty until one is known
 // module-scope live-data stashes — declared HERE (early) so functions called
 // during load (refreshWeather via initGeo, etc.) never hit a temporal-dead-zone
@@ -1004,7 +1007,7 @@ async function _refreshWeather(force = false) {
     if (!d || d.error) {
       lastWeatherOk = false;
       setWeatherState("error", d && d.location_mode === "unknown" ? "no place known yet: set it in ⌖ LOCATION" : "unavailable");
-      $("#weather-update").textContent = "ERR · " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+      $("#weather-update").textContent = d && d.location_mode === "unknown" ? "NO PLACE" : "ERR · " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
       return;
     }
     lastWeatherOk = true;
@@ -1129,7 +1132,7 @@ async function initGeo() {
   try {
     const g = await (await fetch("/api/geo")).json();
     if (g && g.lat != null) {
-      userLat = g.lat; userLon = g.lon;
+      userLat = g.lat; userLon = g.lon; userFix = false;
       window._geo = g;
       const parts = [g.city, g.region, g.country].filter(Boolean);
       if (parts.length) updateLocation(parts.map(s => String(s).toUpperCase()).join(" · "));
@@ -1194,7 +1197,7 @@ function detectLocation() {
     // A PC without GPS gets a Wi-Fi/IP guess that can be 50 km off; it must not replace the IP city with a
     // different wrong place. Pin the exact spot in TRAVEL MODE instead.
     if (accuracy > 5000) { console.info(`browser location ignored: ±${Math.round(accuracy / 1000)} km is too coarse`); return; }
-    userLat = latitude; userLon = longitude;
+    userLat = latitude; userLon = longitude; userFix = true;
     updateLocation(null, `${latitude.toFixed(2)}°${latitude>=0?"N":"S"} · ${longitude.toFixed(2)}°${longitude>=0?"E":"W"}`);
     // re-fetch weather for the detected coords
     refreshWeather(true);

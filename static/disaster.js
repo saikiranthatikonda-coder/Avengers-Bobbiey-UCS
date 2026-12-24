@@ -191,7 +191,7 @@
       const [x, y] = xy(loc.lat, loc.lon), ry = data.near_km / 111 * (H / 180),
         rx = ry / Math.max(0.2, Math.cos(loc.lat * Math.PI / 180));
       html += `<ellipse class="dis-near-ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}"/>` +
-        `<circle class="dis-you-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5"><title>You · ${esc(loc.label)} (${esc(loc.source)})</title></circle>`;
+        `<circle class="dis-you-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5"><title>You · ${esc(loc.label)} (${esc(placeFrom(loc.source))})</title></circle>`;
     }
     const shown = new Set(filtered().map(i => i.id));
     const pts = data.items.filter(i => i.category === "physical" && i.lat != null && i.lon != null)
@@ -452,7 +452,7 @@ ${esc(i.source)}${i.distance_km != null ? " · " + i.distance_km.toLocaleString(
       document.getElementById("dis-set-lon").value = home ? home.lon : "";
       const loc = data.location;
       setMsg(home ? `Saved home in use: ${home.label} (${(+home.lat).toFixed(2)}, ${(+home.lon).toFixed(2)}).`
-        : loc ? `No saved home: using ${loc.label} (${loc.source}).` : "No saved home and no location available: distances are not shown.");
+        : loc ? `No saved home: using ${loc.label} (${placeFrom(loc.source)}).` : "No saved home and no location available: distances are not shown.");
     }
     document.getElementById("dis-set-clear").disabled = !home;
     document.getElementById("dis-muted").innerHTML = muted.length ? muted.map(m =>
@@ -524,7 +524,7 @@ ${esc(i.source)}${i.distance_km != null ? " · " + i.distance_km.toLocaleString(
   // ── data ──────────────────────────────────────────────
   function locQuery() {
     try {
-      if (typeof userLat !== "undefined" && userLat != null && typeof userLon !== "undefined" && userLon != null)
+      if (typeof userFix !== "undefined" && userFix)
         return `?lat=${Number(userLat).toFixed(4)}&lon=${Number(userLon).toFixed(4)}`;
     } catch (e) {}
     return "";
@@ -621,7 +621,7 @@ ${esc(i.source)}${i.distance_km != null ? " · " + i.distance_km.toLocaleString(
     document.getElementById("dis-set-lat").value = (+loc.lat).toFixed(4);
     document.getElementById("dis-set-lon").value = (+loc.lon).toFixed(4);
     if (!document.getElementById("dis-set-label").value) document.getElementById("dis-set-label").value = loc.label || "";
-    setDirty = true; setMsg("Filled from " + loc.label + " (" + loc.source + "). Press SAVE to keep it.");
+    setDirty = true; setMsg("Filled from " + loc.label + " (" + placeFrom(loc.source) + "). Press SAVE to keep it.");
   });
   document.getElementById("dis-set-clear").addEventListener("click", () => saveSettings({ home: null }, "Saved home cleared."));
   // another tab (or voice) changed the settings: main broadcasts {"type":"sync","topic":"disaster"}

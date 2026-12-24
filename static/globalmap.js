@@ -318,9 +318,9 @@
       how = `set by you · ${pinned}${g.trip && g.trip.pinned ? " (pinned)" : g.trip ? " · " + g.trip.left_label : ""}`;
     }
     if (lat == null) {
-      try { if (typeof userLat !== "undefined" && userLat != null && typeof userLon !== "undefined") { lat = userLat; lon = userLon; how = "dashboard location"; } } catch (e) { /* not exposed */ }
+      try { if (typeof userFix !== "undefined" && userFix) { lat = userLat; lon = userLon; how = "your GPS position"; } } catch (e) { /* not exposed */ }
     }
-    if (lat == null && g && g.lat != null) { lat = g.lat; lon = g.lon; how = g.source === "ip-geo" ? "public-IP geolocation (city-level)" : "configured location"; }
+    if (lat == null && g && g.lat != null) { lat = g.lat; lon = g.lon; how = placeFrom(g.source); }
     if (lat == null) return;
     if (!S.op || S.op.lat !== lat || S.op.lon !== lon || S.op.how !== how) {
       S.op = { lat, lon, how, pinned, p: proj ? proj([lon, lat]) : null };
@@ -1010,7 +1010,7 @@
     if (pos) { lat = pos.coords.latitude; lon = pos.coords.longitude; acc = Math.round(pos.coords.accuracy); how = `browser location · ±${acc.toLocaleString()} m`; }
     else {
       if (!S.op) { msg.textContent = "location unavailable (permission declined and no IP location)"; if (btn) btn.classList.remove("busy"); return null; }
-      lat = S.op.lat; lon = S.op.lon; how = S.op.pinned ? S.op.how : `${S.op.how} · city-level (allow location for exact)`;
+      lat = S.op.lat; lon = S.op.lon; how = S.op.pinned || /GPS/.test(S.op.how) ? S.op.how : `${S.op.how} · city-level (allow location for exact)`;
     }
     S.op = { lat, lon, how, acc, pinned: pos ? null : S.op && S.op.pinned, p: proj ? proj([lon, lat]) : null };
     invalidate(true); syncViews();
@@ -1815,13 +1815,12 @@
     try { g = await getJSON("/api/geo"); } catch (e) { /* reported below */ }
     if (!g || g.lat == null || !isFinite(+g.lat) || !isFinite(+g.lon)) { satInfo("◎ dashboard location unavailable (/api/geo returned no position)"); return; }
     const place = [g.city, g.region, g.country].filter(Boolean).join(", ") || ll(+g.lat, +g.lon);
-    const how = g.source === "ip-geo" ? "IP-based, city-level · approximate (public-IP lookup of this host)"
-      : g.source === "travel" ? `set by you in TRAVEL MODE · ${g.trip && g.trip.pinned ? "pinned" : g.trip ? g.trip.left_label : ""} · ${(+g.lat).toFixed(4)}, ${(+g.lon).toFixed(4)}`
-      : g.source === "default" ? "configured default city · NOT measured (IP lookup failed)" : "source: " + (g.source || "unknown");
+    const how = g.source === "travel" ? `set by you in TRAVEL MODE · ${g.trip && g.trip.pinned ? "pinned" : g.trip ? g.trip.left_label : ""} · ${(+g.lat).toFixed(4)}, ${(+g.lon).toFixed(4)}`
+      : (placeFrom(g.source) || "source unknown") + (g.source === "ip-geo" || g.source === "last-known" ? ": the town, not the street" : "");
     dash = { lat: +g.lat, lon: +g.lon, place, how };
     setData("gm-dash", [pt(dash.lon, dash.lat)]);
     satInfo(`◎ <b>${esc(place)}</b> · ${esc(how)}`);
-    satFly(dash.lat, dash.lon, g.source === "travel" ? 15 : g.source === "ip-geo" ? 10.5 : 9);   // city-level zoom: no false street precision
+    satFly(dash.lat, dash.lon, g.source === "travel" || g.source === "gps" ? 15 : g.source === "ip-geo" ? 10.5 : 9);   // city-level zoom: no false street precision
   }
   function setOrbit(on) {
     orbitOn = !!on;

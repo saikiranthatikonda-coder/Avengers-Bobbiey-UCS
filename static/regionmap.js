@@ -260,7 +260,7 @@
       const el = youMarker.getElement();
       el.classList.toggle("set", set);
       el.title = set ? `You · ${name} · set by you in TRAVEL MODE${g.trip && g.trip.pinned ? " (pinned)" : ""} · ${(+g.lat).toFixed(4)}, ${(+g.lon).toFixed(4)}`
-        : `This dashboard · ${name} · ${g.source === "ip-geo" ? "public-IP location, city-level (approximate)" : g.source || "location"}`;
+        : `This dashboard · ${name} · ${placeFrom(g.source) || "location"}`;
       youMarker.setLngLat([+g.lon, +g.lat]).addTo(ctl.map);
       settle();
     }

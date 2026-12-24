@@ -32,6 +32,7 @@ from fastapi import APIRouter
 
 import disaster
 import plain
+import travel
 
 ADSB_POINT = "https://api.adsb.lol/v2/point/{lat}/{lon}/{nm}"
 UA = "BUCS-Radar/1.0 (+local dashboard; read-only)"
@@ -193,6 +194,15 @@ class Radar:
                     "source": "weather config"}
         return None
 
+    def basis(self, source: str | None) -> str:
+        """What a distance from the centre is worth (travel.basis): "exact" is you, "centre" the middle of a place, "estimate" a guess."""
+        if source == "travel":
+            t = self.state.get("travel")
+            trip = t.active() if t is not None else None
+            return travel.basis((trip or {}).get("source"))
+        return ("exact" if source in ("device GPS", "dashboard") else
+                "centre" if source in ("set on the dashboard", "saved home", "weather config") else "estimate")
+
     def _remember(self, payload: dict, fetched_t: float) -> None:
         """Add each aircraft's position fix to its short history (only when the fix is new)."""
         for a in (payload or {}).get("ac") or []:
@@ -325,7 +335,7 @@ class Radar:
         return {
             "status": "ok", "generated": self.now(), "range_km": rng, "ranges": RANGES,
             "hazards_known": disaster.known(self.state), "hazards_gap": disaster.gap(self.state),
-            "centre": {"label": c.get("label"), "source": c.get("source"), "lat": round(clat, 2), "lon": round(clon, 2)},
+            "centre": {"label": c.get("label"), "source": c.get("source"), "basis": self.basis(c.get("source")), "lat": round(clat, 2), "lon": round(clon, 2)},
             "aircraft": air, "events": ev, "zones": zs,
             "summary": {"aircraft": len(airborne), "on_ground": len(rows) - len(airborne), "inbound": len(inb),
                         "low_near": len(low), "events": len(ev), "zones": len(zs),
@@ -354,7 +364,7 @@ class Radar:
         if snap["aircraft"]["status"] != "ok":
             bits.append(f"the aircraft feed is unavailable: {(snap['aircraft'].get('error') or 'no reason given').replace(' (', ', ').replace(')', '')}.")
         else:
-            bits.append(f"{s['aircraft']} aircraft airborne" + (f", {s['inbound']} heading toward you" if s["inbound"] else "") + ".")
+            bits.append(f"{s['aircraft']} aircraft airborne" + (f", {s['inbound']} heading this way" if s["inbound"] else "") + ".")
             if s["nearest"]:
                 n = s["nearest"]
                 alt = f" at {int(n['alt_ft']):,} feet" if isinstance(n.get("alt_ft"), (int, float)) else ""

@@ -92,7 +92,7 @@
             <div class="rd-mini-h"><span>ALTITUDE</span></div>
             <div class="rd-altbar" aria-hidden="true"></div>
             <div class="rd-altlab"><span>0</span><span>10k</span><span>20k</span><span>30k</span><span>45k ft</span></div>
-            <div class="rd-sym"><span><i class="s-in"></i>heading toward you</span><span><i class="s-mil"></i>military</span>
+            <div class="rd-sym"><span><i class="s-in"></i>heading this way</span><span><i class="s-mil"></i>military</span>
               <span><i class="s-em"></i>emergency squawk</span><span><i class="s-ev"></i>hazard</span><span><i class="s-zone"></i>watch zone</span>
               <span><i class="s-gnd"></i>on ground</span></div>
             <div class="rd-sec-note" id="rd-sec-note">sector density · click a wedge to filter</div>
@@ -501,9 +501,9 @@
           <span class="rd-l">${esc(c.label)}</span><span class="rd-m">${esc(c.type || "")} · ${esc(c.source || "")}</span><span class="rd-d">${Math.round(c.km)} km ${esc(c.dir)}</span></button>`
       : `<button type="button" class="rd-row${c.inbound ? " in" : ""}${c.emergency ? " em" : ""}${c.kid === sel ? " sel" : ""}" data-k="${esc(c.kid)}"><i style="background:${rgba(c.emergency ? [255, 59, 92] : c.rgb, 1)}"></i>
           <span class="rd-l">${esc(c.label)}${c.military ? " <small>MIL</small>" : ""}${c.emergency ? ` <small class="em">${esc(c.squawk || "EMRG")}</small>` : ""}</span>
-          <span class="rd-m">${esc(c.type || "?")} · ${ft(c.alt_ft)}${c.vtrend && c.vtrend !== "level" ? ` <span class="v-${c.vtrend}">${trendIcon(c.vtrend)}</span>` : ""} · ${c.gs_kt != null ? Math.round(c.gs_kt) + " kt" : "—"}${c.inbound ? ` · <b>${c.cpa_km != null ? `passes ${c.cpa_km} km from you in ~${c.cpa_min} min` : "inbound"}</b>` : c.cpa_km != null ? ` · closest ${c.cpa_km} km in ~${c.cpa_min} min` : ""}</span>
+          <span class="rd-m">${esc(c.type || "?")} · ${ft(c.alt_ft)}${c.vtrend && c.vtrend !== "level" ? ` <span class="v-${c.vtrend}">${trendIcon(c.vtrend)}</span>` : ""} · ${c.gs_kt != null ? Math.round(c.gs_kt) + " kt" : "—"}${c.inbound ? ` · <b>${c.cpa_km != null ? `passes ${c.cpa_km} km from ${data.centre && data.centre.basis && data.centre.basis !== "exact" ? "the centre" : "you"} in ~${c.cpa_min} min` : "inbound"}</b>` : c.cpa_km != null ? ` · closest ${c.cpa_km} km in ~${c.cpa_min} min` : ""}</span>
           <span class="rd-d">${Math.round(c.km)} km ${esc(c.dir)}</span></button>`).join("")
-      || `<div class="rd-empty">${filter === "inbound" ? "nothing heading toward you" : sector != null ? `nothing in sector ${COMPASS[sector]}` : airDown() ? "the aircraft feed gives no answer right now, so the sky around you is unknown" : "nothing in this range right now"}</div>`;
+      || `<div class="rd-empty">${filter === "inbound" ? "nothing heading this way" : sector != null ? `nothing in sector ${COMPASS[sector]}` : airDown() ? "the aircraft feed gives no answer right now, so the sky around you is unknown" : "nothing in this range right now"}</div>`;
     if (follow) centreRow();
   }
   function centreRow() {
@@ -567,7 +567,7 @@
     if (data && data.status === "ok") {
       const c0 = data.centre, a = data.aircraft, age = a.fetched_at ? Math.max(0, nowS() - a.fetched_at) : null;
       const next = polledAt ? Math.max(0, Math.round((polledAt + POLL_MS - Date.now()) / 1000)) : null;
-      sub.innerHTML = `centre <b>${esc(c0.label || "your location")}</b> (${esc(c0.source || "")}) · ${data.range_km} km · ADS-B ${a.status === "ok"
+      sub.innerHTML = `centre <b>${esc(c0.label || "your location")}</b> (${esc(placeFrom(c0.source))}) · ${data.range_km} km · ADS-B ${a.status === "ok"
         ? `report ${dur(age)} old${next != null ? ` · next in ${next} s` : ""}` : `<span class="rd-bad">feed unavailable (${esc(a.error)})</span>`}`;
     }
   }
@@ -595,7 +595,7 @@
     const my = ++seq;
     try {
       const q = new URLSearchParams({ range_km: range });
-      if (typeof userLat === "number" && typeof userLon === "number") { q.set("lat", userLat.toFixed(3)); q.set("lon", userLon.toFixed(3)); }   // eslint-disable-line no-undef
+      if (userFix) { q.set("lat", userLat.toFixed(3)); q.set("lon", userLon.toFixed(3)); }   // eslint-disable-line no-undef
       const r = await fetch("/api/radar?" + q);
       if (my !== seq) return;
       if (r.ok) {
@@ -687,7 +687,7 @@
       return;
     }
     const p = place(c, nowS());
-    tip.innerHTML = `<b>${esc(c.label)}</b> ${esc(c.type || "")}${c.reg ? " · " + esc(c.reg) : ""}${c.alert ? `<br><span class="rd-bad">${esc(c.alert)}</span>` : ""}<br>${ft(c.alt_ft)} ${trendIcon(c.vtrend)} · ${c.gs_kt != null ? Math.round(c.gs_kt) + " kt" : "—"} · hdg ${c.track != null ? Math.round(c.track) + "°" : "—"}<br>${Math.round(c.km)} km ${esc(c.dir)}${c.inbound ? " · heading toward you" : ""}<br><em>fix ${p.age == null ? "age unknown" : dur(p.age) + " old"}${p.dt >= 1 ? ` · projected +${Math.round(p.dt)} s` : p.stale ? " · stale" : ""}</em>`;
+    tip.innerHTML = `<b>${esc(c.label)}</b> ${esc(c.type || "")}${c.reg ? " · " + esc(c.reg) : ""}${c.alert ? `<br><span class="rd-bad">${esc(c.alert)}</span>` : ""}<br>${ft(c.alt_ft)} ${trendIcon(c.vtrend)} · ${c.gs_kt != null ? Math.round(c.gs_kt) + " kt" : "—"} · hdg ${c.track != null ? Math.round(c.track) + "°" : "—"}<br>${Math.round(c.km)} km ${esc(c.dir)}${c.inbound ? " · heading this way" : ""}<br><em>fix ${p.age == null ? "age unknown" : dur(p.age) + " old"}${p.dt >= 1 ? ` · projected +${Math.round(p.dt)} s` : p.stale ? " · stale" : ""}</em>`;
   });
   cv.addEventListener("mouseleave", () => { tip.hidden = true; hoverK = null; });
   pcv.addEventListener("click", e => { const [mx, my] = local(pcv, e, PW, PH), c = hit(phits, mx, my, 10); if (c) select(c.kid, { reveal: true }); });
