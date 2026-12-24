@@ -114,7 +114,7 @@ jobs:
           pip install -q "setuptools<81" wheel
           # its own list, minus what only a graphics card, training or its demo page needs
           grep -viE '^(--extra-index-url|torch|torchaudio|onnxruntime|tensorrt|deepspeed|gradio|tensorboard|openai-whisper)' requirements.txt > cpu.txt
-          pip install -q torch==2.3.1 torchaudio==2.3.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q torch==2.3.1+cpu torchaudio==2.3.1+cpu --extra-index-url https://download.pytorch.org/whl/cpu   # the rest comes from PyPI
           pip install -q numpy==1.26.4 && pip install -q --no-build-isolation openai-whisper==20231117
           pip install -q -r cpu.txt onnxruntime==1.18.0 python-multipart
           python -c "from huggingface_hub import snapshot_download as d; d('FunAudioLLM/CosyVoice-300M-SFT', local_dir='model', ignore_patterns=['*.zip', '*.fp16*', 'asset/*'])"

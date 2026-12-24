@@ -385,7 +385,15 @@ def home(url: str, container: str = "") -> None:
                 return m["result"]
             rooms = {a["name"]: a["area_id"] for a in await ask("config/area_registry/list")}  # its first set-up makes a few, all empty
             room = rooms.get("Kitchen") or (await ask("config/area_registry/create", name="Kitchen"))["area_id"]
-            for e in ("light.kitchen_lights", "light.ceiling_lights", "cover.kitchen_window"):
+            want, have = ["light.kitchen_lights", "light.ceiling_lights", "cover.kitchen_window"], set()
+            for _ in range(60):                               # the web page answers before the demo home is complete
+                have = {e["entity_id"] for e in await ask("config/entity_registry/list")}
+                if have.issuperset(want):
+                    break
+                await asyncio.sleep(1)
+            else:
+                raise RuntimeError(f"not in the demo home: {sorted(set(want) - have)}; there are {len(have)}: {', '.join(sorted(have)[:40])}")
+            for e in want:
                 await ask("config/entity_registry/update", entity_id=e, area_id=room)
             return await ask("auth/long_lived_access_token", client_name="BUCS", lifespan=3650)
     token = asyncio.run(lasting())

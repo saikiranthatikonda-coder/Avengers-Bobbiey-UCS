@@ -5,6 +5,35 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-24 — v10.0.0 · HUMAN × AI CONNECTION · six senses · real controls · your home, live · a new planet
+- **HUMAN × AI CONNECTION (SIDEKICK CORE grown into the command centre).** Six senses around the orb: LISTEN, SEE and THINK on one side, SPEAK, ACT and HOME on the other. Each shows whether it is on, what it is made of and its measured time, with its switch right there. A light runs along a line only when that sense really did something.
+  - Below: the conversation with the time each answer took, running work with its progress, what waits for your YES, and PAUSE, INTERRUPT and EMERGENCY STOP. EMERGENCY STOP ends speech, answers, screen and browser tasks, agent missions and AI CORE runs at once.
+  - CHECK tests a sense for real, here and now: BUCS listens to a sentence it made itself, reads a picture it drew, opens its own browser. The result is what was measured.
+  - "What can you see?" and "can you hear me?" are answered from the same facts, so no agent claims a sense that is off.
+- **Eight open-source projects, wired into BUCS.** Nothing downloads by itself: ADD-ONS shows the maker, the licence and the size of each part; ADD fetches a fixed version and refuses a file whose checksum differs; REMOVE deletes exactly that part.
+  - **Silero VAD** decides what is a voice. Until now it was loudness, so a slammed door could start a request. **Whisper** writes it down, as before, on this computer.
+  - **PaddleOCR** (PP-OCRv6, 50 languages) reads the window in front, photos and documents, without installing Paddle. Scanned PDFs too, with the PDF add-on.
+  - **YOLO:** the camera names 80 kinds of things with YOLOX (Apache-2.0). Ultralytics' own code is AGPL and may not be part of a product that is sold, so BUCS never contains it; a YOLO `.onnx` file you bring yourself works.
+  - **Home Assistant** over its live connection: a switch pressed on the wall shows here at once. "Turn off the kitchen lights", "dim the lamp to 30 percent" and "is the back door locked?" need no AI and no internet. BUCS says it is done when the home reports it, not before. Unlocking, doors, garages, sirens, scripts and automations ask first, every time.
+  - **Playwright MCP** gives BUCS its own browser window, on Windows, macOS and Linux. Your mouse and keyboard stay free while it opens pages, reads them and fills in forms.
+  - **Piper** speaks with a natural voice without the internet: a British, an American and a Telugu one. It is GPL, so it is an add-on that runs as its own program. **CosyVoice** speaks through a CosyVoice server you run: enter its address in SPEAK. If either is slow or away, the computer's own voice speaks instead of leaving silence.
+- **SIDEKICK uses the real controls (Windows).** Instead of looking at a picture, moving the mouse and looking again, it asks Windows for the buttons, fields and lists of a window and presses them directly. Five steps in a test window took 30 to 44 thousandths of a second; a picture step took seconds.
+  - Plain commands ("type hello in the search box, tick Newsletter, then press Save") need no AI. For bigger tasks a step runs while the AI is still writing the next one.
+  - The same rules as before apply to every step: Send, Delete and Pay ask first, password fields are never filled in or read, and BUCS can't press its own YES. Programs that don't say what is on them, and macOS and Linux, use pictures as before.
+- **Answers start sooner.** One connection to Claude stands ready for the next question: the first word came after 0.8 to 1.7 seconds instead of 1.6 to 2.4 in the same test. Pictures now travel inside the question, so the AI needs no file access to look at them, and your questions are no longer written into the Claude CLI's own history.
+- **Every section gets its data over one live line.** A browser opens six connections at most and the dashboard asks about a hundred questions while it loads, so most waited in a queue. Now they go out together and each answer shows as soon as it is there; what changes is pushed. It goes back to normal requests by itself.
+- **GLOBAL ACTIVITY MAP rebuilt.**
+  - **3D GLOBE and ORBITAL are a new planet**, drawn by BUCS itself: NASA's day side and city lights, the sun where it is right now, today's real clouds (EUMETSAT, every 3 hours, with the time) and NOAA's northern lights. It appears at once and turns smoothly; globe.gl and its 1.9 MB are gone.
+  - Zoom in and it dives into SATELLITE at the same place; zoom out and it rises back. Every option works in every view: layers, events, NEAR ME, PLACES, replay of the last 24 hours, LIVE TOUR, TILT, SPIN, and HUD to clear the picture.
+  - SATELLITE fills the frame. Its eleven looks are small pictures to choose from, and live clouds lie over the globe.
+- **Sections that were slow or slightly wrong.**
+  - Bluetooth, cameras, sound devices and drives come straight from Windows in milliseconds (before: a three-second PowerShell every half minute), and Bluetooth tells connected from paired.
+  - A stopped Ollama is noticed at once; every section that asked it waited two seconds. The big map answers no longer hold up everything else.
+  - "Write a poem about rain" is written, not typed word for word. Section names jump straight to their place. Labels on the India and Telangana maps never cover each other. The orb rests when nothing moves.
+- **Fixed on the way:** a chat question that hung was asked twice; "yes" to a home action got "No AI model is connected" when there was no AI, although the action was done.
+- **Website:** a new section shows the six senses at work with the numbers that were measured, and links to every result.
+- **Tested for real.** `tools/real_checks.py` runs the real engines through a whole BUCS on GitHub's Windows, macOS and Linux machines (`integrations.yml`): Piper speaks, Silero and Whisper listen to it, PaddleOCR reads pictures and a scanned PDF, YOLO finds two cats, Playwright fills in a form, the real keyboard types in a real window, and a real Home Assistant switches its lights. New unit tests: `tests/test_v10_*.py`.
+
 ## 2026-12-23 — v9.20.0 · THE ORB · AGENT ARMY · SIDEKICK CORE · SCAN EVERYTHING · maps that load · new website
 - **The orb is the BUCS brand.** SIDEKICK's face is the header logo, the loading screen, the browser and app icon, and the centre of the website. It takes the colour of the agent that is live. It is the only face in BUCS: the agents have badges.
 - **New loading screen.** Ten agent coils light up in mirrored pairs and feed SIDEKICK in the middle; when BUCS is ready the ring opens like a camera iris onto the page and the orb flies to its place as the logo. It never holds the page back for more than about 5 seconds, a click skips it, and with reduced motion it only fades.
