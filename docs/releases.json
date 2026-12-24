@@ -1,18 +1,16 @@
 {
   "kind": "bucs-release",
-  "version": "10.1.0",
+  "version": "10.1.1",
   "date": "2026-12-24",
-  "commit": "9cae9a1",
+  "commit": "a88164d",
   "notes": [
-    "The page does less than half the work: what is off the screen rests and wakes just before you see it.",
-    "Instant answers without an AI: weather, rain, the time anywhere, meetings, inbox, battery, hazards, aircraft. Only when BUCS understood the whole sentence; everything else goes to your agent.",
-    "BUCS says when it doesn't know: no made-up home town, no 'all clear' while a feed is silent, and every distance says what it is measured from.",
-    "One place finder for weather, time, maps and TRAVEL MODE. It knows states and older names, and asks a second time when a service is slow.",
-    "Battery warnings at 15% and 7%, by voice and on the page.",
-    "Full screen by voice works for the maps, radar, news, agenda, threats and the Agent Army."
+    "STOP and CANCEL say 'stopped' or 'cancelled' only when it really happened. If the order did not reach BUCS, the page says so and names the way that always works.",
+    "No button fails in silence and none stays locked: if something could not be done, the page says what and why.",
+    "'Key removed', 'profile cleared', 'learned' and similar lines appear only when BUCS confirmed them.",
+    "A refused order no longer empties a card, and what you typed stays in its field. The speaker test says why nothing is heard."
   ],
-  "url": "releases/bucs-10.1.0.zip",
-  "sha256": "091be73a74d202d9f4260171e948c06e07e8c9270fc4388e048fe4b0bb0e7bf6",
-  "size": 2697657,
-  "sig": "DoMK5YzVi1Uvo4SN52cHFG70qin9xwL8me3Gvrv2ghDSSDwddcLLlVEpXbcc-5P77rAeCFR4xnMdAH5rgIMMBQ"
+  "url": "releases/bucs-10.1.1.zip",
+  "sha256": "310350fb42ab4b8a2e56c0e2c264d9a14e9b92b160073fd7ee0846671156fbb5",
+  "size": 2701304,
+  "sig": "8w8cwwMaX7mSWu93rCpXpG8G5ayalVx3c7W23HGSUvSzB5-FUP3-RJ27dHsM96Ksl7f-j2rsHz9-do4-gI6ZDQ"
 }
