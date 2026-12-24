@@ -342,6 +342,7 @@ async def lifespan(app: FastAPI):
                 await hub.broadcast({"type": "update", **snap})
             await asyncio.sleep(12 * 3600)
     tasks.append(asyncio.create_task(update_loop()))
+    tasks.append(asyncio.create_task(_place_loop()))
 
     from selfheal import SelfHeal
     state["selfheal"] = SelfHeal(state)
@@ -1261,6 +1262,28 @@ async def _resolve_geo() -> dict:
         return {"city": None, "region": None, "country": None, "lat": None, "lon": None, "isp": None, "ip": None, "source": "unknown"}
 
 
+async def _detected_geo() -> dict:
+    """The looked-up place, kept for an hour; while there is none, asked again after a minute."""
+    d = _geo_cache["data"]
+    if d is None or time.time() - _geo_cache["ts"] > (3600 if d["source"] == "ip-geo" else 60):
+        _geo_cache["data"] = state["geo"] = await _resolve_geo()       # state["geo"]: for travel.dashboard_location()
+        _geo_cache["ts"] = time.time()
+    return _geo_cache["data"]
+
+
+async def _place_loop() -> None:
+    """Voice, phone and agents need the place too, not only an open page (v10.1). Nothing is looked up while a better source is known:
+    this device's GPS, TRAVEL MODE or the place you set yourself."""
+    import travel
+    await asyncio.sleep(3)
+    while True:
+        here = travel.dashboard_location(state)
+        if here is None or here["source"] in ("ip-geo", "last-known"):
+            await _detected_geo()
+            here = travel.dashboard_location(state)
+        await asyncio.sleep(60 if here is None or here["source"] == "last-known" else 300)      # no internet yet: try again soon
+
+
 def _travel_geo() -> dict | None:
     t = state.get("travel")
     try:
@@ -1274,10 +1297,7 @@ async def geo_endpoint():
     import time as _t
     import devicefix
     mode = devicefix.mode(state)
-    if _geo_cache["data"] is None or _t.time() - _geo_cache["ts"] > (3600 if _geo_cache["data"]["source"] == "ip-geo" else 60):
-        _geo_cache["data"] = await _resolve_geo()
-        _geo_cache["ts"] = _t.time()
-        state["geo"] = _geo_cache["data"]       # the detected location, for travel.dashboard_location()
+    await _detected_geo()
     f = devicefix.winning(state)    # v9.18 GPS FIRST: where the device opening the dashboard is
     if f:
         parts = [p.strip() for p in str(f.get("name") or "").split(",") if p.strip()]
@@ -2493,12 +2513,7 @@ async def fleet_endpoint():
     snap = state["fleet"].snapshot()
     # geo-locate nodes for the maps: the fleet site (host public-IP location),
     # with a small deterministic per-node offset so co-located nodes are visible
-    geo = _travel_geo() or _geo_cache["data"]
-    if geo is None:
-        geo = await _resolve_geo()
-        _geo_cache["data"] = state["geo"] = geo
-        import time as _t
-        _geo_cache["ts"] = _t.time()
+    geo = _travel_geo() or await _detected_geo()
     base_lat, base_lon = geo.get("lat"), geo.get("lon")          # no location known: no pin, never a made-up one
     for n in snap.get("nodes", []) if base_lat is not None and base_lon is not None else []:
         h = sum(ord(c) for c in (n.get("node_id") or "x"))

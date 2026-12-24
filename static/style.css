@@ -3,6 +3,9 @@
    3 themes: jarvis (cyan), stark (red+gold), stealth (mono)
    ═══════════════════════════════════════════════════════════════ */
 
+/* the hidden attribute always wins over a display rule (v10.1: an empty green box stood in the agenda) */
+[hidden] { display: none !important; }
+
 :root {
   --bg: #02060d;
   --bg-deep: #000206;

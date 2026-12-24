@@ -143,7 +143,10 @@ class SelfHeal:
                 except Exception as e:
                     await self._note("error", f"scheduler restart failed: {e}", "error")
 
-        await self._feed("weather", st.get("weather"), 20 * 60, repair, lambda w: travel.dashboard_weather(st), "weather")
+        if st.get("weather") is not None and not getattr(st["weather"], "chosen", True) and travel.dashboard_location(st) is None:
+            self._set("weather", "idle", "no place known yet")
+        else:
+            await self._feed("weather", st.get("weather"), 20 * 60, repair, lambda w: travel.dashboard_weather(st), "weather")
         await self._feed("news", st.get("news"), 40 * 60, repair, lambda n: n.fetch_top(), "news feed")
         gcal = st.get("gcal")
         if gcal is not None and getattr(gcal, "token_present", lambda: False)():

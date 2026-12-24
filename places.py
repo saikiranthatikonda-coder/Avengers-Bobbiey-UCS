@@ -23,12 +23,14 @@ OPEN_METEO = "https://geocoding-api.open-meteo.com/v1/search"
 UA = "BUCS-Places/1.0 (+local dashboard; read-only)"
 GAP = 1.1                    # Nominatim's rule: at most one request per second, for everything BUCS asks there
 KEEP = 24 * 3600
-TIMEOUT = httpx.Timeout(8.0, connect=4.0)
+TIMEOUT = httpx.Timeout(6.0, connect=3.0)
+AGAIN = 1.5                  # no answer after this long: a second try beside the first. Now and then one connection hangs while the next answers at once.
 BIG = {"country", "state", "region", "province", "territory", "state_district", "island", "archipelago", "city", "town", "municipality", "county", "district"}
 SMALL = {"village", "suburb", "borough", "city_district", "hamlet"}
 # words that follow "in" and "for" in a question about the weather or the time, and are no places there
 NOT_A_PLACE = set("general space theory detail short celsius fahrenheit english hindi telugu words summer winter autumn spring monsoon january february march april "
-                  "may june july august september october november december advance future past total bed school office car room kitchen house garden".split())
+                  "may june july august september october november december advance future past total bed school office car room kitchen house garden "
+                  "second seconds minute minutes hour hours day days week weeks month months year years milliseconds utc gmt ist".split())
 
 
 class Unreachable(RuntimeError):
@@ -57,11 +59,32 @@ async def slot() -> None:
         _last = time.monotonic()
 
 
-async def _get(url: str, params: dict):
+async def _once(url: str, params: dict):
+    if url == NOMINATIM:
+        await slot()
     async with httpx.AsyncClient(timeout=TIMEOUT, headers={"User-Agent": UA}, follow_redirects=True) as c:
         r = await c.get(url, params=params)
         r.raise_for_status()
         return r.json()
+
+
+async def _get(url: str, params: dict):
+    tries = {asyncio.ensure_future(_once(url, params))}
+    try:
+        done, _ = await asyncio.wait(tries, timeout=AGAIN)
+        if not done:
+            tries.add(asyncio.ensure_future(_once(url, params)))
+        left, err = set(tries), None
+        while left:
+            done, left = await asyncio.wait(left, return_when=asyncio.FIRST_COMPLETED)
+            for t in done:
+                err = t.exception()
+                if err is None:
+                    return t.result()
+        raise err
+    finally:
+        for t in tries:
+            t.cancel()
 
 
 def _row(short, state, country, lat, lon, kind, weight, source) -> dict:
@@ -70,7 +93,6 @@ def _row(short, state, country, lat, lon, kind, weight, source) -> dict:
 
 
 async def _nominatim(q: str) -> list[dict]:
-    await slot()
     out = []
     for p in await _get(NOMINATIM, {"q": q, "format": "jsonv2", "limit": 10, "accept-language": "en", "addressdetails": 1}):
         a = p.get("address") or {}
@@ -105,25 +127,25 @@ async def search(q: str, home: str = "") -> list[dict]:
     if len(key(q)) < 2:
         return []
     hit = _cache.get((key(q), home))
-    if hit and time.time() - hit[0] < KEEP:
+    if hit and time.time() < hit[0]:
         return hit[1]
-    rows, answered = [], False
+    rows, silent = [], set()
     for ask in (_nominatim, _photon, _towns):
         try:
             rows += await ask(q)
-            answered = True
         except Exception:
+            silent.add(ask)
             continue
         if any(_good(q, p) for p in rows):                     # a road or a shop of that name does not end the search for the town
             break
-    if not answered:
+    if not rows and _nominatim in silent:                      # the other two know no "Ooty": only OpenStreetMap can say that a place does not exist
         raise Unreachable("the place search doesn't answer right now")
     rows.sort(key=lambda p: (not _good(q, p), not _named(q, p), -(p["weight"] + (.2 if home and p["country"] == home else 0))))
     out = []
     for p in rows:                                             # a city and its district of the same name are one place to a person
         if not any(o["name"] == p["name"] and abs(o["lat"] - p["lat"]) < .6 and abs(o["lon"] - p["lon"]) < .6 for o in out):
             out.append(p)
-    _cache[(key(q), home)] = (time.time(), out)
+    _cache[(key(q), home)] = (time.time() + (300 if silent else KEEP), out)
     while len(_cache) > 300:
         _cache.pop(next(iter(_cache)))
     return out

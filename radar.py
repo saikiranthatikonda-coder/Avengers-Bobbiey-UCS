@@ -43,6 +43,7 @@ TRAIL_S = 240.0             # s · how long a track history point is kept
 TRAIL_MAX_PTS = 30          # points per aircraft
 TRAIL_MAX_AC = 800          # aircraft remembered at most (oldest-updated dropped first)
 CPA_HORIZON_MIN = 60.0      # do not predict further ahead than this
+PASS_KM = 15.0              # "inbound": its straight path passes within this distance of you
 SQUAWKS = {"7500": "HIJACK · SQUAWK 7500", "7600": "RADIO FAILURE · SQUAWK 7600", "7700": "GENERAL EMERGENCY · SQUAWK 7700"}
 EMERG = {"general": "GENERAL EMERGENCY", "lifeguard": "LIFEGUARD / MEDICAL", "minfuel": "MINIMUM FUEL",
          "nordo": "NO RADIO", "unlawful": "UNLAWFUL INTERFERENCE", "downed": "AIRCRAFT DOWNED", "reserved": "EMERGENCY"}
@@ -135,22 +136,20 @@ def parse_aircraft(payload: dict, clat: float, clon: float, range_km: float, fet
         alt = None if ground else a.get("alt_baro") if isinstance(a.get("alt_baro"), (int, float)) else a.get("alt_geom")
         trk = a.get("track") if isinstance(a.get("track"), (int, float)) else a.get("true_heading")
         gs = a.get("gs")
-        eta = None
-        is_in = (not ground) and inbound(b, trk)
-        if is_in and isinstance(gs, (int, float)) and gs > 40:
-            eta = round(d / (gs * KM_PER_NM) * 60, 1)              # minutes to overhead at this speed
         sq = str(a.get("squawk") or "") or None
         seen_pos = a.get("seen_pos") if isinstance(a.get("seen_pos"), (int, float)) else \
             a.get("seen") if isinstance(a.get("seen"), (int, float)) else None
         x, y = xy_km(clat, clon, lat, lon)
         c_km, c_min = (None, None) if ground else cpa(x, y, trk, gs)
+        # one meaning for the tile, the list, the picture and the spoken answer (v10.1); without a speed only the direction is known
+        is_in = not ground and (c_km is not None and c_km <= PASS_KM if isinstance(gs, (int, float)) else inbound(b, trk))
         rate = a.get("baro_rate") if isinstance(a.get("baro_rate"), (int, float)) else \
             a.get("geom_rate") if isinstance(a.get("geom_rate"), (int, float)) else None
         alert = squawk_alert(sq, a.get("emergency"))
         out.append({"kind": "aircraft", "id": a.get("hex"), "label": (a.get("flight") or "").strip() or a.get("r") or a.get("hex"),
                     "type": a.get("t"), "reg": a.get("r"), "lat": round(lat, 4), "lon": round(lon, 4),
                     "km": round(d, 1), "brg": round(b), "dir": compass(b), "alt_ft": alt, "gs_kt": gs,
-                    "track": trk, "ground": ground, "inbound": is_in, "eta_min": eta, "squawk": sq,
+                    "track": trk, "ground": ground, "inbound": is_in, "eta_min": c_min if is_in else None, "squawk": sq,
                     "emergency": sq in ("7500", "7600", "7700") or (a.get("emergency") not in (None, "none")),
                     "military": bool((a.get("dbFlags") or 0) & 1), "seen_s": a.get("seen"),
                     # v9.8 tracking fields
@@ -313,7 +312,7 @@ class Radar:
         ev, zs = self.events(clat, clon, rng), self.zones(clat, clon, rng)
         rows = air["rows"]
         airborne = [r for r in rows if not r["ground"]]
-        inb = sorted((r for r in airborne if r["inbound"] and r["km"] <= max(30, rng * 0.35)), key=lambda r: r["km"])
+        inb = sorted((r for r in airborne if r["inbound"]), key=lambda r: r["km"])
         low = [r for r in airborne if isinstance(r["alt_ft"], (int, float)) and r["alt_ft"] < 3000 and r["km"] < 20]
         alerts = []
         for r in rows:
@@ -335,7 +334,7 @@ class Radar:
                         "climbing": sum(1 for r in airborne if r.get("vtrend") == "climb"),
                         "descending": sum(1 for r in airborne if r.get("vtrend") == "descend"),
                         "next_cpa": min(({k: r[k] for k in ("id", "label", "cpa_km", "cpa_min", "dir", "km")}
-                                         for r in airborne if r.get("cpa_km") is not None and r["cpa_km"] <= 15),
+                                         for r in airborne if r.get("cpa_km") is not None and r["cpa_km"] <= PASS_KM),
                                         key=lambda r: r["cpa_min"], default=None),
                         "nearest": {k: nearest[k] for k in ("label", "km", "dir", "alt_ft")} if nearest else None,
                         "closing": [{k: r[k] for k in ("label", "km", "dir", "alt_ft", "eta_min")} for r in inb[:5]]},
@@ -353,7 +352,7 @@ class Radar:
         s, c = snap["summary"], snap["centre"]
         bits = [f"Within {snap['range_km']} kilometres of {c.get('label') or 'you'}:"]
         if snap["aircraft"]["status"] != "ok":
-            bits.append(f"aircraft are unknown, the feed gives no answer ({(snap['aircraft'].get('error') or 'no reason given').replace(' (', ': ').replace(')', '')}).")
+            bits.append(f"the aircraft feed is unavailable: {(snap['aircraft'].get('error') or 'no reason given').replace(' (', ', ').replace(')', '')}.")
         else:
             bits.append(f"{s['aircraft']} aircraft airborne" + (f", {s['inbound']} heading toward you" if s["inbound"] else "") + ".")
             if s["nearest"]:

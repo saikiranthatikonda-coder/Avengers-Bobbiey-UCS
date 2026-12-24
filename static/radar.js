@@ -473,7 +473,7 @@
       return;
     }
     el.innerHTML = card(s.aircraft, "AIRBORNE", `${s.on_ground} ground · ${s.military} military`)
-      + card(s.inbound, "INBOUND", s.closing[0] ? `${s.closing[0].label} · ${Math.round(s.closing[0].km)} km${s.closing[0].eta_min != null ? ` · ~${s.closing[0].eta_min} min` : ""}` : "none closing", s.inbound ? "warn" : "")
+      + card(s.inbound, "INBOUND", s.closing[0] ? `${s.closing[0].label} · ${Math.round(s.closing[0].km)} km${s.closing[0].eta_min != null ? ` · ~${s.closing[0].eta_min} min` : ""}` : "none passing ≤ 15 km", s.inbound ? "warn" : "")
       + card(s.nearest ? `${Math.round(s.nearest.km)} km` : "—", "NEAREST", s.nearest ? `${s.nearest.label} · ${s.nearest.dir} · ${ft(s.nearest.alt_ft)}` : "none in range")
       + card(nc ? `${nc.cpa_km} km` : "—", "NEXT CPA (EST.)", nc ? `${nc.label} in ${nc.cpa_min} min` : "nothing passing ≤ 15 km", nc && nc.cpa_km < 5 ? "warn" : "", nc ? "a:" + nc.id : "")
       + card(`${s.climbing || 0}/${s.descending || 0}`, "CLIMB ▲ / DESC ▼", "vertical rate ≥ 300 fpm")
@@ -501,7 +501,7 @@
           <span class="rd-l">${esc(c.label)}</span><span class="rd-m">${esc(c.type || "")} · ${esc(c.source || "")}</span><span class="rd-d">${Math.round(c.km)} km ${esc(c.dir)}</span></button>`
       : `<button type="button" class="rd-row${c.inbound ? " in" : ""}${c.emergency ? " em" : ""}${c.kid === sel ? " sel" : ""}" data-k="${esc(c.kid)}"><i style="background:${rgba(c.emergency ? [255, 59, 92] : c.rgb, 1)}"></i>
           <span class="rd-l">${esc(c.label)}${c.military ? " <small>MIL</small>" : ""}${c.emergency ? ` <small class="em">${esc(c.squawk || "EMRG")}</small>` : ""}</span>
-          <span class="rd-m">${esc(c.type || "?")} · ${ft(c.alt_ft)}${c.vtrend && c.vtrend !== "level" ? ` <span class="v-${c.vtrend}">${trendIcon(c.vtrend)}</span>` : ""} · ${c.gs_kt != null ? Math.round(c.gs_kt) + " kt" : "—"}${c.cpa_km != null ? ` · CPA ${c.cpa_km} km/${c.cpa_min} min` : ""}${c.inbound ? ` · <b>inbound${c.eta_min != null ? ` ~${c.eta_min} min` : ""}</b>` : ""}</span>
+          <span class="rd-m">${esc(c.type || "?")} · ${ft(c.alt_ft)}${c.vtrend && c.vtrend !== "level" ? ` <span class="v-${c.vtrend}">${trendIcon(c.vtrend)}</span>` : ""} · ${c.gs_kt != null ? Math.round(c.gs_kt) + " kt" : "—"}${c.inbound ? ` · <b>${c.cpa_km != null ? `passes ${c.cpa_km} km from you in ~${c.cpa_min} min` : "inbound"}</b>` : c.cpa_km != null ? ` · closest ${c.cpa_km} km in ~${c.cpa_min} min` : ""}</span>
           <span class="rd-d">${Math.round(c.km)} km ${esc(c.dir)}</span></button>`).join("")
       || `<div class="rd-empty">${filter === "inbound" ? "nothing heading toward you" : sector != null ? `nothing in sector ${COMPASS[sector]}` : airDown() ? "the aircraft feed gives no answer right now, so the sky around you is unknown" : "nothing in this range right now"}</div>`;
     if (follow) centreRow();

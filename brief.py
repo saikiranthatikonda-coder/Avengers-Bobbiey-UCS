@@ -79,6 +79,7 @@ class Brief:
             if text:
                 sections.append({"key": key, "title": title, "text": text.strip(), "source": source, **({} if known else {"known": False})})
         import disaster
+        import facts
         dark = st.get("disaster") is not None and not disaster.known(st)       # v10.1: no hazard feed answers: said once, not by every section
         try:
             a = await dc.r_agenda(st, "", True)
@@ -99,14 +100,14 @@ class Brief:
                 add("changes", "WHAT CHANGED", " ".join(f"{c['text']} ({c['source']})." for c in ch[-5:]), "agenda change feed")
         try:
             w = await dc.r_weather(st, "", True)
-            t = f"{w.get('city') or 'Here'}: {w.get('temp_c')}°C, {str(w.get('label') or '').lower()}"
+            t = f"{w.get('city') or 'Here'}: {w.get('temp_c')}°C{facts._sky(w)}"
             if w.get("high_c") is not None:
                 t += f", high {w.get('high_c')}°, low {w.get('low_c')}°"
             fc = w.get("forecast_today_first") or []
             if fc and fc[0].get("rain_pct") is not None:
                 t += f", {fc[0]['rain_pct']:.0f}% chance of rain"
             if hr >= 17 and len(fc) > 1 and fc[1].get("high_c") is not None:      # in the evening tomorrow matters more
-                t += f". Tomorrow {fc[1]['low_c']:.0f} to {fc[1]['high_c']:.0f}°, {str(fc[1].get('label') or '').lower()}, {fc[1].get('rain_pct') or 0:.0f}% chance of rain"
+                t += f". Tomorrow {fc[1]['low_c']:.0f} to {fc[1]['high_c']:.0f}°{facts._sky(fc[1])}" + (f", {fc[1]['rain_pct']:.0f}% chance of rain" if fc[1].get("rain_pct") is not None else "")
             add("weather", "WEATHER", t + ".", "Open-Meteo")
         except dc.Unavailable as e:                              # v10.1: say what is not known instead of leaving it out
             if st.get("weather") is not None:
@@ -117,7 +118,6 @@ class Brief:
             add("hazards", "HAZARDS AND INCIDENTS", "Unknown: no hazard feed answers right now.", "USGS · GDACS · NASA EONET · SACHET", known=False)
         elif st.get("disaster") is not None:
             try:
-                import facts
                 add("hazards", "HAZARDS NEAR YOU", (await facts.hazards(st, near=True))["say"], "USGS · GDACS · NASA EONET · SACHET")
             except Exception:
                 pass

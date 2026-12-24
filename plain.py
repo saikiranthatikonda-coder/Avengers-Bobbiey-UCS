@@ -36,6 +36,6 @@ def why(e: BaseException) -> str:
         return "not reachable"
     if kind in ("ReadError", "WriteError", "RemoteProtocolError", "ConnectionResetError", "ConnectionAbortedError"):
         return "the connection broke off"
-    if kind == "JSONDecodeError":
-        return "its answer could not be read"
+    if kind in ("JSONDecodeError", "KeyError", "IndexError", "TypeError", "AttributeError", "UnicodeDecodeError"):
+        return "its answer could not be read"                      # it answered, but not in the form it promises
     return s[:160] or kind

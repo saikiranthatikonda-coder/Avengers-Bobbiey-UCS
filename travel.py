@@ -155,6 +155,12 @@ def aqi_band(aqi) -> dict | None:
     return None
 
 
+def basis(source: str | None) -> str:
+    """What distances from this place are worth. "exact": GPS or typed coordinates. "centre": a place by its name, so its middle.
+    "estimate": where your internet address seems to be, which can be another town."""
+    return "exact" if source in ("gps", "coords") else "estimate" if source in ("ip-geo", "last-known", "detected") else "centre"
+
+
 def _clean(s, n=120) -> str:
     s = re.sub(r"\s+", " ", html.unescape(str(s or ""))).strip()
     return s[:n]
@@ -530,9 +536,9 @@ class Travel:
             g = await self._home_geo()
             if not g:
                 return {"ok": False, "error": "no place is known yet: search one here, use GPS, or allow the location in the browser", "trip": None}
-            lat, lon, name, mode = g["lat"], g["lon"], g["name"], "home"
+            lat, lon, name, mode, worth = g["lat"], g["lon"], g["name"], "home", g["basis"]
         else:
-            lat, lon, name, mode = t["lat"], t["lon"], t["name"], "travel"
+            lat, lon, name, mode, worth = t["lat"], t["lon"], t["name"], "travel", basis(t.get("source"))
         rl, ro = rounded(lat, lon)
         if self._loc_key != (rl, ro):
             self._loc_key, self.cache = (rl, ro), {}
@@ -638,7 +644,7 @@ class Travel:
                 self._section("essentials", "OpenStreetMap (Photon · Nominatim · Overpass)", f"https://www.openstreetmap.org/#map=14/{rl}/{ro}", essentials, force,
                               background=True),
                 self._section("news", "Google News RSS", f"https://news.google.com/search?q={quote_plus(town)}", news, force))
-        return {"ok": True, "mode": mode, "trip": self.public(), "place": {"name": name, "lat": lat, "lon": lon,
+        return {"ok": True, "mode": mode, "trip": self.public(), "place": {"name": name, "lat": lat, "lon": lon, "basis": worth,
                 "rounded": [rl, ro], "timezone": (w.get("data") or {}).get("timezone"),
                 "elevation_m": (w.get("data") or {}).get("elevation_m")},
                 "weather": w, "air": a, "essentials": e, "news": n, "hazards": self.hazards(lat, lon),
@@ -668,10 +674,10 @@ class Travel:
         hospitals, weather and hazards "around you" could belong to another city.)"""
         here = dashboard_location(self.state)
         if here and _ll(here["lat"], here["lon"]):
-            return {"lat": float(here["lat"]), "lon": float(here["lon"]), "name": here.get("name") or "home"}
+            return {"lat": float(here["lat"]), "lon": float(here["lon"]), "name": here.get("name") or "home", "basis": basis(here.get("source"))}
         w = self.state.get("weather")
         if w is not None and getattr(w, "chosen", True) and _ll(getattr(w, "lat", None), getattr(w, "lon", None)):
-            return {"lat": float(w.lat), "lon": float(w.lon), "name": getattr(w, "city", None) or "home"}
+            return {"lat": float(w.lat), "lon": float(w.lon), "name": getattr(w, "city", None) or "home", "basis": "centre"}
         return None
 
 

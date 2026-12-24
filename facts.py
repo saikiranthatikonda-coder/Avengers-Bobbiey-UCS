@@ -197,6 +197,12 @@ def _r(say, agent="jarvis", target=None, intent="", **k) -> dict:
     return {"say": say, "agent": agent, "intent": intent, **({"ui": [{"type": "dash-cmd", "target": target}]} if target else {}), **k}
 
 
+def _sky(r: dict) -> str:
+    """", clear": nothing at all when the service sent no condition."""
+    s = str(r.get("label") or "").lower()
+    return f", {s}" if s and s != "—" else ""
+
+
 def _deg(v) -> str:
     return "—" if v is None else f"{v:.0f}"
 
@@ -308,6 +314,7 @@ async def _weather(ctx, ask):
     if ask.topic == "air":
         from regionmap import aqi_band
         import horizon
+        import travel
         if when not in (None, "now", "today", "tomorrow"):
             return _r("The air quality forecast reaches two days, today and tomorrow.", intent="weather")
         fc, aq, _, _ = await horizon.get(ctx).hourly(d["lat"], d["lon"])
@@ -318,18 +325,20 @@ async def _weather(ctx, ask):
         if not hours:
             return _r(f"The air quality service doesn't answer right now, so I don't know the air {in_}.", intent="weather")
         v = max(h["aqi"] for h in hours) if when == "tomorrow" else min(hours, key=lambda h: abs(h["t"] - time.time()))["aqi"]
-        tip = {"good": "Good to be outside.", "moderate": "Fine for most people."}.get(aqi_band(v), "Sensitive people should stay inside." if v <= 150 else "Better keep the windows closed and long efforts indoors.")
+        tip = "Good to be outside." if v <= 50 else travel.aqi_band(v)["advice"]           # the same advice as in TRAVEL MODE
         return _r(f"The air {in_} is {aqi_band(v)}{', at its worst tomorrow' if when == 'tomorrow' else ''}: US index {v:.0f}. {tip}", intent="weather")
     if part and when in (None, "today", "tomorrow"):
         hs = await _hours(ctx, d, when, part)
         if hs:
-            t, p, mm = [h["temp"] for h in hs if h["temp"] is not None], max((h["rain_prob"] or 0 for h in hs), default=0), sum(h["rain_mm"] or 0 for h in hs)
+            t, p, mm = [h["temp"] for h in hs if h["temp"] is not None], max((h["rain_prob"] for h in hs if h["rain_prob"] is not None), default=None), sum(h["rain_mm"] or 0 for h in hs)
             span = _span(when, part)
             if ask.topic == "rain":
                 return _r(_rain_line(p, mm, "umbrella" in s, span[0].lower() + span[1:], where), intent="weather")
             sky = max((h["sky"] for h in hs if h["sky"]), key=[h["sky"] for h in hs].count, default="")
-            return _r(f"{span} {in_}: {_deg(min(t))} to {_deg(max(t))} degrees{', ' + sky.lower() if sky else ''}, {_chance(p, mm)}." if t else f"No hourly forecast for {where}.", intent="weather")
+            return _r(f"{span} {in_}: {_deg(min(t))} to {_deg(max(t))} degrees{', ' + sky.lower() if sky else ''}{', ' + _chance(p, mm) if p is not None else ''}." if t else f"No hourly forecast for {where}.", intent="weather")
     if ask.topic == "rain" and re.search(r"\b(?:raining|rainy|drizzling|pouring)\b", s) and when in (None, "now") and not re.search(r"\bwill\b|\bgoing\b", s):
+        if d.get("code") is None and "code" in d:
+            return _r(f"The weather service doesn't say right now whether it rains {in_}. It is {_deg(d['temp_c'])} degrees there.", intent="weather")
         wet = (d.get("code") or 0) in range(51, 100) and d.get("code") not in (71, 73, 75, 77, 85, 86)
         later = (d.get("daily") or [{}])[0].get("rain_pct")
         return _r((f"Yes, {in_}: {d['label'].lower()}, {_deg(d['temp_c'])} degrees." if wet else f"No, not {in_}: {d['label'].lower()}, {_deg(d['temp_c'])} degrees." +
@@ -343,7 +352,7 @@ async def _weather(ctx, ask):
         elif re.search(r"\buv\b", s):
             line = f"The UV index {in_} goes up to {_deg(r.get('uv'))} today." if r.get("uv") is not None else f"No UV reading for {where}."
         else:
-            line = f"{where}: {_deg(d['temp_c'])} degrees, {str(d.get('label') or '').lower()}, feels like {_deg(d.get('feels_c'))}, humidity {_deg(d.get('humidity'))}%."
+            line = f"{where}: {_deg(d['temp_c'])} degrees{_sky(d)}, feels like {_deg(d.get('feels_c'))}, humidity {_deg(d.get('humidity'))}%."
             if r.get("high_c") is not None:
                 line += f" Today {_deg(r['low_c'])} to {_deg(r['high_c'])}" + (f", {_chance(r['rain_pct'], r.get('rain_mm'))}" if r.get("rain_pct") is not None else "") + "."
         return _r(line + _old(d), intent="weather")
@@ -351,13 +360,15 @@ async def _weather(ctx, ask):
     if not rows:
         return _r(f"The forecast for {where} reaches seven days, no further." if d.get("daily") else f"The forecast for {where} isn't loaded yet. Right now it is {_deg(d['temp_c'])} degrees there.", intent="weather")
     if ask.topic == "rain":
+        if all(r.get("rain_pct") is None for _, r in rows):
+            return _r(f"The forecast for {where} has no chance of rain in it right now, so I can't say.", intent="weather")
         if len(rows) > 2:
             wet = [f"{n} {r['rain_pct']:.0f}%" for n, r in rows if (r.get("rain_pct") or 0) >= 30]
             return _r(f"Rain {in_} in the next {len(rows)} days: {_and(wet)}." if wet else f"No rain is expected {in_} in the next {len(rows)} days.", intent="weather")
         return _r(" ".join(_rain_line(r.get("rain_pct"), r.get("rain_mm"), "umbrella" in s and not i, n.lower() if n in ("Today", "Tomorrow") else "on " + n, where) for i, (n, r) in enumerate(rows)) + _old(d), intent="weather")
     if len(rows) > 2:
-        return _r(f"{where}, the next {len(rows)} days: " + "; ".join(f"{n} {_deg(r['low_c'])} to {_deg(r['high_c'])}, {str(r.get('label') or '').lower()}" for n, r in rows) + "." + _old(d), intent="weather")
-    return _r(" ".join(f"{n} {in_ if not i else ''}".strip() + f": {_deg(r['low_c'])} to {_deg(r['high_c'])} degrees, {str(r.get('label') or '').lower()}" +
+        return _r(f"{where}, the next {len(rows)} days: " + "; ".join(f"{n} {_deg(r['low_c'])} to {_deg(r['high_c'])}{_sky(r)}" for n, r in rows) + "." + _old(d), intent="weather")
+    return _r(" ".join(f"{n} {in_ if not i else ''}".strip() + f": {_deg(r['low_c'])} to {_deg(r['high_c'])} degrees{_sky(r)}" +
                        (f", {_chance(r['rain_pct'], r.get('rain_mm'))}" if r.get("rain_pct") is not None else "") + "." for i, (n, r) in enumerate(rows)) + _old(d), intent="weather")
 
 

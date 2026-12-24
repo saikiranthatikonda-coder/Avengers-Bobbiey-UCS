@@ -16,7 +16,8 @@
     66: ["🌧", "Freezing rain"], 67: ["🌧", "Freezing rain"], 71: ["🌨", "Light snow"], 73: ["🌨", "Snow"], 75: ["❄", "Heavy snow"], 77: ["❄", "Snow grains"],
     80: ["🌦", "Rain showers"], 81: ["🌧", "Heavy showers"], 82: ["🌧", "Violent showers"], 85: ["🌨", "Snow showers"], 86: ["❄", "Heavy snow showers"],
     95: ["⛈", "Thunderstorm"], 96: ["⛈", "Storm with hail"], 99: ["⛈", "Severe storm"] };
-  const wmo = c => WMO[c] || ["◐", "—"];
+  const MOON = { 0: "🌙", 1: "🌙", 2: "☁", 51: "🌧", 53: "🌧", 80: "🌧" };                     // no sun in the picture after sunset
+  const wmo = (c, night) => { const w = WMO[c] || ["◐", "—"]; return night && MOON[c] ? [MOON[c], w[1]] : w; };
   const CAT_ICON = { medical: "✚", pharmacy: "℞", police: "⛨", fuel: "⛽", cash: "₹", ev: "⚡", transit: "🚉" };
   let pending = 0, trip = null, data = null, busy = false, openCat = "medical", openDay = null, results = [], timer = 0, visible = true;
 
@@ -76,8 +77,8 @@
       $("#tv-title").textContent = `${t.pinned ? "📌 PINNED" : "TRAVELLING"} · ${t.name.toUpperCase()}`;
       $("#tv-sub").textContent = `${t.left_label} · set by ${t.source === "gps" ? `GPS${t.accuracy_m ? ` (±${t.accuracy_m >= 1000 ? (t.accuracy_m / 1000).toFixed(1) + " km" : t.accuracy_m + " m"})` : ""}` : t.source === "coords" ? "exact coordinates" : t.source} · ${(+t.lat).toFixed(4)}, ${(+t.lon).toFixed(4)} · weather, hazards, radar and every map follow this place`;
     } else {
-      $("#tv-title").textContent = p ? `AT HOME · ${String(p.name).toUpperCase()}` : "WHERE ARE YOU WORKING FROM?";
-      $("#tv-sub").textContent = "Not where the dashboard thinks? Search the place or paste exact coordinates, then pick days or 📌 PIN until you change it.";
+      $("#tv-title").textContent = p ? `${p.basis === "estimate" ? "PROBABLY" : "AT HOME"} · ${String(p.name).toUpperCase()}` : "WHERE ARE YOU WORKING FROM?";
+      $("#tv-sub").textContent = (p && p.basis === "estimate" ? "Estimated from your internet address, which can be another town. " : "") + "Not where the dashboard thinks? Search the place or paste exact coordinates, then pick days or 📌 PIN until you change it.";
     }
   }
 
@@ -88,7 +89,7 @@
     const band = ad.band || {}, aqiCls = ad.us_aqi == null ? "" : ad.us_aqi <= 50 ? "ok" : ad.us_aqi <= 100 ? "mid" : ad.us_aqi <= 150 ? "warn" : "bad";
     const lt = localTime(wd.utc_offset_s);
     host.innerHTML = `
-      <button type="button" class="tv-tile" data-tile="weather" title="${esc(srcLine(w))}"><span>NOW</span><b>${w.data ? `${wmo(wd.code)[0]} ${n0(wd.temp_c)}°C` : "—"}</b><small>${w.data ? `${esc(wmo(wd.code)[1])} · feels ${n0(wd.feels_c)}°` : esc(w.status)}</small></button>
+      <button type="button" class="tv-tile" data-tile="weather" title="${esc(srcLine(w))}"><span>NOW</span><b>${w.data ? `${wmo(wd.code, wd.is_day === 0)[0]} ${n0(wd.temp_c)}°C` : "—"}</b><small>${w.data ? `${esc(wmo(wd.code)[1])} · feels ${n0(wd.feels_c)}°` : esc(w.status)}</small></button>
       <button type="button" class="tv-tile" data-tile="wind" title="${esc(srcLine(w))}"><span>HUMID · WIND</span><b>${w.data ? `${n0(wd.humidity)}% · ${n0(wd.wind_kmh)}` : "—"}</b><small>km/h</small></button>
       <button type="button" class="tv-tile tv-aqi ${aqiCls}" data-tile="air" title="${esc(band.advice || srcLine(a))}"><span>AIR · US AQI</span><b>${a.data ? n0(ad.us_aqi) : "—"}</b><small>${a.data ? `${esc(band.label || "")} · PM2.5 ${n0(ad.pm2_5)}` : esc(a.status)}</small></button>
       <button type="button" class="tv-tile" data-tile="sun" title="local sunrise / sunset (${esc(wd.timezone || "")})"><span>SUN ↑ ↓</span><b>${hm(day0.sunrise)} · ${hm(day0.sunset)}</b><small>UV max ${day0.uv == null ? "—" : day0.uv.toFixed(1)}</small></button>
@@ -125,6 +126,8 @@
         <span class="tv-name">${esc(p.name)}${p.kind && !p.name.includes(p.kind) ? ` <small>${esc(p.kind)}</small>` : ""}${p.open_24_7 ? ' <span class="tv-tag ok">24/7</span>' : ""}${p.emergency ? ' <span class="tv-tag bad">EMERGENCY</span>' : ""}${p.phone ? ` <small>☎ ${esc(p.phone)}</small>` : ""}</span>
         <a class="sl-ib" href="https://www.openstreetmap.org/directions?route=%3B${p.lat}%2C${p.lon}#map=16/${p.lat}/${p.lon}" target="_blank" rel="noopener" title="Open in OpenStreetMap">MAP ↗</a></div>`).join("")
       : `<div class="tv-empty">No ${esc(cur.label.toLowerCase())} mapped within ${e.data.radius_km} km on OpenStreetMap.</div>`;
+    const p = data.place || {};              // v10.1: without GPS the distances start in the middle of the town
+    if (p.basis === "centre" || p.basis === "estimate") list.insertAdjacentHTML("beforeend", `<div class="tv-empty">Distances are from the centre of ${esc(String(p.name).split(",")[0])}, not from you. ⌖ USE GPS finds the ones closest to you.</div>`);
   }
 
   function renderHazards() {

@@ -835,8 +835,10 @@ async def i_travel(ctx, text, low):
     if not s.get("ok"):
         return _r("I don't have a location yet. Tell me where you are, for example: I'm in Vijayawada for 3 days.", "jarvis", ui=ui,
                   action={"name": "travel.brief"})
-    place = s["place"]["name"]
+    place, worth = s["place"]["name"], s["place"].get("basis")
     want = a.group(1)
+    off = f" from the centre of {place.split(',')[0]}" if worth in ("centre", "estimate") else " away"      # not known where in town you are: say so
+    hint = " I only know your place from your internet address, so use GPS in TRAVEL MODE for the one closest to you." if worth == "estimate" else ""
     ess = ((s.get("essentials") or {}).get("data") or {}).get("categories") or []
     if want:
         if not ess:
@@ -849,9 +851,9 @@ async def i_travel(ctx, text, low):
             return _r(f"No {want} is mapped within 5 km of {place} on OpenStreetMap.", "jarvis", ui=ui, action={"name": "travel.brief"})
         p = cat["nearest"][0]
         more = f" There are {cat['count']} within 5 km." if cat["count"] > 1 else ""
-        return _r(f"Nearest {want}: {p['name']}, about {p['km']} km away.{more} It's on the TRAVEL MODE panel with a map link.",
+        return _r(f"Nearest {want}: {p['name']}, about {p['km']} km{off}.{more}{hint} It's on the TRAVEL MODE panel with a map link.",
                   "jarvis", ui=ui, action={"name": "travel.brief"})
-    bits = [f"You're set to {place}." if s.get("mode") == "travel" else f"You're at home, {place}."]
+    bits = [f"You're set to {place}." if s.get("mode") == "travel" else f"You seem to be in {place}." if worth == "estimate" else f"You're at home, {place}."]
     w = (s.get("weather") or {}).get("data")
     if w and w.get("temp_c") is not None:
         d0 = (w.get("days") or [{}])[0]
@@ -862,7 +864,7 @@ async def i_travel(ctx, text, low):
         bits.append(f"Air quality index {round(aq['us_aqi'])}, {aq['band']['label'].lower()}.")
     med = next((c for c in ess if c["key"] == "medical"), None)
     if med and med["nearest"]:
-        bits.append(f"Nearest hospital or clinic: {med['nearest'][0]['name']}, about {med['nearest'][0]['km']} km.")
+        bits.append(f"Nearest hospital or clinic: {med['nearest'][0]['name']}, about {med['nearest'][0]['km']} km{off}.{hint}")
     hz = s.get("hazards") or {}
     if hz.get("status") == "ok":
         bits.append((f"{hz['count']} active hazard{'s' if hz['count'] != 1 else ''} within {hz['radius_km']} km." if hz["count"] else

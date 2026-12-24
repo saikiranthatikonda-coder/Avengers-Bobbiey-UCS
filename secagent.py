@@ -406,7 +406,7 @@ def secret_findings(root: Path, tracked: list[str], ignored: set[str], self_name
         out.append(_finding(f"secret:pattern:{p}:{rule}", "secrets", "secret_pattern",
                             "medium" if test_file else "high",
                             f"Possible {rule.replace('_', ' ')} in tracked file {p}",
-                            f"{p} line(s) {', '.join(map(str, lines[:8]))} match rule {rule} "
+                            f"{p} line{'s' if len(lines) > 1 else ''} {', '.join(map(str, lines[:8]))} match{'' if len(lines) > 1 else 'es'} rule {rule} "
                             f"(value withheld){' — test file, may be a fixture' if test_file else ''}",
                             "Move the value to .env / a gitignored file, rotate it, and purge it from git history"
                             if not test_file else "Confirm it is a dummy value; otherwise rotate and remove it",
