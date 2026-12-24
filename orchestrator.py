@@ -18,6 +18,7 @@ import time
 import uuid
 from collections import deque
 from datetime import datetime
+import plain
 
 # priority: 1 = critical … 4 = routine
 P_CRIT, P_HIGH, P_NORM, P_LOW = 1, 2, 3, 4
@@ -116,7 +117,7 @@ class Orchestrator:
              f"Prep briefing: \"{(bb.get('next_meeting') or '')[:40]}\" in {(mins or 0):.0f}m",
              "Compiling agenda context and attendee notes"),
             ("conflict", bb["conflicts"] > 0, P_NORM, "captain",
-             f"Resolve {bb['conflicts']} calendar conflict(s)",
+             f"Resolve {plain.many(bb['conflicts'], 'calendar conflict')}",
              "Proposing a reshuffle for the overlap"),
             ("mail", bb["priority_mail"] >= 2, P_NORM, "thor",
              f"Triage {bb['priority_mail']} priority messages",
@@ -124,7 +125,7 @@ class Orchestrator:
             ("guest", bb["guest_sightings"] > 0 and bb["presence"] == "active",
              P_NORM, "vision",
              "Review guest sightings log",
-             f"{bb['guest_sightings']} unrecognized visitor(s) on record"),
+             f"{plain.many(bb['guest_sightings'], 'unrecognized visitor')} on record"),
             ("away-watch", bb["presence"] == "away" and 9 <= bb["hour"] < 19,
              P_LOW, "hawkeye",
              "Hold overwatch — operator away",
@@ -218,7 +219,7 @@ class Orchestrator:
         jarvis = self.team.get("jarvis")
         if jarvis is not None and jarvis.status != "thinking":
             n = len(self.active)
-            jarvis.current_task = (f"Coordinating {n} directive(s)" if n
+            jarvis.current_task = (f"Coordinating {plain.many(n, 'directive')}" if n
                                    else "Monitoring — all stations nominal")[:60]
 
         await self.hub.broadcast({"type": "orch", **self.summary()})

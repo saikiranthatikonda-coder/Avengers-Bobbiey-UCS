@@ -43,6 +43,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 import source_links as sl
+import plain
 
 HERE = Path(__file__).resolve().parent
 STATE_FILE = HERE / ".update" / "secagent.json"
@@ -583,7 +584,7 @@ def exposure_findings(listeners: list[dict], names: dict, bind_host: str, bucs_p
             others.append(f"{port} ({proc})")
     if others:
         out.append(_finding("exposure:listeners", "exposure", "lan_listeners", "low",
-                            f"{len(others)} other service(s) accept connections from the network",
+                            f"{plain.many(len(others), 'other service')} accept{'s' if len(others) == 1 else ''} connections from the network",
                             "listening on a non-loopback address: " + ", ".join(others[:15]) + (" …" if len(others) > 15 else ""),
                             "Stop services you don't need, or bind dev servers to 127.0.0.1"))
     return out
@@ -1014,7 +1015,7 @@ class SecAgent:
         self.findings["secrets"] = await asyncio.to_thread(secret_findings, self.root, tracked, ignored)
         n = len(self.findings["secrets"])
         self._check("secrets", "warn" if n else "ok",
-                    f"{len(tracked)} tracked files + {len(PROTECTED_FILES)} protected names checked — {n} issue(s)")
+                    f"{len(tracked)} tracked files + {len(PROTECTED_FILES)} protected names checked — {plain.many(n, 'issue')}")
 
     async def scan_exposure(self) -> None:
         out, notes = [], []
@@ -1076,7 +1077,7 @@ class SecAgent:
         self.findings["config"] = config_findings(main_text, launcher, hits, snap, tuple(sys.version_info[:3]))
         n = len(self.findings["config"])
         self._check("config", "warn" if n else "ok",
-                    f"middleware, CORS, CLI flags, launcher, release + Python EOL checked — {n} issue(s)")
+                    f"middleware, CORS, CLI flags, launcher, release + Python EOL checked — {plain.many(n, 'issue')}")
 
     async def refresh_kev(self, force: bool = False) -> None:
         if not force and self.intel.get("kev") and _now() - (self.intel.get("kev_updated") or 0) < KEV_EVERY:

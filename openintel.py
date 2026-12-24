@@ -41,6 +41,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 import nethttp
+import plain
 import openintel_sources as os_
 
 HTTP_TIMEOUT = 20.0
@@ -240,7 +241,7 @@ class OpenIntel:
             pass
         if lat is None:
             w = self.state.get("weather")
-            lat, lon, label = getattr(w, "lat", None), getattr(w, "lon", None), getattr(w, "city", None)
+            lat, lon, label = (getattr(w, "lat", None), getattr(w, "lon", None), getattr(w, "city", None)) if getattr(w, "chosen", True) else (None, None, None)
         try:
             lat, lon = float(lat), float(lon)
         except (TypeError, ValueError):
@@ -290,7 +291,7 @@ class OpenIntel:
             raise
         except Exception as e:              # stale-while-error: keep the last good data and say so
             c["fails"] += 1
-            c["error"] = os_._txt(nethttp.why(e), 160)
+            c["error"] = os_._txt(plain.why(e), 160)
             c["status"] = "stale" if c["last_ok"] else "error"
             wait = min(MAX_BACKOFF, max(c["floor"], 60 * 2 ** min(c["fails"], 6)))
             ra = getattr(e, "retry_after", None)

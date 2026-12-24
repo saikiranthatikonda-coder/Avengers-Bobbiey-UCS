@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import base64
 import re
+import plain
 
 PRIVATE = re.compile(r"(^|/)(\.env|credentials\.json|token\.json|auth\.json|fleet_token\.txt|pair_code\.txt|node_id\.txt|"
                      r"node_token\.txt|governance\.json|operator_memory\.json|audio_pref\.json|audit\.log|model_pref\.json|"
@@ -105,7 +106,7 @@ def _summary(verdict, block, review) -> str:
     if verdict == "block":
         return f"DOOM blocks this change: {block[0]}" + (f" (+{len(block) - 1} more)" if len(block) > 1 else "") + "."
     if verdict == "review":
-        return f"DOOM flags {len(set(review))} item(s) for your review: {sorted(set(review))[0]}."
+        return f"DOOM flags {plain.many(len(set(review)), 'item')} for your review: {sorted(set(review))[0]}."
     return "DOOM finds nothing dangerous in this change."
 
 

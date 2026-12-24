@@ -30,6 +30,7 @@ from fastapi import APIRouter
 
 import disaster
 import osint as osint_mod
+import plain
 
 EVERY = 120
 CLOSED_KEEP = 24 * 3600
@@ -86,7 +87,7 @@ def correlate(disasters: list[dict], osint_snap: dict | None, now: float) -> lis
         if outage:
             ev.append(_ev(outage))
         incidents.append({"id": _id("cable", r.get("event")), "rule": "cable-risk", "lat": r.get("lat"), "lon": r.get("lon"),
-                          "title": f"Submarine cables at risk: {r['n_cables']} cable(s) near {r.get('event')}" + (" · an internet outage is also reported in that country" if outage else ""),
+                          "title": f"Submarine cables at risk: {plain.many(r['n_cables'], 'cable')} near {r.get('event')}" + (" · an internet outage is also reported in that country" if outage else ""),
                           # proximity is a risk, not confirmed damage; a same-country outage raises it, but only to MEDIUM
                           "severity": 3 if outage else 2, "confidence": "MEDIUM" if outage else "LOW", "countries": sorted(countries), "evidence": ev})
     # disaster-outage

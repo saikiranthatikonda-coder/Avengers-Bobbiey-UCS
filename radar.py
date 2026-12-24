@@ -31,7 +31,7 @@ import time
 from fastapi import APIRouter
 
 import disaster
-import nethttp
+import plain
 
 ADSB_POINT = "https://api.adsb.lol/v2/point/{lat}/{lon}/{nm}"
 UA = "BUCS-Radar/1.0 (+local dashboard; read-only)"
@@ -189,7 +189,7 @@ class Radar:
             except Exception:
                 pass
         w = self.state.get("weather")
-        if w is not None and getattr(w, "lat", None) is not None:
+        if w is not None and getattr(w, "chosen", True) and getattr(w, "lat", None) is not None:
             return {"lat": float(w.lat), "lon": float(w.lon), "label": getattr(w, "city", None) or "configured",
                     "source": "weather config"}
         return None
@@ -250,7 +250,7 @@ class Radar:
                     if "payload" in hit:
                         self._remember(hit["payload"], hit["t"])
                 except Exception as e:
-                    hit = {"t": self.now(), "error": nethttp.why(e)}
+                    hit = {"t": self.now(), "error": plain.why(e)}
                 self.air = {k: v for k, v in self.air.items() if self.now() - v["t"] < 120}
                 self.air[key] = hit
         if "error" in hit:
@@ -307,7 +307,7 @@ class Radar:
         c = self.centre(lat, lon)
         if not c:
             return {"status": "no-location", "range_km": rng, "ranges": RANGES,
-                    "note": "No location yet: allow location in the browser, or set a home in Disaster Response settings."}
+                    "note": "No place is known yet: set one in TRAVEL MODE, or allow the location in the browser."}
         clat, clon = float(c["lat"]), float(c["lon"])
         air = await self.aircraft(clat, clon, rng)
         ev, zs = self.events(clat, clon, rng), self.zones(clat, clon, rng)
@@ -353,7 +353,7 @@ class Radar:
         s, c = snap["summary"], snap["centre"]
         bits = [f"Within {snap['range_km']} kilometres of {c.get('label') or 'you'}:"]
         if snap["aircraft"]["status"] != "ok":
-            bits.append(f"the aircraft feed is unavailable ({snap['aircraft'].get('error')}).")
+            bits.append(f"aircraft are unknown, the feed gives no answer ({(snap['aircraft'].get('error') or 'no reason given').replace(' (', ': ').replace(')', '')}).")
         else:
             bits.append(f"{s['aircraft']} aircraft airborne" + (f", {s['inbound']} heading toward you" if s["inbound"] else "") + ".")
             if s["nearest"]:

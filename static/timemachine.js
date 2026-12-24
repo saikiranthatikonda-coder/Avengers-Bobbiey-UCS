@@ -68,7 +68,7 @@
       const t0 = d.start + i * d.step;
       const segs = shown.filter(k => d.counts[k][i]).map(k => `<i style="height:${d.counts[k][i] / mx * 100}%;background:${COL[k]}" title="${esc(d.channels[k])}: ${d.counts[k][i]}"></i>`).join("");
       const cls = (sel === t0 ? " on" : "") + (cmp.a === t0 ? " cmpA" : "") + (cmp.b === t0 ? " cmpB" : "");
-      return `<button type="button" class="tm-b${cls}" data-t="${t0}" title="${t2(t0)} · ${tot(i)} event(s)" aria-label="${t2(t0)}, ${tot(i)} event(s)">${segs}</button>`;
+      return `<button type="button" class="tm-b${cls}" data-t="${t0}" title="${t2(t0)} · ${many(tot(i), "event")}" aria-label="${t2(t0)}, ${many(tot(i), "event")}">${segs}</button>`;
     }).join("");
     $("tm-legend").innerHTML = keys.map(k => `<button type="button" data-ch="${k}" aria-pressed="${chan === k}" title="Show only ${esc(d.channels[k])}"><i style="background:${COL[k]}"></i>${esc(d.channels[k])} <b>${d.counts[k].reduce((a, b) => a + b, 0)}</b></button>`).join("")
       + (chan ? `<button type="button" data-ch="" aria-pressed="false">ALL ✕</button>` : "");
@@ -96,7 +96,7 @@
     try {
       data = await fetch(`/api/timeline?hours=${hours}`).then(r => r.json());
       mount.querySelectorAll("[data-h]").forEach(b => b.classList.toggle("on", +b.dataset.h === hours));
-      $("tm-sub").textContent = `${data.total} event(s) in the last ${hours < 48 ? hours + " hours" : hours / 24 + " days"} · keeps ${data.keep_days} days · sampled every 5 min`;
+      $("tm-sub").textContent = `${many(data.total, "event")} in the last ${hours < 48 ? hours + " hours" : hours / 24 + " days"} · keeps ${data.keep_days} days · sampled every 5 min`;
       if (sel != null && (sel < data.start - data.step || sel > data.end)) sel = null;
       chart(data);
       $("tm-metrics").innerHTML = METRICS.map(([k, l, inv]) => `<button type="button" class="tm-m" data-m="${k}" title="Open ${l}: range, extremes, samples"><span>${l}</span>${spark(data.series[k], inv)}</button>`).join("");
@@ -153,7 +153,7 @@
     const lo = vs.length ? Math.min(...vs) : null, hi = vs.length ? Math.max(...vs) : null;
     const at = v => { const p = s.find(q => q[1] === v); return p ? t2(p[0]) : "—"; };
     const w = 300, h = 80;
-    const svg = s.length >= 2 ? `<svg class="s98-chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${s.map((p, i) => `${(i / (s.length - 1) * w).toFixed(1)},${(h - 4 - ((m[2] ? hi - p[1] : p[1] - lo) / ((hi - lo) || 1)) * (h - 8)).toFixed(1)}`).join(" ")}"/></svg>` : `<div class="s98-empty">collecting: ${s.length} sample(s) in this range</div>`;
+    const svg = s.length >= 2 ? `<svg class="s98-chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${s.map((p, i) => `${(i / (s.length - 1) * w).toFixed(1)},${(h - 4 - ((m[2] ? hi - p[1] : p[1] - lo) / ((hi - lo) || 1)) * (h - 8)).toFixed(1)}`).join(" ")}"/></svg>` : `<div class="s98-empty">collecting: ${many(s.length, "sample")} in this range</div>`;
     drawer(`${m[1]} · LAST ${rangeTxt()}`, svg + `<div class="s98-kv"><span>latest</span><b>${vs.length ? vs[vs.length - 1] : "—"} ${s.length ? "· " + esc(t2(s[s.length - 1][0])) : ""}</b><span>lowest</span><b>${lo ?? "—"} ${lo != null ? "· " + esc(at(lo)) : ""}</b><span>highest</span><b>${hi ?? "—"} ${hi != null ? "· " + esc(at(hi)) : ""}</b><span>samples</span><b>${s.length}${s.length >= 200 ? " (thinned to ≤200 for the chart)" : ""}</b></div>
       ${hi != null ? `<div class="s98-acts"><button type="button" class="cmd-btn" data-at="${s.find(q => q[1] === (m[2] ? lo : hi))[0]}">REPLAY THE ${m[2] ? "WORST" : "PEAK"} MOMENT</button></div>` : ""}
       <div class="s98-note">Source: Time Machine metric "${esc(key)}" (/api/timeline), recorded every 5 min on this PC.</div>`);
@@ -188,7 +188,7 @@
     if (e.target.closest("#tm-cmp")) {
       cmp.on = !cmp.on; cmp.a = cmp.b = null;
       $("tm-cmp").classList.toggle("cx-on", cmp.on); $("tm-cmp").setAttribute("aria-pressed", String(cmp.on));
-      $("tm-sub").textContent = cmp.on ? "COMPARE · click bar A, then bar B" : `${data ? data.total : 0} event(s) in the last ${rangeTxt()}`;
+      $("tm-sub").textContent = cmp.on ? "COMPARE · click bar A, then bar B" : `${many(data ? data.total : 0, "event")} in the last ${rangeTxt()}`;
       if (data) chart(data); return;
     }
     if (e.target.closest("#tm-what")) {

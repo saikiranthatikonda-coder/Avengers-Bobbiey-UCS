@@ -34,7 +34,7 @@ from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
-import nethttp
+import plain
 
 HERE = Path(__file__).resolve().parent
 CABLE_CACHE = HERE / ".update" / "osint_cables.json"
@@ -367,7 +367,7 @@ class Osint:
             if int(self.now()) % 600 < 60:                     # persist roughly every 10 min, not every minute
                 self._save_state()
         except Exception as e:
-            self.mil = {**self.mil, "status": "stale" if self.mil.get("fetched_at") else "error", "error": nethttp.why(e)}
+            self.mil = {**self.mil, "status": "stale" if self.mil.get("fetched_at") else "error", "error": plain.why(e)}
 
     async def _gdelt(self, params: dict):
         wait = GDELT_GAP - (self.now() - self._gdelt_last)
@@ -398,9 +398,9 @@ class Osint:
                 try:
                     entry["surge"] = surge(await self._gdelt({"query": q, "mode": "timelinevolinfo", "timespan": "3d"}))
                 except Exception as e:
-                    entry["surge_error"] = nethttp.why(e)[:80]
+                    entry["surge_error"] = plain.why(e)[:80]
             except Exception as e:
-                entry.update(status="stale" if entry.get("fetched_at") else "error", error=nethttp.why(e))
+                entry.update(status="stale" if entry.get("fetched_at") else "error", error=plain.why(e))
             self.pulse[key] = entry
         bad = [k for k, _, _ in TOPICS if (self.pulse.get(k) or {}).get("status") != "ok"]
         self._tries = self._tries + 1 if bad else 0
@@ -428,7 +428,7 @@ class Osint:
             self.cable_meta = {"status": "ok", "fetched_at": CABLE_CACHE.stat().st_mtime if CABLE_CACHE.exists() else self.now(),
                                "count": len(self.cable_idx)}
         except Exception as e:
-            self.cable_meta = {**self.cable_meta, "status": "stale" if self.cable_idx else "error", "error": nethttp.why(e)}
+            self.cable_meta = {**self.cable_meta, "status": "stale" if self.cable_idx else "error", "error": plain.why(e)}
 
     def _disasters(self) -> list[dict]:
         eng = self.state.get("disaster")
@@ -488,7 +488,7 @@ class Osint:
                 + (f", {len(m.get('emergencies') or [])} squawking emergency" if m.get("emergencies") else "")
                 + (f"; news surges: {', '.join(surges)}" if surges else "; no news surges" if self.pulse_meta.get("status") == "ok" else "; news pulse still loading")
                 + (f" (no answer yet for {mute})" if mute and self.pulse_meta.get("status") == "ok" else "")
-                + (f"; top risk: {top}" if top else "") + (f"; {len(s['cables']['at_risk'])} event(s) near submarine cables" if s["cables"]["at_risk"] else "") + ".")
+                + (f"; top risk: {top}" if top else "") + (f"; {plain.many(len(s['cables']['at_risk']), 'event')} near submarine cables" if s["cables"]["at_risk"] else "") + ".")
 
     async def loop(self) -> None:
         last = {"mil": 0.0, "pulse": 0.0, "cables": 0.0}

@@ -26,6 +26,7 @@ from email.utils import parsedate_to_datetime
 
 import httpx
 from fastapi import APIRouter, Request
+import plain
 
 FRESH, AGING, STALE, DOWN, OFF, PENDING = "fresh", "aging", "stale", "down", "not set up", "pending"
 CACHE_S = 10.0
@@ -228,7 +229,7 @@ class Truth:
                        "grade": FRESH if abs(drift) <= 2 else AGING if abs(drift) <= 30 else STALE}
                 break
             except Exception as e:
-                res = {"ok": False, "error": type(e).__name__}
+                res = {"ok": False, "error": plain.why(e)}
         self.clock = (time.time(), res)
         return res
 
@@ -252,7 +253,7 @@ class Truth:
                                            error=f"HTTP {r.status_code}")}]
                     except Exception as e:
                         ms = (time.perf_counter() - t0) * 1000
-                        got = [_row(path.strip("/").replace("/", "-"), path, "BUCS CORE", "BUCS API", status="error", error=type(e).__name__)]
+                        got = [_row(path.strip("/").replace("/", "-"), path, "BUCS CORE", "BUCS API", status="error", error=plain.why(e))]
                     for g in got:
                         g["latency_ms"] = round(ms)
                     lat[path] = round(ms)

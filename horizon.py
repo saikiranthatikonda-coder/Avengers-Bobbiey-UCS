@@ -19,7 +19,7 @@ import time
 import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-import nethttp
+import plain
 
 FORECAST = "https://api.open-meteo.com/v1/forecast"
 AIR = "https://air-quality-api.open-meteo.com/v1/air-quality"
@@ -298,7 +298,7 @@ def build_router(ctx) -> APIRouter:
         try:
             return await get(ctx["state"]).snapshot(request.app)
         except Exception as e:
-            return JSONResponse({"ok": False, "error": f"HORIZON has no answer: {nethttp.why(e)}"}, status_code=200)
+            return JSONResponse({"ok": False, "error": f"HORIZON has no answer: {plain.why(e)}"}, status_code=200)
 
     @r.get("/api/horizon/advice")
     async def horizon_advice(request: Request):

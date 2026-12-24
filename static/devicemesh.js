@@ -194,7 +194,7 @@
     if (!navigator.mediaDevices) { form(`<p>This browser can't list cameras or microphones.</p>`); return; }
     let list = await navigator.mediaDevices.enumerateDevices();
     const named = list.some(d => d.label);
-    form(`<p>${list.filter(d => d.kind === "videoinput").length} camera(s) and ${list.filter(d => d.kind === "audioinput").length} microphone(s) on this computer.${named ? "" : " Names appear after you allow camera access once."}</p>
+    form(`<p>${many(list.filter(d => d.kind === "videoinput").length, "camera")} and ${many(list.filter(d => d.kind === "audioinput").length, "microphone")} on this computer.${named ? "" : " Names appear after you allow camera access once."}</p>
       <div class="mx-row-btns"><button type="button" class="cmd-btn cx-on" data-mx="localgo">SHOW CAMERAS ON THE WALL</button></div>`);
     for (const d of list) if (d.label) linked.set(d.label.slice(0, 50), { kind: d.kind === "videoinput" ? "camera" : d.kind === "audioinput" ? "microphone" : "audio output", function: d.kind === "videoinput" ? "see" : "sense", reading: "available", online: true });
     report();
@@ -234,7 +234,7 @@
       } else if (k === "onvif") {
         form(`<p>Searching your network for ONVIF cameras (3 s)…</p>`);
         const r = await post("/api/mesh/discover");
-        msg(r.error ? r.error : r.items && r.items.length ? `${r.items.length} camera(s) found; they appear under NETWORK with an ADD button.` : "No ONVIF camera answered. Many consumer cameras need ONVIF switched on in their app.", !!r.error);
+        msg(r.error ? r.error : r.items && r.items.length ? `${many(r.items.length, "camera")} found; they appear under NETWORK with an ADD button.` : "No ONVIF camera answered. Many consumer cameras need ONVIF switched on in their app.", !!r.error);
         await load();
       } else if (k === "local") localDevices();
       else if (k === "localgo") localGo();

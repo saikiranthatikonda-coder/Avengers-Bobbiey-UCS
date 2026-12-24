@@ -33,7 +33,7 @@ class Ask:
 
 # ───────────────────────── understanding ─────────────────────────
 
-_SHORT = [(r"[’`´]", "'"), (r"\b(what|how|when|where|there|that)'?s\b", r"\1 is"), (r"\bit's\b", "it is"), (r"\bi'?m\b", "i am"), (r"\bwe're\b", "we are"),
+_SHORT = [(r"[’`´]", "'"), (r"\b(what|how|when|where|there|that|who)'?s\b", r"\1 is"), (r"\bit's\b", "it is"), (r"\bi'?m\b", "i am"), (r"\bwe're\b", "we are"),
           (r"\b(today|tonight|tomorrow|morning|evening|weekend)'s\b", r"\1"), (r"\bcomputer's\b|\blaptop's\b|\bpc's\b", "computer"), (r"\bgonna\b", "going to"),
           (r"\be-mail", "email"), (r"\bwi-fi\b", "wifi"), (r"\bbreak-in", "breakin"), (r"\bsun (rise|set)\b(?!s)", r"sun\1"), (r"\btonight\b", "today night"),
           (r"\bthis (morning|afternoon|evening|night)\b", r"today \1"), (r"%", " percent"), (r"[?!.,;:\"]+(?=\s|$)", " ")]
@@ -54,7 +54,7 @@ _HERE = re.compile(r"\b(?:right |around |in |out )?here\b|\boutside\b|\bout ther
 _PLACE = re.compile(r"\s(?:in|at|for|of|near|around)\s+((?!me\b|us\b|my\b|our\b)[a-zà-ÿ][a-zà-ÿ .,'\-]{1,48})$")
 _FIRST = re.compile(r"((?!(?:the|my|our|a|any|what|how|show|check|give|get|tell|is|current|local|nice|good|bad|best|worst|great|lovely|beautiful|terrible|awful|crazy|strange|extreme|severe|"
                     r"space|live|hot|cold|warm|wet|dry|sunny|cloudy|windy|humid|snow|rain|outdoor|high|low|room|body|cpu|gpu|water|oven)\b)[a-zà-ÿ][a-zà-ÿ '\-]{2,30}) (?:weather|temperature|forecast)$")
-_ASKS = re.compile(r"^(?:what|how|is|are|am|will|would|do|does|any|when|which|should|can|show|check|give|get|tell|read)\b")
+_ASKS = re.compile(r"^(?:what|who|how|is|are|am|will|would|do|does|any|when|which|should|can|show|check|give|get|tell|read)\b")
 _REMARK = re.compile(r"\b(?:i|we|it|there|is|are|am|was|will|do|does|did|have|has|had|got|be)\b")
 _HOWTO = re.compile(r"\bhow (?:do|does|did|to|can|could|should|would|come)\b|\bwhat (?:is|are) an?\b|\bshould (?!i (?:take|carry|bring))")
 FILL = set("what is are the how it any there do i have we my our of for on in at to be will going and please got get show me tell check give read current latest report update about".split())
@@ -73,7 +73,7 @@ TOPICS = {
     "services": (r"\bgithub\b|\bcloudflare\b|\bopenai\b|\bchatgpt\b|\bclaude\b|\banthropic\b|\bdiscord\b|\bzoom\b|\breddit\b|\bslack\b|\boutages?\b",
                  "github cloudflare openai chatgpt claude anthropic discord zoom reddit slack outage outages service services internet down up working ok okay online offline having problems issues an status world worldwide"),
     "planes": (r"\bplanes?\b|\baircraft\b|\bairplanes?\b|\baeroplanes?\b|\bhelicopters?\b|\bflights?\b|\boverhead\b|\bflying\b|\bradar\b|\bsituational awareness\b",
-               "plane planes aircraft airplane airplanes aeroplane aeroplanes helicopter helicopters flight flights overhead flying radar status picture situational awareness how many above near around close over sky us head house"),
+               "plane planes aircraft airplane airplanes aeroplane aeroplanes helicopter helicopters flight flights overhead flying radar status picture situational awareness how many above near around close over sky us head house who"),
     "meeting": (r"\bmeetings?\b|\bcalendar\b|\bagenda\b|\bschedules?\b|\bappointments?\b|\bevents?\b|\bplans?\b|\bday look\b|\bfree\b|\bbusy\b",
                 "meeting meetings calendar agenda schedule appointment appointments event events plan plans day look looks like does am free busy next first upcoming time when many left remaining coming more clear another"),
     "inbox": (r"\binbox\b|\bemails?\b|\bmails?\b|\bmailbox\b", "inbox email emails mail mails mailbox new unread important urgent priority many last newest recent waiting messages message"),
@@ -174,6 +174,8 @@ def _topic(s, when, part, here, said, place=None) -> str | None:
     if _REMARK.search(s) and not _ASKS.match(s):
         return None                                            # "my battery is low", "i have a meeting": a remark, not a question
     ws = words(s)
+    if here and set(ws) <= FILL | {"alert", "alerts", "warning", "warnings", "official", "active", "new", "a", "an"} and re.search(r"\b(?:alert|warning)s?\b", s) and when in (None, "now", "today"):
+        return "hazards"                                       # "any alerts near me"
     for name, (core, more) in TOPICS.items():
         if not re.search(core, s) or not set(ws) <= FILL | set(more.split()):
             continue
@@ -614,6 +616,9 @@ async def answer(ctx: dict, text: str) -> dict | None:
 async def nearest(ctx: dict, text: str) -> dict | None:
     """Without any AI: what BUCS can read about the subject of a question it does not understand, and it says so."""
     s = split_when(clean(text))[2]
+    if re.search(r"\b(?:safe|dangerous|risky)\b.*\b(?:outside|outdoors|out|drive|travel|walk|run|fly)\b|\balerts?\b|\bwarnings?\b", s):
+        got = [r["say"] for r in (await ANSWERS["hazards"](ctx, Ask("hazards", "hazards", here=True)), await ANSWERS["weather"](ctx, Ask("weather", "weather"))) if r]
+        return _r("No AI model is connected, so I can't judge that. What I can read: " + " ".join(got), target="disaster", intent="hazards") if got else None
     for name, (core, _) in TOPICS.items():
         if name in ("sun", "air", "rain", "weather", "hazards", "system", "network", "news", "meeting", "inbox", "threats") and re.search(core, s) and not re.search(r"\b(?:write|draft|send|compose|poem|story|joke)\b", s):
             r = await ANSWERS[name](ctx, Ask(name, {"system": " ".join(re.findall(core, s)), "meeting": "meetings"}.get(name, name)))

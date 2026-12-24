@@ -50,6 +50,7 @@ from phone_providers import (E164, LANG_RE, PROVIDERS, TERMINAL_STATUSES, TWILIO
                              twiml_dial, twiml_gather, twiml_goodbye, twiml_reject, twiml_wait)
 from phone_store import Store
 from phone_tunnel import Tunnel
+import plain
 
 try:
     from zoneinfo import ZoneInfo
@@ -737,7 +738,7 @@ class PhoneAgent:
             self.store.add_followup(call_id, f["action"], f.get("due", ""))
         self.store.update_call(call_id, summary=d["summary"], summary_engine=engine, summary_ts=_now())
         if d["followups"]:
-            self._event(f"call {call_id}: {len(d['followups'])} follow-up(s) created")
+            self._event(f"call {call_id}: {plain.many(len(d['followups']), 'follow-up')} created")
         await self._push(call_id)
         return {"ok": True, "summary": d["summary"], "followups": d["followups"]}
 

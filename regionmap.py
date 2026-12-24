@@ -29,7 +29,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 import disaster
-import nethttp
+import plain
 
 GEO = Path(__file__).resolve().parent / "static" / "geo" / "india_ts_ll.json"
 UA = "BUCS-RegionMap/1.0 (+local dashboard; read-only)"
@@ -196,7 +196,7 @@ class RegionMaps:
             except Exception as e:      # keep the last good values, marked stale
                 old = self.cache.get(key)
                 c = {"ok": bool(old and old.get("values")), "values": (old or {}).get("values") or [None] * len(pts),
-                     "fetched_at": self.now() - ttl + 120, "error": nethttp.why(e), "stale": True,
+                     "fetched_at": self.now() - ttl + 120, "error": plain.why(e), "stale": True,
                      "last_ok": (old or {}).get("last_ok") or (old or {}).get("fetched_at")}
             else:
                 c["last_ok"] = c["fetched_at"]
@@ -214,7 +214,7 @@ class RegionMaps:
         try:
             items = eng.items(None)
         except Exception as e:
-            return {"ok": False, "items": [], "error": nethttp.why(e)}
+            return {"ok": False, "items": [], "error": plain.why(e)}
         for it in items:
             la, lo = it.get("lat"), it.get("lon")
             if la is None or lo is None or it.get("muted") or not reg.near_bbox(la, lo, pad):
@@ -239,7 +239,7 @@ class RegionMaps:
             eng.kick()
             c = eng.cache.get("opensky") or {}
         except Exception as e:
-            return {"ok": False, "rows": [], "error": nethttp.why(e)}
+            return {"ok": False, "rows": [], "error": plain.why(e)}
         reg = self.regions[region]
         rows = [r for r in (c.get("extra") or {}).get("rows") or []
                 if isinstance(r, list) and len(r) > 7 and r[4] is not None and r[3] is not None

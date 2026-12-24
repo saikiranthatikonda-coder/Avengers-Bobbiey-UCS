@@ -23,6 +23,7 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 from atomicio import atomic_write_text
+import plain
 
 FILE = Path(__file__).parent / "decisions.json"
 
@@ -102,7 +103,7 @@ class DecisionEngine:
             if stale:
                 out.append({
                     "key": "ack_resolved", "risk": "low",
-                    "title": f"Acknowledge {len(stale)} resolved incident(s)",
+                    "title": f"Acknowledge {plain.many(len(stale), 'resolved incident')}",
                     "rationale": "Live telemetry shows these conditions have cleared, but they still hold the queue.",
                     "impact": f"SIM: response queue {len(snap.get('response_queue', []))} → "
                               f"{len(snap.get('response_queue', [])) - len(stale)}; board hygiene restored",
@@ -252,7 +253,7 @@ class DecisionEngine:
                 for eid in p.get("_ids", []):
                     if self.threats.acknowledge(eid):
                         n += 1
-                done, note = True, f"{n} incident(s) acknowledged"
+                done, note = True, f"{plain.many(n, 'incident')} acknowledged"
             elif p["key"] == "switch_claude" and self.brain is not None:
                 self.brain.force_local = False
                 if self.local_llm is not None:

@@ -44,7 +44,7 @@ from pydantic import BaseModel
 
 import disaster
 from atomicio import atomic_write_text
-import nethttp
+import plain
 
 STORE = Path(__file__).resolve().parent / ".update" / "travel.json"
 UA = "BUCS-Travel/1.0 (+local dashboard; read-only)"
@@ -501,7 +501,7 @@ class Travel:
             data = await fn()
             c = {"status": "ok", "data": data, "source": source, "link": link, "fetched_at": self.now(), "error": None}
         except Exception as e:  # keep the last good copy, marked stale
-            err = nethttp.why(e)
+            err = plain.why(e)
             if c and c.get("data") is not None:
                 c = {**c, "status": "stale", "error": err}
             else:
@@ -529,7 +529,7 @@ class Travel:
         if not t:
             g = await self._home_geo()
             if not g:
-                return {"ok": False, "error": "no location yet", "trip": None}
+                return {"ok": False, "error": "no place is known yet: search one here, use GPS, or allow the location in the browser", "trip": None}
             lat, lon, name, mode = g["lat"], g["lon"], g["name"], "home"
         else:
             lat, lon, name, mode = t["lat"], t["lon"], t["name"], "travel"
@@ -571,7 +571,7 @@ class Travel:
                         if i == 0:            # unreachable right now: don't spend a minute finding out 7 times
                             break
                 if i == 0 and isinstance(x, Exception):
-                    raise RuntimeError(f"{name}: {type(x).__name__}")
+                    raise x
                 res.append(x)
             cats = []
             for (k, label, _f), x in zip(ESSENTIALS, res):
@@ -610,18 +610,19 @@ class Travel:
                 try:
                     return await by_category(name, one, gap, PHOTON_LIMIT)
                 except Exception as e:
-                    errs.append(f"{name}: {nethttp.why(e)}")
+                    errs.append(f"{name}: {plain.why(e)}")
             for url in OVERPASS_URLS:
                 host = url.split("/")[2]
                 try:
                     code, d = await self._get("essentials", url, None, {"data": overpass_query(rl, ro)}, timeout=OVERPASS_TIMEOUT)
                 except Exception as e:
-                    errs.append(f"{host}: {nethttp.why(e)}")
+                    errs.append(f"{host}: {plain.why(e)}")
                     continue
                 if code == 200 and isinstance(d, dict) and isinstance(d.get("elements"), list):
                     return {**parse_overpass(d, rl, ro), "server": host}
                 errs.append(f"{host}: HTTP {code}" if code != 200 else f"{host}: not Overpass data")
-            raise RuntimeError("; ".join(errs))
+            say = {e.split(": ", 1)[-1] for e in errs}
+            raise RuntimeError(f"no map service answers: {say.pop()}" if len(say) == 1 else "; ".join(errs))
 
         async def news():
             q = quote_plus(f'"{town}"')
@@ -651,7 +652,7 @@ class Travel:
         try:
             items = d.items({"lat": lat, "lon": lon})
         except Exception as e:
-            return {"status": "unavailable", "source": "Disaster Response", "error": nethttp.why(e), "items": []}
+            return {"status": "unavailable", "source": "Disaster Response", "error": plain.why(e), "items": []}
         gap = disaster.gap(self.state)
         if not disaster.known(self.state):           # v10.1: an empty list from silent feeds is no all-clear
             return {"status": "unavailable", "source": "Disaster Response", "error": "no feed answers right now", "items": []}
@@ -663,8 +664,13 @@ class Travel:
                 "radius_km": HAZARD_KM, "items": [{k: i.get(k) for k in keep} for i in near[:8]], "count": len(near), "gap": gap}
 
     async def _home_geo(self) -> dict | None:
+        """Without a trip: the place the dashboard is set to or has detected. (Until v10.0 always the installation's built-in city, so
+        hospitals, weather and hazards "around you" could belong to another city.)"""
+        here = dashboard_location(self.state)
+        if here and _ll(here["lat"], here["lon"]):
+            return {"lat": float(here["lat"]), "lon": float(here["lon"]), "name": here.get("name") or "home"}
         w = self.state.get("weather")
-        if w is not None and _ll(getattr(w, "lat", None), getattr(w, "lon", None)):
+        if w is not None and getattr(w, "chosen", True) and _ll(getattr(w, "lat", None), getattr(w, "lon", None)):
             return {"lat": float(w.lat), "lon": float(w.lon), "name": getattr(w, "city", None) or "home"}
         return None
 

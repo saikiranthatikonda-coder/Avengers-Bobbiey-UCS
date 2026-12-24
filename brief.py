@@ -75,9 +75,11 @@ class Brief:
         greet = "Good morning" if hr < 12 else "Good afternoon" if hr < 17 else "Good evening"
         sections: list[dict] = []
 
-        def add(key, title, text, source):
+        def add(key, title, text, source, known=True):
             if text:
-                sections.append({"key": key, "title": title, "text": text.strip(), "source": source})
+                sections.append({"key": key, "title": title, "text": text.strip(), "source": source, **({} if known else {"known": False})})
+        import disaster
+        dark = st.get("disaster") is not None and not disaster.known(st)       # v10.1: no hazard feed answers: said once, not by every section
         try:
             a = await dc.r_agenda(st, "", True)
             ev = a.get("events") or []
@@ -108,10 +110,12 @@ class Brief:
             add("weather", "WEATHER", t + ".", "Open-Meteo")
         except dc.Unavailable as e:                              # v10.1: say what is not known instead of leaving it out
             if st.get("weather") is not None:
-                add("weather", "WEATHER", f"Unknown: {e}.", "Open-Meteo")
+                add("weather", "WEATHER", f"Unknown: {e}.", "Open-Meteo", known=False)
         except Exception:
             pass
-        if st.get("disaster") is not None:
+        if dark:
+            add("hazards", "HAZARDS AND INCIDENTS", "Unknown: no hazard feed answers right now.", "USGS · GDACS · NASA EONET · SACHET", known=False)
+        elif st.get("disaster") is not None:
             try:
                 import facts
                 add("hazards", "HAZARDS NEAR YOU", (await facts.hazards(st, near=True))["say"], "USGS · GDACS · NASA EONET · SACHET")
@@ -123,7 +127,7 @@ class Brief:
                                      ("security", "SECURITY", st.get("doomsentinel"), "DOOM Sentinel"),
                                      ("mesh", "DEVICES", st.get("mesh"), "device mesh"),
                                      ("trips", "MY TRIPS", st.get("trips"), "your mail and calendar · adsb.lol")):
-            if obj is None:
+            if obj is None or key == "incidents" and dark:
                 continue
             try:
                 text = obj.summary()

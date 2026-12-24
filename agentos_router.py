@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 from agentos_providers import Adapter, Health, ModelSpec, result
+import plain
 
 TASKS = {
     "quick": "Quick chat", "reasoning": "Deep reasoning", "code": "Code", "vision": "Vision",
@@ -330,7 +331,7 @@ class Router:
                 res["native_tools"] = native
                 decision["used"] = mid
                 if mid != decision["chosen"]:
-                    decision["explain"] += f" Fell back to {mid} after {len(decision['attempts']) - 1} failure(s)."
+                    decision["explain"] += f" Fell back to {mid} after {plain.many(len(decision['attempts']) - 1, 'failure')}."
                 self._remember(decision)
                 return res, decision
             last = res

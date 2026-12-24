@@ -41,6 +41,8 @@ const safeHttpUrl = (u) => {
   try { const p = new URL(s); return (p.protocol === "http:" || p.protocol === "https:") && p.hostname ? s : null; }
   catch (e) { return null; }
 };
+// "1 event", "3 events" (v10.1): every page script may use it
+function many(n, word, words) { return `${n} ${+n === 1 ? word : words || word + "s"}`; }
 function srcLink(url, label, cls = "src-link") {
   const u = safeHttpUrl(url), l = escapeHTML(String(label || "source"));
   return u ? `<a class="${cls}" href="${escapeHTML(u)}" target="_blank" rel="noopener noreferrer" title="Open the original source (new tab)">${l} ↗</a>`
@@ -951,7 +953,7 @@ renderRealWorldMap();
 
 // ── weather ──────────────────────────────────────────
 let userLat = null, userLon = null;
-let weatherCity = "HYDERABAD";
+let weatherCity = "";               // the place the weather card shows; empty until one is known
 // module-scope live-data stashes — declared HERE (early) so functions called
 // during load (refreshWeather via initGeo, etc.) never hit a temporal-dead-zone
 // ReferenceError, which would halt all remaining top-level init.
@@ -988,7 +990,7 @@ async function _refreshWeather(force = false) {
     const d = await r.json();
     if (!d || d.error) {
       lastWeatherOk = false;
-      setWeatherState("error", "unavailable");
+      setWeatherState("error", d && d.location_mode === "unknown" ? "no place known yet: set it in ⌖ LOCATION" : "unavailable");
       $("#weather-update").textContent = "ERR · " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
       return;
     }
@@ -1528,7 +1530,7 @@ const TOOL_DATA = {
         ${_row(`SSID ${escapeHTML(w.ssid || "—")} · channel ${escapeHTML(w.channel || "—")} · security <b style="color:var(${secure ? "--success" : "--warn"})">${escapeHTML(w.auth || "unknown")}</b>`, secure ? "ENCRYPTED LINK" : "UNENCRYPTED WI-FI · USE A VPN ON THIS NETWORK")}
         ${sp && sp.ok ? _row(`Speed test · ${/cloudflare/i.test(sp.server || "") ? srcLink("https://speed.cloudflare.com/", sp.server) : escapeHTML(sp.server)} · ${Math.round(sp.bytes_used / 1e6)} MB used`, `MEASURED ${_ago(sp.ts)}`) : ""}
         ${top ? _row(`Busiest process: ${escapeHTML(top.name)} · CPU ${top.cpu}% · ${Math.round(top.mem_mb)} MB`, "LIVE PROCESS SWEEP") : ""}
-        ${_row(`Bluetooth: ${((c.bluetooth || {}).count ?? "unknown")} paired device(s)`, "ADAPTER")}
+        ${_row(`Bluetooth: ${(c.bluetooth || {}).count == null ? "paired devices unknown" : many(c.bluetooth.count, "paired device")}`, "ADAPTER")}
       </div>
       <button class="cmd-btn" id="speedtest-btn" ${net.testing ? "disabled" : ""}>${net.testing ? "SPEED TEST RUNNING…" : "RUN SPEED TEST NOW (~33 MB)"}</button>`;
     },
@@ -4287,7 +4289,7 @@ async function refreshWeb3() {
       } else {
         const n = W3Wallets.providers.length;
         wb.innerHTML = n || window.ethereum
-          ? `<div class="tf-empty">${n ? n + " wallet(s) detected" : "wallet detected"} — click Connect</div>`
+          ? `<div class="tf-empty">${n ? many(n, "wallet") + " detected" : "wallet detected"} — click Connect</div>`
           : '<div class="tf-empty">no browser wallet detected — install MetaMask (or any EIP-6963 wallet) to connect</div>';
         if (cbtn) cbtn.hidden = false; if (dbtn) dbtn.hidden = true; if (rbtn) rbtn.hidden = true;
       }

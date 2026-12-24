@@ -80,13 +80,13 @@
             const line = (n, r, txt, st) => r.error ? `<div class="ta-check fail"><b>✕</b><span class="n">${n}</span><span class="d">${esc(r.error)}</span></div>`
               : `<div class="ta-check ${st}"><b>${ST[st]}</b><span class="n">${n}</span><span class="d">${esc(txt)}</span></div>`;
             const ig = a.integrity || {};
-            const igTxt = ig.verdict ? `code ${ig.verdict}${ig.perimeter_changed && ig.perimeter_changed.length ? " · changed: " + ig.perimeter_changed.join(", ") : ""}${(ig.modified || []).length ? ` · ${ig.modified.length} modified file(s) to review` : ""}` : "checked";
+            const igTxt = ig.verdict ? `code ${ig.verdict}${ig.perimeter_changed && ig.perimeter_changed.length ? " · changed: " + ig.perimeter_changed.join(", ") : ""}${(ig.modified || []).length ? ` · ${many(ig.modified.length, "modified file")} to review` : ""}` : "checked";
             const igSt = ig.verdict === "tampered" ? "fail" : ig.verdict === "review" ? "warn" : "ok";
             const bTxt = b.started ? `${b.started} scan running · results appear in the CYBER ANALYST panel` : "done";
             out.innerHTML = line("Code-tamper sentinel", a, igTxt, igSt) + line("Cyber analyst", b, bTxt, "ok") + `<div class="ta-dim">Full results: DOOM SENTINEL and CYBER ANALYST panels.</div>`;
           } },
         { id: "ack", label: `✓ ACKNOWLEDGE ALL (${open.length})`, disabled: !open.length, busy: "ACKNOWLEDGING…",
-          run: async out => { let n = 0; for (const e of open) { const r = await post(`/api/threats/ack/${encodeURIComponent(e.id)}`); if (!r.error) n++; } out.innerHTML = `<div class="ta-ok">✓ ${n} incident(s) acknowledged</div>`; setTimeout(rerender, 700); } },
+          run: async out => { let n = 0; for (const e of open) { const r = await post(`/api/threats/ack/${encodeURIComponent(e.id)}`); if (!r.error) n++; } out.innerHTML = `<div class="ta-ok">✓ ${many(n, "incident")} acknowledged</div>`; setTimeout(rerender, 700); } },
       ]);
     },
     "mission-files": async body => {
@@ -141,7 +141,7 @@
         { id: "apps", label: "◎ WHICH APPS ARE ONLINE", busy: "CHECKING…",
           run: async out => { const d = await j("/api/network/apps");
             out.innerHTML = d.error ? `<div class="ta-err">✕ ${esc(d.error)}</div>` : `<div class="ta-score">${d.total} open internet connections</div>` + d.apps.map(a =>
-              `<div class="ta-check info"><b>·</b><span class="n">${esc(a.app)}</span><span class="d">${a.connections} connection(s) · ${a.remote_hosts} remote host(s)</span></div>`).join("") + `<div class="ta-dim">${esc(d.note)}</div>`; } },
+              `<div class="ta-check info"><b>·</b><span class="n">${esc(a.app)}</span><span class="d">${many(a.connections, "connection")} · ${many(a.remote_hosts, "remote host")}</span></div>`).join("") + `<div class="ta-dim">${esc(d.note)}</div>`; } },
       ]);
     },
   };

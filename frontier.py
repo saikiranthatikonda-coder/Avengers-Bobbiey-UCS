@@ -30,7 +30,7 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-import nethttp
+import plain
 
 ROOT = Path(__file__).parent
 FILE = ROOT / ".update" / "frontier.json"
@@ -151,7 +151,7 @@ class Frontier:
             items = await fn()
             e = {"items": items, "ok_at": time.time(), "error": None}
         except Exception as ex:
-            e = {"items": prev.get("items", []), "ok_at": prev.get("ok_at"), "error": nethttp.why(ex)}
+            e = {"items": prev.get("items", []), "ok_at": prev.get("ok_at"), "error": plain.why(ex)}
         self.cache[key] = e
         return e
 
@@ -187,7 +187,7 @@ class Frontier:
                             silent = None if none else ex
                             old = None if none else next((r for r in (self.cache.get("releases") or {}).get("items") or [] if r["repo"] == repo), None)
                             out.append(old or {"id": f"rel:{repo}:none", "repo": repo, "tag": "",
-                                               "name": "no published release" if none else f"release unknown: {nethttp.why(ex)}",
+                                               "name": "no published release" if none else f"release unknown: {plain.why(ex)}",
                                                "url": f"https://github.com/{repo}", "published": None, "notes": "", "relevance": relevance(repo)})
                     return sorted(out, key=lambda r: -(r["published"] or 0))
 

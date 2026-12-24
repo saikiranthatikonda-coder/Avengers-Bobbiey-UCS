@@ -870,7 +870,7 @@
     if (o.kind === "item") { const i = o.it; return { title: i.title, sub: `${layerName(i.layer)} · ${SEV_NAME[i.severity]} · ${ago(i.time)}`, col: SEV[i.severity] }; }
     if (o.kind === "flight") { const r = S.flights.rows[o.n]; return { title: r[1] || r[0], sub: `AIRCRAFT · ${r[2]} · ${r[5] != null ? Math.round(r[5] * 3.281).toLocaleString() + " ft" : "alt —"}`, col: LAYER_COLOR.flights }; }
     if (o.kind === "sat") { const q = S.satPos.find(q => q.s.id === o.id); return q ? { title: q.s.name, sub: `SATELLITE · ${Math.round(q.alt)} km · ${q.s.group}`, col: LAYER_COLOR.satellites } : null; }
-    if (o.kind === "fleet") return { title: `BUCS fleet · ${S.fleet.nodes.length} node(s)`, sub: `${S.fleet.online} online · ${S.fleet.city}`, col: S.accent };
+    if (o.kind === "fleet") return { title: `BUCS fleet · ${many(S.fleet.nodes.length, "node")}`, sub: `${S.fleet.online} online · ${S.fleet.city}`, col: S.accent };
     if (o.kind === "op") return { title: "Your location", sub: S.op.how, col: "#fff" };
     return null;
   }
@@ -942,7 +942,7 @@
         <p class="gm-nosrc">SOURCE · BUCS fleet registry (/api/fleet node reports; no web page)</p>`;
     } else if (o.kind === "op") {
       h = `<div class="gm-card-h" style="--c:#fff"><span>OPERATOR</span><em>${S.op.pinned ? "📌 PINNED" : "YOU"}</em></div><h3>${S.op.pinned ? esc(S.op.pinned) + " · " : ""}${ll(S.op.lat, S.op.lon)}</h3>
-        <dl>${row("FROM", esc(S.op.how))}${row(`WITHIN ${NEAR_KM} KM`, nearCount() + " event(s)")}</dl>
+        <dl>${row("FROM", esc(S.op.how))}${row(`WITHIN ${NEAR_KM} KM`, many(nearCount(), "event"))}</dl>
         <p class="gm-nosrc">SOURCE · ${S.op.pinned ? "TRAVEL MODE (the location you set on this PC)" : "this browser / this machine"} (location; no web page)</p>`;
     }
     openCard(h); invalidate(); satSel(); planetSel(); if (o.kind === "item") renderEvents();

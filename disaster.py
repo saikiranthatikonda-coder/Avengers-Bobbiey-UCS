@@ -33,6 +33,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 import nethttp
+import plain
 import source_links as sl
 from atomicio import atomic_write_text
 
@@ -385,7 +386,7 @@ def parse_slack(payload: dict) -> tuple[dict, list[dict]]:
             source="Slack Status", link=_url(inc.get("url")) or "https://slack-status.com/"))
     sev = 0 if s == "ok" else max([i["severity"] for i in items] or [2])
     svc = {"name": "Slack", "indicator": "none" if s == "ok" else "major" if sev >= 3 else "minor",
-           "description": "All systems operational" if s == "ok" else f"{len(items)} active incident(s)",
+           "description": "All systems operational" if s == "ok" else f"{plain.many(len(items), 'active incident')}",
            "severity": sev, "incidents": len(items), "url": "https://slack-status.com/"}
     return svc, items
 
@@ -496,14 +497,14 @@ async def src_status(get: Fetcher) -> dict:
             return parse_statuspage(name, st, un, base)
         except Exception as e:
             return ({"name": name, "indicator": "unavailable", "severity": 0, "incidents": 0,
-                     "description": f"status unknown: {nethttp.why(e)}", "url": base}, [])
+                     "description": f"status unknown: {plain.why(e)}", "url": base}, [])
 
     async def slack():
         try:
             return parse_slack(await get("https://status.slack.com/api/v2.0.0/current"))
         except Exception as e:
             return ({"name": "Slack", "indicator": "unavailable", "severity": 0, "incidents": 0,
-                     "description": f"status unknown: {nethttp.why(e)}", "url": "https://slack-status.com/"}, [])
+                     "description": f"status unknown: {plain.why(e)}", "url": "https://slack-status.com/"}, [])
 
     res = await asyncio.gather(*(one(n, b) for n, b in STATUSPAGES), slack())
     services = [r[0] for r in res]
@@ -719,7 +720,7 @@ class Disaster:
             c.update(items=res.get("items", []), status="ok", last_ok=now, error=None,
                      meta=res.get("meta"), services=res.get("services"))
         except Exception as e:          # stale-while-error: keep last good items, say so
-            c["error"] = _txt(nethttp.why(e), 160)
+            c["error"] = _txt(plain.why(e), 160)
             c["status"] = "stale" if c["last_ok"] else "unavailable"
 
     async def poll(self, force: bool = False) -> None:

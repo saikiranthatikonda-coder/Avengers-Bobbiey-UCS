@@ -185,7 +185,7 @@
     let inner;
     if (src.data) inner = body(key, src);
     else if (st === "pending") inner = `<div class="oi-wait" role="status"><div class="ft-skel"></div><div class="ft-skel"></div><span>Fetching from ${esc(src.label)}…</span></div>`;
-    else inner = `<div class="oi-err" role="alert"><b>Unavailable.</b> ${esc(src.error || "The source could not be reached.")}` +
+    else inner = `<div class="oi-err" role="alert"><b>Unavailable:</b> ${esc(src.error || "the source could not be reached")}. ` +
       `<span>No data is shown rather than a guess. Next automatic try ${esc(rel(src.next_at))}.</span></div>`;
     const asof = src.data && src.data.as_of ? `data ${esc(rel(src.data.as_of))}` : "";
     const meta = [asof, src.last_ok ? `fetched ${esc(clock(src.last_ok))}` : "", st === "stale" && src.error ? `last error: ${esc(src.error)}` : ""]

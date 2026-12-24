@@ -817,7 +817,7 @@ async def i_travel(ctx, text, low):
         try:
             hit = await ctx["_geocode"](place) if ctx.get("_geocode") else await _trv_geocode(place, eng.recent, places.home_country(ctx))
         except places.Unreachable:
-            return _r(f"The place search doesn't answer right now, so I couldn't look up {place}. Try again in a minute.", "jarvis", ui=ui, action={"name": "travel.start"})
+            return _r(f"The place search doesn't answer right now, so I couldn't look up {place.title() if place.islower() else place}. Try again in a minute.", "jarvis", ui=ui, action={"name": "travel.start"})
         if not hit:
             return _r(f"I couldn't find a place called {place}. Type it in TRAVEL MODE and pick it from the list.", "jarvis", ui=ui,
                       action={"name": "travel.start"})

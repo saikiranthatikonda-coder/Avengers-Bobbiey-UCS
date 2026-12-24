@@ -1085,7 +1085,13 @@ async def weather(lat: float | None = None, lon: float | None = None, auto: bool
         if data and not data.get("error"):
             data = {**data, "city": loc["name"], "location_mode": "override"}
         return data or {"error": "unavailable"}
-    data = await state["weather"].get(lat=lat, lon=lon)
+    w = state["weather"]
+    if lat is None or lon is None:                # v10.1: the detected place; none known: say so, never the weather of a built-in city
+        g = state.get("geo") or {}
+        lat, lon = g.get("lat"), g.get("lon")
+        if lat is None and not getattr(w, "chosen", True):
+            return {"error": "no place known yet", "location_mode": "unknown"}
+    data = await w.get(lat=lat, lon=lon)
     if data and not data.get("error"):
         data = {**data, "location_mode": "detected" if lat is not None else "default"}
     return data or {"error": "unavailable"}

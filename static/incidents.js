@@ -85,7 +85,6 @@
   async function load() {
     try {
       [inc, zon] = await Promise.all([fetch("/api/incidents").then(r => r.json()), fetch("/api/zones").then(r => r.json())]);
-      const many = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
       $("iz-sub").textContent = `${inc.known === false && !inc.open.length ? "incidents unknown, no hazard feed answers" : many(inc.open.length, "open incident")} · ${many(zon.zones.length, "zone")} · ${many(zon.alerts.filter(a => Date.now() / 1000 - a.ts < 86400).length, "zone alert")} in 24 h · engine ran ${ago(inc.ran_at)}`;
       renderInc(); renderZones(); draw();
     } catch (e) { $("iz-sub").textContent = "unavailable · " + e.message; }

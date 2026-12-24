@@ -47,6 +47,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from atomicio import atomic_write_text
+import plain
 
 HERE = Path(__file__).resolve().parent
 STORE = HERE / ".update" / "connectors.json"
@@ -449,7 +450,7 @@ class Connectors:
         s = self.snapshot()
         on = [c["name"] for c in s["connectors"] if c["connected"]]
         ch = s["changes"][:3]
-        return (f"Connected: {', '.join(on) if on else 'nothing yet'}. {s['feed_unread']} unread social notification(s). "
+        return (f"Connected: {', '.join(on) if on else 'nothing yet'}. {plain.many(s['feed_unread'], 'unread social notification')}. "
                 + ("Latest agenda changes: " + "; ".join(c["text"] for c in ch) + "." if ch else "No agenda changes since start-up."))
 
     # ── sign-in ──

@@ -70,7 +70,7 @@
       bar.querySelectorAll("[data-ta-r]").forEach(b => { const on = +b.dataset.taR === range; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
       const c = (snap && snap.by_category) || {}, tot = Object.values(c).reduce((a, b) => a + b, 0);
       const keys = Object.keys(c).sort();
-      document.getElementById("s98-cats").innerHTML = tot ? keys.map(k => `<button type="button" data-ta-cat="${esc(k)}" style="flex:${c[k]};background:${catColor(k)}" title="${esc(k)}: ${c[k]} incident(s) · click for the list" aria-label="${esc(k)} ${c[k]} incidents"></button>`).join("") : "";
+      document.getElementById("s98-cats").innerHTML = tot ? keys.map(k => `<button type="button" data-ta-cat="${esc(k)}" style="flex:${c[k]};background:${catColor(k)}" title="${esc(k)}: ${many(c[k], "incident")} · click for the list" aria-label="${esc(k)} ${c[k]} incidents"></button>`).join("") : "";
       document.getElementById("s98-cat-l").textContent = tot ? `${tot} by category` : snap ? "no incidents in range" : "loading…";
       if (dist) dist.querySelectorAll(".ta-d-row").forEach(r => {
         if (r.dataset.s98) return; r.dataset.s98 = "1";
@@ -172,7 +172,7 @@
       const h = hist[id] || [];
       const stat = i => { const v = h.map(p => p[i]).filter(x => x != null); return v.length ? `now ${v[v.length - 1]}% · min ${Math.min(...v)}% · max ${Math.max(...v)}%` : "no samples yet"; };
       D.open(`${n.name}${n.is_local ? " · LOCAL HOST" : ""} · LAST ${h.length ? Math.round((Date.now() / 1000 - h[0][0]) / 60) + " MIN" : "—"}`,
-        kv([["status", `<span class="s98-seen ${esc(n.status)}">${esc(n.status.toUpperCase())}</span> last report ${n.last_seen_sec}s ago`], ["platform", esc(n.platform)], ["cores / RAM", `${n.cpu_cores || "?"} · ${n.mem_total_gb || "?"} GB`], ["GPU", n.gpu == null ? "N/A" : Math.round(n.gpu) + "%"], ["net", `↑ ${n.net_up_kbps ?? "—"} kbps · ↓ ${n.net_down_kbps ?? "—"} kbps`], ["AI", n.ollama && n.ollama.available ? `Ollama · ${n.ollama.count} model(s)` : "no local AI advertised"], ["node id", esc(n.node_id)], ["ip", esc(n.ip || "—")]])
+        kv([["status", `<span class="s98-seen ${esc(n.status)}">${esc(n.status.toUpperCase())}</span> last report ${n.last_seen_sec}s ago`], ["platform", esc(n.platform)], ["cores / RAM", `${n.cpu_cores || "?"} · ${n.mem_total_gb || "?"} GB`], ["GPU", n.gpu == null ? "N/A" : Math.round(n.gpu) + "%"], ["net", `↑ ${n.net_up_kbps ?? "—"} kbps · ↓ ${n.net_down_kbps ?? "—"} kbps`], ["AI", n.ollama && n.ollama.available ? `Ollama · ${many(n.ollama.count, "model")}` : "no local AI advertised"], ["node id", esc(n.node_id)], ["ip", esc(n.ip || "—")]])
         + ["cpu", "mem", "disk"].map(m => `<div class="s98-h">${m.toUpperCase()} · ${stat(MI[m])}</div>${spark(h.map(p => p[MI[m]]), "s98-chart", 100) || `<div class="s98-empty">collecting (one sample per report)</div>`}`).join("")
         + `<div class="s98-acts"><button type="button" class="cmd-btn" data-fl-detail="${esc(id)}">FULL HARDWARE DETAIL</button>${n.ip ? `<button type="button" class="cmd-btn" data-fl-copy="${esc(n.ip)}">COPY IP</button>` : ""}<button type="button" class="cmd-btn" data-fl-copy="${esc(id)}">COPY ID</button></div><div class="s98-note">Samples: each report this node sent since the server started (memory only, last hour).</div>`, "node:" + id);
     }

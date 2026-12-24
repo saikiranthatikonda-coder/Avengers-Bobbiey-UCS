@@ -31,6 +31,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from atomicio import atomic_write_text
+import plain
 
 STORE = Path(__file__).resolve().parent / ".update" / "zones.json"
 CHECK_EVERY = 60
@@ -219,8 +220,8 @@ class Zones:
         if not s["zones"]:
             return "No watch zones are set."
         day = [a for a in s["alerts"] if self.now() - a["ts"] < 86400]
-        return (f"{len(s['zones'])} watch zone(s): " + ", ".join(z["name"] for z in s["zones"]) + ". "
-                + (f"{len(day)} alert(s) in 24 h, latest: {day[0]['zone']}: {day[0]['text']}." if day else "No zone alerts in 24 h."))
+        return (f"{plain.many(len(s['zones']), 'watch zone')}: " + ", ".join(z["name"] for z in s["zones"]) + ". "
+                + (f"{plain.many(len(day), 'alert')} in 24 h, latest: {day[0]['zone']}: {day[0]['text']}." if day else "No zone alerts in 24 h."))
 
     async def loop(self) -> None:
         await asyncio.sleep(25)

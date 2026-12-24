@@ -32,6 +32,7 @@ import time
 from dataclasses import dataclass, field
 
 import httpx
+import plain
 
 CAPS = ("chat", "streaming", "tools", "vision", "computer_use", "embeddings", "stt", "tts",
         "json_mode", "reasoning", "code")
@@ -439,7 +440,7 @@ class OllamaAdapter(OpenAICompatAdapter):
                 r = await c.get(f"{self.root}/api/tags")
                 r.raise_for_status()
                 n = len(r.json().get("models") or [])
-            return {"ok": True, "detail": f"running · {n} model(s)", "ms": round((time.perf_counter() - t) * 1000)}
+            return {"ok": True, "detail": f"running · {plain.many(n, 'model')}", "ms": round((time.perf_counter() - t) * 1000)}
         except Exception as e:
             return {"ok": False, "detail": f"not reachable ({type(e).__name__})"}
 

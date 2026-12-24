@@ -16,6 +16,7 @@ import time
 from datetime import datetime
 
 from alwayson import battery, lasting
+import plain
 
 INSIGHT_SYS = (
     "You are JARVIS, the AI core of the operator's command center. "
@@ -171,7 +172,7 @@ class InsightsEngine:
              f"largest focus block only {s.get('cal_focus_block') or 0} minutes.",
              "Decline or shorten one low-value meeting.", 84),
             ("cal-conflict", s.get("cal_conflicts", 0) > 0, "warn",
-             f"{s['cal_conflicts']} scheduling conflict(s) detected on today's calendar.",
+             f"{plain.many(s['cal_conflicts'], 'scheduling conflict')} detected on today's calendar.",
              "Resolve the overlap before it collides.", 88),
             ("risk-high", s.get("risk_score", 0) >= 50, "critical",
              f"Operational risk elevated at {s['risk_score']}/100 with {s['threat_count']} incidents.",
@@ -376,10 +377,10 @@ class InsightsEngine:
             add("warn", 2, f"Memory pressure — {s['mem']:.0f}%",
                 "Close idle apps or browser tabs.")
         if s["priority_mail"] >= 1:
-            add("warn", 3, f"Inbox: {s['priority_mail']} priority message(s)",
+            add("warn", 3, f"Inbox: {plain.many(s['priority_mail'], 'priority message')}",
                 "Triage before the next meeting block.")
         if s.get("cal_conflicts", 0) > 0:
-            add("warn", 2, f"{s['cal_conflicts']} calendar conflict(s) today",
+            add("warn", 2, f"{plain.many(s['cal_conflicts'], 'calendar conflict')} today",
                 "Resolve the overlap before it collides.")
         if s.get("cal_density") == "heavy" and (s.get("cal_focus_block") or 0) < 60:
             add("info", 4, "Heavy meeting day, thin focus time",

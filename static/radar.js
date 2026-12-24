@@ -429,6 +429,7 @@
   function drawSector() {
     const g = sctx; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, SW, SW);
     const cx = SW / 2, cy = SW / 2, r0 = SW * 0.2, r1 = SW / 2 - 9;
+    if (!data || data.status !== "ok") { const n = $("#rd-sec-note"); if (n) n.textContent = "sector density"; return; }
     const counts = new Array(NSEC).fill(0);
     let total = 0;
     for (const c of C) if (c.kind === "aircraft" && !c.ground && shown(c, true)) { counts[secOf(c.brg)]++; total++; }

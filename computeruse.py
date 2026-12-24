@@ -39,6 +39,7 @@ from pydantic import BaseModel
 
 import computeruse_core as core
 import computeruse_models as models
+import plain
 
 ROOT = Path(__file__).parent
 DATA = ROOT / ".update" / "computeruse"
@@ -1104,7 +1105,7 @@ def build_router(ctx) -> APIRouter:
         eng.settings = new
         eng._save("settings.json", new)
         await eng._audit("computeruse.settings", json.dumps({k: v for k, v in new.items() if k != "allowed_dirs"})[:300]
-                         + f" · {len(new['allowed_dirs'])} folder(s)")
+                         + f" · {plain.many(len(new['allowed_dirs']), 'folder')}")
         return {"ok": not errs, "errors": errs, "settings": new}
 
     @r.post("/api/computeruse/history/clear")

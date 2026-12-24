@@ -404,7 +404,7 @@ async def r_weather(state, q, cmd):
     except Exception:
         latest = None
     if not latest:
-        raise Unavailable("the weather service doesn't answer right now" if here else "no place is known yet: the operator can set one in TRAVEL MODE or allow the location")
+        raise Unavailable("the weather service doesn't answer right now" if here else "no place is known yet, TRAVEL MODE or allowing the location sets one")
     return {"source": "Open-Meteo (/api/weather)", "as_of": _ts(latest.get("fetched_at")) or _now_s(),
             "location_source": {"gps": "this device's GPS", "travel": "TRAVEL MODE", "set": "set on the dashboard"}.get((here or {}).get("source"), "detected"),
             **_pick(latest, ("city", "temp_c", "feels_c", "label", "humidity", "wind_kmh",

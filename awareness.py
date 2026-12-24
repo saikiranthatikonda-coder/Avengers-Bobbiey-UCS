@@ -16,6 +16,7 @@ Nothing private beyond what the dashboard already shows the commander; observers
 from __future__ import annotations
 
 import time
+import plain
 
 CACHE_S = 15.0
 _cache: dict = {"t": 0.0, "key": None, "text": ""}
@@ -66,11 +67,11 @@ def _agenda(state) -> str:
     if not _commander(state):
         return "Agenda: " + ("connected" if srcs else "no account connected") + " (details for the commander only)."
     parts = [f"accounts connected: {', '.join(srcs)}" if srcs else "no calendar or mail account connected"]
-    parts.append(f"{len(evs)} upcoming event(s) in view" + (f", {local_n} added in BUCS itself" if local_n else ""))
+    parts.append(f"{plain.many(len(evs), 'upcoming event')} in view" + (f", {local_n} added in BUCS itself" if local_n else ""))
     if tasks:
-        parts.append(f"{len(tasks)} open task(s)")
+        parts.append(f"{plain.many(len(tasks), 'open task')}")
     if s.get("emails"):
-        parts.append(f"{len(s['emails'])} recent email(s)")
+        parts.append(f"{plain.many(len(s['emails']), 'recent email')}")
     return "Agenda: " + "; ".join(parts) + "."
 
 
@@ -103,14 +104,14 @@ def _live_sections(state) -> str:
     if fg is not None:
         try:
             on = [r for r in fg.items if r.get("enabled")]
-            bits.append(f"{len(on)} routine(s) scheduled in ROUTINE FORGE")
+            bits.append(f"{plain.many(len(on), 'routine')} scheduled in ROUTINE FORGE")
         except Exception:
             pass
     hd = state.get("hyperdrive")
     if hd is not None:
         try:
             st = hd.stats
-            bits.append(f"HYPERDRIVE {'busy' if hd.busy else 'idle'}, {st.get('instant', 0)} instant run(s) so far")
+            bits.append(f"HYPERDRIVE {'busy' if hd.busy else 'idle'}, {plain.many(st.get('instant', 0), 'instant run')} so far")
         except Exception:
             pass
     sw = state.get("swarm")

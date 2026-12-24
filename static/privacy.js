@@ -207,7 +207,7 @@
     const lo = vs.length ? Math.min(...vs) : null, hi = vs.length ? Math.max(...vs) : null;
     const lowAt = vs.length ? pts[vs.indexOf(lo)][0] : null;
     drawer("PRIVACY SCORE · HISTORY", `<div class="s98-tabs" role="group" aria-label="Trend range">${[24, 72, 168].map(h => `<button type="button" class="s98-tab${trendH === h ? " on" : ""}" data-pv-th="${h}">${h < 48 ? h + " H" : h / 24 + " D"}</button>`).join("")}</div>
-      ${pts.length >= 2 ? spark(pts, "s98-chart") : `<div class="s98-empty">the Time Machine records the score every 5 minutes; ${pts.length} sample(s) so far</div>`}
+      ${pts.length >= 2 ? spark(pts, "s98-chart") : `<div class="s98-empty">the Time Machine records the score every 5 minutes; ${many(pts.length, "sample")} so far</div>`}
       ${kv([["now", last ? last.score : "—"], ["lowest", lo != null ? `${lo} at ${esc(tstr(lowAt))}` : "—"], ["highest", hi], ["samples", pts.length]])}
       <div class="s98-note">Source: Time Machine metric privacy_score (/api/timeline), stored only on this PC.</div>`);
   }
