@@ -1,15 +1,18 @@
 {
   "kind": "bucs-release",
-  "version": "10.0.0",
+  "version": "10.1.0",
   "date": "2026-12-24",
-  "commit": "39ea3ef",
+  "commit": "9cae9a1",
   "notes": [
-    "HUMAN × AI CONNECTION: one command centre for six senses. BUCS listens, sees, thinks, speaks, acts and runs your home, and says honestly what is on, what is off and why",
-    "SIDEKICK presses the real buttons and fills the real fields of Windows programs, five steps in under 0.05 seconds; paying, deleting, sending and unlocking still wait for your yes",
-    "The GLOBAL ACTIVITY MAP has a new 3D planet and a satellite view in which every option works; answers start sooner and sections load over one live line"
+    "The page does less than half the work: what is off the screen rests and wakes just before you see it.",
+    "Instant answers without an AI: weather, rain, the time anywhere, meetings, inbox, battery, hazards, aircraft. Only when BUCS understood the whole sentence; everything else goes to your agent.",
+    "BUCS says when it doesn't know: no made-up home town, no 'all clear' while a feed is silent, and every distance says what it is measured from.",
+    "One place finder for weather, time, maps and TRAVEL MODE. It knows states and older names, and asks a second time when a service is slow.",
+    "Battery warnings at 15% and 7%, by voice and on the page.",
+    "Full screen by voice works for the maps, radar, news, agenda, threats and the Agent Army."
   ],
-  "url": "releases/bucs-10.0.0.zip",
-  "sha256": "75aa2eec6ff6418a88a44f16d5db5555ead3bebbcb482314b303b34b5e21fae4",
-  "size": 2660400,
-  "sig": "_A9srOf0WjR7d5UEswemLiZxFUEHCRk6FZt1hxPssFu8OFOwyP9QqIYk63zbw6ONH30RThlvQKagJGbKYiTSAw"
+  "url": "releases/bucs-10.1.0.zip",
+  "sha256": "091be73a74d202d9f4260171e948c06e07e8c9270fc4388e048fe4b0bb0e7bf6",
+  "size": 2697657,
+  "sig": "DoMK5YzVi1Uvo4SN52cHFG70qin9xwL8me3Gvrv2ghDSSDwddcLLlVEpXbcc-5P77rAeCFR4xnMdAH5rgIMMBQ"
 }
