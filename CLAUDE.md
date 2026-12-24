@@ -822,6 +822,8 @@ publishes it automatically:
 - `.github/workflows/pages.yml` → GitHub Pages (`gh-pages` branch, build-stamped
   `<!-- build: sha · date -->`). URL: https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/
 - `.github/workflows/tests.yml` runs the suite on every push (Ubuntu, macOS, Windows; Python 3.11). What failed is a note on the run's page.
+- `.github/workflows/desktop.yml` builds, tests and publishes the installers of a `v*` tag, only if every platform passes. `retry.yml` starts jobs again
+  that never got a machine; `newest.yml` marks the newest version as "latest", whichever build finished last.
 - GitHub Pages is the only host for `docs/` (Netlify removed in v9.0).
 After pushing, verify the deploy (Actions run status via the public API, then
 the live URL's build stamp).
