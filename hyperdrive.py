@@ -86,6 +86,24 @@ def _url(target: str) -> str | None:
     return None
 
 
+_GENRE = (r"poem|haiku|song|rap|story|joke|letter|e-?mail|mail|message|note|text|reply|response|answer|list|report|summary|paragraph|sentence|essay|"
+          r"article|post|tweet|caption|description|bio|blurb|speech|script|outline|intro|introduction|invitation|review|plan|agenda|function|program|"
+          r"code|comment|formula|headline|title|line|verse|bullet|point|idea|question|word")
+_COMPOSE = re.compile(rf"^(?:me\s+|us\s+)?(?:a|an|the|some|my|our|this|another|one|two|three|four|five|\d+)\s+(?:[\w'-]+\s+){{0,3}}?(?:{_GENRE})s?\b"
+                      r"|^(?:about|something|back)\b|\bsummar|\b(?:reply|answer)\s+to\b", re.I)
+_INTO = re.compile(r"\b(?:in|into|on|to)\s+(?:the\s+|my\s+)?[\w '-]{0,40}?(?:box|field|bar|input)$", re.I)
+
+
+def composes(cmd: str) -> bool:
+    """"write a poem about rain" asks for a text to be written; "type hello" (or anything in quotation marks) is the text itself."""
+    verb, _, body = cmd.strip().partition(" ")
+    if body.lower().startswith("text ") and verb.lower() == "enter":
+        body = body[5:]
+    if not body or body[0] in "\"'“”‘’":
+        return False
+    return bool(_COMPOSE.search(body)) or (verb.lower() == "write" and re.match(r"to\s+(?!do\b|be\b)\w", body, re.I) is not None)
+
+
 def parse_one(cmd: str) -> dict | None:
     """One instant command → an action dict in the COMPUTER USE schema, or None (needs the agent)."""
     c = re.sub(r"\s+", " ", cmd).strip().rstrip(".!")
@@ -111,8 +129,8 @@ def parse_one(cmd: str) -> dict | None:
     m = re.match(r"^(?:type|write|enter text) [\"“']?(.+?)[\"”']?$", c, re.I)
     if m and low.startswith(("type ", "write ", "enter text ")):
         text = m.group(1)
-        if len(text) > core.MAX_TYPE:
-            return None
+        if len(text) > core.MAX_TYPE or composes(c) or _INTO.search(c):
+            return None                                  # to be written, or meant for one certain field
         return {"type": "type", "text": text}
     m = re.match(r"^(?:search(?: the web| google)?(?: for)?|google|look up) (.+)$", low)
     if m:
@@ -199,7 +217,17 @@ class Hyperdrive:
     def engine(self):
         return self.st.get("computeruse")
 
+    def _ends(self) -> None:
+        """A run handed to the agent gets the agent's real end, step count and time."""
+        eng = self.engine()
+        ended = {x["id"]: x for x in (eng.history if eng else [])}
+        for r in self.runs:
+            x = ended.get(r.get("task_id")) if r["status"] == "agent running" else None
+            if x:
+                r.update(status=x["status"], ms=round((x["ended"] - x["started"]) * 1000), note=x["summary"] or x["error"], direct=x.get("direct"))
+
     def snapshot(self) -> dict:
+        self._ends()
         n = self.stats["actions"]
         return {"ok": True, "tier": self.tier, "tiers": {k: {"label": v["label"], "settle": v["settle"],
                 "long_edge": v["long_edge"], "batch": v["batch"]} for k, v in TIERS.items()},
@@ -354,13 +382,7 @@ class Hyperdrive:
         if eng is None:
             return self._fail(text, "unavailable", [], "COMPUTER USE is not loaded on this install", mode="agent")
         tier = TIERS[self.tier]
-        try:
-            import computeruse as cu
-            cu.SETTLE = tier["settle"]
-            eng.settings["long_edge"] = tier["long_edge"]
-        except Exception:
-            pass
-        r = await eng.submit_task(text, source="hyperdrive")
+        r = await eng.submit_task(text, source="hyperdrive", settle=tier["settle"], long_edge=tier["long_edge"])     # for this task only
         if not r.get("ok"):
             return self._fail(text, "refused", [], r.get("error", "COMPUTER USE refused"), mode="agent")
         if tier["note"] and eng.task is not None:

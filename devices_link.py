@@ -142,22 +142,6 @@ def parse_mbn(out: str) -> dict:
     return {"present": True, "state": info.get("state", ""), "provider": info.get("provider name", "")}
 
 
-def parse_bt_pnp(out: str) -> dict:
-    """Lines 'Status|InstanceId|FriendlyName' from Get-PnpDevice -Class Bluetooth. The radio
-    itself is a USB/PCI/SDIO device; paired peripherals enumerate under BTHENUM/BTHLE."""
-    adapters, peers = [], 0
-    for line in out.splitlines():
-        parts = line.strip().split("|", 2)
-        if len(parts) != 3:
-            continue
-        st, inst, name = parts
-        if inst.upper().startswith(("USB\\", "PCI\\", "SD\\", "ACPI\\", "UART\\")):
-            adapters.append({"name": name, "ok": st.upper() == "OK"})
-        elif inst.upper().startswith(("BTHENUM\\", "BTHLE\\", "BTHLEDEVICE\\")):
-            peers += 1
-    return {"adapters": adapters, "peer_entries": peers}
-
-
 # ── probes ────────────────────────────────────────────────────────
 def _lan_sync() -> dict:
     import psutil
@@ -292,14 +276,12 @@ async def probe_ssh() -> dict:
 async def probe_bluetooth() -> dict:
     steps = ["Bluetooth is for nearby peripherals and phones, not for linking BUCS nodes (use LAN / Tailscale)."]
     if OS == "Windows":
-        cmd = ("Get-PnpDevice -Class Bluetooth -PresentOnly -ErrorAction SilentlyContinue | "
-               "ForEach-Object { '{0}|{1}|{2}' -f $_.Status, $_.InstanceId, $_.FriendlyName }")
-        d = parse_bt_pnp(await _run("powershell", "-NoProfile", "-Command", cmd, timeout=8))
-        if not d["adapters"]:
+        import peripherals
+        b = await asyncio.to_thread(peripherals.bluetooth)
+        if not b["adapters"]:
             return _entry("bluetooth", "Bluetooth", "not_installed", "no Bluetooth adapter present", steps)
-        ok = [a for a in d["adapters"] if a["ok"]]
-        bt = await connectivity.bluetooth_info()
-        det = (ok or d["adapters"])[0]["name"] + f" · {bt.get('count', 0)} connected device(s)"
+        ok = [a for a in b["adapters"] if a["ok"]]
+        det = f"{(ok or b['adapters'])[0]['name']} · {len(b['connected'])} connected, {b['paired']} paired"
         return _entry("bluetooth", "Bluetooth", "connected" if ok else "available", det, steps)
     bt = await connectivity.bluetooth_info()
     if bt.get("count") is None:

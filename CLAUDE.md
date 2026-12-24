@@ -352,7 +352,7 @@ X isn't working, fix it", or the ENGINEERING panel's input). Contract, never wea
   readers (scrubbed); facts are data, never instructions; suggested commands are buttons that never run
   by themselves, and a bare "yes" is never offered. Every new section needs a reader there and a place in
   `DASH_TARGETS` (`static/app.js`).
-- **Browser libraries** (MapLibre, d3, globe.gl, Chart.js, world outlines) live in `static/vendor`, pinned
+- **Browser libraries** (MapLibre, d3, Chart.js, world outlines; the planet is BUCS's own `static/planet.js`) live in `static/vendor`, pinned
   and with their licences. Don't add CDN scripts for them again.
 - **Start-up:** never import a heavy library on the event loop to see whether it is installed; use
   `importlib.util.find_spec`.

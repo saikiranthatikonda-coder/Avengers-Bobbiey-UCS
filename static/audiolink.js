@@ -100,6 +100,8 @@
     const w = $("#al-warn");
     w.hidden = !d.warning; w.textContent = d.warning || "";
     $("#al-mic-name").textContent = d.in_use.input ? `· ${d.in_use.input}` : "";
+    if (Date.now() - micAt > 10000) $("#al-meter-lab").textContent = d.in_use.input === "voice listener off"
+      ? "the voice listener is off · JARVIS_VOICE=1 in .env switches it on" : "no sound level from the voice listener yet";
     $("#al-events").innerHTML = (d.events || []).length
       ? d.events.map(e => `<div class="al-ev"><span>${esc(ago(e.t))}</span>${esc(e.msg)}</div>`).join("")
       : `<div class="al-empty">Headsets connecting and disconnecting appear here. BUCS switches automatically.</div>`;
@@ -157,8 +159,10 @@
     }
   });
 
+  let micAt = 0;
   addEventListener("bucs-mic", e => {
     const m = e.detail || {};
+    micAt = Date.now();
     $("#al-fill").style.width = pct(m.peak || 0) + "%";
     $("#al-trig").style.left = pct(m.trigger || 0) + "%";
     const p = Math.round(100 * (m.peak || 0) / 32768);

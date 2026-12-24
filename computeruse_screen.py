@@ -180,6 +180,15 @@ def capture(monitor: int = 1, long_edge: int = 1280, quality: int = 70, step: in
     return fr, full
 
 
+def thumb(monitor: int = 1) -> bytes:
+    """A tiny grey picture of the screen, only to see whether it still changes. Never stored."""
+    from PIL import Image
+    with _lock, _mss() as s:
+        mons = s.monitors
+        shot = s.grab(mons[monitor if 1 <= monitor < len(mons) else 1])
+    return Image.frombuffer("RGB", shot.size, bytes(shot.bgra), "raw", "BGRX", 0, 1).reduce(8).convert("L").resize((96, 60), Image.BILINEAR).tobytes()
+
+
 def window_titles(rect: tuple[int, int, int, int] | None = None) -> list[str]:
     """Titles of visible, non-minimised top-level windows overlapping `rect` (Windows only;
     elsewhere []). Used by the privacy guard before a frame is stored or sent."""

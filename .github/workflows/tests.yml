@@ -5,7 +5,7 @@ name: Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, "integrations/**"]
     # website-only / docs-only pushes (every "release vX" commit, README edits) don't touch the app;
     # the Pages workflow still guards the website with tests.test_site
     paths-ignore: ["docs/**", "**/*.md"]

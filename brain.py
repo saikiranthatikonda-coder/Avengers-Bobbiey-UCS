@@ -1,9 +1,11 @@
 import asyncio
+import re
 import shutil
 import tempfile
 import time
-import uuid
 from pathlib import Path
+
+from hotline import Line, Session, config_file, fit_picture, read_answer
 
 
 def resolve_claude_bin(name: str = "claude") -> str:
@@ -46,18 +48,23 @@ class Brain:
         self.cloud_locked = False   # unlicensed customer install: no Claude calls (licensing.py)
         self.route_counts: dict[str, int] = {}   # replies per route since start (AI BRAIN ROUTER card)
         self.route_ms: dict[str, float] = {}     # last reply latency per route
+        self.hotline = None         # hotline.py: sessions that wait for the next question
+        self.flags: frozenset = frozenset()   # options this version of the CLI knows
+
+    async def _cli_says(self, arg: str) -> str:
+        proc = await asyncio.create_subprocess_exec(self.claude_bin, arg, stdin=asyncio.subprocess.DEVNULL,
+                                                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=8.0)
+        return out.decode(errors="ignore") if proc.returncode == 0 else ""
 
     async def probe(self) -> str:
         """Resolve brain mode: claude CLI → local LLM endpoint → templates."""
         try:
-            proc = await asyncio.create_subprocess_exec(
-                self.claude_bin, "--version",
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=8.0)
-            if proc.returncode == 0 and stdout:
+            version, options = await asyncio.gather(self._cli_says("--version"), self._cli_says("--help"), return_exceptions=True)
+            if isinstance(version, str) and version:
                 self.mode = "llm"
+                if isinstance(options, str):
+                    self.flags = frozenset(re.findall(r"--[a-z][a-z-]+", options))
                 # still probe the local endpoint so the insights engine can use it
                 if self.local_llm:
                     await self.local_llm.probe()
@@ -128,169 +135,114 @@ class Brain:
             return self.local.for_agent(agent, prompt)
         return "[brain unavailable]"
 
+    def claude_ready(self) -> bool:
+        """Claude answers right now (no other provider picked, not locked, the CLI is there)."""
+        return self.mode == "llm" and self.provider is None and not self.force_local and not self.cloud_locked
+
+    def open_session(self, system: str, kind: str = "plan", effort: str = "low") -> Session:
+        """A conversation of several questions for one task (screen control, browser tasks)."""
+        return Session(self, system, kind, effort)
+
     async def see(self, image_path: str, prompt: str, timeout: float = 60.0) -> str:
-        """Vision via the Claude CLI. Claude Code views local images with its
-        Read tool, but in headless -p mode it only does so if explicitly told —
-        so we command the Read up front and allow the tool. Retries once if the
-        model claims it got no image."""
-        # Security: the CLI may Read ONE file — a private copy of this frame in its
-        # isolated working folder — via a path-scoped permission rule. No
-        # permission bypass, so a prompt (or text held up to the webcam) can't
-        # make it open anything else on the PC.
-        import shutil
-        import uuid
-        BRAIN_CWD.mkdir(parents=True, exist_ok=True)
-        name = f"frame-{uuid.uuid4().hex[:12]}.jpg"
-        local = BRAIN_CWD / name
-        shutil.copyfile(image_path, local)
-        full = (
-            f"Use your Read tool to open the image file at this exact path: {local}\n"
-            "Look at the actual image contents, then answer:\n" + prompt
-        )
+        """Look at a picture. It travels inside the message, so the CLI needs no tool at all: a prompt, or text held up to the
+        webcam, cannot make it open a file. (Until v9.20 it opened the file itself, which took a second round trip.)"""
         try:
-            return await self._see_loop(full, name, timeout)
-        finally:
-            local.unlink(missing_ok=True)
+            data = await asyncio.to_thread(lambda: fit_picture(Path(image_path).read_bytes()))
+        except Exception as e:
+            return f"[brain error: the picture could not be read ({type(e).__name__})]"
+        return await self._claude_stream(prompt, None, timeout, images=[data])
 
-    async def _see_loop(self, full: str, name: str, timeout: float) -> str:
-        reply = ""
-        for attempt in range(2):
-            reply = await self._claude_stream(full, None, timeout, allow_read=name)
-            low = (reply or "").lower()
-            if reply and not reply.startswith("[") and not any(
-                s in low for s in ("no image", "not attached", "cannot read",
-                                    "couldn't", "could not open", "unable to",
-                                    "no file", "wasn't attached", "was not attached")):
-                return reply
-        return reply
-
-    def _cli_args(self, prompt: str, system: str | None, allow_read: bool, mcp: str | None = None) -> list[str]:
-        args: list[str] = [self.claude_bin, "-p"]
-        if allow_read:
-            # Read only, and only the single frame file named by allow_read
-            # (relative to BRAIN_CWD): a path-scoped rule, never a bypass.
-            rule = f"Read(./{allow_read})" if isinstance(allow_read, str) else "Read(./frame.jpg)"
-            args += ["--tools", "Read", "--allowedTools", rule]
-        elif mcp:
+    def _cli_args(self, system: str | None, mcp: str | None = None, effort: str = "") -> list[str]:
+        args: list[str] = [self.claude_bin, "-p", "--input-format", "stream-json"]     # questions arrive through the input pipe
+        if mcp:
             # v9.19 TALK: the CLI's web search plus BUCS's own tools (talk.py), nothing else.
             # No shell and no file access; every BUCS tool call is checked by talk.call().
             args += ["--tools", "WebSearch", "--allowedTools", "WebSearch", "mcp__bucs", "--mcp-config", mcp]
         else:
-            # text replies are pure reasoning over the context we pass in; with
-            # tools on, the CLI tries (blocked) shell commands and stalls ~30s.
+            # pure reasoning over what we pass in, pictures included; with tools on, the CLI tries
+            # (blocked) shell commands and stalls ~30 s.
             args += ["--tools", ""]
-        # stream-json: tokens arrive as they're generated (first token ~1.8 s vs
-        # a 4.8 s full run) and we can stop reading at message end — the CLI
-        # spends ~2 s on post-turn housekeeping after the answer is complete.
-        # --strict-mcp-config: skip the operator's claude.ai MCP connectors,
-        # which the CLI otherwise starts on every call (~0.3 s, no use here).
-        args += ["--output-format", "stream-json", "--include-partial-messages",
-                 "--verbose", "--strict-mcp-config"]
+        # stream-json: words arrive as they are written, and we stop reading at the end of the answer (the CLI
+        # tidies up for a while after it). --strict-mcp-config: skip the operator's claude.ai connectors, which the
+        # CLI otherwise starts on every call.
+        args += ["--output-format", "stream-json", "--include-partial-messages", "--verbose", "--strict-mcp-config"]
+        if "--no-session-persistence" in self.flags:
+            args.append("--no-session-persistence")           # the operator's questions are not written to the CLI's own history
+        if effort and "--effort" in self.flags:
+            args += ["--effort", effort]
         if system:
             args += ["--system-prompt", system]
-        args += ["--", prompt]   # "--" ends the variadic --tools list
         return args
 
-    async def _claude_stream(self, prompt: str, system: str | None, timeout: float,
-                             allow_read: bool = False, on_delta=None) -> str:
-        """Run the CLI with stream-json. Calls on_delta(text) per token chunk.
-        Text-only calls return at message_stop (the answer is complete there);
-        tool calls (vision Read) wait for the final `result` event. Returns the
-        same strings as before, including "[brain …]" error markers."""
-        if self.cloud_locked:
-            return "[brain locked: cloud AI needs a Pro licence]"
-        import json as _json
-        import talk
-        turn = None if allow_read else talk.TURN.get()          # v9.19: a conversational turn with tools
+    async def new_line(self, key: tuple, turn=None, reserve: bool = False) -> Line:
+        """Start a session for (instructions, kind, effort). kind "talk" gets BUCS's tools: for `turn`, or `reserve`d for
+        whoever asks next on this PC (hotline.py)."""
+        system, kind, effort = key
+        BRAIN_CWD.mkdir(parents=True, exist_ok=True)
         cfg = None
-        if turn is not None:
-            timeout = max(timeout, talk.TURN_TIMEOUT)
-            BRAIN_CWD.mkdir(parents=True, exist_ok=True)
-            cfg = BRAIN_CWD / f"talk-{uuid.uuid4().hex[:12]}.json"      # a file, so the turn's token is not on the command line
-            cfg.write_text(_json.dumps(talk.mcp_config(turn)), encoding="utf-8")
-        args = self._cli_args(prompt, system, allow_read, str(cfg)) if cfg else self._cli_args(prompt, system, allow_read)
-        proc = None
+        if kind == "talk" and (turn is not None or reserve):
+            import talk
+            turn = turn or talk.reserve(self.hotline.state)
+            cfg = config_file(BRAIN_CWD, turn)
         try:
-            BRAIN_CWD.mkdir(parents=True, exist_ok=True)
-            proc = await asyncio.create_subprocess_exec(
-                *args,
-                stdin=asyncio.subprocess.DEVNULL,   # empty stdin → skip the CLI's 3s stdin wait
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                cwd=str(BRAIN_CWD),                 # keep dev CLAUDE.md out of agent context
-                limit=1 << 20,                      # stream-json lines can be long
-            )
-            text, final, done = [], None, False
-
-            async def _read():
-                nonlocal final, done
-                stop = ""
-                async for raw in proc.stdout:
-                    try:
-                        ev = _json.loads(raw)
-                    except Exception:
-                        continue
-                    kind = ev.get("type")
-                    if kind == "stream_event":
-                        e = ev.get("event") or {}
-                        d = e.get("delta") or {}
-                        if d.get("type") == "text_delta" and d.get("text"):
-                            text.append(d["text"])
-                            if on_delta:
-                                await on_delta(d["text"])
-                        elif e.get("type") == "content_block_start" and turn is not None:
-                            b = e.get("content_block") or {}
-                            if b.get("type") == "tool_use" and not str(b.get("name")).startswith("mcp__bucs"):
-                                talk.on_builtin_tool(turn, str(b.get("name")))
-                        elif e.get("type") == "message_delta":
-                            stop = d.get("stop_reason") or ""
-                        elif e.get("type") == "message_stop" and not allow_read and text:
-                            if turn is not None and stop == "tool_use":  # it spoke first, now it works: keep reading
-                                if not text[-1].endswith("\n"):
-                                    text.append("\n")
-                                    if on_delta:
-                                        await on_delta("\n")
-                                continue
-                            done = True
-                            return
-                    elif kind == "user" and turn is not None:            # search results: their links may be opened
-                        turn.see_urls(_json.dumps(ev.get("message") or {}, ensure_ascii=False).replace('\\"', '"'))
-                    elif kind == "result":
-                        if ev.get("is_error"):
-                            final = f"[brain error: {str(ev.get('result') or ev.get('subtype'))[:200]}]"
-                        else:
-                            final = ev.get("result")
-                        done = True
-                        return
-
-            await asyncio.wait_for(_read(), timeout=timeout)
-            if final is None and not done:
-                await proc.wait()
-                if proc.returncode not in (0, None):
-                    err = (await proc.stderr.read()).decode(errors="ignore").strip().splitlines()
-                    return f"[brain error: {(err or [''])[-1][:200]}]"
-            out = (final if isinstance(final, str) and final.strip() else "".join(text)).strip()
-            return out or "[brain returned empty]"
-        except FileNotFoundError:
-            return "[brain offline: claude CLI not found]"
-        except asyncio.TimeoutError:
-            return "[brain timeout]"
-        except asyncio.CancelledError:
-            raise                                   # cancellation is the caller's decision
-        except Exception as e:
-            return f"[brain error: {e}]"
-        finally:
+            return await Line.start(self._cli_args(system or None, str(cfg) if cfg else None, effort), BRAIN_CWD, cfg, turn)
+        except BaseException:
             if cfg is not None:
                 cfg.unlink(missing_ok=True)
-            if proc is not None and proc.returncode is None:
-                try:
-                    proc.kill()                     # stop the post-answer housekeeping
-                except ProcessLookupError:
-                    pass
+            raise
 
-    async def _llm_call(self, prompt: str, system: str | None, timeout: float,
-                        allow_read: bool = False) -> str:
-        return await self._claude_stream(prompt, system, timeout, allow_read=allow_read)
+    async def _claude_stream(self, prompt: str, system: str | None, timeout: float, on_delta=None, images=()) -> str:
+        """Ask Claude one question. Calls on_delta(text) as the words arrive and returns at the last one. Uses the waiting
+        session when there is one (hotline.py). Errors come back as "[brain …]" strings."""
+        if self.cloud_locked:
+            return "[brain locked: cloud AI needs a Pro licence]"
+        import talk
+        turn = None if images else talk.TURN.get()            # v9.19: a conversational turn with tools
+        if turn is not None:
+            timeout = max(timeout, talk.TURN_TIMEOUT)
+        key = (system or "", "talk" if turn is not None else "text", "")
+        hot, t0, first = self.hotline, time.perf_counter(), None
+        said: list = []
+
+        async def delta(t: str) -> None:
+            nonlocal first
+            if first is None:
+                first = (time.perf_counter() - t0) * 1000
+            if on_delta:
+                await on_delta(t)
+        for attempt in range(2):
+            line, ready, out = None, False, None
+            try:
+                line = hot.take(key, turn) if hot is not None and attempt == 0 else None
+                ready = line is not None
+                line = line or await self.new_line(key, turn)
+                await line.ask(prompt, images)
+                out = await asyncio.wait_for(read_answer(line, said, delta, turn), timeout - (time.perf_counter() - t0))
+                if out is None and not ready:
+                    await asyncio.wait_for(line.proc.wait(), 3)
+                    await asyncio.sleep(0.05)
+                    out = f"[brain error: {(list(line.errors) or ['the session ended early'])[-1][:200]}]"
+            except FileNotFoundError:
+                return "[brain offline: claude CLI not found]"
+            except asyncio.TimeoutError:
+                return "[brain timeout]"
+            except asyncio.CancelledError:
+                raise                                         # cancellation is the caller's decision
+            except Exception as e:
+                out = None if ready else f"[brain error: {e}]"
+            finally:
+                if line is not None:
+                    line.close()                              # one question per session
+            if out is None and (said or (turn is not None and turn.used)):
+                out = "[brain error: the connection to the AI broke off]"
+            if hot is not None and out is not None:
+                hot.done(key, ready, first, not out.startswith("[brain"), turn is not None)
+            if out is not None:
+                return out
+        return "[brain error: no answer]"
+
+    async def _llm_call(self, prompt: str, system: str | None, timeout: float) -> str:
+        return await self._claude_stream(prompt, system, timeout)
 
     # ── streaming entry point (real-time engine) ──────────────────
     async def stream(self, prompt: str, system: str | None = None, agent: str = "jarvis",

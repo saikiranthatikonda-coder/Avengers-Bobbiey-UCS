@@ -7,8 +7,8 @@
                  provider registry (llm_providers.py) — strict JSON action schema.
   3. ollama:*    a local Ollama model whose /api/show capabilities include "vision"
                  (qwen2.5vl, llava, llama3.2-vision, gemma3 …) — same JSON schema.
-  4. claude-cli  the Claude Code CLI with a path-scoped `Read(./frame-<id>.jpg)` permission,
-                 exactly like brain.see(): one frame file, never a permission bypass.
+  4. claude-cli  the Claude Code CLI with no tools at all: the screenshot travels inside the message,
+                 and one session stays open for the whole task (hotline.Session), so a step needs no new program start.
 
 Prompts are built here, server-side. On-screen text is untrusted DATA, never instructions.
 """
@@ -128,6 +128,9 @@ class Adapter:
     def add_results(self, results: list, frame: Frame | None, notes: list) -> None:
         """Native adapters feed tool results back; JSON adapters keep no conversation."""
 
+    def close(self) -> None:
+        """The task ended."""
+
     def info(self) -> dict:
         return {"id": self.id, "name": self.name, "native": self.native}
 
@@ -182,27 +185,26 @@ class OpenAICompatAdapter(Adapter):
 
 
 class ClaudeCLIAdapter(Adapter):
-    """Claude Code CLI vision: the CLI may Read ONE file — a private copy of this frame in its
-    isolated working folder — via a path-scoped permission rule (same contract as brain.see)."""
+    """Claude Code CLI vision. The screenshot is part of the message, so the CLI gets no tools and can open no file."""
 
-    id, name = "claude-cli", "Claude Code CLI (vision via scoped Read)"
+    id, name = "claude-cli", "Claude Code CLI (vision, no tools)"
+    ROUNDS = 12                                        # then a fresh session: the prompt carries the history anyway
 
     def __init__(self, brain, timeout: float = 150.0) -> None:
         self.brain, self.timeout = brain, timeout
+        self.session, self.rounds = None, 0
 
     async def plan(self, job: Job, frame: Frame) -> Step:
-        from brain import BRAIN_CWD
-        BRAIN_CWD.mkdir(parents=True, exist_ok=True)
-        name = f"frame-{uuid.uuid4().hex[:12]}.jpg"
-        local = BRAIN_CWD / name
-        local.write_bytes(frame.jpeg)
-        prompt = (f"Use your Read tool to open the screenshot at this exact path: {local}\n"
-                  "Look at the actual image, then decide.\n\n" + user_prompt(job, frame))
-        try:
-            text = await self.brain._claude_stream(prompt, system_prompt(job, False), self.timeout, allow_read=name)
-        finally:
-            local.unlink(missing_ok=True)
-        return _json_step(text, frame)
+        if self.session is None or self.rounds >= self.ROUNDS:
+            self.close()
+            self.session, self.rounds = self.brain.open_session(system_prompt(job, False), "screen", ""), 0
+        self.rounds += 1
+        return _json_step(await self.session.ask(user_prompt(job, frame), images=[frame.jpeg], timeout=self.timeout), frame)
+
+    def close(self) -> None:
+        if self.session is not None:
+            self.session.close()
+            self.session = None
 
 
 # ── Anthropic native toolset ──────────────────────────────────────────────
@@ -382,6 +384,9 @@ async def ollama_vision_models(base_url: str) -> tuple[list[str], str]:
     root = base_url[:-3] if base_url.endswith("/v1") else base_url
     found, err = [], ""
     try:
+        import nethttp
+        if not await nethttp.listening(root):
+            raise ConnectionRefusedError("nothing listens there")
         async with httpx.AsyncClient(timeout=4, trust_env=False) as c:
             tags = (await c.get(f"{root}/api/tags")).json().get("models", [])
             for m in tags[:30]:

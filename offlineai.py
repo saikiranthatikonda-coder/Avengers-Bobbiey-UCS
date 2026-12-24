@@ -90,6 +90,9 @@ class OfflineAI:
 
     async def running(self) -> bool:
         try:
+            import nethttp
+            if not await nethttp.listening(BASE):
+                return False
             r = await self._api("GET", "/api/version", timeout=2)
             return r.status_code == 200
         except Exception:

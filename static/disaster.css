@@ -104,8 +104,6 @@ button.dis-chip { background: transparent; cursor: pointer; font: inherit; font-
 button.dis-chip b { color: var(--text); font-weight: 600; margin-left: 0.15rem; }
 button.dis-chip:hover, button.dis-chip.on { color: var(--text); border-color: var(--accent); box-shadow: 0 0 6px var(--accent-glow); }
 .dis-mapbox { border-radius: 10px; }
-.dis-map-loc { position: absolute; left: 0.5rem; bottom: 0.35rem; font-family: var(--font-display); font-size: 0.44rem; letter-spacing: 0.16em;
-  color: var(--accent); background: rgba(2, 10, 20, 0.7); padding: 0.12rem 0.35rem; border-radius: 3px; pointer-events: none; }
 .dis-pt { cursor: pointer; }
 .dis-pt .dis-hit { fill: transparent; stroke: none; }
 .dis-pt:hover circle:not(.dis-hit):not(.dis-pulse), .dis-pt:focus circle:not(.dis-hit):not(.dis-pulse) { stroke: #fff; stroke-width: 1.4; }

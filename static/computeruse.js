@@ -31,6 +31,11 @@
           <button class="ft-link" id="cu-tpl-save" type="button" title="Save the task text above as a template">＋ SAVE AS TEMPLATE</button>
           <button class="ft-link" id="cu-tpl-del" type="button" title="Delete the selected template" disabled>✕ DELETE</button>
         </div>
+        <div class="cu-where" id="cu-where" role="radiogroup" aria-label="Where the task runs">
+          <button type="button" role="radio" aria-checked="true" class="on" data-where="" title="Your own windows: SIDEKICK uses their buttons and fields">THIS SCREEN</button>
+          <button type="button" role="radio" aria-checked="false" data-where="web" title="A browser window of BUCS's own: your mouse and keyboard stay free">OWN BROWSER</button>
+        </div>
+        <div class="cu-note" id="cu-where-note"></div>
         <div class="cu-row">
           <select id="cu-adapter" class="cu-select" title="Vision model"></select>
           <button class="cmd-btn cu-go" id="cu-start" type="button">RUN TASK</button>
@@ -53,6 +58,7 @@
             <label>Max steps <input id="cu-steps" class="cu-num" type="number" min="1" max="100"></label>
             <label>Max minutes <input id="cu-mins" class="cu-num" type="number" min="1" max="60"></label>
             <label>Min gap (s) <input id="cu-gap" class="cu-num" type="number" min="0.2" max="5" step="0.1"></label>
+            <label class="cu-chk" id="cu-direct-l"><input id="cu-direct" type="checkbox"> Use the real buttons and fields first (fastest)</label>
             <label class="cu-chk"><input id="cu-all" type="checkbox"> Approve every action (step mode)</label>
             <label class="cu-chk"><input id="cu-mouse" type="checkbox"> Pause when I move the mouse</label>
             <label class="cu-chk"><input id="cu-apps" type="checkbox"> Allow launching apps</label>
@@ -70,6 +76,7 @@
           <img id="cu-img" alt="Latest screenshot the agent saw" hidden>
           <svg id="cu-ov" class="cu-ov" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div class="cu-empty" id="cu-empty">The agent's view appears here while a task runs.<br>Screenshots stay on this PC and are deleted 10 min after the task ends.</div>
+          <div class="cu-speed" id="cu-speed" hidden></div>
           <div class="cu-banner" id="cu-banner" hidden></div>
         </div>
         <div class="cu-think" id="cu-think"></div>
@@ -105,9 +112,26 @@
     return h;
   }
 
+  /* A task done through the real controls has no pictures: its measured time is the picture. */
+  const sec = (s) => s < 10 ? s.toFixed(s < 1 ? 2 : 1) + " s" : s < 90 ? Math.round(s) + " s" : Math.round(s / 60) + " min";
+  function speed(t) {
+    const x = t && t.direct;
+    if (!x || !x.steps) return "";
+    const own = x.total_s || t.elapsed || 0, w = Math.max(1.5, Math.min(100, 100 * own / Math.max(own, x.hand_s)));
+    return `<div class="cu-sp-k">${x.web ? "OWN BROWSER" : "REAL CONTROLS"} · ${x.steps} STEP${x.steps === 1 ? "" : "S"} · ${Math.round(x.ms / x.steps)} ms EACH</div>
+      <div class="cu-sp-n">${sec(own)}</div>
+      <div class="cu-sp-r"><span>BUCS</span><i><b style="width:${w}%"></b></i><em>${sec(own)}</em></div>
+      <div class="cu-sp-r hand"><span>BY HAND</span><i><b style="width:${Math.min(100, 100 * x.hand_s / Math.max(own, x.hand_s))}%"></b></i><em>≈ ${sec(x.hand_s)}</em></div>
+      <div class="cu-sp-s">${x.rounds ? `The AI planned it in ${x.rounds} round${x.rounds === 1 ? "" : "s"}.` : "No AI call was needed."} “By hand” is an estimate from usual pointing and typing times.</div>`;
+  }
+  window.cuSpeed = speed;
+
   function renderScreen(d) {
     const t = d.task, img = $c("cu-img"), ov = $c("cu-ov");
-    const fr = t && t.frame;
+    const fr = t && t.frame, sp = fr && t.frames_kept ? "" : speed(t);
+    if ($c("cu-speed").dataset.h !== sp) { $c("cu-speed").innerHTML = sp; $c("cu-speed").dataset.h = sp; }
+    $c("cu-speed").hidden = !sp;
+    if (sp) { img.hidden = true; ov.innerHTML = ""; $c("cu-empty").hidden = true; $c("cu-frame-lab").textContent = "used directly, no pictures taken"; frameKey = ""; return; }
     if (!t || !fr || !t.frames_kept) {
       img.hidden = true; ov.innerHTML = ""; $c("cu-empty").hidden = false;
       $c("cu-frame-lab").textContent = t && t.frame && !t.frames_kept ? "screenshots deleted" : "no frame";
@@ -147,7 +171,7 @@
 
   function renderSteps(d) {
     const t = d.task;
-    $c("cu-step-n").textContent = t ? `${t.step}/${t.max_steps} · ${Math.round(t.elapsed)} s` : "0";
+    $c("cu-step-n").textContent = t ? `${t.step}/${t.max_steps} · ${sec(t.elapsed)}` : "0";
     if (!t || !t.steps.length) { $c("cu-steps-list").innerHTML = `<div class="tf-empty">${t ? "waiting for the first action…" : "no task yet"}</div>`; return; }
     const list = $c("cu-steps-list"), atBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 8;
     list.innerHTML = t.steps.map((s) => `
@@ -226,6 +250,7 @@
     if (settingsDirty) return;
     const s = d.settings;
     $c("cu-steps").value = s.max_steps; $c("cu-mins").value = s.max_minutes; $c("cu-gap").value = s.min_interval;
+    $c("cu-direct").checked = s.direct !== false; $c("cu-direct-l").hidden = !(d.direct && d.direct.available);
     $c("cu-all").checked = s.approve_all; $c("cu-mouse").checked = s.pause_on_mouse;
     $c("cu-apps").checked = s.allow_apps; $c("cu-urls").checked = s.allow_urls;
     $c("cu-dirs").value = (s.allowed_dirs || []).join("\n");
@@ -240,16 +265,18 @@
     const st = d.status || "idle", active = ACTIVE.includes(st);
     $c("cu-state").textContent = LABEL[st] || st.toUpperCase();
     $c("cu-dot").className = "cu-dot " + st;
-    const chosen = d.task && active ? d.task.adapter_name : (d.chosen ? d.chosen.name : "none available");
+    const dr = d.direct || {}, web = where === "web";
+    const chosen = d.task && active ? d.task.adapter_name : web ? "OWN BROWSER" : (dr.ready ? "REAL CONTROLS" + (d.chosen ? ", then " + d.chosen.name : "") : d.chosen ? d.chosen.name : "none available");
+    renderWhere(dr);
     $c("cu-model").textContent = chosen;
     $c("cu-safe").textContent = d.hotkey ? `FAIL-SAFE: MOUSE TO A CORNER · ${d.hotkey.toUpperCase()}` : "FAIL-SAFE: MOUSE TO A CORNER";
     $c("cu-hk").textContent = `Emergency stop: slam the mouse into any screen corner${d.hotkey ? " or press " + d.hotkey : ""}. Moving the mouse during a task pauses the agent.`;
     const nm = $c("cu-nomodel");
-    nm.hidden = !d.no_model; if (d.no_model) nm.innerHTML = `<b>NO VISION MODEL</b> ${esc(d.howto)}`;
+    nm.hidden = !d.no_model || web || dr.ready; if (d.no_model) nm.innerHTML = `<b>NO VISION MODEL</b> ${esc(d.howto)}`;
     const pm = d.permissions || {}, pb = $c("cu-perm");
-    pb.hidden = pm.ok !== false;
+    pb.hidden = pm.ok !== false || web;
     if (pm.ok === false) pb.innerHTML = `<b>SCREEN CONTROL UNAVAILABLE</b> ${esc((pm.problems || []).join("; "))}${(pm.howto || []).length ? `<br>${(pm.howto || []).map(esc).join("<br>")}` : ""}`;
-    $c("cu-start").disabled = active || !!d.no_model || pm.ok === false;
+    $c("cu-start").disabled = active || (web ? !dr.web : pm.ok === false || (!!d.no_model && !dr.ready));
     $c("cu-pause").disabled = !active || ["paused", "taken_over"].includes(st);
     $c("cu-resume").disabled = st !== "paused";
     $c("cu-take").disabled = !active || st === "taken_over";
@@ -265,6 +292,47 @@
     timer = setTimeout(refresh, active ? 900 : 8000);
   }
 
+  // ── where a task runs: the person's own screen, or a browser window of BUCS's own ──
+  let where = "", adding = "";
+  function renderWhere(dr) {
+    const box = $c("cu-where"), note = $c("cu-where-note");
+    box.hidden = !("web" in dr);                              // a BUCS from before v10 has only the screen
+    note.hidden = box.hidden;
+    const html = where === "web"
+      ? (dr.web ? "Runs in a separate window. Your mouse and keyboard stay free, and passwords stay yours to type."
+        : /add-ons/.test(dr.web_why || "") ? `This needs one small part first: <button class="ft-link" type="button" id="cu-web-add">${adding || "＋ ADD BROWSER HANDS"}</button> (Playwright MCP by Microsoft, Apache-2.0, about 19 MB)`
+        : esc(dr.web_why || "not ready"))
+      : dr.ready ? "Uses the real buttons and fields of the window in front, and looks at the screen only when a program hides them."
+        : esc(dr.available && !dr.on ? "Real buttons and fields are switched off under PERMISSIONS & LIMITS." : dr.why || "Looks at the screen for every step.");
+    if (note.dataset.h !== html) { note.innerHTML = html; note.dataset.h = html; }
+  }
+  $c("cu-where").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-where]"); if (!b) return;
+    where = b.dataset.where;
+    for (const x of $c("cu-where").children) { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); }
+    $c("cu-adapter").disabled = where === "web";
+    if (data) render(data);
+  });
+  mount.addEventListener("click", async (e) => {
+    if (e.target.id !== "cu-web-add" || adding) return;
+    adding = "ADDING…"; if (data) renderWhere(data.direct || {});
+    const r = await post("/api/addons/install", { id: "browser" });
+    if (r.ok === false) { adding = ""; log(esc(r.error || "not added"), "warn"); refresh(); }
+  });
+
+  // every step of a task announces itself: show it at once instead of at the next look
+  let soon = 0;
+  window.addEventListener("bucs-msg", (e) => {
+    const m = e.detail || {};
+    if (m.type === "addon" && m.id === "browser") {
+      adding = m.done ? "" : `ADDING… ${Math.round(m.pct || 0)} %`;
+      if (m.error) log(esc(m.error), "warn");
+      if (m.done) setTimeout(refresh, 300); else if (data) renderWhere(data.direct || {});
+    }
+    if (m.type !== "computeruse" || soon) return;
+    soon = setTimeout(() => { soon = 0; refresh(); }, 60);
+  });
+
   async function refresh() {
     try { render(await (await fetch("/api/computeruse", { cache: "no-store" })).json()); }
     catch (e) { clearTimeout(timer); timer = setTimeout(refresh, 10000); }
@@ -274,7 +342,7 @@
     const b = e.currentTarget, task = $c("cu-task").value.trim();
     if (!task) { $c("cu-task").focus(); return; }
     b.disabled = true; b.textContent = "STARTING…";
-    const r = await post("/api/computeruse/task", { task, adapter: $c("cu-adapter").value });
+    const r = await post("/api/computeruse/task", { task, adapter: where === "web" ? null : $c("cu-adapter").value, hands: where || null });
     b.textContent = "RUN TASK";
     if (r.ok === false) log(esc(r.error || "refused") + (r.howto ? ` — ${esc(Array.isArray(r.howto) ? r.howto.join("; ") : r.howto)}` : ""), "warn");
     else log(`task started with ${esc(r.adapter && r.adapter.name)}`);
@@ -315,7 +383,7 @@
   $c("cu-save").addEventListener("click", async () => {
     const body = {
       monitor: +$c("cu-mon").value || 1, max_steps: +$c("cu-steps").value, max_minutes: +$c("cu-mins").value,
-      min_interval: +$c("cu-gap").value, approve_all: $c("cu-all").checked, pause_on_mouse: $c("cu-mouse").checked,
+      min_interval: +$c("cu-gap").value, direct: $c("cu-direct").checked, approve_all: $c("cu-all").checked, pause_on_mouse: $c("cu-mouse").checked,
       allow_apps: $c("cu-apps").checked, allow_urls: $c("cu-urls").checked, adapter: $c("cu-adapter").value,
       allowed_dirs: $c("cu-dirs").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
     };

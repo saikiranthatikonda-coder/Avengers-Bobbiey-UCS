@@ -70,6 +70,7 @@ class TTSPlayer:
         self._now: tuple | None = None             # the item playing now
         self._cut: list = []                       # speech interrupt() stopped, for resume()
         self.recent: list = []                     # (time, text) spoken lately, to recognise our own echo
+        self.mouth = None                          # mouth.Mouth (v10): Piper or CosyVoice, when chosen
         self._load_pref()
 
     HOLD_MAX_S = 20.0
@@ -176,20 +177,29 @@ class TTSPlayer:
 
     def _play_wav(self, path: str) -> bool:
         """Play the rendered reply on the chosen device. True when it played (or was cancelled)."""
-        try:
-            import wave
-            import numpy as np
-            import sounddevice as sd
-            from audiodevices import PA_LOCK, pa_match
-        except Exception:
-            return False
+        import wave
         try:
             with wave.open(path, "rb") as w:
                 sr, ch, sw = w.getframerate(), w.getnchannels(), w.getsampwidth()
                 raw = w.readframes(w.getnframes())
         except Exception:
             return False
-        if sw != 2 or not raw:
+        return sw == 2 and bool(raw) and self._play(raw, sr, ch)
+
+    def play_pcm(self, raw: bytes, sr: int) -> bool:
+        """Play 16-bit mono samples (mouth.py) at BUCS's volume."""
+        if self.volume < 100:
+            import numpy as np
+            raw = (np.frombuffer(raw, dtype=np.int16) * (self.volume / 100)).astype(np.int16).tobytes()
+        self._cancelled = False
+        return self._play(raw, sr, 1)
+
+    def _play(self, raw: bytes, sr: int, ch: int) -> bool:
+        try:
+            import numpy as np
+            import sounddevice as sd
+            from audiodevices import PA_LOCK, pa_match
+        except Exception:
             return False
         data = np.frombuffer(raw, dtype=np.int16).reshape(-1, ch)
         with PA_LOCK:
@@ -202,7 +212,7 @@ class TTSPlayer:
                     pass
             dev = None
             try:
-                dev = pa_match([dict(d) for d in sd.query_devices()], [dict(h) for h in sd.query_hostapis()],
+                dev = None if not self.output_name else pa_match([dict(d) for d in sd.query_devices()], [dict(h) for h in sd.query_hostapis()],
                                self.output_name or "", "output")
             except Exception:
                 dev = None
@@ -241,7 +251,10 @@ class TTSPlayer:
         # only if no engine is available.
         self.engine = self._detect_engine()
         if not self.engine:
-            return False
+            import mouth                       # no system voice here: an added Piper voice can still speak
+            if mouth.Piper().ready() is not None:
+                return False
+            self.engine = "mouth"
         self.enabled = True
         self.thread = threading.Thread(target=self._worker, daemon=True)
         self.thread.start()
@@ -429,6 +442,8 @@ class TTSPlayer:
             if self.loop and item[1] and not item[1].done():
                 self.loop.call_soon_threadsafe(self._settle, item[1])
         self._cancelled = True
+        if self.mouth is not None:
+            self.mouth.drop()
         self._drain()
         if self._sd_playing:                       # a reply playing on a chosen device
             try:
@@ -473,6 +488,8 @@ class TTSPlayer:
             self._cur = None
 
     def _speak_blocking(self, text: str, voice: str | None = None) -> None:
+        if self.mouth is not None and self.mouth.speak(self, text, voice):
+            return
         eng = getattr(self, "engine", None)
         if eng == "windows" and OS == "Windows":
             # a per-agent voice exists only on the persistent Windows speaker; every other
@@ -569,6 +586,8 @@ class TTSPlayer:
             return  # backpressure
         fut = self.loop.create_future()
         self.q.put((text, fut, on_start, channel, voice))
+        if self.mouth is not None:
+            self.mouth.prepare(text, voice)        # ready by the time the sentence before it ends
         try:
             await fut
         except Exception:

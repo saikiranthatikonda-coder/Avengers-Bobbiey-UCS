@@ -82,7 +82,12 @@ def _read_gpu():
 
 
 def _scan_peripherals():
-    """Windows PnP peripherals; [] elsewhere or on failure."""
+    """Cameras, sound, Bluetooth, drives and screens of this machine; [] when they can't be read."""
+    try:
+        import peripherals                 # the command host has it: asked directly, in milliseconds
+        return peripherals.scan()
+    except ImportError:
+        pass                               # another laptop runs with the two node files only
     if platform.system() != "Windows":
         return []
     ps = (

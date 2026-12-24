@@ -14,14 +14,14 @@
   (function hyperdrive() {
     const mount = document.getElementById("hyperdrive-mount");
     if (!mount) return;
-    const EX = ["new tab then go to github.com", "search for qwen 4 on youtube", "scroll down 5", "open notepad then type hello from BUCS", "volume down", "open my downloads folder and sort by date"];
+    const EX = ["new tab then go to github.com", "search for qwen 4 on youtube", "scroll down 5", "open notepad then type hello from BUCS", "click Save", "volume down", "open my downloads folder and sort by date"];
     mount.innerHTML = `
     <div class="bs-card ft-card hd-card" data-state="idle">
       <div class="ft-head">
         <div class="ft-head-txt">
           <div class="ft-kicker">HYPERDRIVE · VOICE COMPUTER CONTROL · LIVE</div>
           <div class="bs-title">TALK. IT CLICKS.</div>
-          <div class="bs-sub" id="hd-sub">Say or type what to do. Simple commands run instantly with no AI call; anything else becomes a fast, supervised Computer Use task.</div>
+          <div class="bs-sub" id="hd-sub">Say or type what to do. Shortcuts and plain commands like “click Save” or “put Asha in Name” run at once on the real buttons and fields, with no AI call. The AI plans the rest, and you approve what matters.</div>
         </div>
         <div class="ft-actions"><button class="cmd-btn hd-stop" type="button" data-hd="stop" title="Stop everything now (Esc twice)">■ STOP</button></div>
       </div>
@@ -67,7 +67,7 @@
       const runs = (snap && snap.runs) || [];
       if (!runs.length) return;
       $("hd-stream").innerHTML = runs.slice(0, 8).map(r => `<div class="hd-run hd-${esc(r.status.replace(/\s/g, "-"))}">
-        <div class="hd-rh"><b>${esc(r.text)}</b><span>${r.mode === "instant" ? "⚡ INSTANT" : "🧠 AI · " + esc((r.tier || "").toUpperCase())}${r.ms != null ? " · " + r.ms + " ms" : ""} · ${ago(r.ts)}</span></div>
+        <div class="hd-rh"><b>${esc(r.text)}</b><span>${r.mode === "instant" ? "⚡ INSTANT" : r.direct && r.direct.steps && !r.direct.rounds ? "⚡ REAL CONTROLS" : "🧠 AI · " + esc((r.tier || "").toUpperCase())}${r.ms != null ? " · " + r.ms + " ms" : ""} · ${ago(r.ts)}</span></div>
         ${(r.steps || []).length ? r.steps.map(s => `<div class="hd-step ${s.ok ? "" : "bad"}">${s.ok ? "✓" : "✗"} ${esc(s.action)} <i>${s.ms} ms</i></div>`).join("") : r.actions.map(a => `<div class="hd-step">· ${esc(a)}</div>`).join("")}
         ${r.note ? `<div class="hd-note">${esc(r.note)}</div>` : ""}</div>`).join("");
     }
@@ -110,6 +110,8 @@
         }
         const last = (t.steps || []).slice(-1)[0];
         if (last) $("hd-live").innerHTML = `🧠 ${esc(last.desc || last.action || "")} <span class="hd-dim">${esc((t.reasoning || "").slice(0, 120))}</span>`;
+        const sp = !(fr && fr.step != null) && window.cuSpeed ? window.cuSpeed(t) : "";      // done through real controls: no picture, a measured time
+        if (sp && $("hd-view").dataset.h !== sp) { $("hd-view").innerHTML = `<div class="hd-speed">${sp}</div>`; $("hd-view").dataset.h = sp; frameKey = ""; }
         if (d.pending) setState("countdown", "APPROVE ON COMPUTER USE");
         else if (["done", "failed", "stopped", "error"].includes(t.status)) { clearInterval(cuPoll); setState(t.status === "done" ? "done" : "error", t.status.toUpperCase()); $("hd-live").textContent = t.summary || t.error || t.status; setTimeout(() => setState("idle", "READY"), 4000); }
         else setState("thinking", "AI DRIVING");

@@ -994,8 +994,11 @@ async def r_core(state, q, cmd):
     import lens
     import sidekick
     s, last = sidekick.get(state), lens.get(state).last
-    out = {"source": "SIDEKICK CORE (/api/lens/sweep)", "as_of": _now_s(), "live_agent": s["agent"] or "jarvis", "doing": s["doing"],
-           "floating_window_open": sidekick.is_open(state)}
+    import connection
+    out = {"source": "HUMAN × AI CONNECTION (/api/connection, /api/lens/sweep)", "as_of": _now_s(), "live_agent": s["agent"] or "jarvis", "doing": s["doing"],
+           "floating_window_open": sidekick.is_open(state), "senses": connection.lines(state)}
+    if cmd:
+        out["running_now"] = [{k: w.get(k) for k in ("kind", "title", "state", "line")} for w in connection.work(state) if w["id"] != getattr(cmd, "id", None)] or "nothing"
     if not last:
         out["note"] = "No scan has run since BUCS started. Saying 'scan everything' reads every section and lists what needs the owner."
     elif cmd:
@@ -1119,8 +1122,8 @@ SECTIONS: dict[str, tuple[str, object, str]] = {
     "swarm": ("Mission Swarm", r_swarm, r"\b(mission swarm|swarm|last mission|mission (result|answer|status))\b"),
     "hyperdrive": ("HYPERDRIVE · voice computer control", r_hyperdrive,
                    r"\b(hyper ?drive|computer control|how fast (are|were) (you|the actions)|speed tier|last (pc )?action)\b"),
-    "core": ("Sidekick Core · what needs you", r_core,
-             r"\b(side ?kick( core)?|last scan|scan results?|needs? (me|my attention))\b"),
+    "core": ("Human × AI Connection · senses, work, what needs you", r_core,
+             r"\b(side ?kick( core)?|last scan|scan results?|needs? (me|my attention)|human (x|by|and|×) ai|(command|connection) cent(er|re)|your senses|microphone|silero|whisper|piper|cosyvoice|paddle ?ocr|yolo|playwright|own browser)\b"),
     "frontier": ("AI Frontier · what changed in AI", r_frontier,
                  r"\b(ai frontier|frontier|new (ai )?(models?|releases?|repos?)|new in ai|latest (in )?ai|ai news|trending models?)\b"),
     "arena": ("Model Arena", r_arena, r"\b(model arena|arena|scoreboard|which model (is|was) (best|fastest)|compare models?)\b"),

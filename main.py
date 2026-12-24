@@ -44,6 +44,7 @@ from licensing import Licensing
 from updater import Updater, request_exit
 import agents as agents_mod
 from orchestrator import Orchestrator
+import peripherals
 from productivity import Productivity
 from roadmap import Roadmap
 from routines import schedule_all
@@ -366,6 +367,23 @@ app = FastAPI(lifespan=lifespan, title="JARVIS")
 # Event streams are excluded by Starlette; WebSockets are not HTTP responses.
 from starlette.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=1400, compresslevel=5)
+
+
+class SameComputer:
+    """A browser on this very computer gains nothing from a compressed answer, so BUCS doesn't spend time on one (v10)."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "http" and (scope.get("client") or ("",))[0] in ("127.0.0.1", "::1"):
+            names = {k for k, _ in scope["headers"]}
+            if not names & {b"x-forwarded-for", b"cf-connecting-ip", b"forwarded"}:      # a tunnel's visitors are far away
+                scope = {**scope, "headers": [(k, v) for k, v in scope["headers"] if k != b"accept-encoding"]}
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(SameComputer)
 mimetypes.add_type("text/javascript", ".mjs")          # Windows may map it to text/plain, and browsers then refuse the map engine
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -1364,57 +1382,19 @@ def _scan_hardware() -> dict:
     return {"power": power, "volumes": vols[:6], "net": nets[:6]}
 
 
-def _scan_peripherals() -> list[dict]:
-    """Connected devices via Windows PnP (camera/audio/bluetooth/disk/monitor).
-    Returns [] on non-Windows or if enumeration is unavailable."""
-    import platform
-    if platform.system() != "Windows":
-        return []
-    import subprocess
-    ps = (
-        "Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | "
-        "Where-Object { $_.Class -in @('Camera','Image','AudioEndpoint',"
-        "'Bluetooth','WPD','DiskDrive','Monitor') } | "
-        "Select-Object FriendlyName,Class,Status | ConvertTo-Json -Compress"
-    )
-    try:
-        r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
-                           capture_output=True, text=True, timeout=9,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        if r.returncode != 0 or not r.stdout.strip():
-            return []
-        import json as _json
-        data = _json.loads(r.stdout)
-        if isinstance(data, dict):
-            data = [data]
-        seen, out = set(), []
-        for d in data:
-            name = (d.get("FriendlyName") or "").strip()
-            cls = (d.get("Class") or "").strip()
-            if not name or name in seen:
-                continue
-            seen.add(name)
-            out.append({"name": name[:44], "cls": cls,
-                        "ok": (d.get("Status") or "").upper() == "OK"})
-        # cameras/bluetooth first — the peripherals an operator cares about
-        order = {"Camera": 0, "Bluetooth": 1, "WPD": 2, "AudioEndpoint": 3,
-                 "DiskDrive": 4, "Monitor": 5, "Image": 6}
-        out.sort(key=lambda x: order.get(x["cls"], 9))
-        return out[:16]
-    except Exception:
-        return []
+_hw_lock = asyncio.Lock()
 
 
 @app.get("/api/hardware")
 async def hardware_endpoint():
-    import time as _t
-    loop = asyncio.get_running_loop()
-    if _t.time() - _hw_cache["ts"] > 8:
-        _hw_cache["data"] = await loop.run_in_executor(None, _scan_hardware)
-        _hw_cache["ts"] = _t.time()
-    if _t.time() - _periph_cache["ts"] > 30:
-        _periph_cache["data"] = await loop.run_in_executor(None, _scan_peripherals)
-        _periph_cache["ts"] = _t.time()
+    """Power, drives, networks and what is plugged in. One look serves every panel that asks within a few seconds."""
+    async with _hw_lock:
+        if time.time() - _hw_cache["ts"] > 4:
+            _hw_cache["data"] = await asyncio.to_thread(_scan_hardware)
+            _hw_cache["ts"] = time.time()
+        if time.time() - _periph_cache["ts"] > (8 if os.name == "nt" else 60):      # Windows answers in milliseconds, the others start a program
+            _periph_cache["data"] = await asyncio.to_thread(peripherals.scan)
+            _periph_cache["ts"] = time.time()
     return {**(_hw_cache["data"] or {}), "peripherals": _periph_cache["data"] or []}
 
 
@@ -2094,11 +2074,12 @@ def _exit_soon(reason: str) -> None:
 # module never imports main.py.
 import importlib  # noqa: E402
 
-FEATURE_MODULES = ("disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
-                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "sidekick")
+FEATURE_MODULES = ("addons", "disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
+                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "sidekick", "hotline", "eyes", "mouth", "homelink", "reflex", "webhands", "connection", "liveline")
 state["app"] = app            # v9.17: section readers (dashboard_context) need the ASGI app for live snapshots
 _feature_ctx = {"state": state, "app": app, "audit": lambda action, detail="": _audit(action, detail),
-                "commander": lambda: _commander(), "host_only": lambda request: _host_only(request)}
+                "commander": lambda: _commander(), "host_only": lambda request: _host_only(request),
+                "ws_gate": lambda ws: _ws_refused(ws)}
 for _name in FEATURE_MODULES:
     try:
         _m = importlib.import_module(_name)
@@ -2843,26 +2824,29 @@ def _read_version() -> str:
         return ""
 
 
-@app.websocket("/ws")
-async def ws_endpoint(ws: WebSocket):
-    # same perimeter as HTTP: loopback trusted; remote needs the session
-    # cookie (sent automatically by the logged-in browser) or ?token=
+def _ws_refused(ws: WebSocket) -> int:
+    """Why this WebSocket must be closed (its close code), or 0. The same perimeter as HTTP: loopback is trusted; remote needs
+    the session cookie (sent automatically by the logged-in browser) or ?token="""
     client = ws.client.host if ws.client else ""
     why = _origin_problem("GET", ws.headers.get("host", ""), ws.headers.get("origin"),
                           ws.headers.get("sec-fetch-site"), _is_loopback(client), True)
     if why:                                     # a foreign page can't listen in on the live feed
-        await ws.close(code=1008)
-        return
+        return 1008
     if not _is_loopback(client):
         cookie = ws.cookies.get("bucs_session", "")
         token = ws.query_params.get("token", "")
         if not (AUTH.password_set and (AUTH.verify_session(cookie)
                                        or AUTH.verify_api_token(token))):
-            await ws.close(code=1008)
-            return
+            return 1008
     lic = state.get("licensing")
-    if lic is not None and not lic.paid:
-        await ws.close(code=4402)                 # unlicensed customer install
+    return 4402 if lic is not None and not lic.paid else 0       # 4402: unlicensed customer install
+
+
+@app.websocket("/ws")
+async def ws_endpoint(ws: WebSocket):
+    refused = _ws_refused(ws)
+    if refused:
+        await ws.close(code=refused)
         return
     await ws.accept()
     hub: Hub = state["hub"]

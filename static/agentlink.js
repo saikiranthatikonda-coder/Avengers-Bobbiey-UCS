@@ -123,6 +123,8 @@
         showMap(); const r = await GM.myLocation(); log(r ? `map → your location (${esc(r.how)})` : "map → location unavailable", r ? "" : "warn");
       } else if (m.action === "map-fly" && GM && GM.flyToPlace) {
         showMap(); const r = await GM.flyToPlace(m.q); log(r ? `map → ${esc(r.name)}, ${esc(r.country || "")}` : `map → couldn't find “${esc(m.q)}”`, r ? "" : "warn");
+      } else if (m.action === "map-tour" && GM && GM.tour) {
+        showMap(); const ok = await GM.tour(m.on !== false); log(m.on === false ? "live tour stopped" : ok === false ? "live tour: no events to visit yet" : "live tour on · touch the globe to stop", ok === false ? "warn" : "");
       } else if (m.action === "live-track" && GM && GM.liveTrack) {
         showMap();
         const on = await GM.liveTrack(m.on !== false, !!m.nav);

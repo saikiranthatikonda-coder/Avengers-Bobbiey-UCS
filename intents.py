@@ -35,8 +35,17 @@ CANCEL_RE = re.compile(r"^\s*(stop|cancel|abort|never ?mind|shut up|quiet|silenc
                        r"stop talking|be quiet|that's enough)\b[\s.!]*$", re.I)
 
 
+EMERGENCY_RE = re.compile(r"^\s*(?:(?:hey |ok |okay )?(?:jarvis|bucs|sidekick)[\s,.!]+)?(?:emergency stop|all stop|(?:stop|cancel|abort|halt|kill|freeze) "
+                          r"(?:everything|all(?: (?:of (?:it|them|that)|tasks|agents|missions|actions|work))?))(?: (?:now|please|right now|immediately))?[\s.!]*$", re.I)
+
+
+def is_emergency(text: str) -> bool:
+    """v10: "stop everything", "emergency stop": agent missions and workflows too, not only what is being said or done right now."""
+    return bool(EMERGENCY_RE.match(text or ""))
+
+
 def is_cancel(text: str) -> bool:
-    return bool(CANCEL_RE.match(text or ""))
+    return bool(CANCEL_RE.match(text or "")) or is_emergency(text)
 
 
 def _r(say, agent=None, **kw) -> dict:
@@ -136,6 +145,24 @@ async def i_hyperdrive(ctx, text, low):
     return _r(f"Done in {run.get('ms', 0):.0f} milliseconds.", action={"name": "hyperdrive.instant", "ok": True})
 
 
+_WEB = re.compile(r"^(?:(?:hey |ok )?(?:jarvis|bucs|sidekick)[, ]+)?(?:please |can you |could you )?(?:(?:use|take|with|in|on) (?:the|your|a|bucs'?s?) (?:own )?(?:web ?)?browser"
+                  r"(?: to| and|,|:)?|browser task[:,]?|browse(?: the web)? (?:and|to))\s+(.{3,900}?)[.!]?$", re.I)
+
+
+async def i_webhands(ctx, text, low):
+    """v10: "use the browser to find …" → BUCS's own browser window (webhands.py)."""
+    m = _WEB.match(re.sub(r"\s+", " ", text).strip())
+    if not m:
+        return None
+    eng = ctx.get("computeruse")
+    why = _cu_gate(ctx) or (None if eng is not None else "Computer Use isn't loaded on this install, sir.")
+    if why:
+        return _r(why.replace("Computer Use", "The browser"), action={"name": "browser.task", "ok": False})
+    res = await eng.submit_task(m.group(1), source="browser", hands="web")
+    return _r("Working on it in my own browser window. Your mouse stays free." if res.get("ok") else f"I can't: {res.get('error', 'refused')}.",
+              action={"name": "browser.task", "target": m.group(1)[:80], "ok": bool(res.get("ok"))}, ui=[{"type": "dash-cmd", "target": "computeruse"}])
+
+
 _SK = r"(?:the |your )?(?:side ?kick|pop ?-?up|floating window|mini window)"
 _SK_OPEN = re.compile(rf"\b(?:open|show|start|launch|bring up|turn on|give me) {_SK}\b|\b(?:pop out|come out)(?: of the dashboard)?\b|"
                       r"\blive control on\b|\bturn on live control\b")
@@ -148,7 +175,7 @@ async def i_sidekick(ctx, text, low):
         import sidekick
         sidekick.close(ctx)
         return _r("Sidekick closed. Live control is off.", action={"name": "sidekick.close"})
-    if not _SK_OPEN.search(low):
+    if not _SK_OPEN.search(low) or re.search(r"\bside ?kick core\b", low):      # SIDEKICK CORE is a section
         return None
     why = _cu_gate(ctx)
     if why:
@@ -175,6 +202,32 @@ async def i_scan(ctx, text, low):
     async def run(progress):
         return lens.spoken(await lens.scan(ctx))
     return _r("Reading every section now.", "vision", slow=True, run=run, action={"name": "lens.sweep"}, ui=[{"type": "dash-cmd", "target": "core"}])
+
+
+_SENSES = re.compile(r"^(?:(?:hey |ok )?(?:jarvis|bucs|sidekick)[, ]+)?(?:"
+                     r"(?P<hear>(?:are you (?:still |even )?listening|(?:can|do) you (?:still )?hear me)(?: now| right now| to me)?)"
+                     r"|(?P<see>(?:can|do|are) you (?:see|seeing|read|reading|watch|watching|look|looking at) (?:my|the|this) (?:screen|window|display|desktop)(?: now| right now)?)"
+                     r"|(?P<all>what (?:can|could) you do (?:right now|now|at the moment)|what are your senses|(?:sense|senses|connection) (?:check|status)|which senses (?:are on|do you have)))\W*$", re.I)
+
+
+async def i_connection(ctx, text, low):
+    """v10: "are you listening", "can you see my screen", "what can you do right now" → what is really switched on."""
+    m = _SENSES.match(low)
+    if not m:
+        return None
+    import connection
+    if m["hear"]:
+        s = connection.listen(ctx)
+        return _r("Yes, I hear you." if s["state"] == "on" else "I can read what you type, but I can't hear you. " + s["line"], ui=[{"type": "dash-cmd", "target": "core"}] if s["state"] != "on" else [])
+    if m["see"]:
+        s = connection.see(ctx)
+        if s["state"] == "on" and s["allow"]["screen"]:
+            return None                                       # it may look: the agent does, and answers from what is there
+        if s["state"] == "need":
+            return _r("Not yet. " + s["line"], ui=[{"type": "dash-cmd", "target": "core"}])
+        return _r("No, my eyes are closed. Switch SCREEN on in HUMAN × AI CONNECTION, and I read the window in front of you. Pictures never leave this computer.",
+                  ui=[{"type": "dash-cmd", "target": "core"}])
+    return _r(connection.spoken(ctx), ui=[{"type": "dash-cmd", "target": "core"}])
 
 
 async def i_computeruse(ctx, text, low):
@@ -506,12 +559,36 @@ VOICE_SECTIONS = {
     "radar": "radar", "situational awareness": "radar", "situation awareness": "radar", "surroundings": "radar",
     "security agent": "secagent", "evolution": "evolution", "computer use": "computeruse", "phone": "phone",
     "privacy": "privacy", "sentinel": "sentinel", "ai control center": "agentos", "control center": "agentos",
-    "sidekick core": "core", "core": "core", "hyperdrive": "hyperdrive", "hyper drive": "hyperdrive", "routine forge": "forge", "routines": "forge", "forge": "forge",
+    "sidekick core": "core", "core": "core", "human x ai connection": "core", "human ai connection": "core", "human by ai connection": "core", "ai connection": "core",
+    "connection center": "core", "connection centre": "core", "command center": "core", "command centre": "core", "senses": "core", "hyperdrive": "hyperdrive", "hyper drive": "hyperdrive", "routine forge": "forge", "routines": "forge", "forge": "forge",
     "ai frontier": "frontier", "frontier": "frontier", "model arena": "arena", "arena": "arena",
     "mission swarm": "swarm", "swarm": "swarm", "horizon": "horizon", "next 24 hours": "horizon",
     "truth engine": "truth", "truth": "truth", "agent mind": "mind", "mind": "mind",
     "top": "top", "bottom": "bottom", "end": "bottom",
 }
+
+
+# everyday words: they name a section only when nothing else is said ("open weather", "show the system monitor")
+ALONE_SECTIONS = {
+    "weather": "weather", "forecast": "weather", "weather forecast": "weather", "system": "system", "system monitor": "system", "system vitals": "system",
+    "resources": "system", "hardware": "hardware", "network": "network", "fleet": "fleet", "nodes": "fleet", "computers": "fleet", "self healing": "selfheal",
+    "self heal": "selfheal", "licence": "licence", "license": "licence", "enterprise": "enterprise", "decisions": "decisions", "missions": "missions",
+    "productivity": "productivity", "focus": "productivity", "brain": "brain", "local ai": "brain", "local models": "brain", "open intelligence": "openintel",
+    "open intel": "openintel", "ai core": "agentos", "threat matrix": "threats", "threat board": "threats", "mission readiness": "readiness", "team": "roster",
+    "time machine": "timemachine", "world monitor": "osint", "privacy shield": "privacy", "call desk": "phone", "disaster centre": "disaster", "disaster center": "disaster",
+}
+_SEC_PRE = re.compile(r"^(?:(?:the|my|your|our|this|live|current|whole|entire|bucs)\s+)+")
+_SEC_POST = re.compile(r"(?:\s+(?:section|panel|page|tab|view|card|area|part|now|please|again|here|for me|(?:of|on|in|from) (?:the |my |your )?(?:dashboard|screen|page|bucs)))+$")
+
+
+def section_named(phrase: str) -> str | None:
+    """v10: the section this phrase names as a whole: "the travel mode section please" is travel. A sentence that only contains such a word
+    ("the truth about vaccines", "flights to Delhi") names none, and stays a question."""
+    p = re.sub(r"\s+", " ", phrase or "").strip(" .?!")
+    for q in (p, _SEC_POST.sub("", p), _SEC_PRE.sub("", _SEC_POST.sub("", p))):
+        if q in VOICE_SECTIONS or q in ALONE_SECTIONS:
+            return VOICE_SECTIONS.get(q) or ALONE_SECTIONS[q]
+    return None
 
 
 def section_in(low: str) -> str | None:
@@ -533,7 +610,15 @@ def looks_like_command(text: str) -> bool:
     return bool(_CMD_LEAD.match(normalize(text)))
 
 
+_TOUR = re.compile(r"\b(?:live|world|globe|planet|global) tour\b|\btour (?:of )?(?:the )?(?:world|globe|planet|live events?|map)\b|\bfly me (?:around|round) the (?:world|globe|planet)\b")
+
+
 async def i_ui(ctx, text, low):
+    # v10 · LIVE TOUR of the planet: flies from one important live event to the next
+    if _TOUR.search(low):
+        on = not re.search(r"\b(?:stop|end|cancel|quit)\b", low)
+        return _r("Starting the live tour. Touch the globe to stop it." if on else "Tour stopped.", ui=[{"type": "ui", "action": "map-tour", "on": on}],
+                  action={"name": "dashboard.map_tour", "target": "on" if on else "off"})
     # map view / mode: "switch the map to satellite", "show the live satellite view", "map to 3d globe"
     m = re.search(rf"\b(?:switch|change|set|turn|put)\s+{_MAPWORD}\s+(?:view\s+)?(?:to|into|on)\s+(?:the\s+)?([a-z0-9' ]+?)(?:\s+(?:view|mode))?$", low) \
         or re.search(rf"\b(?:show|open|give me)\s+(?:me\s+)?(?:the\s+)?([a-z0-9' ]+?)\s+(?:view|mode)\s+(?:of|on)\s+{_MAPWORD}$", low) \
@@ -586,7 +671,8 @@ async def i_ui(ctx, text, low):
     # "scroll down to the global activity map", "take me to OSINT", "go to the disaster map"
     m = re.search(r"^(?:scroll|go|jump|take me|move|navigate|bring me|head|skip)(?:\s+(?:up|down|back|over))?\s+to\s+(?:the\s+)?(.+)$", low) \
         or re.search(r"^(?:show me|bring up|pull up)\s+(?:the\s+)?(.+?)(?:\s+(?:section|panel))?$", low)
-    if m and sec and section_in(m.group(1)):
+    sec = section_named(m.group(1)) if m else None
+    if sec:
         if sec in ("top", "bottom"):
             return _r("Scrolling.", ui=[{"type": "ui", "action": "scroll", "to": sec}], action={"name": "dashboard.scroll", "target": sec})
         return _r(f"Here's the {m.group(1).strip()}.", ui=[{"type": "dash-cmd", "target": sec}],
@@ -594,7 +680,8 @@ async def i_ui(ctx, text, low):
     # v9.17 · "explain the threat matrix", "what does the truth engine show?" → AI LENS on that section
     m = re.search(r"^(?:explain|lens|read me|walk me through)\s+(?:the\s+)?(.+?)(?:\s+(?:section|panel))?\??$", low) \
         or re.search(r"^what does (?:the\s+)?(.+?)(?:\s+(?:section|panel))?\s+(?:show|say|mean)\??$", low)
-    if m and sec and sec not in ("top", "bottom") and section_in(m.group(1)):
+    sec = section_named(m.group(1)) if m else None
+    if sec and sec not in ("top", "bottom"):
         return _r(f"Reading the {m.group(1).strip()} for you.", ui=[{"type": "ui", "action": "lens", "target": sec}],
                   action={"name": "dashboard.lens", "target": sec})
     if re.search(r"^(?:next|following) (?:section|panel)$|^(?:go|scroll|move) to the next (?:section|panel)$", low):
@@ -1193,9 +1280,20 @@ async def i_browser(ctx, text, low):
                    "fullscreen": intent["fullscreen"]}])
 
 
+_OPEN_SECTION = re.compile(r"^(?:open|show|display|bring up|pull up|launch|see|view)(?: up)?(?: me)?\s+(.+)$")
+
+
 async def i_dashboard(ctx, text, low):
     if not re.search(_OPEN, low):
         return None
+    m = _OPEN_SECTION.match(normalize(low))
+    what = m.group(1) if m else ""
+    sec = section_named(what)
+    if sec and sec not in ("top", "bottom"):                  # v10: every section opens by its own name
+        return _r(f"Here's the {_SEC_PRE.sub('', _SEC_POST.sub('', what))}.", ui=[{"type": "dash-cmd", "target": sec}],
+                  action={"name": "dashboard.open", "target": sec})
+    if len(_SEC_PRE.sub("", _SEC_POST.sub("", what or low)).split()) > 3:
+        return None                                           # a whole sentence is a question or a task, not the name of a section
     for word, target in _SECTIONS.items():
         if re.search(rf"\b{word}", low):
             return _r(f"Bringing up {target} now, sir.", ui=[{"type": "dash-cmd", "target": target}],
@@ -1204,7 +1302,13 @@ async def i_dashboard(ctx, text, low):
 
 # order matters: actions that start with "open" (apps, sites) before dashboard
 # sections, specific questions before broad ones
-HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_sidekick, i_scan, i_hyperdrive, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_ui, i_radar,
+async def i_home(ctx, text, low):
+    """v10 HOME LINK: a sentence that names something in the operator's Home Assistant."""
+    import homelink
+    return await homelink.intent(ctx, text, low)
+
+
+HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_home, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_time, i_intel93, i_osint_mesh, i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_ui, i_radar,
             i_windows, i_browser, i_network, i_system, i_weather, i_calendar,
             i_inbox, i_sentinel, i_threats, i_news, i_privacy, i_memory, i_vision, i_missions, i_dashboard]
 

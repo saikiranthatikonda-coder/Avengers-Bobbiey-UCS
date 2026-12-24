@@ -237,7 +237,8 @@ class Engine:
                 return await self._finish(cmd, "done")
             if intents.is_cancel(cmd.text):
                 import talk
-                n = int(talk.stop_all(self.state)) + await self.cancel(reason=f"{cmd.source}: {cmd.text}")
+                hit = talk.stop_everything(self.state) if intents.is_emergency(cmd.text) else talk.stop_all(self.state)
+                n = int(bool(hit)) + await self.cancel(reason=f"{cmd.source}: {cmd.text}")
                 cmd.path, cmd.intent, cmd.handled_by = "control", "cancel", "jarvis"
                 cmd.reply = "Standing down." if n else "Nothing to stop, sir."
                 return await self._finish(cmd, "done")

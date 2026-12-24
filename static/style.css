@@ -19,6 +19,8 @@
   --font-body: 'Rajdhani', system-ui, sans-serif;
 }
 
+:where(a[href]) { color: var(--accent); }      /* a link without a style of its own was the browser's dark blue on near-black */
+
 body.theme-jarvis {
   --accent: #00d9ff; --accent-glow: rgba(0,217,255,0.45); --accent-soft: #4dffff;
   --stark: #ff7a00; --stark-glow: rgba(255,122,0,0.5);
@@ -2734,7 +2736,6 @@ a.cmd-btn { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* map row: no child (e.g. the globalmap canvas) may size its grid track; a canvas that
    sizes itself from its container would otherwise grow the track without bound */
-.map-row { grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) minmax(200px, 260px); }
 .map-row > * { min-width: 0; }
 #globalmap-mount { min-width: 0; max-width: 100%; overflow: hidden; }
 @media (max-width: 1280px) { .map-row { grid-template-columns: minmax(0, 1fr); } }

@@ -40,6 +40,7 @@ from typing import Awaitable, Callable
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+import nethttp
 import openintel_sources as os_
 
 HTTP_TIMEOUT = 20.0
@@ -540,7 +541,7 @@ def build_router(ctx) -> APIRouter:
         eng = _engine(ctx)
         eng.touch()
         eng.kick()
-        return eng.snapshot()
+        return nethttp.quick_json(eng.snapshot())
 
     @r.get("/api/openintel/status")
     async def openintel_status():

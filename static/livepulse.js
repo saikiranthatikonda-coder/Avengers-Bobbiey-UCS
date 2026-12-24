@@ -146,7 +146,7 @@
     { const tl = tiles.mic, p = last("mic");
       const live = p && t - st.micAt < 5e3;
       const vs = st.voice && t - st.voiceAt < 600e3 ? st.voice.toUpperCase() : null;
-      if (!p) { setState(tl, "wait"); if (vs) setText(tl, vs, "no mic level from the voice loop yet"); }
+      if (!p) { setState(tl, "wait"); if (vs) setText(tl, vs, "no mic level from the voice loop yet"); else if (st.micOff) setText(tl, "off", "voice listener is off"); }
       else { setText(tl, live ? Math.round(micPct(p.v)) + "%" : "idle", live ? `${vs || "LISTENING"} · peak ${p.v}` : `voice loop quiet · last level ${ago(st.micAt)} ago`);
              setState(tl, live ? "" : "stale"); } }
     { const tl = tiles.evt;
@@ -363,7 +363,14 @@
       dirty("agents", "cpu", "mem", "disk", "net");
     } catch (e) { /* the WebSocket feed will fill the tiles */ }
   }
-  loadStatus(); loadThreats();
+  async function loadMic() {                                  // no level can come while the listener itself is off: say so
+    try {
+      const d = await (await fetch("/api/audiolink", { cache: "no-store" })).json();
+      st.micOff = !!d.in_use && d.in_use.input === "voice listener off";
+      dirty("mic");
+    } catch (e) { /* the tile keeps waiting */ }
+  }
+  loadStatus(); loadThreats(); setTimeout(loadMic, 3000);
   setInterval(() => { if (!document.hidden) loadThreats(); }, 30e3);
   // staleness / "x s ago" text and the event histogram roll forward once a second
   setInterval(() => { if (document.hidden) return; paintText(); tiles.evt.dirty = true; tiles.mic.dirty = true; request(); }, 1000);

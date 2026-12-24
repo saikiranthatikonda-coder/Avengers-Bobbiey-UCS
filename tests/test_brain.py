@@ -86,9 +86,9 @@ class Routing(unittest.TestCase):
 
 
 class CliArgs(unittest.TestCase):
-    """The CLI call must run tool-less (text) or Read-only (vision), outside the repo."""
+    """The CLI gets no tools (text and pictures), runs outside the repo, and never sees the question on its command line."""
 
-    def _capture(self, **kw):
+    def _capture(self, call):
         seen = {}
 
         async def fake_exec(*args, **opts):
@@ -96,24 +96,37 @@ class CliArgs(unittest.TestCase):
             raise FileNotFoundError
 
         with mock.patch.object(brain.asyncio, "create_subprocess_exec", fake_exec):
-            asyncio.run(Brain(claude_bin="claude")._llm_call("hi", None, 5, **kw))
+            seen["reply"] = asyncio.run(call(Brain(claude_bin="claude")))
         return seen
 
     def test_text_call_disables_tools(self):
-        s = self._capture()
-        i = s["args"].index("--tools")
-        self.assertEqual(s["args"][i + 1], "")
+        s = self._capture(lambda b: b._llm_call("hi", None, 5))
+        self.assertEqual(s["args"][s["args"].index("--tools") + 1], "")
         self.assertNotIn("--dangerously-skip-permissions", s["args"])
         self.assertEqual(s["cwd"], str(BRAIN_CWD))
+        self.assertEqual(s["reply"], "[brain offline: claude CLI not found]")
 
-    def test_vision_call_is_read_only(self):
-        s = self._capture(allow_read=True)
-        i = s["args"].index("--tools")
-        self.assertEqual(s["args"][i + 1], "Read")
+    def test_picture_call_has_no_tools_either(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "frame.jpg"
+            p.write_bytes(b"\xff\xd8" + b"0" * 900)
+            s = self._capture(lambda b: b.see(str(p), "what is this?"))
+        self.assertEqual(s["args"][s["args"].index("--tools") + 1], "")
+        self.assertFalse([a for a in s["args"] if "Read" in a or "frame" in a])
 
-    def test_prompt_is_not_swallowed_by_tools_list(self):
-        s = self._capture()
-        self.assertEqual(s["args"][-2:], ["--", "hi"])
+    def test_the_question_is_not_on_the_command_line(self):
+        s = self._capture(lambda b: b._llm_call("where did I park", "be brief", 5))
+        self.assertFalse([a for a in s["args"] if "park" in a])
+        self.assertEqual(s["args"][s["args"].index("--input-format") + 1], "stream-json")
+        self.assertEqual(s["args"][s["args"].index("--system-prompt") + 1], "be brief")
+
+    def test_only_options_this_cli_knows(self):
+        b = Brain(claude_bin="claude")
+        self.assertNotIn("--no-session-persistence", b._cli_args("s", effort="low"))
+        self.assertNotIn("--effort", b._cli_args("s", effort="low"))
+        b.flags = frozenset({"--no-session-persistence", "--effort"})
+        self.assertIn("--no-session-persistence", b._cli_args("s"))
+        self.assertEqual(b._cli_args("s", effort="low")[-4:], ["--effort", "low", "--system-prompt", "s"])
 
 
 class AgentTelemetryContext(unittest.TestCase):

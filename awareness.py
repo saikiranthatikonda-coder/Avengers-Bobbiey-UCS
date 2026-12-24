@@ -20,7 +20,7 @@ import time
 CACHE_S = 15.0
 _cache: dict = {"t": 0.0, "key": None, "text": ""}
 
-SECTIONS = ("SIDEKICK CORE (scan everything: what needs you)", "HYPERDRIVE (voice computer control)", "ROUTINE FORGE (scheduled AI)", "AI FRONTIER", "MODEL ARENA",
+SECTIONS = ("HUMAN × AI CONNECTION with SIDEKICK CORE (listen, see, think, speak, act, home; the conversation, running work, add-ons; scan everything: what needs you)", "HYPERDRIVE (voice computer control)", "ROUTINE FORGE (scheduled AI)", "AI FRONTIER", "MODEL ARENA",
             "MISSION SWARM", "HORIZON (next 24 hours)", "TRUTH ENGINE", "Computer Use", "Phone agent", "Evolution",
             "AI Control Center", "Custom agents", "Open intelligence", "Situation brief", "Connections hub",
             "Disaster response", "Audio link", "Screen link", "Travel mode", "Radar / surroundings", "OSINT theatre",
@@ -119,6 +119,15 @@ def _live_sections(state) -> str:
     return ("Live: " + "; ".join(bits) + ".") if bits else ""
 
 
+def _senses(state) -> str:
+    """What is really switched on, so that no agent claims to see or do what it can't (or the other way round)."""
+    try:
+        import connection
+        return "Your senses right now (HUMAN × AI CONNECTION): " + " ".join(connection.lines(state))
+    except Exception:
+        return ""
+
+
 def block(state: dict | None) -> str:
     """The awareness paragraph for an agent prompt. Never raises; '' when there is no state."""
     st = state or {}
@@ -129,7 +138,7 @@ def block(state: dict | None) -> str:
     if _cache["key"] == key and now - _cache["t"] < CACHE_S:
         return _cache["text"]
     try:
-        lines = [_location(st), _agenda(st), _brain_and_mic(st), _live_sections(st),
+        lines = [_location(st), _agenda(st), _brain_and_mic(st), _senses(st), _live_sections(st),
                  "Dashboard sections you can read, open (\"take me to …\") or explain with AI LENS (\"explain …\"): "
                  + ", ".join(SECTIONS) + ".",
                  "You can also schedule jobs (ROUTINE FORGE), run a Mission Swarm or a Model Arena round, and control "

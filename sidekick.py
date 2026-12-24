@@ -86,7 +86,19 @@ def on_event(s: dict, m: dict) -> None:
             s["reply"] = str(m.get("text", ""))[:700]
 
 
-def pending(state) -> dict | None:
+def core_waiting(state, age: float) -> dict | None:
+    """The oldest AI CORE approval (a tool or a workflow step) that is still open."""
+    tools = getattr(state.get("agentos"), "tools", None)
+    ap = next((a for a in reversed(tools.pending()) if time.time() - a["created"] < age), None) if tools is not None else None
+    if ap is None:
+        return None
+    if ap["kind"] != "tool":
+        return {"id": "core:" + ap["id"], "kind": "approval", "text": (ap.get("message") or f"continue the workflow {(ap.get('args') or {}).get('workflow', '')}")[:400]}
+    args = ", ".join(f"{k}: {v}" for k, v in list((ap.get("args") or {}).items())[:4])
+    return {"id": "core:" + ap["id"], "kind": "approval", "text": f"{ap['tool'].replace('_', ' ')}{' · ' + args if args else ''} · asked by {ap.get('requester') or 'an agent'}"[:400]}
+
+
+def pending(state, age: float = 900) -> dict | None:
     e = talk.cu(state)
     if talk.cu_active(state) and getattr(e, "ctl", None) and e.ctl.pending:
         p = e.ctl.pending
@@ -100,7 +112,7 @@ def pending(state) -> dict | None:
     if hd is not None and getattr(hd, "pending", None):
         q = hd._pend_pub()
         return {"id": q["id"], "kind": "countdown", "text": " → ".join(q["actions"])[:400], "left": q["left"]}
-    return None
+    return core_waiting(state, age)
 
 
 def view(state) -> dict:
@@ -228,6 +240,13 @@ def build_router(ctx) -> APIRouter:
         if d.id == "cu":
             e = talk.cu(st)
             return (e.reply(d.text) if d.text else e.decide("approve" if d.yes else "deny")) if e else {"ok": False}
+        if d.id.startswith("core:"):                         # v10: an AI CORE approval, answered where you are
+            c = st.get("agentos")
+            if c is None:
+                return {"ok": False, "error": "nothing is waiting"}
+            res = await c.decide_approval(d.id[5:], d.yes, True)
+            await c.broadcast_change()
+            return {k: res[k] for k in ("ok", "error") if k in res}
         hd = st.get("hyperdrive")
         if hd is not None and getattr(hd, "pending", None) and hd.pending["id"] == d.id:
             return hd.decide(d.id, now=d.yes)

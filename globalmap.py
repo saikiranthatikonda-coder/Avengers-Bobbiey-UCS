@@ -35,6 +35,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 import globalmap_sources as gs
+import nethttp
 from atomicio import atomic_write_text
 
 STORE = Path(__file__).resolve().parent / ".update" / "globalmap.json"   # operator's saved places only
@@ -73,6 +74,7 @@ LAYERS = {
     "satellites": ("SATELLITES", ("celestrak",)),
     "space": ("SPACE WEATHER", ("swpc", "ovation")),
 }
+PLACE_LAYERS = {*LAYERS, "daynight", "fleet", "clouds"}      # a saved place also remembers the map's own local layers
 _RANK = {"ok": 4, "stale": 3, "limited": 2, "pending": 1, "unavailable": 0}
 
 Fetch = Callable[[str], Awaitable[gs.Resp]]
@@ -395,7 +397,7 @@ def build_router(ctx) -> APIRouter:
         eng = _engine(ctx)
         eng.touch("core")
         eng.kick()
-        return eng.snapshot()
+        return nethttp.quick_json(eng.snapshot())
 
     @r.get("/api/globalmap/status")
     async def globalmap_status():
@@ -410,7 +412,7 @@ def build_router(ctx) -> APIRouter:
             return JSONResponse({"error": "unknown layer", "layers": list(LAYERS)}, status_code=404)
         eng.touch(_GROUP.get(key, "core"))
         eng.kick()
-        return eng.layer(key)
+        return nethttp.quick_json(eng.layer(key))
 
     # -- saved places: commander-gated, audited, announced to every open dashboard
     async def _changed(action: str, detail: str) -> None:
@@ -447,7 +449,7 @@ def build_router(ctx) -> APIRouter:
     async def places_add(request: Request):
         if not ctx["commander"]():
             return _locked()
-        p, err = _places(ctx).add(await _body(request), set(LAYERS))
+        p, err = _places(ctx).add(await _body(request), PLACE_LAYERS)
         if err:
             return JSONResponse({"ok": False, "error": err}, status_code=400)
         await _changed("globalmap.place.add", p["name"])
@@ -457,7 +459,7 @@ def build_router(ctx) -> APIRouter:
     async def places_edit(pid: str, request: Request):
         if not ctx["commander"]():
             return _locked()
-        p, err = _places(ctx).edit(pid, await _body(request), set(LAYERS))
+        p, err = _places(ctx).edit(pid, await _body(request), PLACE_LAYERS)
         if err:
             return JSONResponse({"ok": False, "error": err}, status_code=404 if err == "unknown place" else 400)
         await _changed("globalmap.place.edit", p["name"])

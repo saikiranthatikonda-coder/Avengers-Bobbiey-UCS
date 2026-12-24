@@ -123,6 +123,8 @@ class PrivacyShield:
         self.rdns: dict[str, str | None] = {}
         self.last_sample = None
         self.error = None
+        self._rest: dict | None = None
+        self._rest_at = 0.0
 
     # ── outbound ──
     def _conns(self) -> list[tuple[str, int, str]]:
@@ -188,6 +190,11 @@ class PrivacyShield:
         except Exception:
             return set()
 
+    async def look(self) -> None:
+        """Files and git are read off the event loop, and one look serves half a minute."""
+        if self._rest is None or time.monotonic() - self._rest_at > 30:
+            self._rest, self._rest_at = await asyncio.to_thread(self.at_rest), time.monotonic()
+
     def at_rest(self) -> dict:
         files = []
         for name in PRIVATE_FILES:
@@ -196,7 +203,11 @@ class PrivacyShield:
                 st = p.stat()
                 files.append({"name": name, "bytes": st.st_size, "modified": st.st_mtime})
         upd = HERE / ".update"
-        n_upd = sum(1 for x in upd.rglob("*") if x.is_file()) if upd.is_dir() else 0
+        n_upd = 0
+        for top, dirs, names in os.walk(upd):
+            if Path(top) == upd and "addons" in dirs:
+                dirs.remove("addons")                            # downloaded program parts, not the owner's data
+            n_upd += len(names)
         rel = [f["name"] for f in files] + ([".update/"] if upd.is_dir() else [])
         ign = self._ignored(rel) if rel else set()
         git_ok = (HERE / ".git").exists()
@@ -238,7 +249,7 @@ class PrivacyShield:
         live = [h for h in hosts if now - h["last_seen"] <= SAMPLE_S * 2 + 5]
         unl = [h for h in hosts if h["scope"] == "internet" and not h.get("purpose")]
         ai = self.ai_route()
-        rest = self.at_rest()
+        rest = self._rest if self._rest is not None and time.monotonic() - self._rest_at < 90 else self.at_rest()
         exposed = [f["name"] for f in rest["files"] if f.get("git_ignored") is False]
         factors, score = [], 100
         if ai["local"] is False:
@@ -304,6 +315,7 @@ def build_router(ctx) -> APIRouter:
 
     @r.get("/api/privacy")
     async def privacy_get():
+        await _engine(ctx).look()
         return _engine(ctx).snapshot()
 
     @r.post("/api/privacy/scan")
