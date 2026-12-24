@@ -351,11 +351,11 @@ class Session:
                 try:
                     await self.line.ask(text_now, [fit_picture(i) for i in images])
                     reply = await asyncio.wait_for(read_answer(self.line, got, delta), timeout)
-                except (BrokenPipeError, ConnectionResetError, OSError):
-                    reply = None
-                except asyncio.TimeoutError:
+                except asyncio.TimeoutError:                  # before OSError: since Python 3.11 a time-out is one
                     self.close()
                     raise
+                except OSError:
+                    reply = None
                 if b.hotline:
                     b.hotline.done(self.key, hot, first, bool(reply) and not str(reply).startswith("[brain"), False)
                 if reply is not None or got:

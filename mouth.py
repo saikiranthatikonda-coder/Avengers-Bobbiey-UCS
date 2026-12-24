@@ -24,7 +24,7 @@ import threading
 import time
 import wave
 from collections import deque
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from pathlib import Path
 from statistics import median
 from urllib.parse import urlsplit
@@ -42,6 +42,7 @@ ENGINES = {"system": "System voice", "piper": "Piper", "cosyvoice": "CosyVoice"}
 VOICES = {"piper-northern": "en_GB-northern_english_male-medium", "piper-norman": "en_US-norman-medium", "piper-telugu": "te_IN-google-medium"}
 TELUGU = re.compile(r"[\u0c00-\u0c7f]")
 IDLE_S = 1800
+PATIENCE_S = 6                                              # a sentence that needs longer is spoken by the system voice
 
 
 class Trouble(Exception):
@@ -112,7 +113,7 @@ class Piper:
             self.said = deque(maxlen=5)
             threading.Thread(target=self._listen, args=(self.proc,), daemon=True).start()
             self.base = f"http://127.0.0.1:{port}"
-            end = time.time() + 40
+            end = time.time() + 90                            # the very first start took 37 s on a new Mac
             while time.time() < end:
                 if self.proc.poll() is not None:
                     raise Trouble("Piper stopped: " + (self.said[-1] if self.said else "no message"))
@@ -146,6 +147,7 @@ class Mouth:
         self.pool = ThreadPoolExecutor(1, thread_name_prefix="mouth")
         self.next: dict[tuple, Future] = {}
         self.rest = 0.0
+        self.late: Future | None = None                       # a sentence that took too long and is still being made
         try:
             d = json.loads(file.read_text(encoding="utf-8"))
             self.engine = d.get("engine") if d.get("engine") in ENGINES else "system"
@@ -201,7 +203,7 @@ class Mouth:
         return out
 
     def usable(self, voice: str | None) -> bool:
-        return self.engine != "system" and not voice and time.time() >= self.rest and self.why_not(self.engine) is None
+        return self.engine != "system" and not voice and time.time() >= self.rest and (self.late is None or self.late.done()) and self.why_not(self.engine) is None
 
     def prepare(self, text: str, voice: str | None = None) -> None:
         """A sentence was queued: make it now, while the one before is still playing."""
@@ -222,10 +224,20 @@ class Mouth:
         """Say it through the chosen voice. False = the system voice has to."""
         if not self.usable(voice):
             return False
-        gen, f = player._gen, self.next.pop((self.engine, text), None)
+        gen, f = player._gen, self.next.pop((self.engine, text), None) or self.pool.submit(self.make, text, self.engine)
         try:
-            data, rate = f.result(60) if f is not None else self.make(text)
-            if gen != player._gen:                            # interrupted while it was being made
+            end = time.monotonic() + PATIENCE_S
+            while not f.done():
+                if gen != player._gen:                        # interrupted while it was being made
+                    f.cancel()
+                    return True
+                if time.monotonic() > end:                    # it goes on getting ready; until then the system voice speaks
+                    self.late = f
+                    self.error = f"{ENGINES[self.engine]} needed more than {PATIENCE_S} seconds, so the system voice spoke"
+                    return False
+                wait([f], 0.05)
+            data, rate = f.result()
+            if gen != player._gen:
                 return True
             if not player.play_pcm(data, rate):
                 raise Trouble("the loudspeaker could not be used")

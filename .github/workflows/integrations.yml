@@ -94,7 +94,7 @@ jobs:
       - run: python tools/real_checks.py home http://127.0.0.1:8123 ha
       - name: What Home Assistant says
         if: failure()
-        run: docker logs ha 2>&1 | tail -60
+        run: docker logs ha > ha.log 2>&1; tail -60 ha.log
 
   cosyvoice:
     runs-on: ubuntu-latest
@@ -105,29 +105,30 @@ jobs:
         with: { python-version: "3.10" }
       - name: CosyVoice and its 300M-SFT voice, without a graphics card
         run: |
+          exec > >(tee "$RUNNER_TEMP/cosy.log") 2>&1
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
           sudo apt-get update -qq && sudo apt-get install -y -qq sox libsox-dev libportaudio2
           git clone -q --depth 1 --recursive --shallow-submodules https://github.com/FunAudioLLM/CosyVoice "$RUNNER_TEMP/cosy"
           cd "$RUNNER_TEMP/cosy" && git log -1 --format='CosyVoice %H %cs'
           python -m venv "$RUNNER_TEMP/cosyenv" && . "$RUNNER_TEMP/cosyenv/bin/activate"
           pip install -q "setuptools<81" wheel
-          # its own list, minus what only a graphics card or training needs
-          grep -viE '^(--extra-index-url|torch|torchaudio|onnxruntime|tensorrt|deepspeed|gradio|tensorboard|lightning-bolts|openai-whisper)' requirements.txt > cpu.txt
+          # its own list, minus what only a graphics card, training or its demo page needs
+          grep -viE '^(--extra-index-url|torch|torchaudio|onnxruntime|tensorrt|deepspeed|gradio|tensorboard|openai-whisper)' requirements.txt > cpu.txt
           pip install -q torch==2.3.1 torchaudio==2.3.1 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q --no-build-isolation openai-whisper==20231117
-          pip install -q -r cpu.txt onnxruntime==1.18.0
+          pip install -q numpy==1.26.4 && pip install -q --no-build-isolation openai-whisper==20231117
+          pip install -q -r cpu.txt onnxruntime==1.18.0 python-multipart
           python -c "from huggingface_hub import snapshot_download as d; d('FunAudioLLM/CosyVoice-300M-SFT', local_dir='model', ignore_patterns=['*.zip', '*.fp16*', 'asset/*'])"
           du -sh model
       - name: Start its server
         run: |
           cd "$RUNNER_TEMP/cosy/runtime/python/fastapi"
           nohup "$RUNNER_TEMP/cosyenv/bin/python" server.py --port 50000 --model_dir "$RUNNER_TEMP/cosy/model" > "$RUNNER_TEMP/cosy.log" 2>&1 &
-          for i in $(seq 180); do curl -s -o /dev/null http://127.0.0.1:50000/docs && break; sleep 2; done
-          tail -5 "$RUNNER_TEMP/cosy.log"
+          for i in $(seq 180); do curl -s -o /dev/null http://127.0.0.1:50000/docs && exit 0; kill -0 $! || exit 1; sleep 2; done
+          exit 1
       - uses: actions/setup-python@v6
         with: { python-version: "3.11", cache: pip }
       - run: pip install -r requirements.txt numpy==2.2.0
       - run: python tools/real_checks.py cosyvoice http://127.0.0.1:50000 英文女
-      - name: What the CosyVoice server says
+      - name: What CosyVoice says
         if: failure()
-        run: tail -60 "$RUNNER_TEMP/cosy.log"
+        run: python tools/ci_failed.py "$RUNNER_TEMP/cosy.log"

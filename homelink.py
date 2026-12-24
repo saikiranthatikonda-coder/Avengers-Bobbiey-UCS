@@ -31,6 +31,9 @@ KEEP = ("friendly_name", "device_class", "unit_of_measurement", "brightness", "c
 GROUP = ("light", "fan", "media_player")                    # what "everything" may mean
 KINDS = {"light": "light", "lights": "light", "lamps": "light", "fans": "fan", "switches": "switch", "plugs": "switch", "blinds": "cover", "curtains": "cover",
          "shutters": "cover", "covers": "cover", "locks": "lock", "doors": "lock", "speakers": "media_player", "tvs": "media_player"}
+MANY = re.compile(r"\b(?:light|lamp|led|bulb|spot|blind|curtain|shutter|shade|fan|speaker|door|window|lock|switche|plug|socket|radiator|sprinkler)s$", re.I)
+AFTER = {"turn_on": "on", "turn_off": "off", "lock": "locked", "unlock": "unlocked", "open_cover": "open", "close_cover": "closed", "open_valve": "open", "close_valve": "closed",
+         "media_play": "playing", "media_pause": "paused"}
 ON = {"on", "open", "unlocked", "playing", "heat", "cool", "heat_cool", "auto", "fan_only", "dry", "cleaning", "opening"}
 
 
@@ -160,7 +163,7 @@ class Home:
             await asyncio.sleep(0.2)
 
     def _take(self, m: dict) -> None:
-        if m.get("type") == "result":
+        if m.get("type") in ("result", "pong"):
             f = self._wait.get(m.get("id"))
             if f is not None and not f.done():
                 f.set_result(m)
@@ -201,7 +204,11 @@ class Home:
     def room(self, eid: str) -> str:
         return self.areas.get(self.where.get(eid, ""), "")
 
-    def say(self, eid: str) -> str:
+    def say(self, eid: str, already: str = "") -> str:
+        n = self.name(eid)
+        return f"{n} {'are' if MANY.search(n) else 'is'} {already}{self.value(eid)}"
+
+    def value(self, eid: str) -> str:
         s = self.states.get(eid) or {"s": "unknown", "a": {}}
         a, d, v = s["a"], eid.split(".")[0], s["s"].replace("_", " ")
         if d == "light" and s["s"] == "on" and a.get("brightness"):
@@ -216,7 +223,7 @@ class Home:
             v = on if s["s"] == "on" else off if s["s"] == "off" else v
         elif a.get("unit_of_measurement"):
             v += " " + a["unit_of_measurement"] if a["unit_of_measurement"] not in ("%", "°C", "°F") else a["unit_of_measurement"]
-        return f"{self.name(eid)} is {v}"
+        return v
 
     def items(self, sensors: bool = False) -> list[str]:
         return [e for e in self.states if e not in self.hidden and (sensors or e.split(".")[0] not in SENSORS)]
@@ -255,16 +262,19 @@ class Home:
         _, path, body = devices.ha_service_call(eid, service, data or {})
         domain, body = path.split("/")[3], {k: v for k, v in body.items() if k != "entity_id"}
         before, t0 = self.changes, time.perf_counter()
-        old = json.dumps(self.states.get(eid), sort_keys=True, default=str)
+        def face() -> str:
+            return json.dumps([(self.states.get(eid) or {}).get(k) for k in ("s", "a")], sort_keys=True, default=str)
+        old = face()
+        already = not body and (self.states.get(eid) or {}).get("s") == AFTER.get(service)       # nothing will change: don't wait for it
         await self.ask("call_service", domain=domain, service=service, service_data=body, target={"entity_id": eid})
         seen = False
-        while time.perf_counter() - t0 < 3 and not seen:
+        while time.perf_counter() - t0 < (0.3 if already else 3) and not seen:
             await asyncio.sleep(0.03)
-            seen = self.changes != before and json.dumps(self.states.get(eid), sort_keys=True, default=str) != old
+            seen = self.changes != before and face() != old
         ms = round((time.perf_counter() - t0) * 1000)
         if seen:
             self.ms.append(ms)
-        return {"ok": True, "entity_id": eid, "name": self.name(eid), "state": (self.states.get(eid) or {}).get("s"), "confirmed": seen, "ms": ms}
+        return {"ok": True, "entity_id": eid, "name": self.name(eid), "state": (self.states.get(eid) or {}).get("s"), "confirmed": seen, "already": already and not seen, "ms": ms}
 
 
 _LEAD = r"^(?:(?:hey|ok|okay|please|jarvis|can you|could you|would you|will you)[\s,]+)*"
@@ -347,8 +357,8 @@ async def do(home: Home, calls: list) -> str:
     bad = [r for r in res if not isinstance(r, dict)]
     if not good:
         return f"Home Assistant refused: {bad[0]}."
-    sure = [r for r in good if r["confirmed"]]
-    out = home.say(good[0]["entity_id"]) + "." if len(good) == 1 else f"Done, {len(good)} things."
+    sure = [r for r in good if r["confirmed"] or r["already"]]
+    out = home.say(good[0]["entity_id"], "already " if good[0]["already"] else "") + "." if len(good) == 1 else f"Done, {len(good)} things."
     if len(sure) < len(good) and calls[0][1] not in ("trigger", "press") and not calls[0][0].startswith(("scene.", "script.")):
         out += " Nothing has changed yet, so it may already have been that way." if not sure else f" {len(good) - len(sure)} did not change."
     return out + (f" {len(bad)} refused." if bad else "")
@@ -377,7 +387,7 @@ async def intent(state: dict, text: str, low: str) -> dict | None:
         import secrets
         d = describe(home, calls)
         state["talk_pending"] = {"id": secrets.token_hex(4), "name": "home_control", "args": {"calls": [list(c) for c in calls]}, "desc": d, "why": why,
-                                 "ts": time.time(), "agent": "jarvis", "host": True, "source": "voice"}
+                                 "ts": time.time(), "agent": "jarvis", "host": True, "source": "voice", "plain": True}
         if state.get("hub"):
             await state["hub"].broadcast({"type": "talk", "event": "ask", "desc": d, "why": why})
         return {"say": f"Shall I {d}? Say yes or no."}
@@ -445,7 +455,7 @@ def tools() -> list:
         q = a.get("about") or ""
         hit = h.match(q, sensors=True) if q else []
         want = [e for e in h.items(True) if set(words(q)) & set(words(h.name(e)) + words(h.room(e)))] if q and not hit else hit or h.items(True)
-        return {"home": [{"name": h.name(e), "room": h.room(e), "state": h.say(e).split(" is ", 1)[1], "kind": e.split(".")[0]} for e in want[:60]], "shown": min(60, len(want)), "of": len(want)}
+        return {"home": [{"name": h.name(e), "room": h.room(e), "state": h.value(e), "kind": e.split(".")[0]} for e in want[:60]], "shown": min(60, len(want)), "of": len(want)}
 
     async def act(a, t):
         h = first()

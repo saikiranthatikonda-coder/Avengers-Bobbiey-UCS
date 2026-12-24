@@ -5,6 +5,7 @@
 import asyncio
 import json
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -41,6 +42,9 @@ class FakeHA:
         async for raw in ws:
             m = json.loads(raw)
             t, res = m["type"], None
+            if t == "ping":                                   # the real server answers a ping with its own word (found with a real Home Assistant)
+                await ws.send(json.dumps({"id": m["id"], "type": "pong"}))
+                continue
             if t == "config/area_registry/list":
                 res = [{"area_id": k, "name": v} for k, v in AREAS.items()]
             elif t == "config/device_registry/list":
@@ -133,6 +137,36 @@ class Live(unittest.IsolatedAsyncioTestCase):
         await homelink.intent({"rbac": {"role": "commander"}, "hub": self.hub}, "turn everything off", "")
         self.assertTrue(self.ha.calls)
         self.assertNotIn("switch.freezer", {c[3] for c in self.ha.calls})
+
+    async def test_the_line_can_be_checked(self):
+        h = await self.ready()
+        await h.ask("ping", wait=2)
+
+    async def test_what_is_already_so_is_said_at_once(self):
+        await self.ready()
+        st = {"rbac": {"role": "commander"}, "hub": self.hub}
+        t0 = time.perf_counter()
+        r = await homelink.intent(st, "turn on the kitchen counter", "")
+        self.assertEqual(r["say"], "Kitchen counter is already on at 50%.")
+        self.assertLess(time.perf_counter() - t0, 1)          # not three seconds of waiting for a change that never comes
+        self.home.states["light.desk"]["a"]["friendly_name"] = "Desk lights"
+        self.assertEqual((await homelink.intent(st, "turn off the desk lights", ""))["say"], "Desk lights are already off.")
+
+    async def test_a_yes_or_no_is_answered_without_any_ai(self):
+        await self.ready()
+        import talk
+        from agentos_tools import ToolRegistry
+        reg = ToolRegistry()
+        for t in homelink.tools():
+            reg.register(t)
+        st = {"rbac": {"role": "commander"}, "hub": self.hub, "agentos": mock.Mock(tools=reg)}
+        for word, say, state in (("no", "Okay, I won't.", "locked"), ("yes", "Back door is unlocked.", "unlocked")):
+            await homelink.intent(st, "unlock the back door", "")
+            with mock.patch.object(talk, "registry", lambda s: reg):
+                r = await talk.on_operator(st, mock.Mock(text=word, host=False, agent=None))
+            self.assertEqual((r["say"], self.home.states["lock.back"]["s"]), (say, state))
+            self.assertNotIn("note", r)
+            self.assertNotIn("talk_pending", st)
 
     async def test_opening_and_unlocking_ask_first(self):
         h = await self.ready()

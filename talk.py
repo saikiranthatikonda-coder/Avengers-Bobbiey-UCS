@@ -576,6 +576,10 @@ async def settle(state: dict, p: dict, yes: bool) -> dict:
         await ctx["audit"]("talk.approved" if yes else "talk.declined", p["desc"][:200])
     if state.get("hub"):
         await state["hub"].broadcast({"type": "talk", "event": "answered", "yes": yes})
+    # the operator's own plain sentence, or no AI to put it into words: what happened is the whole answer
+    plain = p.get("plain") or getattr(state.get("brain"), "mode", "llm") in ("local", "offline")
+    if not yes and plain:
+        return {"say": "Okay, I won't."}
     if not yes:
         return {"note": f"[The operator said NO to: {p['desc'][:300]}. It was not done. Acknowledge briefly and offer the obvious next option if there is one.] "}
     if p["name"] == "computer_steer":
@@ -585,6 +589,9 @@ async def settle(state: dict, p: dict, yes: bool) -> dict:
             r = await _run(state, p["name"], p["args"], None, approved=True)
         except Exception as ex:
             r = {"error": f"{type(ex).__name__}: {str(ex)[:160]}"}
+    if plain:
+        got = r.get("result")
+        return {"say": f"That didn't work: {r['error']}" if r.get("error") else got if isinstance(got, str) else f"Done: {p['desc'][:200]}.", "result": r}
     return {"note": f"[The operator said YES. BUCS ran: {p['desc'][:300]}. Result: {json.dumps(r, ensure_ascii=False, default=str)[:3000]}. "
                     "Tell them the outcome and carry on with whatever is left of their request.] ", "result": r}
 

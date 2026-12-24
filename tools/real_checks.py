@@ -372,8 +372,19 @@ def home(url: str, container: str = "") -> None:
             await ws.recv()
             await ws.send(json.dumps({"type": "auth", "access_token": short}))
             await ws.recv()
-            await ws.send(json.dumps({"id": 1, "type": "auth/long_lived_access_token", "client_name": "BUCS", "lifespan": 3650}))
-            return json.loads(await ws.recv())["result"]
+            n = 0
+
+            async def ask(kind, **kw):
+                nonlocal n
+                n += 1
+                await ws.send(json.dumps({"id": n, "type": kind, **kw}))
+                while (m := json.loads(await ws.recv())).get("id") != n or m.get("type") != "result":
+                    pass
+                return m["result"]
+            room = (await ask("config/area_registry/create", name="Kitchen"))["area_id"]      # the demo home has no rooms
+            for e in ("light.kitchen_lights", "light.ceiling_lights", "cover.kitchen_window"):
+                await ask("config/entity_registry/update", entity_id=e, area_id=room)
+            return await ask("auth/long_lived_access_token", client_name="BUCS", lifespan=3650)
     token = asyncio.run(lasting())
     state = lambda e: ha("/api/states/" + e, token=token)["state"]
     with Bucs() as b:
@@ -385,7 +396,7 @@ def home(url: str, container: str = "") -> None:
                 break
             time.sleep(0.2)
         rooms = {x["name"]: len(x["items"]) for x in h.get("rooms") or []}
-        note("BUCS connects to Home Assistant", h.get("connected") and h.get("things", 0) > 10, f"version {h.get('version')}, {h.get('things')} things, {h.get('sensors')} sensors, rooms {rooms} {r.get('error') or h.get('error') or ''}")
+        note("BUCS connects to Home Assistant", h.get("connected") and h.get("things", 0) > 10 and rooms.get("Kitchen") == 3, f"version {h.get('version')}, {h.get('things')} things, {h.get('sensors')} sensors, rooms {rooms} {r.get('error') or h.get('error') or ''}")
         a = b.say("turn on the kitchen lights")
         on = state("light.kitchen_lights")
         c = b.say("turn off the kitchen lights")
@@ -399,8 +410,15 @@ def home(url: str, container: str = "") -> None:
         a, held = b.say("unlock the front door"), state("lock.front_door")
         c = b.say("yes")
         time.sleep(3)
-        note("A lock waits for a yes", held == "locked" and state("lock.front_door") == "unlocked", f"was {was}; “{a}”, still {held}; after yes: “{c}”, {state('lock.front_door')}")
-        note("Questions about the home", True, f"“{b.say('what is the outside temperature')}” · “{b.say('which lights are on')}”")
+        note("A lock waits for a yes", held == "locked" and state("lock.front_door") == "unlocked" and c == "Front Door is unlocked.", f"was {was}; “{a}”, still {held}; after yes: “{c}”, {state('lock.front_door')}")
+        for e in ("light.kitchen_lights", "light.ceiling_lights"):
+            ha("/api/services/light/turn_on", {"entity_id": e}, token)
+        time.sleep(0.5)
+        a = b.say("turn off all lights in the kitchen")
+        now = [state(e) for e in ("light.kitchen_lights", "light.ceiling_lights")]
+        note("A whole room", now == ["off", "off"], f"“{a}” Home Assistant itself says {now}")
+        a, c = b.say("what is the outside temperature"), b.say("which lights are on")
+        note("Questions about the home", "°C" in a and "of them" in c, f"“{a}” · “{c}”")
         light = lambda: next((i["on"] for x in b.ask("/api/home")["homes"][0]["rooms"] for i in x["items"] if i["id"] == "light.bed_light"), None)
         old, t0 = light(), time.perf_counter()
         ha("/api/services/light/toggle", {"entity_id": "light.bed_light"}, token)

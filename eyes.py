@@ -326,7 +326,8 @@ class Eyes:
     def snapshot(self, full: bool) -> dict:
         s, c, d = self.screen, self.camera, self.document
         now = time.time()
-        out = {"ok": True, "allow": dict(self.allow), "why": self.why, "reads": self.reads, "watching": self.allow["screen"] and bool(self.text_part()),
+        why = self.why if full or not self.why.startswith("not reading") else "not reading: something private is on the screen"
+        out = {"ok": True, "allow": dict(self.allow), "why": why, "reads": self.reads, "watching": self.allow["screen"] and bool(self.text_part()),
                "text_model": {"ocr-fast": "PaddleOCR · fast", "ocr": "PaddleOCR · accurate"}.get(self.text_part() or ""),
                "object_model": {"own": Path(self.model).name if full else "your own model", "yolox": "YOLOX"}.get(self.object_part() or ""),
                "loaded": {"text": self._reader is not None, "objects": self._detector is not None},

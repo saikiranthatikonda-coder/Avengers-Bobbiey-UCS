@@ -39,4 +39,10 @@ jobs:
         # optional voice stack — whisper, sounddevice — isn't needed for tests)
         run: pip install -r requirements.txt numpy==2.2.0
       - name: Run tests
-        run: python -m unittest discover -s tests -v
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -v 2>&1 | tee tests.log
+      - name: What failed
+        if: failure()
+        run: python tools/ci_failed.py tests.log

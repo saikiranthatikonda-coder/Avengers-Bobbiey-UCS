@@ -293,8 +293,10 @@ class Live(unittest.TestCase):
         self.assertEqual(d["turns"][-1]["you"], "what time is it")
         self.assertTrue(d["turns"][-1]["reply"])
         code, r = self.call("/api/connection/test", {"sense": "listen"})
-        self.assertEqual((code, r["passed"]), (200, True), r)
-        self.assertIn("speech probability", r["detail"])
+        import addons
+        have = addons.installed("voice")                       # a fresh install has no Silero yet: then it says what to add
+        self.assertEqual((code, r["passed"]), (200, have), r)
+        self.assertIn("speech probability" if have else "add “Listening” first", r["detail"])
         self.assertEqual(self.call("/api/connection/test", {"sense": "smell"})[0], 400)
         self.assertEqual(self.call("/api/connection/explain", {"id": "nope"})[0], 404)
         self.assertEqual(self.call("/api/connection/stop", {}), (200, {"ok": True, "stopped": []}))

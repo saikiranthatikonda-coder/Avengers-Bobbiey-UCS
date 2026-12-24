@@ -251,6 +251,9 @@ def spoken(st: dict) -> str:
 
 async def _test_listen(st: dict) -> dict:
     """Noise must be ignored; a sentence made by Piper (never played) must be heard and written down."""
+    import addons
+    if not addons.installed("voice"):
+        return {"ok": False, "detail": "add “Listening” first: it brings Silero and Whisper"}
     import ears
     import mouth
     import numpy as np
