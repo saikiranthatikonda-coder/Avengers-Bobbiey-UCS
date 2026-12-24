@@ -31,7 +31,7 @@ KEEP = 2   # packages kept on the site (the latest is all an install needs)
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout.rstrip()      # only the end: `status` lines start with a blank
 
 
 def main() -> None:
