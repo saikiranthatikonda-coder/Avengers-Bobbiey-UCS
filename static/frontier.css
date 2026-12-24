@@ -52,6 +52,7 @@
 .hd-step { font-family: var(--font-mono, monospace); font-size: .66rem; color: var(--text-dim); padding-left: .4rem; } .hd-step.bad { color: var(--error); }
 .hd-step i { color: var(--accent); font-style: normal; } .hd-note { font-size: .66rem; color: var(--warn); margin-top: .2rem; }
 .hd-view { border: 1px solid var(--panel-edge); border-radius: 10px; min-height: 160px; overflow: hidden; background: rgba(0, 0, 0, .35); display: flex; flex-direction: column; justify-content: center; padding: .3rem; }
+.hd-speed { display: grid; gap: .5rem; padding: .7rem .8rem; }
 .hd-view img { width: 100%; border-radius: 7px; display: block; } .hd-vcap { font-family: var(--font-mono, monospace); font-size: .62rem; color: var(--text-dim); padding: .25rem .2rem 0; }
 .hd-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .4rem; margin-top: .7rem; }
 @media (max-width: 760px) { .hd-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

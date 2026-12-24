@@ -124,9 +124,23 @@
         el.addEventListener("click", ev => { ev.stopPropagation(); openCard(p, [p.lon, p.lat]); });
         markers.push(new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat([p.lon, p.lat]).addTo(M));
       }
-      legend();
+      settle(); legend();
       const dl = wrap.querySelector("datalist");
       if (dl && !dl.childElementCount) dl.innerHTML = data.points.map(p => `<option value="${esc(p.name)}"></option>`).join("");
+    }
+    // labels never cover each other: each one takes a free side of its dot; one without room waits until the map is closer
+    function settle() {
+      if (!ctl || !ctl.ready || !markers.length) return;
+      const M = ctl.map, o = host.getBoundingClientRect(), you = host.querySelector(".im-you, .rm-you, .im-op"), taken = [];
+      if (you) { const r = you.getBoundingClientRect(); if (r.width) taken.push([r.left - o.left, r.top - o.top, r.width, r.height]); }
+      const all = markers.map(m => { const el = m.getElement(), p = M.project(m.getLngLat()); return { m, el, x: p.x, y: p.y, w: el.offsetWidth, h: el.offsetHeight, hq: el.classList.contains("hq") }; }).sort((a, b) => b.hq - a.hq);
+      for (const c of all) {
+        const free = (x, y) => !taken.some(t => x < t[0] + t[2] + 1 && x + c.w + 1 > t[0] && y < t[1] + t[3] && y + c.h > t[1]);
+        let at = null;
+        for (const dy of [0, -9, 9]) for (const side of [1, -1]) if (!at) { const x = side > 0 ? c.x - 5 : c.x - c.w + 5, y = c.y - c.h / 2 + dy; if (free(x, y) || (c.hq && !dy)) at = { x, y, dy, side }; }
+        c.el.style.visibility = at ? "" : "hidden";
+        if (at) { taken.push([at.x, at.y, c.w, c.h]); c.el.classList.toggle("flip", at.side < 0); c.m.setOffset([at.side * (c.w / 2 - 5), at.dy]); }
+      }
     }
     let d3on = false;
     function set3D(on) {
@@ -247,6 +261,7 @@
       el.title = set ? `You · ${name} · set by you in TRAVEL MODE${g.trip && g.trip.pinned ? " (pinned)" : ""} · ${(+g.lat).toFixed(4)}, ${(+g.lon).toFixed(4)}`
         : `This dashboard · ${name} · ${g.source === "ip-geo" ? "public-IP location, city-level (approximate)" : g.source || "location"}`;
       youMarker.setLngLat([+g.lon, +g.lat]).addTo(ctl.map);
+      settle();
     }
     window.addEventListener("bucs-msg", e => { const m = e.detail; if (m && m.type === "travel") setTimeout(placeYou, 400); });
 
@@ -302,17 +317,23 @@
       if (!g) { read.innerHTML = `<span class="rm-wait bad">boundary file unavailable · showing the classic map</span>`; wrap.classList.add("rm-off"); return; }
       polys = R.polys(g).map(f => ({ ...f, properties: { ...f.properties } }));
       const outline = R.outline(g), bb = bbox([outline]);
-      const pad = R.maxBoundsPad;
+      const pad = R.maxBoundsPad, room = () => { const b = host.querySelector(".im-modes"); return host.clientWidth < 220 ? 8 : { top: (b ? b.offsetHeight : 0) + 12, right: 42, bottom: 24, left: 8 }; };
+      // how far the map can be pushed: the whole home view plus a margin (a box fixed to the region zooms a wide frame in and cuts the region off)
+      const fence = M => {
+        const c = host.clientWidth && M.cameraForBounds(bb, { padding: room() }); if (!c) return;
+        const k = 512 * 2 ** c.zoom, w = host.clientWidth / k * 180, h = host.clientHeight / k * Math.PI, y = Math.log(Math.tan(Math.PI / 4 + c.center.lat * Math.PI / 360)), lat = v => (2 * Math.atan(Math.exp(v)) - Math.PI / 2) * 180 / Math.PI;
+        M.setMaxBounds([[Math.min(bb[0][0], c.center.lng - w) - pad, Math.min(bb[0][1], lat(y - h)) - pad], [Math.max(bb[1][0], c.center.lng + w) + pad, Math.max(bb[1][1], lat(y + h)) + pad]]);
+      };
       ctl = window.ImmersiveMap.create(host, {
         key: "rm-" + key, compact: true, mode: "dark", mask: outline, cityHome: R.cityHome,
-        home: { bounds: bb, padding: () => { const b = host.querySelector(".im-modes"); return host.clientWidth < 220 ? 8 : { top: (b ? b.offsetHeight : 0) + 12, right: 42, bottom: 24, left: 8 }; } }, minZoom: key === "india" ? 2.5 : 5,
+        home: { bounds: bb, padding: room }, minZoom: key === "india" ? 2.5 : 5,
         onFail: () => { wrap.classList.add("rm-off"); stage.hidden = false; stage.style.display = ""; },
         onTourEnd: () => { const b = wrap.querySelector('[data-rt="tour"]'); b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); },
       });
       ctl.on("ready", M => {
         stage.hidden = true; stage.style.display = "none";   // the immersive map replaces the classic SVG (CSS display:flex beats [hidden])
         if (titleSpan) titleSpan.textContent = R.title;
-        M.setMaxBounds([[bb[0][0] - pad, bb[0][1] - pad], [bb[1][0] + pad, bb[1][1] + pad]]);
+        fence(M); M.on("resize", () => fence(M)); M.on("moveend", settle);
         M.addSource("rm-polys", { type: "geojson", data: { type: "FeatureCollection", features: polys }, promoteId: "name" });
         M.addSource("rm-outline", { type: "geojson", data: outline });
         M.addSource("rm-air", { type: "geojson", data: { type: "FeatureCollection", features: [] } });

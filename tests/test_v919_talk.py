@@ -524,11 +524,11 @@ class Sidekick(unittest.TestCase):
 class Cli(unittest.TestCase):
     def test_tools_are_only_search_and_bucs(self):
         from brain import Brain
-        a = Brain()._cli_args("hi", "sys", False, "x.json")
+        a = Brain()._cli_args("sys", "x.json")
         self.assertEqual(a[a.index("--tools") + 1], "WebSearch")
         self.assertEqual(a[a.index("--allowedTools") + 1:a.index("--mcp-config")], ["WebSearch", "mcp__bucs"])
         self.assertIn("--strict-mcp-config", a)
-        b = Brain()._cli_args("hi", "sys", False)
+        b = Brain()._cli_args("sys")
         self.assertEqual(b[b.index("--tools") + 1], "")
 
 

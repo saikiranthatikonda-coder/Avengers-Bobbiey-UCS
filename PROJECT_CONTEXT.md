@@ -13,9 +13,10 @@ the project up on a new machine, after a break, or in a fresh AI session.
 
 A **local-first AI operational command platform** — a real-world JARVIS. It runs
 entirely on the operator's own machine: a FastAPI server streaming live
-telemetry over WebSockets into a cinematic HUD dashboard, driven by 8 named AI
+telemetry over WebSockets into a cinematic HUD dashboard, driven by ten named AI
 agents, with voice, vision, calendar/mail intelligence, threat monitoring, a
-multi-node fleet, and an optional Web3 layer.
+multi-node fleet, and an optional Web3 layer. Since v10 its centre is **HUMAN × AI
+CONNECTION**: the person and the AI listen, see, think, speak, act and run the home together.
 
 **Design commitments** (these have shaped every decision):
 - **Local-first & privacy-first** — telemetry, camera frames and voice are
@@ -39,7 +40,7 @@ multi-node fleet, and an optional Web3 layer.
 | Repo | `saikiranthatikonda-coder/Avengers-Bobbiey-UCS` |
 | Site | https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/ (GitHub Pages from `/docs`; Netlify removed in v9.0) |
 | Server | FastAPI + uvicorn, single asyncio process, port 8765 |
-| Dashboard cache-bust | `?v=5.0` on `app.js` / `style.css` |
+| Dashboard cache-bust | `?v=<VERSION>` on every script and style |
 
 ### Phase status
 1. **AI Command Dashboard** ✅ — telemetry, 8 agents, voice, vision, Google
@@ -94,6 +95,17 @@ services.py        SystemMonitor + NewsService
 connectivity.py    wifi/bluetooth/ping/active-uplink detection
 weather.py         Open-Meteo client
 voice.py / tts.py  faster-whisper STT + wake words / cross-platform TTS
+connection.py      v10: HUMAN × AI CONNECTION, the six senses and the work in one place
+ears.py            v10: Silero VAD, is somebody speaking?
+eyes.py            v10: screen, camera and documents, with permission; eyes_core.py = the engines
+mouth.py           v10: Piper (own process) or a CosyVoice server
+hotline.py         v10: a Claude session that is already waiting
+reflex.py          v10: real Windows controls; reflex_win.py = the helper process
+webhands.py        v10: BUCS's own browser window (Playwright MCP)
+homelink.py        v10: Home Assistant over its live connection
+addons.py          v10: optional parts, one click each, checked and removable
+liveline.py        v10: every section's data over one WebSocket
+peripherals.py     v10: what is plugged in, asked from the system directly
 static/            index.html · app.js · style.css · login.html · landing.html
 docs/              GitHub Pages mirror of the website
 ```
@@ -130,6 +142,23 @@ real (live JSON-RPC chain data, on-chain balances, persisted voting). Adopting a
 real token later is a **config change**: set `token.contract` and the services
 switch from configured figures to live ERC-20 reads with no code change.
 
+**The eight open-source projects are parts, not copies (v10).** BUCS is sold, so the
+licence decides how each one comes in. MIT, BSD and Apache parts may be used directly (Silero,
+Whisper, PaddleOCR's models, YOLOX, Playwright MCP). GPL (Piper) is an add-on the owner installs and
+that runs as its own program. AGPL (Ultralytics) stays out completely; BUCS reads the open `.onnx`
+file format, so an owner can still bring a model of their own. Home Assistant and CosyVoice
+are the owner's own servers. PaddleOCR runs through onnxruntime because Paddle itself is
+hundreds of megabytes and slow to start.
+
+**Real controls before pictures (v10).** Windows already knows every button and field, because
+screen readers need them. Asking for them takes milliseconds and can't miss. Pictures stay
+for programs that don't tell. The helper is its own process, so a hanging program can't
+take BUCS down with it.
+
+**One line instead of a hundred requests (v10).** The dashboard was slow because a browser opens
+six connections to one address and about a hundred questions queued for them, not because the
+server was slow. LIVE LINE sends them together, through the same login and role checks.
+
 **Decisions never act destructively.** The engine flags and reroutes; it never
 deletes files or writes to remote nodes. Autonomy is opt-in and limited to a
 low-risk whitelist, always audited.
@@ -160,11 +189,9 @@ These each cost significant time. They are not obvious.
   *after* the fleet refresh and reset the node badge to a hardcoded value.
 
 ### Claude CLI (used as the cloud brain)
-- **`--dangerously-skip-permissions` is required for vision.** Headless
-  `claude -p` blocks its own `Read` tool behind a permission prompt, so image
-  analysis silently failed ("I don't have permission to read that file"). Scoped
-  to vision calls only; it reads one temp frame the app itself wrote.
-- **`stdin=DEVNULL`** — otherwise the CLI waits ~3s for stdin on *every* call.
+- **Pictures go inside the message** (`--input-format stream-json`), so vision needs no tool and
+  no permission flag. Earlier versions let the CLI open the file itself, which needed one.
+- **`--effort` and other newer options** are only passed when `claude --help` lists them.
 
 ### Python / platform
 - **Node agent must stay Python 3.7+ compatible.** `str | None` annotations
@@ -176,6 +203,22 @@ These each cost significant time. They are not obvious.
   localhost.
 - **Order matters in `lifespan`** — `fleet` must be constructed *before*
   `decisions` (which takes `fleet=`), or you get `UnboundLocalError`.
+- **`except OSError` also catches time-outs** (Python 3.11: `asyncio.TimeoutError` *is* `TimeoutError`, a kind of
+  `OSError`). Put the time-out first.
+- **Windows takes over two seconds to refuse a local connection.** Ask `nethttp.listening(url)` first.
+- **FastAPI walks through every value of an answer.** Big ones held the whole program up for 100 ms and
+  more; `nethttp.quick_json` doesn't.
+
+### Real engines (v10)
+- **A fake server hides faults.** The unit tests' Home Assistant answered a ping with "result"; the real one
+  says "pong", so BUCS thought it was dead. Only the check against a real one found it.
+- **Home Assistant makes the rooms Living Room, Kitchen and Bedroom itself** during its first set-up, empty.
+- **Piper's very first start can take over half a minute** (37 s on a new Mac). `mouth.py` lets the system voice speak
+  after 6 s and goes on getting ready.
+- **CosyVoice's own server needs `python-multipart`**, which its requirements only bring in through the demo page. Measured on
+  GitHub's processors (2026-12-24, CosyVoice-300M-SFT): 1.8 s of speech in 9.8 s, 3.2 s in 19.0 s, both understood word for word. So `mouth.PATIENCE_S`
+  hands over to the system voice there; it is meant for a machine with a graphics card. Its installation needs PyPI beside PyTorch's own index.
+- **Whisper writes "3.30" for "three thirty".** Compare what was meant, not letters.
 
 ### Windows / PowerShell
 - *(Old machine only)* the `system32` git was a stub, so the real binary

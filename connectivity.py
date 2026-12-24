@@ -162,16 +162,13 @@ def _parse_netsh(out: str) -> dict:
 async def bluetooth_info() -> dict:
     try:
         if OS == "Windows":
-            cmd = ("Get-PnpDevice -Class Bluetooth -Status OK -ErrorAction SilentlyContinue | "
-                   "Where-Object { $_.FriendlyName -notmatch 'Adapter|Radio|Enumerator' } | "
-                   "Select-Object -ExpandProperty FriendlyName")
-            out = await _run("powershell", "-NoProfile", "-Command", cmd, timeout=8)
-            names = [s.strip() for s in out.splitlines() if s.strip()]
-            return {"count": len(names), "devices": names[:6]}
+            import peripherals                                    # asked directly: milliseconds, and it knows what is really connected
+            b = await asyncio.to_thread(peripherals.bluetooth)
+            return {"count": b["paired"], "connected": len(b["connected"]), "devices": b["connected"][:6]}
         if OS == "Linux":
             out = await _run("bluetoothctl", "devices", "Connected", timeout=5)
             names = [l.split(" ", 2)[2] for l in out.splitlines() if l.startswith("Device")]
-            return {"count": len(names), "devices": names[:6]}
+            return {"count": len(names), "connected": len(names), "devices": names[:6]}
         if OS == "Darwin":
             return await _mac_bluetooth()
         return {"count": None, "devices": [], "available": False,
@@ -190,7 +187,7 @@ def parse_mac_bluetooth(raw: str) -> dict:
         for entry in (ctl.get("device_connected") or []) if isinstance(ctl, dict) else []:
             if isinstance(entry, dict):
                 names.extend(str(k) for k in entry.keys())
-    return {"count": len(names), "devices": names[:6]}
+    return {"count": len(names), "connected": len(names), "devices": names[:6]}
 
 
 async def _mac_bluetooth() -> dict:

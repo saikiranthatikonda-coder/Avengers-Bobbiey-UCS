@@ -4,6 +4,9 @@ Natural-language task → loop { capture the screen (downscaled, coordinate-mapp
 multi-monitor, DPI-correct) → ask a vision model for the next action → SAFETY GATE →
 execute → verify on the next frame } until done / max steps / max time / stopped.
 
+v10: on Windows the task first goes through the window's real controls (reflex.py: milliseconds per step, no
+picture, no pointer). Pictures take over when a program does not say what is on it. The gate is the same.
+
 Safety (CLAUDE.md §6g spirit, non-negotiable):
   * starting a task, approving, replying, taking over and settings: COMMANDER role AND the
     host machine (host_only). STOP is always allowed — stopping is never dangerous.
@@ -48,7 +51,7 @@ LAUNCH_SETTLE = 2.5               # after open_app / open_url: avoids double lau
 SETTLE = 0.7                       # seconds to let the UI react before the verification frame
 DEFAULTS = {"adapter": "auto", "monitor": 1, "max_steps": 25, "max_minutes": 10, "min_interval": 0.5,
             "per_minute": 60, "long_edge": 1280, "approve_all": False, "pause_on_mouse": True,
-            "allow_apps": True, "allow_urls": True, "allowed_dirs": []}
+            "allow_apps": True, "allow_urls": True, "direct": True, "allowed_dirs": []}
 SECRET_FILE = re.compile(r"(^\.env|\.pem$|\.key$|\.pfx$|\.p12$|id_rsa|id_ed25519|credential|token|secret|"
                          r"password|\.kdbx$|wallet|keychain|cookies)", re.I)
 _LOCKED = {"ok": False, "error": "OBSERVER role — command actions are locked. Switch to COMMANDER to proceed."}
@@ -84,7 +87,7 @@ def sanitize_settings(raw: dict, base: dict | None = None) -> tuple[dict, list[s
     num("min_interval", 0.2, 5.0, float)
     num("per_minute", 10, 120)
     num("long_edge", 960, 1568)
-    for k in ("approve_all", "pause_on_mouse", "allow_apps", "allow_urls"):
+    for k in ("approve_all", "pause_on_mouse", "allow_apps", "allow_urls", "direct"):
         if k in raw:
             s[k] = bool(raw[k])
     if "adapter" in raw:
@@ -171,6 +174,7 @@ class Engine:
         self.watchdog = None
         self.candidates: list[dict] = []
         self.cand_ts = 0.0
+        self._web: tuple = (0.0, (False, ""))
         self.events: list[dict] = []
         self.perm: dict | None = None
         self.loop: asyncio.AbstractEventLoop | None = None
@@ -180,6 +184,7 @@ class Engine:
         self.executor = None
         self.adapter_factory = None
         self.titles_fn = None
+        self.direct_fn = None              # async (engine, deadline) -> True when the task ended there
 
     # ── persistence ─────────────────────────────────────────────────────
     def _load(self, name: str, default):
@@ -204,6 +209,11 @@ class Engine:
                 await r
         except Exception:
             pass
+
+    async def _ready_input(self) -> None:
+        if self.inp is None:
+            import computeruse_screen as scr
+            self.inp = await asyncio.to_thread(scr.Input)
 
     async def _event(self, msg: str, level: str = "info", log: bool = False) -> None:
         self.events.insert(0, {"ts": _now(), "level": level, "msg": msg[:300]})
@@ -250,7 +260,7 @@ class Engine:
         cur = None
         if t:
             cur = {k: t.get(k) for k in ("id", "task", "adapter", "adapter_name", "status", "started", "ended",
-                                         "summary", "error", "max_steps", "max_minutes", "frame", "reasoning", "source")}
+                                         "summary", "error", "max_steps", "max_minutes", "frame", "reasoning", "source", "direct")}
             cur["step"] = t.get("n", 0)
             cur["steps"] = t["steps"][-40:]
             cur["elapsed"] = round((t.get("ended") or _now()) - t["started"], 1)
@@ -266,21 +276,36 @@ class Engine:
                 "templates": self.templates,
                 "candidates": self.candidates, "chosen": models.pick(self.candidates, self.settings["adapter"]),
                 "no_model": bool(self.candidates) and not avail, "howto": models.HOWTO_NONE,
+                "direct": self.direct_info(),
                 "permissions": {k: perm.get(k) for k in ("platform", "ok", "screen", "input", "problems", "howto", "dpi")},
                 "hotkey": core.EMERGENCY_HOTKEY if os.name == "nt" else "", "failsafe": "mouse into any screen corner"}
 
     # ── task lifecycle ──────────────────────────────────────────────────
-    async def start_task(self, text: str, adapter: str | None = None, max_steps: int | None = None,
-                         max_minutes: int | None = None) -> dict:
-        text = (text or "").strip()
-        if not text or len(text) > 1000:
-            return {"ok": False, "error": "describe the task in 1–1000 characters"}
-        if self.runner and not self.runner.done():
-            return {"ok": False, "error": "a task is already running — stop it first"}
-        perm = self.permissions() if self.capture_fn is None else {"ok": True}
-        if not perm.get("ok"):
-            return {"ok": False, "error": "; ".join(perm.get("problems") or ["screen/input unavailable"]),
-                    "howto": perm.get("howto")}
+    def direct_ready(self) -> bool:
+        """Real controls first? (Windows, switched on, and not a test that brings its own screen)"""
+        if self.direct_fn is not None:
+            return True
+        if not self.settings.get("direct", True) or self.capture_fn is not None or self.executor is not None:
+            return False
+        import reflex
+        return reflex.available()[0]
+
+    def direct_info(self) -> dict:
+        """For the panel: are the real controls used first, is the own browser there, and how fast were the last tasks?"""
+        import reflex
+        import webhands
+        ok, why = reflex.available()
+        if _now() - self._web[0] > 10:
+            self._web = (_now(), webhands.ready())
+        web, web_why = self._web[1]
+        done = [h["direct"] for h in self.history if (h.get("direct") or {}).get("steps")]
+        steps = sum(d["steps"] for d in done)
+        return {"available": ok, "why": why, "on": bool(self.settings.get("direct", True)), "ready": self.direct_ready(),
+                "web": web, "web_why": web_why, "tasks": len(done), "steps": steps,
+                "ms_per_step": round(sum(d["ms"] for d in done) / steps) if steps else None}
+
+    async def _pick_adapter(self, adapter: str | None) -> dict:
+        """The vision model for the picture method → {"ok", "adapter"} or the reason why not."""
         cands = await self.refresh_candidates(force=True)
         choice = models.pick(cands, adapter or self.settings["adapter"])
         if choice is None:
@@ -291,11 +316,38 @@ class Engine:
             self.adapter = (self.adapter_factory or (lambda ch: models.build(ch, self.state)))(choice)
         except Exception as e:
             return {"ok": False, "error": f"could not start {choice['name']}: {e}"}
+        return {"ok": True, "adapter": choice}
+
+    async def start_task(self, text: str, adapter: str | None = None, max_steps: int | None = None,
+                         max_minutes: int | None = None, settle: float | None = None, long_edge: int | None = None,
+                         hands: str | None = None) -> dict:
+        text = (text or "").strip()
+        if not text or len(text) > 1000:
+            return {"ok": False, "error": "describe the task in 1–1000 characters"}
+        if self.runner and not self.runner.done():
+            return {"ok": False, "error": "a task is already running — stop it first"}
+        if hands == "web":                                   # BUCS's own browser window: no screen, pointer or keyboard needed
+            import webhands
+            ok, why = webhands.ready()
+            if not ok and self.state.get("web_hands") is None:
+                return {"ok": False, "error": why}
+        perm = self.permissions() if self.capture_fn is None and hands != "web" else {"ok": True}
+        if not perm.get("ok"):
+            return {"ok": False, "error": "; ".join(perm.get("problems") or ["screen/input unavailable"]),
+                    "howto": perm.get("howto")}
+        self.adapter, direct = None, hands == "web" or self.direct_ready()
+        choice = {"id": "web", "name": "BROWSER HANDS"} if hands == "web" else {"id": "direct", "name": "DIRECT CONTROL"}
+        if not direct:                                       # otherwise a vision model is looked for only when it is needed
+            got = await self._pick_adapter(adapter)
+            if not got["ok"]:
+                return got
+            choice = got["adapter"]
         tid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
         self.ctl = core.TaskControl()
         self.task = {"id": tid, "task": text, "adapter": choice["id"], "adapter_name": choice["name"],
                      "status": "starting", "started": _now(), "ended": None, "n": 0, "steps": [], "summary": "",
-                     "error": "", "frame": None, "reasoning": "", "notes": [],
+                     "error": "", "frame": None, "reasoning": "", "notes": [], "direct": None, "direct_first": direct,
+                     "want": adapter, "settle": settle, "long_edge": long_edge, "hands": hands,
                      "max_steps": int(max_steps or self.settings["max_steps"]),
                      "max_minutes": int(max_minutes or self.settings["max_minutes"])}
         self.task["max_steps"] = max(1, min(100, self.task["max_steps"]))
@@ -314,7 +366,8 @@ class Engine:
             return {"ok": False, "task_id": None, "status": "refused", "error": _LOCKED["error"]}
         src = re.sub(r"[^\w.-]", "", str(source or "agentos"))[:24] or "agentos"
         await self._audit("computeruse.submit", f"source={src} · {str(instruction)[:200]}")
-        r = await self.start_task(instruction, kw.get("adapter"), kw.get("max_steps"), kw.get("max_minutes"))
+        r = await self.start_task(instruction, kw.get("adapter"), kw.get("max_steps"), kw.get("max_minutes"),
+                                  kw.get("settle"), kw.get("long_edge"), kw.get("hands"))
         if not r.get("ok"):
             return {"ok": False, "task_id": None, "status": "refused", "error": r.get("error", "refused"),
                     "howto": r.get("howto")}
@@ -424,7 +477,7 @@ class Engine:
                 raise _Private(hit)
             return fr, full
         import computeruse_screen as scr
-        fr, full = await asyncio.to_thread(scr.capture, self.settings["monitor"], self.settings["long_edge"], 70, step)
+        fr, full = await asyncio.to_thread(scr.capture, self.settings["monitor"], self.task.get("long_edge") or self.settings["long_edge"], 70, step)
         titles = await asyncio.to_thread(scr.window_titles, (fr.mon_left, fr.mon_top, fr.mon_w, fr.mon_h))
         hit = core.private_window(titles)
         if hit:
@@ -451,6 +504,34 @@ class Engine:
         del t["steps"][:-80]
         return s
 
+    async def _refused(self, action: dict, desc: str, gate: core.GateResult, reasoning: str, frame: core.Frame) -> str:
+        """The gate said never (a secret): the human does that part. Returns what the model is told."""
+        text = f"REFUSED by BUCS safety: {gate.reason}. The human is taking over for this part."
+        self._record(action, desc, text, False, reasoning, gate.as_dict(), frame)
+        await self._audit("computeruse.refused", f"{gate.category}: {gate.reason[:200]}")
+        await self._event(f"refused: {gate.reason}", "error", log=True)
+        self.ctl.takeover(f"needs the human: {gate.reason}")
+        if self.watchdog is not None:
+            self.watchdog.suspended.set()
+        self.task["notes"].append("BUCS refused to type a secret; the operator handled that part by hand. Look at the screen and continue.")
+        return text
+
+    async def _settle(self, launched: bool) -> None:
+        """Wait until the screen has come to rest: short after a click that is done at once, longer while something loads."""
+        most = LAUNCH_SETTLE if launched else self.task.get("settle") or SETTLE
+        if self.capture_fn is not None or self.executor is not None or most <= 0:
+            await asyncio.sleep(most)
+            return
+        import computeruse_screen as scr
+        end, last = time.monotonic() + most * 2, b""
+        await asyncio.sleep(0.4 if launched else 0.1)
+        while time.monotonic() < end:
+            now = await asyncio.to_thread(scr.thumb, self.settings["monitor"])
+            if last and scr.change_ratio(last, now) < 0.0015:
+                return
+            last = now
+            await asyncio.sleep(0.3 if launched else 0.08)
+
     async def _run(self) -> None:
         t, c, s = self.task, self.ctl, self.settings
         limiter = core.RateLimiter(s["min_interval"], s["per_minute"])
@@ -458,7 +539,9 @@ class Engine:
         errors = bad_replies = denials = 0
         prev_thumb, last_effect = b"", False
         try:
-            if self.executor is None:
+            if t["hands"] == "web":
+                self.inp = self.watchdog = None              # the operator's mouse stays theirs
+            elif self.executor is None:
                 import computeruse_screen as scr
                 self.inp = await asyncio.to_thread(scr.Input)
                 self.watchdog = scr.Watchdog(self.inp, lambda r: self.loop.call_soon_threadsafe(self.emergency, r),
@@ -466,6 +549,14 @@ class Engine:
                                              detect_human=s["pause_on_mouse"])
                 self.watchdog.start()
             c.phase("thinking")
+            if t["direct_first"]:
+                import reflex
+                if await (self.direct_fn or reflex.stage)(self, deadline):
+                    return
+                got = await self._pick_adapter(t["want"])
+                if not got["ok"]:
+                    raise _Fail(f"this window cannot be used through its controls, and {got['error']} to look at the screen")
+                t["adapter"], t["adapter_name"] = got["adapter"]["id"], got["adapter"]["name"]
             shot = 0
             while True:
                 await c.checkpoint()
@@ -575,17 +666,8 @@ class Engine:
                     gate = core.check_action(action, plan.reasoning, bool(item.get("sensitive")),
                                              item.get("sensitive_reason") or "", s["approve_all"])
                     if gate.verdict == core.REFUSE:
-                        res["text"] = f"REFUSED by BUCS safety: {gate.reason}. The human is taking over for this part."
+                        res["text"] = await self._refused(action, desc if a_type != "type" else "type [withheld secret]", gate, plan.reasoning, frame)
                         failed = True
-                        self._record(action, desc if a_type != "type" else "type [withheld secret]", res["text"], False,
-                                     plan.reasoning, gate.as_dict(), frame)
-                        await self._audit("computeruse.refused", f"{gate.category}: {gate.reason[:200]}")
-                        await self._event(f"refused: {gate.reason}", "error", log=True)
-                        c.takeover(f"needs the human: {gate.reason}")
-                        if self.watchdog is not None:
-                            self.watchdog.suspended.set()
-                        t["notes"].append("BUCS refused to type a secret; the operator handled that part by hand. "
-                                          "Look at the screen and continue.")
                         continue
                     if gate.verdict == core.APPROVE:
                         d = await self._ask_approval(action, gate, plan.reasoning, frame, desc)
@@ -631,7 +713,7 @@ class Engine:
                     c.phase("thinking")
                 self.adapter.add_results(results, frame, [])
                 launched = any(r.get("ok") and (r.get("type") in ("open_app", "open_url")) for r in results)
-                await asyncio.sleep(LAUNCH_SETTLE if launched else SETTLE)   # let a new window appear first
+                await self._settle(launched)
         except asyncio.CancelledError:
             await self._finish("stopped", error=(c.stop_reason if c.stopped else "cancelled"))
         except core.Stopped as e:
@@ -748,11 +830,13 @@ class Engine:
                 await asyncio.to_thread(self.inp.release_all)
             except Exception:
                 pass
+        if self.adapter is not None and hasattr(self.adapter, "close"):
+            self.adapter.close()
         self.ended_at[t["id"]] = _now()
         self.history.insert(0, {"id": t["id"], "task": t["task"], "adapter": t["adapter_name"], "status": status,
                                 "source": t.get("source", "dashboard"),
                                 "steps": t["n"], "started": t["started"], "ended": t["ended"],
-                                "summary": t["summary"], "error": t["error"]})
+                                "summary": t["summary"], "error": t["error"], "direct": t.get("direct")})
         del self.history[30:]
         self._save("history.json", self.history)
         await self._audit(f"computeruse.task.{status}", f"{t['id']} · {t['n']} steps · {(summary or error)[:200]}")
@@ -870,6 +954,7 @@ class TaskReq(BaseModel):
     adapter: str | None = None
     max_steps: int | None = None
     max_minutes: int | None = None
+    hands: str | None = None                                 # "web": BUCS's own browser window instead of this screen
 
 
 class ControlReq(BaseModel):
@@ -939,7 +1024,7 @@ def build_router(ctx) -> APIRouter:
     async def cu_task(req: TaskReq, request: Request):
         if (g := gate(request)):
             return g
-        return await eng.start_task(req.task, req.adapter, req.max_steps, req.max_minutes)
+        return await eng.start_task(req.task, req.adapter, req.max_steps, req.max_minutes, hands="web" if req.hands == "web" else None)
 
     @r.post("/api/computeruse/control")
     async def cu_control(req: ControlReq, request: Request):

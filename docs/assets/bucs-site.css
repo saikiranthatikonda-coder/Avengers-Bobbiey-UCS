@@ -1,4 +1,4 @@
-/* BUCS website v9.20 · command bar, cinematic hero, live SIDEKICK stage, capability explorer, DOOM's quantum chip,
+/* BUCS website v10 · command bar, cinematic hero, live SIDEKICK stage, capability explorer, DOOM's quantum chip,
    sky layer (stars + clouds you fall through). Core dashboard palette only. */
 #sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 main,.site{position:relative;z-index:1}
@@ -111,10 +111,32 @@ html.imm-on .cb-alt{display:block}
 .sx-dock svg,.ex-dock svg{width:26px;height:26px;fill:none;stroke:var(--c);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .sx-dock button:hover,.ex-dock button:hover{transform:translateY(-4px);border-color:var(--c)}
 .sx-dock button.on,.ex-dock button.on{border-color:var(--c);background:#0b2540;box-shadow:0 0 30px rgba(0,217,255,.22);color:#fff}
-.sx-notes{display:grid;grid-template-columns:repeat(3,1fr);gap:2rem;margin-top:2.6rem}
-.sx-notes p{color:var(--ink);font-size:1.05rem;line-height:1.5}.sx-notes b{display:block;color:#fff;font-size:1.2rem;font-weight:600}
-@media(max-width:760px){.sx-win{width:88%;left:6%;top:44px}.sx-desk{height:600px}.sx-kick{right:12px;bottom:14px}.sx-notes{grid-template-columns:1fr;gap:1.2rem}
+@media(max-width:760px){.sx-win{width:88%;left:6%;top:44px}.sx-desk{height:600px}.sx-kick{right:12px;bottom:14px}
   .sx-dock,.ex-dock{gap:8px}.sx-dock button{height:48px;font-size:.98rem;padding:0 15px 0 11px}}
+
+/* ── HUMAN × AI CONNECTION: six senses around the orb ── */
+.cx{--w:min(1400px,calc(100vw - 72px));position:relative;left:50%;width:var(--w);margin:1.4rem 0 0 calc(var(--w)/-2);display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,400px) minmax(0,1fr);gap:0 clamp(28px,5vw,84px);align-items:center}
+.cx-cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cx-col{display:grid;gap:18px}
+.cx-s{--c:#00d9ff;position:relative;display:grid;grid-template-columns:42px minmax(0,1fr);gap:6px 20px;align-items:center;min-height:146px;padding:16px 22px;border-radius:20px;border:1px solid var(--edge2);background:rgba(2,6,13,.78);
+  color:var(--ink);text-align:left;cursor:pointer;font:500 1.1rem/1.4 var(--body);transition:border-color .3s,background .3s,box-shadow .3s}
+.cx-s svg{grid-row:1/4;width:42px;height:42px;fill:none;stroke:var(--c);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;transition:filter .3s}
+.cx-s b{align-self:end;font:900 1.06rem/1 var(--disp);letter-spacing:.1em;color:#fff}.cx-s small{align-self:start;font:400 .84rem/1.35 var(--mono);color:var(--c)}
+.cx-s:hover{border-color:var(--c)}.cx-s:focus-visible{outline:2px solid var(--c);outline-offset:3px}
+.cx-s.on{border-color:var(--c);background:rgba(7,20,34,.94);box-shadow:0 0 40px color-mix(in srgb,var(--c) 30%,transparent),inset 0 0 26px color-mix(in srgb,var(--c) 12%,transparent)}.cx-s.on svg{filter:drop-shadow(0 0 9px var(--c))}
+.cx-c{--c:#2bd46f;position:relative;text-align:center}
+.cx-c::before{content:"";position:absolute;inset:-4% -14%;border-radius:50%;background:radial-gradient(closest-side,rgba(2,6,13,.86),rgba(2,6,13,.6) 64%,transparent)}.cx-c>*{position:relative}
+.cx-o{display:block;width:196px;height:196px;margin:-14px auto 0}
+.cx-q{margin-top:.2rem;font:400 1.02rem/1.35 var(--mono);color:#fff;min-height:1.4em;display:grid;place-items:center}
+.cx-st{display:block;width:100%;height:158px;margin:.5rem 0 .7rem}
+.cx-n{font:900 clamp(2.2rem,3.4vw,3rem)/1 var(--disp);color:var(--c);text-shadow:0 0 34px color-mix(in srgb,var(--c) 55%,transparent)}
+.cx-l{margin:.6rem auto 0;max-width:38ch;min-height:2.8em;font-size:1.1rem;line-height:1.4;color:var(--ink);text-wrap:balance}.cx-d{display:none}
+.cx-c.in .cx-n,.cx-c.in .cx-q,.cx-c.in .cx-l{animation:rt-in .5s both}
+.cx-note{position:relative;margin:1.3rem auto 0;text-align:center;color:#a9c6dc;font-size:1rem;text-shadow:0 0 10px #02060d,0 1px 4px #02060d}.cx-note a{color:var(--cy)}
+@media(max-width:1180px){.cx{--w:calc(100vw - 40px);grid-template-columns:minmax(0,1fr) minmax(290px,340px) minmax(0,1fr);gap:0 24px}.cx-s{padding:14px 16px;gap:5px 13px;grid-template-columns:32px minmax(0,1fr);font-size:1rem}.cx-s svg{width:32px;height:32px}}
+@media(max-width:940px){.cx{--w:calc(100vw - 32px);grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:1rem}.cx-cv{display:none}.cx-c{grid-column:1/-1;grid-row:1;margin-bottom:8px}.cx-c::before{inset:-2% 0}.cx-d{display:block;margin:.5rem auto 0;max-width:40ch;color:#fff;font-size:1.12rem;line-height:1.4;min-height:2.8em}
+  .cx-col{gap:10px}.cx-s{grid-template-columns:28px minmax(0,1fr);gap:0 12px;min-height:58px;padding:10px 14px}.cx-s svg{grid-row:1;width:28px;height:28px}.cx-s b{align-self:center;font-size:.92rem}.cx-s span,.cx-s small{display:none}.cx-o{width:150px;height:150px}.cx-st{height:150px}}
+@media(prefers-reduced-motion:reduce){.cx-c.in .cx-n,.cx-c.in .cx-q,.cx-c.in .cx-l{animation:none}}
 
 /* ── explorer ── */
 .ex{margin-top:2.6rem;display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;align-items:start}
@@ -132,7 +154,7 @@ html.imm-on .cb-alt{display:block}
 .ex-bar{height:2px;background:var(--c);transform-origin:0 0;transform:scaleX(0)}
 .ex-bar.go{animation:ex-go 7s linear forwards}@keyframes ex-go{to{transform:none}}
 @media(max-width:900px){.ex{grid-template-columns:minmax(0,1fr)}.ex-dock{display:flex;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none;order:-1}.ex-dock button{width:auto;flex:none}.ex-dock button:hover{transform:none}
-  .ex-txt{grid-template-columns:1fr}.ex-txt q{grid-column:1;grid-row:auto;text-align:left}.ex-shot{aspect-ratio:16/10}.ex-shot img{object-position:0 0}.ex-shot img[data-f=core]{object-fit:contain;object-position:50% 50%}}
+  .ex-txt{grid-template-columns:1fr}.ex-txt q{grid-column:1;grid-row:auto;text-align:left}.ex-shot{aspect-ratio:16/10}.ex-shot img{object-position:0 0}}
 
 /* ── DOOM + quantum chip ── */
 .qx{display:grid;grid-template-columns:minmax(230px,320px) minmax(0,1fr);gap:clamp(2rem,6vw,5rem);align-items:center;padding:clamp(1.4rem,4vw,3.4rem)}

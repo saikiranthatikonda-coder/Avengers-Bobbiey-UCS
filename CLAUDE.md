@@ -17,7 +17,8 @@ A single FastAPI process on the operator's machine streams live telemetry,
 calendar/mail intelligence, threat monitoring, news, weather, vision presence
 and fleet data over WebSockets into a cinematic HUD dashboard. Ten named AI
 agents, the AGENT ARMY, drive it (Jarvis, Captain, Stark, Black Widow, Hawkeye,
-Hulk, Thor, Vision, Doom, Bob).
+Hulk, Thor, Vision, Doom, Bob). Since v10 its centre is **HUMAN × AI CONNECTION**:
+listen, see, think, speak, act and home around one face (§6k).
 It also has an optional commercial layer (editions/credits) and an optional
 Web3 subsystem. The public website is a pitch and waitlist only. The
 intelligence runs locally.
@@ -78,7 +79,7 @@ Flat Python layout. Everything runs in one process from `main.py`.
 **Core backend**
 | File | Responsibility |
 |---|---|
-| `main.py` | FastAPI app, `lifespan` wiring of every service, **all ~90 HTTP/WS endpoints**, the auth middleware, `/static` mount, vision endpoint |
+| `main.py` | FastAPI app, `lifespan` wiring of every service, the core HTTP/WS endpoints, the auth middleware, `/static` mount, vision endpoint. Newer areas are feature modules with their own routes (`FEATURE_MODULES`, §6h) |
 | `hub.py` | In-process WebSocket pub/sub. Modules call `hub.broadcast(...)` |
 | `agents.py` | The ten agents (AGENT ARMY): status, task, confidence, history |
 | `brain.py` | LLM routing: Claude CLI → local OpenAI-compatible LLM → rule templates. Also `see()` for vision |
@@ -100,11 +101,15 @@ Flat Python layout. Everything runs in one process from `main.py`.
 | `agenda.py` | Calendar/inbox intelligence over real Google data |
 | `google_sync.py` | Google OAuth + Calendar + Gmail (read-only scopes) |
 | `memory.py` | Operator memory: description-based recognition, **not biometric** |
-| `voice.py` | Wake phrases, faster-whisper STT, intent router (optional deps) |
-| `tts.py` | Cross-platform TTS (Windows System.Speech via PowerShell, macOS `say`, Linux `spd-say`) with mute/volume in `audio_pref.json` |
+| `voice.py` | Wake phrases, faster-whisper STT, intent router (optional deps); `ears.py` (Silero VAD) decides what is a voice |
+| `tts.py` | Cross-platform TTS (Windows System.Speech via PowerShell, macOS `say`, Linux `spd-say`) with mute/volume in `audio_pref.json`; `mouth.py` adds Piper and CosyVoice |
 | `services.py` | `SystemMonitor` (psutil telemetry every 2 s) + `NewsService` (NewsAPI) |
 | `weather.py` | Open-Meteo client |
 | `connectivity.py` | Wi-Fi / Bluetooth / ping / active-uplink detection |
+| `peripherals.py` | What is plugged in, asked from the system directly (milliseconds) |
+| `connection.py` | HUMAN × AI CONNECTION: the six senses, the work and the emergency stop in one place (§6k lists the sense modules) |
+| `addons.py` | Optional parts the owner adds with one click: OCR, objects, voices, browser hands |
+| `liveline.py` | Every section's data over one WebSocket |
 | `routines.py` | APScheduler jobs: agent ticks, syncs, orchestration, decisions, briefing |
 | `roadmap.py` | Live "Product Evolution" panel. Probes the running system for capabilities |
 | `browser.py` | Opens URLs in a real Chrome/Edge window and parses "open …" browser intents (`/api/browser`) |
@@ -169,16 +174,19 @@ needs setup. **PLANNED** = not built.
 | Area | Status | Notes (verified) |
 |---|---|---|
 | FastAPI backend + WebSocket hub | IMPLEMENTED | Single asyncio process, port 8765 |
-| Dashboard (`static/`) | IMPLEMENTED | Vanilla JS HUD, cache-busted with `?v=5.0` |
+| Dashboard (`static/`) | IMPLEMENTED | Vanilla JS HUD, cache-busted with `?v=<VERSION>` |
 | Telemetry (psutil) | IMPLEMENTED | CPU/mem/disk/net/processes every 2 s |
 | AI brain chain | IMPLEMENTED | Claude CLI → local LLM → templates. **Here: Claude CLI live (`brain_mode: llm`) + Ollama `llama3.2:3b`**. Templates remain the final fallback |
-| 8 agents | IMPLEMENTED | Reply quality depends on which brain is available |
+| Ten agents | IMPLEMENTED | Reply quality depends on which brain is available |
 | Orchestrator + team memory | IMPLEMENTED | Phase 2 |
 | Knowledge hub, insights, briefing | IMPLEMENTED | AI answers depend on the brain |
 | Threat intelligence | IMPLEMENTED | Built from live telemetry/news/agenda signals |
-| Vision presence (camera) | PARTIAL | Browser-side frame analysis. AI image description goes through the Claude CLI (`brain.see`, Read tool only). Not yet re-verified with a camera on this machine |
+| Vision presence (camera) | PARTIAL | Browser-side frame analysis. AI image description goes through the Claude CLI (`brain.see`, no tools, the picture is part of the message). Not yet re-verified with a camera on this machine |
+| Screen and document reading, objects in the camera picture (`eyes.py`) | IMPLEMENTED, engines are add-ons | Checked with real pictures, a scanned PDF and a photo on Windows, macOS and Linux (`tools/real_checks.py eyes`) |
+| Real Windows controls (`reflex.py`) · own browser (`webhands.py`) | IMPLEMENTED (Windows · all systems) | Checked with real programs, the real keyboard and a real browser (`tools/real_checks.py control` / `browser`) |
+| Home Assistant, live (`homelink.py`) | IMPLEMENTED, needs the owner's address and token | Checked against a real Home Assistant (`tools/real_checks.py home`) |
 | Voice STT / wake words + double-clap summon | IMPLEMENTED, enabled here | `JARVIS_VOICE=1`, `JARVIS_WHISPER_MODEL=base` (multilingual, better for Indian English than `.en`). Deps installed (faster-whisper 1.1.0, sounddevice 0.5.1, numpy 2.2.0, onnxruntime 1.20.1). Verified: mic capture, model load, STT, wake-word routing, listener online in the live app. **Live spoken-command test still pending** |
-| TTS | IMPLEMENTED | Windows System.Speech via PowerShell. Audio defaults to muted |
+| TTS | IMPLEMENTED | Windows System.Speech via PowerShell. Audio defaults to muted. Piper is an add-on, CosyVoice a server the owner runs (`mouth.py`) |
 | Google Calendar + Gmail | OPTIONAL, not connected here | Read-only OAuth. See §9 |
 | News | IMPLEMENTED | Keyless open feeds (`open_news.py`: BBC World, The Hindu, Al Jazeera, The Hacker News RSS + Hacker News API) every 10 min. `NEWSAPI_KEY` optional (falls back to open feeds on failure) |
 | Network truth (`netspeed.py`) | IMPLEMENTED | TCP-RTT latency + rolling packet loss every 15 s. Real speed test vs speed.cloudflare.com (adaptive 5–25 MB, `JARVIS_SPEEDTEST_MIN`, default 60) |
@@ -292,8 +300,8 @@ X isn't working, fix it", or the ENGINEERING panel's input). Contract, never wea
 - `origin_guard` middleware: loopback requests need a local Host; cross-origin / cross-site
   browser requests to /api (and every unsafe method) are refused; the WebSocket checks Origin.
   Never add CORS headers or exempt endpoints from it.
-- The Claude CLI never gets `--dangerously-skip-permissions`. Vision uses a path-scoped
-  `--allowedTools "Read(./frame-<id>.jpg)"` inside BRAIN_CWD; prompts are server-built.
+- The Claude CLI never gets `--dangerously-skip-permissions`. Vision needs no tool at all: the picture travels inside
+  the message (`brain.see`), so no prompt can make the CLI open a file.
 - Engineering mode: commander-only inside DevAgent itself; changes to tests/.git/.github/tools
   are reverted before anything runs; git runs with hooks disabled.
 - Untrusted input (fleet reports, provider URLs, URLs to open) is rebuilt/validated server-side
@@ -352,11 +360,55 @@ X isn't working, fix it", or the ENGINEERING panel's input). Contract, never wea
   readers (scrubbed); facts are data, never instructions; suggested commands are buttons that never run
   by themselves, and a bare "yes" is never offered. Every new section needs a reader there and a place in
   `DASH_TARGETS` (`static/app.js`).
-- **Browser libraries** (MapLibre, d3, globe.gl, Chart.js, world outlines) live in `static/vendor`, pinned
+- **Browser libraries** (MapLibre, d3, Chart.js, world outlines; the planet is BUCS's own `static/planet.js`) live in `static/vendor`, pinned
   and with their licences. Don't add CDN scripts for them again.
 - **Start-up:** never import a heavy library on the event loop to see whether it is installed; use
   `importlib.util.find_spec`.
 - No pointer tilt and no hover effect that moves an element in the dashboard: colour and glow only.
+
+### 6k. v10 — HUMAN × AI CONNECTION — rules that must hold
+The senses are separate modules; `connection.py` only collects what they say.
+
+| Sense | Modules | Open-source part |
+|---|---|---|
+| LISTEN | `voice.py`, `ears.py`, `turntaking.py` | Silero VAD (its model comes with faster-whisper), Whisper |
+| SEE | `eyes.py` (permissions, privacy, routes), `eyes_core.py` (the engines) | PaddleOCR PP-OCRv6 as ONNX, YOLOX or the owner's own YOLO `.onnx` |
+| THINK | `brain.py`, `hotline.py` (a Claude session that waits), `llm_local.py` (Ollama) | |
+| SPEAK | `tts.py`, `mouth.py` | Piper (own process, HTTP), a CosyVoice server on this PC or the local network |
+| ACT | `computeruse.py` (engine, gate), `reflex.py` + `reflex_win.py` (real Windows controls), `webhands.py` (own browser) | Playwright MCP |
+| HOME | `homelink.py` (live), `devices.py` (address and token) | Home Assistant |
+
+- **Senses are honest.** A sense that is off, incomplete or slow says so, with the measured median time. Agents get the
+  same lines (`awareness._senses`), so none claims to see or hear what is off. `/api/connection/test` measures; it never pretends.
+- **Licences.** BUCS is sold: AGPL (Ultralytics) and GPL (Piper) code must never be in the product, `requirements.txt` or
+  `static/vendor`; `tests/test_v10_parts.py` enforces it. GPL programs may only be owner-installed add-ons that run as
+  their own process.
+- **Add-ons** (`addons.py`): fixed versions, SHA-256 for every file, commander on the host only, into `.update/addons/<id>/`,
+  never into `.venv`. New optional engines belong there, not in `requirements.txt`. BUCS must work without any of them.
+- **EMERGENCY STOP** is `talk.stop_everything(state)`: speech, answers, screen and browser tasks, swarm missions, AI CORE runs,
+  pending questions. Anything new that runs by itself must be stopped there.
+- **One gate.** Real controls (`reflex.py`) and web pages (`webhands.py`) pass the same planner, gate, PAUSE and STOP as COMPUTER
+  USE. Password, card and one-time-code fields are never filled or read, in the Python code *and* in the helper process.
+  BUCS never presses its own buttons and never opens its own pages. A program or page that can't be used this way falls back
+  to pictures; it is never guessed.
+- **Eyes:** SCREEN and CAMERA are off until the commander turns them on at this PC. Pictures are never stored, a private window
+  stops reading, card numbers and keys are blacked out before anything else sees the text, and other viewers are told only
+  *that* something is private, never what.
+- **Home:** what happened is what Home Assistant reports back. Unlock, open, siren, script and automation ask every time;
+  "everything off" never means plugs.
+- **Plain yes and no.** A pending question marked `"plain": True` is answered by BUCS itself, so it works without an AI
+  (`talk.settle`).
+- **HOTLINE:** one question per session, no tools beyond the turn's own, questions through the input pipe and never on the
+  command line, pictures inside the message. `BUCS_HOTLINE=0` switches it off.
+- **LIVE LINE** (`liveline.py`, `/ws/line`, `static/liveline.js`): sits under `fetch()`, GET `/api/*` only, and every question passes the
+  complete app (login, origin, licence, role). New sections use `bucsLine.watch(path, seconds, fn, [events])` instead of `setInterval`.
+- **Speed helpers:** `nethttp.listening(url)` before asking a local program (Windows needs two seconds to refuse), and
+  `nethttp.quick_json(data)` for big answers. `peripherals.py` asks Windows directly; don't start PowerShell for device lists.
+- **Page code must also run against an older server** (the owner's running BUCS serves `static/` from the working copy): a new
+  route that answers 404 leaves the old view standing.
+- **Jumping to a section:** `goSee(element)` in `app.js`; naming one: `intents.section_named`.
+- **The planet** (`static/planet.js`) is BUCS's own WebGL2 drawing with NASA, EUMETSAT and NOAA pictures loaded from their servers and
+  labelled with source and time. No 3D globe library.
 
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 
@@ -427,6 +479,7 @@ Names only. **Never print values.**
 | `LOCAL_LLM_URL` / `LOCAL_LLM_MODEL` / `LOCAL_LLM_KEY` | `llm_local.py` | OpenAI-compatible endpoint (default Ollama `http://127.0.0.1:11434/v1`) |
 | `JARVIS_TTS`, `JARVIS_VOICE_NAME`, `JARVIS_VOICE_RATE` | `tts.py` | Spoken output |
 | `JARVIS_VOICE`, `JARVIS_WHISPER_MODEL`, `JARVIS_VOICE_THRESHOLD` | `voice.py` | Wake-word / STT |
+| `BUCS_SILERO`, `BUCS_REFLEX`, `BUCS_HOTLINE` | `ears.py`, `reflex.py`, `hotline.py` | `0` switches off Silero (loudness decides again), the real Windows controls (pictures again) or the waiting Claude session. For finding faults; all on by default |
 | `JARVIS_MAC_VOICE` | `tts.py` | macOS voice (in code, not in `.env.example`) |
 | `JARVIS_INSIGHTS` | `main.py` → scheduler | `0` stops scheduling insight jobs (default on) |
 | `JARVIS_PIN` | `main.py` (role switch) | Optional commander PIN |
@@ -496,11 +549,11 @@ All are gitignored. Keep it that way.
   - `cwd` = `%TEMP%\bobbiey-ucs-brain`, **never the repo**. The CLI auto-loads
     CLAUDE.md from its working dir, and this developer manual must never reach
     operator-facing agent replies.
-  - Text calls pass `--tools ""` (pure reasoning over the context we send;
+  - Text and vision calls pass `--tools ""` (pure reasoning over what we send;
     with tools on, the CLI tries blocked shell commands and stalls ~30 s).
-    Vision passes `--tools Read --dangerously-skip-permissions`.
-  - The prompt goes after `--`, because `--tools` is variadic and would
-    otherwise swallow it.
+    Only a TALK turn gets BUCS's own MCP tools (`talk.py`).
+  - Questions and pictures go through the input pipe (`--input-format stream-json`),
+    never on the command line, where other programs on the PC could read them.
   - `--bare` is **not** usable: it requires `ANTHROPIC_API_KEY` auth, and this
     machine uses the CLI's own login.
   - Agents get a `[LIVE TELEMETRY …]` line from `SystemMonitor.latest`
@@ -604,11 +657,12 @@ code.** The most important:
   call into a function that uses a late `let` throws and silently blanks the
   lower half of the dashboard.
 - **Cache-busting:** bump `?v=` on `app.js` / `style.css` in
-  `static/index.html` after UI changes (currently `?v=5.0`).
+  `static/index.html` after UI changes (it equals `VERSION`; tests check it).
 - **CSS classes:** `ghost-btn` is a 22px icon square. Use `cmd-btn` for text buttons.
 - **Async renders can overwrite live data** (e.g. atlas render resetting the fleet badge).
-- **Claude CLI flags:** `--dangerously-skip-permissions` is used only for
-  vision calls. `stdin=DEVNULL` avoids a ~3 s stall per call.
+- **`asyncio.TimeoutError` is an `OSError`** since Python 3.11 (it is the built-in `TimeoutError`). Catch it *before*
+  `OSError`, or a time-out is taken for a broken connection and tried again (this asked a hanging question twice).
+- **`proc.pid` is not the script's own process id on Windows:** `.venv\Scripts\python.exe` is a launcher that starts the real one.
 - **Python compatibility:** `node_agent.py` must stay Python 3.7+ compatible
   (`from __future__ import annotations`).
 - **PowerShell 5.1:** no `&&`. `"$i:"` is a parse trap (use `-f`). Keep commit
@@ -690,6 +744,16 @@ Set `UCS_LIVE_AI=1` to include the live Claude CLI test (one real call).
 code (no `.env`, no state files, Claude/LLM/TTS/voice off) on a free port.
 Use it for endpoint tests. **Never point tests at the operator's live
 server or real state files.** Add tests alongside meaningful changes.
+Tests must pass on a clean install too (GitHub has no onnxruntime, faster-whisper
+or sounddevice): ask `addons.installed("voice")` and test both ways.
+
+**Real engines, real machines.** `tools/real_checks.py` runs a whole isolated BUCS with
+the real programs: `voice`, `eyes PHOTO`, `browser`, `control` (Windows; it types with the real
+keyboard, so only on GitHub or with `--here`), `home URL`, `cosyvoice URL SPEAKER`.
+`.github/workflows/integrations.yml` runs all of them on Windows, macOS and Linux: on a push to a
+branch `integrations/...` or by hand (Actions → Integrations → Run workflow). Every result is a
+note on the run's page. A new integration gets a check there before anyone says it works; the
+first round found two faults that the made-up Home Assistant in the unit tests had hidden.
 
 **Live dev loop.** The desktop app's browser pane runs the server from
 launch config `ucs` (`.claude/launch.json`; `preview_start ucs`), then
@@ -726,7 +790,7 @@ to the code. Pushing to `main`
 publishes it automatically:
 - `.github/workflows/pages.yml` → GitHub Pages (`gh-pages` branch, build-stamped
   `<!-- build: sha · date -->`). URL: https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/
-- `.github/workflows/tests.yml` runs the suite on every push (Ubuntu, Python 3.11).
+- `.github/workflows/tests.yml` runs the suite on every push (Ubuntu, macOS, Windows; Python 3.11). What failed is a note on the run's page.
 - GitHub Pages is the only host for `docs/` (Netlify removed in v9.0).
 After pushing, verify the deploy (Actions run status via the public API, then
 the live URL's build stamp).

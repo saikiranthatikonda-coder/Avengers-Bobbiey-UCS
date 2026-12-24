@@ -52,6 +52,14 @@ class Parse(unittest.TestCase):
         self.assertIsNone(hd.parse("book me a flight to Pune next friday"))
         self.assertIsNone(hd.parse("new tab then reply to the last email politely"))   # one part needs the agent
 
+    def test_a_text_to_be_written_is_not_typed_word_for_word(self):
+        for t in ("write a poem about rain", "type a short note to the team", "write to Asha that I am late", "write three lines about tea",
+                  "write a summary of this page", "type hello in the search box"):         # the last one names a field: the agent finds it
+            self.assertIsNone(hd.parse(t), t)
+        for t, want in (("type hello world", "hello world"), ('write "a poem about rain"', "a poem about rain"), ("type the quick brown fox", "the quick brown fox"),
+                        ("type I will reply tomorrow", "I will reply tomorrow"), ("enter text to do", "to do")):
+            self.assertEqual(hd.parse(t), [{"type": "type", "text": want}])
+
     def test_protected_shortcuts_refused(self):
         with self.assertRaises(Exception):
             hd.validate(hd.parse("press ctrl+alt+delete"))
@@ -126,7 +134,7 @@ class Runtime(unittest.TestCase):
                 return "idle"
 
             async def submit_task(self, text, source="", **kw):
-                self.got = (text, source)
+                self.got, self.kw = (text, source), kw
                 return {"ok": True, "task_id": "t1", "adapter": "fake"}
         h, done, c = self.make()
         eng = Eng()
@@ -134,7 +142,8 @@ class Runtime(unittest.TestCase):
         r = asyncio.run(h.go("reply to the last email politely", tier="fastest"))
         self.assertEqual(r["mode"], "agent")
         self.assertEqual(eng.got, ("reply to the last email politely", "hyperdrive"))
-        self.assertEqual(eng.settings["long_edge"], hd.TIERS["fastest"]["long_edge"])
+        self.assertEqual((eng.kw["long_edge"], eng.kw["settle"]), (hd.TIERS["fastest"]["long_edge"], hd.TIERS["fastest"]["settle"]))
+        self.assertEqual(eng.settings["long_edge"], 1280)      # v10: the speed of one task no longer changes the settings of all others
         self.assertTrue(eng.task["notes"])
         self.assertEqual(done, [])
 

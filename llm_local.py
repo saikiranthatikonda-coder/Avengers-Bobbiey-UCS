@@ -16,6 +16,8 @@ import time
 from pathlib import Path
 
 import httpx
+
+import nethttp
 from atomicio import atomic_write_text
 
 PREF_FILE = Path(__file__).parent / "model_pref.json"
@@ -86,6 +88,8 @@ class LocalLLM:
         """Prefers Ollama's native /api/tags (rich metadata: size, params,
         quantization); falls back to /v1/models."""
         root = self.base_url[:-3] if self.base_url.endswith("/v1") else self.base_url
+        if not await nethttp.listening(root):
+            return []
         tmo = httpx.Timeout(5.0, connect=1.5)
         try:
             async with httpx.AsyncClient(timeout=tmo, trust_env=False) as c:
@@ -126,6 +130,8 @@ class LocalLLM:
     async def probe(self) -> bool:
         """Check the endpoint is alive; auto-pick a model if none configured."""
         try:
+            if not await nethttp.listening(self.base_url):
+                raise ConnectionRefusedError("nothing listens there")
             # trust_env=False: never route localhost through a system/corporate
             # proxy (causes 403 Forbidden on networks that block private addrs)
             async with httpx.AsyncClient(timeout=4, trust_env=False) as c:
@@ -144,8 +150,9 @@ class LocalLLM:
         """Models loaded in memory RIGHT NOW (Ollama /api/ps): RAM/VRAM split,
         context window, expiry. Empty on non-Ollama endpoints."""
         root = self.base_url[:-3] if self.base_url.endswith("/v1") else self.base_url
-        # v9.4: when the endpoint was just unreachable, don't wait again for 30 s (on Windows a refused
-        # localhost connection takes ~2 s, which made every AI Control Center refresh hang)
+        if not await nethttp.listening(root):                    # a stopped Ollama: known at once, so a started one is seen at once too
+            return []
+        # v9.4: when another computer's endpoint was just unreachable, don't wait again for 30 s
         down = getattr(self, "_ps_down", 0.0)
         if down and time.monotonic() - down < 30:
             return []

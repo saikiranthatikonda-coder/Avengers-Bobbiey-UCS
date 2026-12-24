@@ -278,6 +278,19 @@ class Studio:
         self._tasks.add(t)
         t.add_done_callback(self._tasks.discard)
 
+    def stop(self) -> int:
+        """EMERGENCY STOP: end every run that is working now. A run that waits for an approval does nothing until it gets one."""
+        for t in list(self._tasks):
+            t.cancel()
+        n = 0
+        for r in self.runs:
+            if r["status"] == "running":
+                r["status"], r["ended"], n = "interrupted", time.time(), n + 1
+                self._log(r, "stopped by the operator")
+        if n:
+            self._save("runs")
+        return n
+
     async def run_agent(self, aid: str, prompt: str | None = None, trigger: str = "manual", wait: bool = False) -> dict:
         a = self.agents.get(aid)
         if a is None:

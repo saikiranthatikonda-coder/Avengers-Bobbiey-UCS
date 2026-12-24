@@ -2,11 +2,11 @@
 
 <img src="docs/assets/readme/banner.svg" alt="BUCS · Unified Command System" width="100%">
 
-### Talk. It clicks. Ten AI agents act, with your approval.
+### Human × AI Connection
 
-**Your own command center for the AI age: voice computer control, a team of agents that works in parallel, live world intelligence and a core that defends itself, on your PC, with any model.**
+**You talk. It listens, sees, thinks, speaks and acts, with your approval. Ten AI agents behind one face, your whole world on one live dashboard, on your own PC, with any model.**
 
-[![Release](https://img.shields.io/badge/release-v9.20.0-00d9ff?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v10.0.0-00d9ff?style=flat-square)](CHANGELOG.md)
 [![Tests](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml/badge.svg)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 ![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-0b2236?style=flat-square)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-2bd46f?style=flat-square)
@@ -18,7 +18,34 @@
 
 </div>
 
-## ◉ New in v9.20: one face, and an Agent Army behind it
+## 🤝 New in v10: Human × AI Connection
+
+<p align="center"><img src="docs/assets/readme/core.jpg" alt="HUMAN × AI CONNECTION: six senses around SIDEKICK's face, the conversation, running work and a YES or NO that waits for you" width="100%"></p>
+
+BUCS now listens, sees, thinks, speaks, acts and runs your home, in one place and with your approval. Eight open-source projects are wired into it. Each one was measured with the real program, on Windows, macOS and Linux (Home Assistant and CosyVoice as servers on Linux), and [every result is public](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml).
+
+| Project | What it does in BUCS | Measured |
+|---|---|---|
+| [**Silero VAD**](https://github.com/snakers4/silero-vad) | Knows your voice from a door, a fan or a keyboard | speech 1.00, noise 0.05 on its scale of 0 to 1 |
+| [**Whisper**](https://github.com/openai/whisper) | Writes down what you say, on your own computer | both test sentences word for word |
+| [**PaddleOCR**](https://github.com/PaddlePaddle/PaddleOCR) | Reads your screen, photos and scanned PDFs, with permission | all text of the test pages, 0.1 to 0.7 s a page |
+| **YOLO** ([YOLOX](https://github.com/Megvii-BaseDetection/YOLOX), or [your own model](https://github.com/ultralytics/ultralytics)) | Names what the camera sees | two cats on a sofa in 0.05 to 0.12 s |
+| [**Home Assistant**](https://github.com/home-assistant/core) | Lights, locks and sensors by plain sentences, without an AI | a change shows after 0.007 s; unlocking waited for a yes |
+| [**Playwright MCP**](https://github.com/microsoft/playwright-mcp) | A browser window of its own; your mouse stays free | a form with five fields in 0.2 to 0.4 s |
+| [**Piper**](https://github.com/OHF-Voice/piper1-gpl) | Speaks naturally without the internet | 2.6 s of speech made in 0.2 to 0.6 s |
+| [**CosyVoice**](https://github.com/FunAudioLLM/CosyVoice) | Speaks through your own voice server | both test sentences understood word for word; without a graphics card it needs 6 s per second of speech |
+
+- **Faster than a hand.** On Windows, SIDEKICK presses the real buttons and fills the real fields of a program: five steps in 0.03 to 0.04 s. No pointer to chase, no picture to guess from.
+- **Always your decision.** Send, delete, pay and unlock ask first. Password fields are never filled in or read. **EMERGENCY STOP** ends everything at once.
+- **Nothing hidden.** Every sense shows if it is on, what it is made of and how fast it really is. Optional parts come with one click, their licence and their size, and leave with one click.
+- **A new planet.** The 3D globe is redrawn from scratch: today's clouds, the real sun, city lights and northern lights. Zoom in and you dive to street level.
+
+<p align="center"><img src="docs/assets/readme/earth.jpg" alt="The 3D globe with today's clouds, day and night, and live events" width="100%"></p>
+
+<details>
+<summary><b>◉ Earlier: v9.20 and before</b> (one face, SIDEKICK, Google 3D Earth, Agent Mind, AI Lens, Command Nexus, Hyperdrive)</summary>
+
+## ◉ v9.20: one face, and an Agent Army behind it
 
 - **The orb is BUCS.** SIDEKICK's face is now the logo, the loading screen, the app icon and the floating window. It takes the colour of whichever agent is working.
 - **A SIDEKICK window that feels alive.** It draws 60 times a second, its eyes follow your pointer across the whole screen, and you can throw it: it glides and bounces off the edges.
@@ -27,9 +54,7 @@
 - **Maps that load.** Map libraries now ship with BUCS, a slow satellite tile no longer hides a map, and maps refit when you zoom.
 - **AGENT ARMY.** Ten agents, each with its own colour and badge; the one at work opens up to show its task. Start with a name ("doom, are we under attack?") and that agent answers.
 
-<p align="center"><img src="docs/assets/readme/core.jpg" alt="SIDEKICK CORE: one face in the middle of ten agents, with HAWKEYE answering a question" width="72%"></p>
-
-## ⧉ New in v9.19: SIDEKICK, and conversations that finish the job
+## ⧉ v9.19: SIDEKICK, and conversations that finish the job
 
 <img src="docs/assets/readme/sidekick.png" alt="SIDEKICK: the floating orb with your words, its reply, a live voice wave and icon buttons" width="420">
 
@@ -38,13 +63,13 @@
 - **Real turn-taking.** BUCS waits while you think, joins a sentence you paused in, never starts talking while you speak, stops at normal speaking volume when you interrupt, and ignores its own voice.
 - **You stay in charge.** Sending needs a yes. Payments, deletes and credentials need a click. Anything it does after reading outside text needs your yes, so a web page can never make it act.
 
-## 🛰 New in v9.18: Google 3D Earth, GPS-first location
+## 🛰 v9.18: Google 3D Earth, GPS-first location
 
 - **Google 3D Earth.** The Global Activity Map gains a 🛰 GOOGLE 3D mode: Google's photorealistic 3D cities (the same 3D data Google Earth uses) with your own free Google Cloud key, set up in one card. Without a key, the keyless 🌍 EARTH, TODAY (NASA's pass from today) and ◉ LIVE (newest weather-satellite frame, radar, nearby webcams) modes work as before.
 - **👁 Street View** at any spot on the map, and **📍 Locate me**: your device's own GPS position, drawn on whichever map is showing.
 - **GPS first.** The dashboard shows where the device opening it actually is. That fix also feeds the agents, weather, Horizon and disaster alerts. Choose a place yourself (Travel Mode or the weather card) and it wins until you press **📍 USE MY GPS**.
 
-## ◉ New in v9.17: Agent Mind, one location everywhere
+## ◉ v9.17: Agent Mind, one location everywhere
 
 - **Every agent knows the basics before it answers:** where you are and how that was set, which calendars and mailboxes are connected (events added in BUCS count too), which AI is answering, whether the microphone is really sending sound, and every section it can read, open or explain. They're told to answer the question first, with no unrelated filler.
 - **AGENT MIND (new section).** See exactly what the team knows, plus a live trace of each request: which agent took it, which sections it read, and the measured time to first word and to done.
@@ -53,7 +78,7 @@
 
 <p align="center"><img src="docs/assets/readme/mind.jpg" alt="AGENT MIND: what the agents know right now and a live trace of each request" width="88%"></p>
 
-## ✦ New in v9.16: AI Lens and Routine Forge
+## ✦ v9.16: AI Lens and Routine Forge
 
 - **AI LENS.** Every section has a ✦ LENS button. One click and VISION explains what that panel shows right now: in short, what stands out, and the next step if the panel suggests one. It uses only the panel's on-screen text; with no AI connected it lists the readings and warnings word for word. Also from Ctrl+K: `explain osint`.
 - **ROUTINE FORGE.** Write a schedule the way you'd say it, e.g. `every weekday at 8am brief me` or `every 2 hours ask doom if anything new threatens me`. BUCS shows how it understood you before saving, then runs a sourced live briefing, an agent question or a Mission Swarm on time, and pushes the result to the ROUTINE INBOX. Routines never move the mouse or press keys.
@@ -62,13 +87,13 @@
 
 <p align="center"><img src="docs/assets/readme/lens.jpg" alt="AI LENS explaining the Truth Engine panel from what it shows on screen" width="88%"></p>
 
-## ⌘ New in v9.15: Command Nexus
+## ⌘ v9.15: Command Nexus
 
 Press **Ctrl+K** anywhere. One box reaches every one of 40+ sections by name, hands what you type to HYPERDRIVE, MISSION SWARM or MODEL ARENA, or asks any agent (`@widow …`) and shows the answer right there. Empty, it opens on a live pulse read from BUCS's own API.
 
 <p align="center"><img src="docs/assets/readme/nexus.jpg" alt="COMMAND NEXUS: Ctrl+K palette with a live pulse and the flagship sections" width="72%"></p>
 
-## ⚡ New in v9.14: AI at the speed of thought
+## ⚡ v9.14: AI at the speed of thought
 
 <img src="docs/assets/readme/hyperdrive.jpg" alt="HYPERDRIVE: voice computer control with a countdown before anything that submits" width="100%">
 
@@ -96,6 +121,8 @@ One prompt to every model you have, side by side, with measured speed. You pick 
 </table>
 
 <img src="docs/assets/readme/frontier.jpg" alt="AI FRONTIER: rising AI repositories, releases and trending models" width="100%">
+
+</details>
 
 ## ✨ What it does
 
@@ -189,7 +216,7 @@ A spoken morning and evening briefing from the whole dashboard, plus your flight
 
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/readme/earth.jpg" alt="EARTH globe mode"><br><sub><b>🌍 EARTH</b>: 3D globe with live layers</sub></td>
+<td width="50%"><img src="docs/assets/readme/satellite.jpg" alt="SATELLITE view"><br><sub><b>🌍 EARTH</b>: satellite imagery from orbit to street, eleven looks, live layers on top</sub></td>
 <td width="50%"><img src="docs/assets/readme/osint.jpg" alt="OSINT theatre"><br><sub><b>🛰️ OSINT</b>: military air, cables, news pulse</sub></td>
 </tr>
 <tr>
@@ -225,7 +252,7 @@ The first launch sets itself up, then opens **http://127.0.0.1:8765**. Or grab t
 
 <div align="center">
 
-<sub>Built with Python · FastAPI · MapLibre · Ollama / Claude · faster-whisper</sub><br>
+<sub>Built with Python · FastAPI · MapLibre · Ollama / Claude · faster-whisper · Silero VAD · PaddleOCR · YOLOX · Playwright MCP<br>Works with Home Assistant, Piper and CosyVoice. Each project keeps its own licence; see <a href="FEATURES.md">the feature list</a>.</sub><br>
 <sub>Made in Hyderabad, India, by <b>Bobbiey</b></sub>
 
 </div>

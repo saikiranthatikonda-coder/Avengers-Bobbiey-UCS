@@ -145,6 +145,7 @@ class Swarm:
         self.st = st
         self.runs: list[dict] = []
         self.busy = False
+        self.task: asyncio.Task | None = None
 
     def public(self) -> dict:
         return {"ok": True, "busy": self.busy, "runs": self.runs[:MAX_RUNS],
@@ -177,8 +178,15 @@ class Swarm:
         self.runs.insert(0, run)
         del self.runs[MAX_RUNS:]
         self.busy = True
-        asyncio.get_running_loop().create_task(self._run(run, app))
+        self.task = asyncio.get_running_loop().create_task(self._run(run, app))
         return {"ok": True, "run": run}
+
+    def stop(self) -> bool:
+        """EMERGENCY STOP: end the mission that is running."""
+        if not self.busy or self.task is None or self.task.done():
+            return False
+        self.task.cancel()
+        return True
 
     async def _run(self, run: dict, app) -> None:
         try:
@@ -186,6 +194,10 @@ class Swarm:
         except Exception as e:
             run["status"], run["error"] = "failed", f"{type(e).__name__}: {e}"[:200]
             await self._emit(run, phase="failed", error=run["error"])
+        except asyncio.CancelledError:                        # EMERGENCY STOP, or BUCS is closing
+            run["status"], run["error"] = "failed", "stopped by you"
+            asyncio.get_running_loop().create_task(self._emit(run, phase="failed", error=run["error"]))
+            raise
         finally:
             run["finished"] = time.time()
             self.busy = False

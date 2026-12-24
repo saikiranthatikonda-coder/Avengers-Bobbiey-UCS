@@ -4,10 +4,36 @@
 
 ## Everything inside BUCS
 
+### 🤝 HUMAN × AI CONNECTION (new in v10)
+One command centre around SIDEKICK's face: six senses, the conversation, running work, and what waits for your yes.
+
+| Sense | What it does | Engine |
+|---|---|---|
+| **LISTEN** | Knows a voice from a door, a fan or a keyboard, and writes down what you say. Nothing leaves the computer | Silero VAD + Whisper (`ears.py`, `voice.py`) |
+| **SEE** | With the SCREEN switch on it reads the window in front and notices error messages; ask "what's on my screen?". With CAMERA on it names 80 kinds of things. Drop in a photo, a document or a scanned PDF and ask about it. Pictures are never stored, private windows are never read, card numbers and keys are blacked out | PaddleOCR PP-OCRv6 in 50 languages, YOLOX or your own YOLO `.onnx` file (`eyes.py`) |
+| **THINK** | Claude is already on the line, so the first word comes sooner; Ollama answers without the internet | `hotline.py`, `llm_local.py` |
+| **SPEAK** | A natural voice made on your computer, or on your own CosyVoice server. If it is slow or away, the system voice speaks | Piper as an add-on, CosyVoice by address, best with a graphics card (`mouth.py`) |
+| **ACT** | Presses the real buttons and fills the real fields of Windows programs in thousandths of a second: "type hello in the search box, tick Newsletter, then press Save". Works in web pages in a browser window of its own, so your mouse stays free: "use the browser to find …" | Windows UI Automation (`reflex.py`), Playwright MCP (`webhands.py`); programs that don't say what is on them, and macOS and Linux, use pictures (COMPUTER USE) |
+| **HOME** | "Turn off the kitchen lights", "dim the lamp to 30 percent", "which lights are on?", "is the back door locked?": live, without an AI or the internet. Unlocking, doors, garages, sirens, scripts and automations ask first | Home Assistant over its WebSocket (`homelink.py`); add it under DEVICES |
+
+- **Honest senses:** each shows whether it is on, what it is made of and its measured time. CHECK tests it for real, here and now. Ask "what can you do right now?" or "are you listening?" and you get the same facts.
+- **EMERGENCY STOP** ends speech, answers, screen and browser tasks, agent missions and AI CORE runs at once. PAUSE and INTERRUPT are next to it.
+- **ADD-ONS:** each optional part with its maker, licence and size. ADD fetches a fixed version and refuses a file whose checksum differs; REMOVE deletes exactly that part. Nothing downloads by itself.
+  | Part | Size | Licence |
+  |---|---|---|
+  | Listening (Whisper, Silero) | 85 MB, plus the speech model of about 480 MB on first use | MIT |
+  | Read text, fast · accurate (PaddleOCR) | 6 · 31 MB | Apache-2.0 |
+  | Open PDF files (PDFium) | 4 MB | BSD / Apache-2.0 |
+  | See objects (YOLOX) | 20 MB | Apache-2.0 |
+  | Piper voices · British, American, Telugu | 36 MB · 63, 64, 77 MB | GPL-3.0, a separate program · CC BY-SA, public domain |
+  | Browser hands (Playwright MCP) | 19 MB, needs Node.js 20 | Apache-2.0 |
+- **Live line:** the data of every section arrives over one open connection and is pushed when it changes.
+- **Tested with the real programs** on Windows, macOS and Linux: [the latest run](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml) lists every result with its measured time.
+
 ### ⚡ AI at the speed of thought (v9.13 – v9.20)
 | Feature | What it does | Data / engine |
 |---|---|---|
-| **SIDEKICK CORE** | The orb inside the dashboard: the Agent Army around one face that takes the colour of the live agent, with what it heard, the reply, the route and STOP. Tap an agent to address it | Real agent, voice and command events over the dashboard's live connection |
+| **SIDEKICK CORE** | The middle of HUMAN × AI CONNECTION: the Agent Army around one face that takes the colour of the live agent, with what it heard, the reply, the route and STOP. Tap an agent to address it | Real agent, voice and command events over the dashboard's live connection |
 | **SCAN EVERYTHING** | Reads every section and ranks up to six things that need you, each with a command to press; nothing runs until you do. Also by voice: "scan everything". Without an AI it lists warnings about your own systems word for word | Every section's live reader; your selected model (`lens.py`) |
 | **SIDEKICK** | Always-on-top window outside the browser: live conversation, current step, YES / NO, STOP, LIVE CONTROL, mic, and one-tap agenda, weather, news and brief. 60 frames a second while anything moves; the eyes follow your pointer across the whole screen and read along while you type; throw it and it glides and bounces. Hidden from the agent's screenshots; the agent's pointer is refused inside it; takes no keyboard focus | `sidekick.py` + `sidekick_app.py` (Tk, own process), Computer Use gate |
 | **TALK** | Agents act inside the conversation: web search, page reading, live sections, files, memory, devices, dashboard commands, the PC. Up to 14 exchanges of real context | `talk.py`: loopback MCP server with a one-turn token for the Claude CLI |
@@ -48,7 +74,9 @@
 ### 🌍 Live maps
 - **Global Activity Map:**
   - **🌍 EARTH** (new in v9.0): a Google-Earth-style 3D globe with atmosphere, real terrain, labels and 3D buildings up close.
-  - **Other modes:** 2D TACTICAL, 3D GLOBE and ORBITAL, plus satellite SATELLITE · HYBRID · 3D TERRAIN · 3D CITY · NIGHT · TODAY · TOPO · DARK · ◉ LIVE. ◉ LIVE is the newest geostationary frame plus rain radar and nearby webcams, each with its capture time.
+  - **3D GLOBE and ORBITAL** (new in v10): the real planet, drawn by BUCS itself. NASA's day side and city lights, the sun where it is right now, today's clouds from space (EUMETSAT, every 3 hours) and NOAA's northern lights. Zoom in and it dives into SATELLITE at the same place; zoom out and it rises back.
+  - **LIVE TOUR** flies through the strongest events. **HUD** clears the panels off the picture. **NEAR ME**, **PLACES** and the replay of the last 24 hours work in every view.
+  - **Other modes:** 2D TACTICAL, plus satellite SATELLITE · HYBRID · 3D TERRAIN · 3D CITY · NIGHT · TODAY · TOPO · DARK · ◉ LIVE. ◉ LIVE is the newest geostationary frame plus rain radar and nearby webcams, each with its capture time.
   - A **🌐 GLOBE / FLAT** switch for every satellite mode.
   - **Live layers:** earthquakes, GDACS alerts, natural events, volcanoes, weather alerts, internet outages, air traffic, satellites, space weather and day/night.
 - **◉ LIVE TRACK ME** (new in v9.0): real-time tracking of your own position on any map, from the browser's high-accuracy location (GPS where available).
@@ -107,7 +135,7 @@ Everything connected, grouped by what it does: **SEE · SENSE · CONTROL · COMP
   - Conversation ON/OFF and hands-free modes.
   - Spoken replies.
   - Dashboard control by voice: "switch the map to earth", "track my location live", "show air quality on the India map", "Doom, what's our DEFCON?", "connect my Outlook", "what changed in my agenda?".
-- **Computer Use:** agents can operate apps on your PC under your supervision.
+- **Computer Use:** agents operate apps on your PC under your supervision: through the real buttons and fields where Windows knows them, with pictures everywhere else, or in a browser window of their own.
 - **Phone agent:** calls are made and taken under your rules.
 - **Vision:** motion-based presence detection and multiple cameras. **No face recognition, ever.**
 
@@ -180,7 +208,10 @@ FastAPI · main.py (loopback-only by default; auth_gate · origin_guard · licen
    ├─ secagent.py · privacyshield.py · doomgate.py · doomsentinel.py  DOOM's defences
    ├─ evolution*.py · devagent.py                                    supervised self-development
    ├─ connectors.py · google_sync.py · agenda.py                   Connections Hub · agenda change feed
-   ├─ computeruse*.py · phone.py · devices.py · fleet.py · auth.py · audit.py
+   ├─ connection.py · ears.py · eyes*.py · mouth.py · hotline.py · homelink.py   the six senses (v10)
+   ├─ computeruse*.py · reflex*.py · webhands.py                    screen, real controls, own browser
+   ├─ addons.py · liveline.py · peripherals.py                      optional parts · one live line · what is plugged in
+   ├─ phone.py · devices.py · fleet.py · auth.py · audit.py
    └─ routines.py           scheduler
 ```
 
@@ -194,7 +225,7 @@ Details are in [`ARCHITECTURE.md`](ARCHITECTURE.md), and every release is in [`C
 - **Secure by default:** the server binds `127.0.0.1`. Remote access is off until you set a password, then needs a login or token. Cross-site and DNS-rebinding requests are refused, and DOOM records every refusal.
 - **Signed updates:** releases are signed on the owner's machine only (`updater.verify_manifest`).
 - **No secrets in git:** `.env`, credentials, tokens, licences, memory files and the `.update/` state are git-ignored. The cyber analyst checks this continuously.
-- **Dependencies:** pinned versions, monitored against OSV and CISA KEV (CDN libraries too, e.g. MapLibre GL 6.4.1).
+- **Dependencies:** pinned versions, monitored against OSV and CISA KEV (map libraries too, e.g. MapLibre GL 6.4.1). Add-ons are pinned as well and checked against a checksum before they are used.
 
 ---
 

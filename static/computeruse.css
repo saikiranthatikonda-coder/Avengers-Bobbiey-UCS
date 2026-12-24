@@ -22,6 +22,29 @@ textarea.cu-input { width: 100%; resize: vertical; line-height: 1.4; }
 .cu-row .cu-select, .cu-row .cu-input { flex: 1; }
 .cu-select option { background: #04121f; color: var(--text); }
 .cu-go { white-space: nowrap; }
+.cu-where { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--panel-edge); border-radius: 6px; overflow: hidden; }
+.cu-where[hidden] { display: none; }
+.cu-where button { padding: 0.42rem 0.3rem; border: 0; background: rgba(0, 20, 35, 0.4); color: var(--text-dim); cursor: pointer;
+  font-family: var(--font-display); font-size: 0.5rem; letter-spacing: 0.16em; }
+.cu-where button + button { border-left: 1px solid var(--panel-edge); }
+.cu-where button:hover { color: var(--text); }
+.cu-where button.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
+.cu-where button:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+
+/* measured time of a task done through the real controls */
+.cu-speed { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.5rem; padding: 1.2rem clamp(1rem, 6%, 3rem) 2.6rem; }
+.cu-speed[hidden] { display: none; }
+.cu-sp-k { font-family: var(--font-display); font-size: 0.52rem; letter-spacing: 0.2em; color: var(--text-dim); }
+.cu-sp-n { font-family: var(--font-display); font-weight: 900; font-size: clamp(1.8rem, 5vw, 3.2rem); line-height: 1; color: var(--accent); text-shadow: 0 0 18px var(--accent-glow); margin-bottom: 0.3rem; }
+.cu-sp-r { display: grid; grid-template-columns: 4.6rem 1fr 4.2rem; gap: 0.6rem; align-items: center; font-family: var(--font-mono); font-size: 0.68rem; color: var(--text); }
+.cu-sp-r span { font-family: var(--font-display); font-size: 0.48rem; letter-spacing: 0.14em; color: var(--text-dim); }
+.cu-sp-r i { display: block; height: 7px; border-radius: 4px; background: rgba(120, 190, 255, 0.1); overflow: hidden; }
+.cu-sp-r b { display: block; height: 100%; border-radius: 4px; background: var(--accent); box-shadow: 0 0 10px var(--accent-glow); transform-origin: left; animation: cuGrow 0.5s ease-out; }
+.cu-sp-r.hand b { background: color-mix(in srgb, var(--text-dim) 70%, transparent); box-shadow: none; }
+.cu-sp-r em { font-style: normal; text-align: right; }
+.cu-sp-s { font-size: 0.72rem; line-height: 1.45; color: var(--text-dim); }
+@keyframes cuGrow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .cu-sp-r b { animation: none; } }
 .cu-ctrls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.3rem; }
 .cu-ctrls .cu-stop { grid-column: 1 / -1; }
 .cmd-btn.cu-stop { color: var(--error); border-color: color-mix(in srgb, var(--error) 60%, var(--panel-edge)); font-weight: 900; }

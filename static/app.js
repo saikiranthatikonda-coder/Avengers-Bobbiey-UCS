@@ -5,7 +5,8 @@
 /* v9.4 · request coalescing: when several panels GET the same /api URL at the same moment (it
    happened 4× for /api/models, /api/status, /api/fleet and /api/health on every load), they now
    share ONE network request; each caller gets its own copy of the response. Only identical,
-   in-flight, same-origin GETs without a body are shared; nothing is cached afterwards. */
+   in-flight, same-origin GETs without a body are shared; nothing is cached afterwards.
+   v10: they travel over the live line (liveline.js) when it is up, so they no longer queue for the browser's six connections. */
 (() => {
   const nativeFetch = window.fetch.bind(window), inflight = new Map();
   window.fetch = function (input, init) {
@@ -18,7 +19,8 @@
       const key = url + "|" + ((init && init.cache) || "");
       let p = inflight.get(key);
       if (!p) {
-        p = nativeFetch(input, init).finally(() => inflight.delete(key));
+        const line = window.bucsLine, bare = !(init && init.headers) && typeof input === "string";
+        p = (line && bare ? line.get(url.startsWith("/") ? url : url.slice(location.origin.length), init) : nativeFetch(input, init)).finally(() => inflight.delete(key));
         inflight.set(key, p);
       }
       return p.then(r => r.clone());
@@ -189,13 +191,15 @@ function renderAgents(agents) {
   balanceArmy();
 }
 // an agent left alone in the last row takes the whole row, so the grid always closes evenly
-function balanceArmy() {
+let armyCols = 0;                         // the number of columns changes only with the window, and reading it costs a page layout
+function balanceArmy(sized) {
   const list = $("#avengers-list"); if (!list) return;
-  const cols = getComputedStyle(list).gridTemplateColumns.split(" ").length, idle = [...list.querySelectorAll(".agent-card:not(.active)")];
+  if (!armyCols || sized) armyCols = getComputedStyle(list).gridTemplateColumns.split(" ").length;
+  const cols = armyCols, idle = [...list.querySelectorAll(".agent-card:not(.active)")];
   const odd = cols > 1 && idle.length % cols === 1 ? idle[idle.length - 1] : null;
   for (const c of list.children) c.classList.toggle("wide", c === odd);
 }
-addEventListener("resize", () => requestAnimationFrame(balanceArmy));
+addEventListener("resize", () => requestAnimationFrame(() => balanceArmy(true)));
 function updateAgentStatus(name, status, task) {
   const card = document.querySelector(`.agent-card[data-agent="${name}"]`);
   if (!card) return;
@@ -219,7 +223,7 @@ function logEvent(html, kind = "info") {
   line.innerHTML = `<span class="ts">${new Date().toTimeString().slice(0,8)}</span>${html}`;
   ev.appendChild(line);
   while (ev.children.length > 200) ev.removeChild(ev.firstChild);
-  ev.scrollTop = ev.scrollHeight;
+  if (!logEvent.due) { logEvent.due = true; requestAnimationFrame(() => { logEvent.due = false; ev.scrollTop = 1e7; }); }   // once per frame, however many lines came
   try { bumpActivity(); } catch (e) {}   // feeds the AI-ops activity heatmap
 }
 
@@ -310,10 +314,9 @@ class Waveform {
 const wave = new Waveform(document.getElementById("wave-canvas")); wave.start();
 
 /* ═══ HOLOGRAPHIC EARTH (orb core) ═══════════════════
-   Real rotating globe via d3 orthographic projection + world-atlas land —
-   actual continents, dark ocean (keeps overlaid text legible), graticule,
-   spherical 3D shading, and orbiting satellites. Colour follows --orb-color
-   so the globe shifts with the voice state. */
+   Real rotating globe: world-atlas land and graticule are drawn once on a flat map, and every frame wraps that map around the
+   ball by table (v10: sending each coastline through d3 on every frame took a fifth of the page's time). Dark ocean (keeps
+   overlaid text legible), spherical 3D shading, orbiting satellites. The colour follows the voice state (--orb-color). */
 class OrbEarth {
   constructor(canvas) {
     this.c = canvas; this.ctx = canvas.getContext("2d");
@@ -324,74 +327,82 @@ class OrbEarth {
     this.c.height = this.size * this.dpr;
     this.ctx.scale(this.dpr, this.dpr);
     this.R = this.size * 0.40;
-    this.land = null;
     this.sats = [0, 2.1, 4.0];
-    if (window.d3) {
-      this.proj = d3.geoOrthographic()
-        .scale(this.R).translate([this.size / 2, this.size / 2]).clipAngle(90);
-      this.path = d3.geoPath(this.proj, this.ctx);
-      this.grat = d3.geoGraticule10();
-      this._load();
+    this.tilt = 14 * Math.PI / 180;
+    // the colour is read when the stage or the theme changes, not on every frame
+    const read = () => {
+      this._col = getComputedStyle(this.c).getPropertyValue("--orb-color").trim() || "#00d9ff";
+      if (this._ball) { const x = this._ball.x; x.fillStyle = "#000"; x.fillStyle = this._col; const m = String(x.fillStyle).match(/^#(..)(..)(..)$/); this._rgb = m ? m.slice(1).map(h => parseInt(h, 16)) : [0, 217, 255]; }
+    };
+    const soon = new MutationObserver(() => setTimeout(read)), stage = canvas.closest(".orb-stage");
+    for (const e of [stage, document.body, document.documentElement]) if (e) soon.observe(e, { attributes: true, attributeFilter: ["class", "data-theme"] });
+    this._wrap(); read(); this._load();
+  }
+  // for every pixel of the ball: which row and column of the flat map it shows when the globe is not turned
+  _wrap() {
+    const W = this.W = this.dpr > 1.5 ? 1024 : 512, H = this.H = W / 2, r = this.R * this.dpr, n = Math.ceil(r) * 2 + 2, cp = Math.cos(this.tilt), sp = Math.sin(this.tilt);
+    const c = document.createElement("canvas"); c.width = c.height = n;
+    const x = c.getContext("2d", { willReadFrequently: true }), img = x.createImageData(n, n), at = [], row = [], col = [], edge = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const X = (i + 0.5 - n / 2) / r, Y = (n / 2 - j - 0.5) / r, d = Math.hypot(X, Y);
+      if (d >= 1) continue;
+      const Z = Math.sqrt(1 - d * d), y = Y * cp + Z * sp, z = Z * cp - Y * sp;
+      at.push((j * n + i) * 4); row.push(Math.min(H - 1, Math.floor((0.5 - Math.asin(y) / Math.PI) * H)) * W); col.push((Math.atan2(X, z) / (2 * Math.PI) + 0.5) * W); edge.push(Math.min(1, (1 - d) * r));
     }
+    this._ball = { c, x, img, n, at: Uint32Array.from(at), row: Uint32Array.from(row), col: Float32Array.from(col), edge: Float32Array.from(edge) };
+    this.map = null;
   }
   async _load() {
+    if (!window.d3) return;
+    const c = document.createElement("canvas"); c.width = this.W; c.height = this.H;
+    const x = c.getContext("2d", { willReadFrequently: true }), path = d3.geoPath(d3.geoEquirectangular().scale(this.W / (2 * Math.PI)).translate([this.W / 2, this.H / 2]), x);
+    x.strokeStyle = x.fillStyle = "#fff";
+    const px = this.W / (2 * Math.PI) / this.R;      // one logical pixel of the globe, in map pixels
+    x.globalAlpha = 0.16; x.lineWidth = 0.6 * px; x.beginPath(); path(d3.geoGraticule10()); x.stroke();
     try {
-      const w = await (await fetch("/static/vendor/land-110m.json")).json();
-      this.land = topojson.feature(w, w.objects.land);
+      const w = await (await fetch("/static/vendor/land-110m.json")).json(), land = topojson.feature(w, w.objects.land);
+      x.globalAlpha = 0.34; x.beginPath(); path(land); x.fill(); x.globalAlpha = 0.72; x.lineWidth = 0.6 * px; x.stroke();
     } catch (e) { /* graceful: ocean + graticule still render */ }
-  }
-  color() {
-    // reading a CSS variable forces a style recalculation: once per 500 ms, not every frame
-    const now = performance.now();
-    if (!this._col || now - this._colAt > 500) { this._col = getComputedStyle(document.body).getPropertyValue("--orb-color").trim() || "#00d9ff"; this._colAt = now; }
-    return this._col;
+    const d = x.getImageData(0, 0, this.W, this.H).data; this.map = new Uint8Array(this.W * this.H);
+    for (let i = 0; i < this.map.length; i++) this.map[i] = d[i * 4 + 3];
   }
   start() { frameLoop(this.c, 30, () => this.draw()); }
   draw() {
     this.t += 2;                                  // 30 fps since v9.5: same apparent speed
-    const ctx = this.ctx, s = this.size, col = this.color();
+    const ctx = this.ctx, s = this.size, col = this._col, m = s / 2, deg = this.t * 0.18;       // spin W→E with a slight axial tilt
     ctx.clearRect(0, 0, s, s);
-    if (!this.proj) return;
-
-    this.proj.rotate([this.t * 0.18, -14]);   // spin W→E with a slight axial tilt
 
     // ocean disc — dark so the STANDBY label stays readable on top
-    ctx.beginPath(); this.path({ type: "Sphere" });
+    ctx.beginPath(); ctx.arc(m, m, this.R, 0, 7);
     ctx.fillStyle = "rgba(2,12,22,0.82)"; ctx.fill();
     ctx.lineWidth = 1; ctx.strokeStyle = col;
     ctx.shadowColor = col; ctx.shadowBlur = 9; ctx.globalAlpha = 0.85;
     ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
 
-    // graticule
-    ctx.beginPath(); this.path(this.grat);
-    ctx.strokeStyle = col; ctx.globalAlpha = 0.13; ctx.lineWidth = 0.5;
-    ctx.stroke(); ctx.globalAlpha = 1;
-
-    // continents
-    if (this.land) {
-      ctx.beginPath(); this.path(this.land);
-      ctx.fillStyle = col; ctx.globalAlpha = 0.34; ctx.fill();
-      ctx.globalAlpha = 0.75; ctx.lineWidth = 0.5; ctx.strokeStyle = col;
-      ctx.stroke(); ctx.globalAlpha = 1;
+    // continents and graticule: the flat map, turned
+    if (this.map) {
+      const { c, x, img, n, at, row, col: cols, edge } = this._ball, map = this.map, W = this.W, M = W - 1, turn = W * 2 - (deg % 360) / 360 * W, p = img.data, [r, g, b] = this._rgb;
+      for (let i = 0; i < at.length; i++) {
+        const u = cols[i] + turn, k = u | 0, f = u - k, q = at[i];
+        p[q] = r; p[q + 1] = g; p[q + 2] = b; p[q + 3] = (map[row[i] + (k & M)] * (1 - f) + map[row[i] + (k + 1 & M)] * f) * edge[i];
+      }
+      x.putImageData(img, 0, 0); ctx.drawImage(c, m - n / 2 / this.dpr, m - n / 2 / this.dpr, n / this.dpr, n / this.dpr);
     }
 
     // spherical 3D shading (lit upper-left, shadowed lower-right)
-    ctx.save();
-    ctx.beginPath(); this.path({ type: "Sphere" }); ctx.clip();
-    const g = ctx.createRadialGradient(s * 0.36, s * 0.34, s * 0.05, s * 0.5, s * 0.5, this.R);
-    g.addColorStop(0, "rgba(255,255,255,0.06)");
-    g.addColorStop(0.6, "rgba(0,0,0,0)");
-    g.addColorStop(1, "rgba(0,0,0,0.5)");
-    ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
-    ctx.restore();
+    if (!this._shade) {
+      const g = this._shade = ctx.createRadialGradient(s * 0.36, s * 0.34, s * 0.05, s * 0.5, s * 0.5, this.R);
+      g.addColorStop(0, "rgba(255,255,255,0.06)");
+      g.addColorStop(0.6, "rgba(0,0,0,0)");
+      g.addColorStop(1, "rgba(0,0,0,0.5)");
+    }
+    ctx.beginPath(); ctx.arc(m, m, this.R, 0, 7); ctx.fillStyle = this._shade; ctx.fill();
 
     // Hyderabad HQ ping (only when on the near hemisphere)
-    const rot = this.proj.rotate();
-    const center = [-rot[0], -rot[1]];
-    if (d3.geoDistance([78.49, 17.39], center) < Math.PI / 2) {
-      const p = this.proj([78.49, 17.39]);
+    const k = Math.PI / 180, lat = 17.39 * k, lon = (78.49 + deg) * k, z0 = Math.cos(lat) * Math.cos(lon), cp = Math.cos(this.tilt), sp = Math.sin(this.tilt);
+    if (Math.sin(lat) * sp + z0 * cp > 0) {
       const pulse = 1.6 + Math.sin(this.t * 0.1) * 0.7;
-      ctx.beginPath(); ctx.arc(p[0], p[1], pulse, 0, Math.PI * 2);
+      ctx.beginPath(); ctx.arc(m + Math.cos(lat) * Math.sin(lon) * this.R, m - (Math.sin(lat) * cp - z0 * sp) * this.R, pulse, 0, Math.PI * 2);
       ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 7;
       ctx.fill(); ctx.shadowBlur = 0;
     }
@@ -791,7 +802,7 @@ async function renderRealWorldMap() {
 function bucsShowOnMap(pt) {
   if (!pt || pt.lat == null || pt.lon == null) return false;
   const panel = document.getElementById("globalmap-mount");
-  try { panel?.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
+  try { if (panel) goSee(panel); } catch (e) {}
   const gm = window.GlobalMap;
   if (gm && typeof gm.focus === "function") {
     try { gm.focus({ lat: +pt.lat, lon: +pt.lon, id: pt.id, layer: pt.layer }); return true; }
@@ -1033,8 +1044,8 @@ async function refreshConnectivity() {
       wifiRow.classList.remove("ok"); wifiRow.classList.add("bad");
     }
     const ble = d.bluetooth || {};
-    $("#ble-val").textContent = ble.count == null ? "n/a" : (ble.count ? `${ble.count} paired` : "none");
-    $("#conn-ble").classList.toggle("ok", ble.count > 0);
+    $("#ble-val").textContent = ble.count == null ? "n/a" : ble.connected ? `${ble.connected} connected` : ble.count ? `${ble.count} paired` : "none";
+    $("#conn-ble").classList.toggle("ok", ble.connected != null ? ble.connected > 0 : ble.count > 0);
 
     const p = d.ping_ms ?? -1;
     // orb flank: real link latency + probe loss
@@ -1133,7 +1144,7 @@ function locChip(g) {
         await fetch("/api/geo/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "gps" }) });
         initGeo(); window.dispatchEvent(new CustomEvent("bucs:location-changed"));
       } else if (typeof execDashCmd === "function") execDashCmd({ target: "travel" });
-      else { const t = document.querySelector("#travel-mount"); if (t) t.scrollIntoView({ behavior: "smooth" }); }
+      else { const t = document.querySelector("#travel-mount"); if (t) goSee(t); }
     });
   }
   const manual = g && g.mode === "manual";
@@ -1597,7 +1608,8 @@ async function refreshToolCardStats() {
   if (g && g.lat != null) set("#og-coord", `${Math.abs(g.lat).toFixed(1)}°${g.lat >= 0 ? "N" : "S"}`);
   // orb flank: real Wi-Fi channel + link security (was hardcoded SEC-7 / AES-256)
   const w = (s.conn || {}).wifi || {};
-  set("#fl-chan", w.channel ? `CH ${w.channel}` : ((s.conn || {}).link || {}).type ? String(s.conn.link.type).toUpperCase() : "—");
+  const link = String(((s.conn || {}).link || {}).type || "").toUpperCase();
+  set("#fl-chan", w.channel ? `CH ${w.channel}` : link === "ETHERNET" ? "LAN" : link.slice(0, 8) || "—");      // "ETHERNET" ran into its label
   const enc = $("#fl-enc");
   if (enc) { enc.textContent = w.auth ? String(w.auth).toUpperCase().slice(0, 12) : "WIRED";
              enc.classList.toggle("ok", !!w.auth && !/open/i.test(w.auth));
@@ -2653,19 +2665,31 @@ const DASH_TARGETS = {
   threats: ".bs-threat", map: ".map-panel", agenda: "#agenda-list",
   insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", audio: "#audio-mount", screens: "#screens-mount", travel: "#travel-mount",
   roster: "#avengers-panel", readiness: "#intel-readiness",
-  core: "#core-mount", computeruse: "#computeruse-mount", hyperdrive: "#hyperdrive-mount", forge: "#forge-mount", mind: "#mind-mount", frontier: "#frontier-mount", arena: "#arena-mount", swarm: "#swarm-mount", horizon: "#horizon-mount", truth: "#truth-mount", phone: "#phone-mount", disaster: "#disaster-mount",
+  core: "#core-mount", connection: "#core-mount", computeruse: "#computeruse-mount", hyperdrive: "#hyperdrive-mount", forge: "#forge-mount", mind: "#mind-mount", frontier: "#frontier-mount", arena: "#arena-mount", swarm: "#swarm-mount", horizon: "#horizon-mount", truth: "#truth-mount", phone: "#phone-mount", disaster: "#disaster-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",
   agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", osint: "#osint-mount", mesh: "#mesh-mount", incidents: "#incidents-mount", zones: "#incidents-mount", timemachine: "#timemachine-mount", brief: "#brief-mount", trips: "#brief-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount",
   system: ".bs-resource", hardware: "#hw-card", network: "#avengers-panel", decisions: "#dec-card", missions: "#orch-card", productivity: "#focus-card",
   weather: "#forecast-text", fleet: "#fleet-card", selfheal: "#heal-card", enterprise: "#ent-card", licence: "#license-card", brain: "#lai-card", openintel: "#openintel-mount",
   india: ".india-panel", telangana: ".telangana-panel",
 };
+/* v10: go to a place on the page. Far away: jump near it, then glide the last bit, so it is there at once and nothing between has to be drawn.
+   A place taller than the window starts at its top. Sections that fill themselves while they come into view can move it: aim once more. */
+function goSee(el) {
+  const at = () => { const r = el.getBoundingClientRect(); return Math.max(0, Math.round(scrollY + r.top - (r.height > innerHeight * 0.8 ? 40 : (innerHeight - r.height) / 2))); };
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, far = at() - scrollY, t0 = performance.now();
+  if (Math.abs(far) > innerHeight * 1.2) scrollTo({ top: at() - Math.sign(far) * innerHeight * 0.45, behavior: "instant" });
+  scrollTo({ top: at(), behavior: calm || document.hidden ? "instant" : "smooth" });
+  clearTimeout(goSee.t);
+  goSee.t = setTimeout(() => { if (goSee.hand > t0) return; if (Math.abs(at() - scrollY) > 24) scrollTo({ top: at(), behavior: "instant" }); }, 700);
+}
+goSee.hand = 0;                                               // the last time the operator scrolled by hand: never fight it
+for (const ev of ["wheel", "touchstart", "mousedown", "keydown"]) addEventListener(ev, () => { goSee.hand = performance.now(); }, { passive: true, capture: true });
 function execDashCmd(target) {
   const sel = DASH_TARGETS[target]; if (!sel) return;
   const el = document.querySelector(sel); if (!el) return;
   // v9.8: a collapsed section (sectionshell.js) opens when you go to it by voice or link
   try { const SS = window.SectionShell, sec = el.closest(".ss-shell > section") || el; if (SS) SS.collapse(sec, false); } catch (e) {}
-  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  goSee(el);
   el.classList.add("flash-target");
   setTimeout(() => el.classList.remove("flash-target"), 2200);
   logEvent(`<span class="tag">[voice]</span> dashboard control → ${target}`);
@@ -3147,7 +3171,7 @@ function renderModelManager(d, reg) {
   });
   body.querySelector('[data-act="licence"]')?.addEventListener("click", (e) => {
     e.preventDefault(); $("#tool-modal").hidden = true;
-    $("#license-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if ($("#license-card")) goSee($("#license-card"));
     $("#lic-key")?.focus();
   });
   body.querySelectorAll(".llm-row").forEach(row => row.addEventListener("click", async (e) => {
@@ -5003,7 +5027,7 @@ async function refreshHardware() {
           <span class="cls">${escapeHTML(x.cls.toUpperCase())}</span>
           <span class="st ${x.ok ? "" : "err"}"></span>
         </div>`).join("")
-        : '<div class="tf-empty">device enumeration unavailable on this OS</div>';
+        : '<div class="tf-empty">no camera, sound device, drive or screen could be read on this computer</div>';
     }
   } catch (e) {}
 }
@@ -5812,7 +5836,7 @@ $("#heal-toggle")?.addEventListener("click", async () => {
   if (r.ok === false) logEvent(`<span class="tag">[self-heal]</span> ${escapeHTML(r.error)}`, "warn"); else renderHeal(r);
 });
 // the header's live status lights open the self-healing panel
-$("#sys-mod .sm-status")?.addEventListener("click", () => $("#heal-card")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+$("#sys-mod .sm-status")?.addEventListener("click", () => { if ($("#heal-card")) goSee($("#heal-card")); });
 refreshHeal(); setInterval(refreshHeal, 30000);
 
 
@@ -5823,7 +5847,7 @@ refreshHeal(); setInterval(refreshHeal, 30000);
 function bucsJump(sel) {
   const el = typeof sel === "string" ? document.querySelector(sel) : sel;
   if (!el) return;
-  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  goSee(el);
   el.classList.add("flash-target");
   setTimeout(() => el.classList.remove("flash-target"), 2200);
 }

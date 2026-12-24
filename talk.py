@@ -49,6 +49,7 @@ MAX_CALLS = 24
 URL_RX = re.compile(r"https?://[^\s<>\"'\\)\]}]+", re.I)
 HIDDEN = {"computer_use_task", "notify"}                 # replaced by the computer_* tools / the reply itself
 CLEAN_CMDS = {"ui", "dashboard", "conversation", "agentvoice", "handsfree", "system", "network", "time", "audio", "windows", "brain", "memory", "weather"}
+HERE_ONLY = {"look_at_screen", "look_at_camera", "browser_task"}          # v10 eyes.py: only for whoever sits at this PC
 CLEAN = {"system_metrics", "memory_search", "devices_list", "weather"}   # results hold no outsider text
 YES = re.compile(r"^\W*(?:(?:hey |ok |okay )?(?:jarvis|bucs|bob|doom)[, ]+)?(?:yes|yeah|yep|yup|sure|ok|okay|confirm(?:ed)?|approved?|"
                  r"go ahead|do it|proceed|please do|go for it|absolutely)(?:[, ]+(?:please|sir|go ahead|do it|approve it|"
@@ -72,6 +73,7 @@ class Turn:
     urls: set = field(default_factory=set)
     used: list = field(default_factory=list)
     asked: bool = False
+    listed: bool = False                               # the CLI has connected and read the tool list
     created: float = field(default_factory=time.time)
 
     def see_urls(self, text: str) -> None:
@@ -108,7 +110,7 @@ def missed(text: str, res: dict) -> bool:
 
 def open_turn(state: dict, cmd, agent: str, tainted: bool = False) -> Turn:
     now = time.time()
-    for k in [k for k, t in TURNS.items() if now - t.created > TURN_TIMEOUT + 60]:
+    for k in [k for k, t in TURNS.items() if t.cmd is not None and now - t.created > TURN_TIMEOUT + 60]:
         TURNS.pop(k, None)
     t = Turn(state, cmd, agent, host=bool(getattr(cmd, "host", False)), tainted=tainted)
     t.see_urls(getattr(cmd, "text", ""))
@@ -118,6 +120,21 @@ def open_turn(state: dict, cmd, agent: str, tainted: bool = False) -> Turn:
         t.see_urls(a)
     TURNS[t.token] = t
     return t
+
+
+def reserve(state: dict) -> Turn:
+    """The turn of a session that waits for its question (hotline.py): it may list the tools, not use them."""
+    t = Turn(state, None, "", host=True)
+    TURNS[t.token] = t
+    return t
+
+
+def adopt(t: Turn, waiting: Turn | None) -> None:
+    """The waiting session's token now speaks for this turn, with this turn's limits."""
+    if waiting is not None:
+        TURNS.pop(t.token, None)
+        t.token = waiting.token
+        TURNS[t.token] = t
 
 
 def close_turn(t: Turn | None) -> None:
@@ -139,7 +156,7 @@ def on_builtin_tool(t: Turn, name: str) -> None:
 
 RULES = ("[You are in a live conversation and you can ACT. Tools: web search and web_read (any public page), live dashboard "
          "sections, calendar, weather, files, memory, devices, bucs_command (dashboard commands), and computer_task to use this "
-         "PC's mouse and keyboard. Carry the request through to the end: look things up, use the results, do the next step, and "
+         "PC's mouse and keyboard, and browser_task (when it is listed) to work on websites in BUCS's own browser. Carry the request through to the end: look things up, use the results, do the next step, and "
          "only stop when it is done or you truly need the operator. "
          "Say one short sentence before a slow tool. Never claim something happened unless a tool result says so. If a tool says "
          "the operator was asked, stop and wait: their answer comes in the next message. "
@@ -311,6 +328,17 @@ def stop_all(state) -> bool:
     return hit
 
 
+def stop_everything(state) -> list[str]:
+    """EMERGENCY STOP (v10): all that stop_all reaches, and agent missions and AI CORE runs. Says what it stopped.
+    A self-upgrade is not cut in the middle: it finishes, or undoes itself."""
+    out = ["the task that was running or waiting"] if stop_all(state) else []
+    sw, studio = state.get("swarm"), getattr(state.get("agentos"), "studio", None)
+    if sw is not None and hasattr(sw, "stop") and sw.stop():
+        out.append("the agent mission")
+    n = studio.stop() if hasattr(studio, "stop") else 0
+    return out + ([f"{n} agent run{'s' if n > 1 else ''}"] if n else [])
+
+
 # ── tools ────────────────────────────────────────────────────────────────────
 _S = {"type": "string"}
 
@@ -343,7 +371,8 @@ def tool_list(t: Turn) -> list[dict]:
            if t.host or not n.startswith("computer_")]
     reg = registry(t.state)
     if reg is not None:
-        out += [{"name": x.name, "description": x.description, "inputSchema": x.parameters} for x in reg.list() if x.name not in HIDDEN | set(OWN)]
+        out += [{"name": x.name, "description": x.description, "inputSchema": x.parameters} for x in reg.list()
+                if x.name not in HIDDEN | set(OWN) and (t.host or x.name not in HERE_ONLY)]
     return out
 
 
@@ -390,7 +419,7 @@ async def _view(state: dict, text: str) -> dict | None:
         res = await h({}, text, low)
         if res:
             ui = res.get("ui") or []
-            if not ui or any(m.get("type") != "dash-cmd" and not (m.get("type") == "ui" and m.get("action") in ("scroll", "fullscreen", "map-mode")) for m in ui):
+            if not ui or any(m.get("type") != "dash-cmd" and not (m.get("type") == "ui" and m.get("action") in ("scroll", "fullscreen", "map-mode", "map-tour")) for m in ui):
                 return None
             for m in ui:
                 await state["hub"].broadcast(m)
@@ -438,13 +467,15 @@ async def call(t: Turn, name: str, args: dict) -> dict:
     """One tool call from the model, with every rule applied."""
     from agentos_tools import validate
     st, a = t.state, dict(args or {})
+    if t.cmd is None:
+        return {"error": "no question is open"}
     if t.asked:
         return {"error": "the operator is being asked something; end your reply now"}
     if len(t.used) >= MAX_CALLS:
         return {"error": "too many steps in one reply; tell the operator where you are and ask whether to continue"}
     reg = registry(st)
     tool = reg.tools.get(name) if reg is not None and name not in HIDDEN else None
-    if name not in OWN and tool is None:
+    if name not in OWN and (tool is None or (name in HERE_ONLY and not t.host)):
         return {"error": f"unknown tool {name}"}
     err = validate(OWN[name][1] if name in OWN else tool.parameters, a)
     if err:
@@ -545,6 +576,10 @@ async def settle(state: dict, p: dict, yes: bool) -> dict:
         await ctx["audit"]("talk.approved" if yes else "talk.declined", p["desc"][:200])
     if state.get("hub"):
         await state["hub"].broadcast({"type": "talk", "event": "answered", "yes": yes})
+    # the operator's own plain sentence, or no AI to put it into words: what happened is the whole answer
+    plain = p.get("plain") or getattr(state.get("brain"), "mode", "llm") in ("local", "offline")
+    if not yes and plain:
+        return {"say": "Okay, I won't."}
     if not yes:
         return {"note": f"[The operator said NO to: {p['desc'][:300]}. It was not done. Acknowledge briefly and offer the obvious next option if there is one.] "}
     if p["name"] == "computer_steer":
@@ -554,6 +589,9 @@ async def settle(state: dict, p: dict, yes: bool) -> dict:
             r = await _run(state, p["name"], p["args"], None, approved=True)
         except Exception as ex:
             r = {"error": f"{type(ex).__name__}: {str(ex)[:160]}"}
+    if plain:
+        got = r.get("result")
+        return {"say": f"That didn't work: {r['error']}" if r.get("error") else got if isinstance(got, str) else f"Done: {p['desc'][:200]}.", "result": r}
     return {"note": f"[The operator said YES. BUCS ran: {p['desc'][:300]}. Result: {json.dumps(r, ensure_ascii=False, default=str)[:3000]}. "
                     "Tell them the outcome and carry on with whatever is left of their request.] ", "result": r}
 
@@ -576,8 +614,11 @@ async def instant(state: dict, cmd, title=None) -> dict | None:
         return None                                      # the dashboard is in front: its own commands win
     import hyperdrive
     acts = hyperdrive.parse(cmd.text)
-    if not acts or (len(acts) == 1 and compound(cmd.text)):
-        return None                                      # "type hello and send it": the agent does every step
+    more = bool(acts) and len(acts) == 1 and compound(cmd.text)      # "type hello and send it": never only the first half
+    if not acts or more or _AIMED.search(cmd.text):
+        got = await controls(state, cmd)                 # a real button or field, or else: the agent does every step
+        if got or not acts or more:
+            return got
     for a in acts:
         if a["type"] == "open_app":
             import win_actions
@@ -589,6 +630,47 @@ async def instant(state: dict, cmd, title=None) -> dict | None:
     if r.get("error"):
         return {"say": r["error"]}
     return {"say": "Done." if r.get("done") else f"It {r.get('note', 'has started')}."}
+
+
+_AIMED = re.compile(r"\b(?:in|into|on|to|as|with)\b", re.I)          # "type hello in the search box" names a field
+
+
+async def controls(state: dict, cmd) -> dict | None:
+    """"Click Save", "put Asha in Name, then press Next": the front window's own buttons and fields, at once and with no AI call,
+    when every part of the command is unmistakable. Anything that sends, pays or deletes still asks first."""
+    import computeruse_core as core
+    import reflex
+    plan = await reflex.plain_now(state, cmd.text)
+    if not plan or [s["do"] for s in plan] == ["open"]:  # "open weather" alone may mean a section: BUCS's own commands decide
+        return None
+    e = cu(state)
+    r = await e.submit_task(cmd.text, source="talk")
+    if not r.get("ok"):
+        return {"say": str(r.get("error") or "I couldn't start that.")}
+    t, end = e.task, time.monotonic() + 3
+    while time.monotonic() < end:
+        p = e.ctl.pending if e.ctl else None
+        if t["status"] in core.FINAL:
+            state["talk_told"] = t["id"]                 # the narrator has nothing to add
+            return {"say": spoken(t)}
+        if p:
+            state["talk_told"] = (t["id"], t["n"], p.get("kind"))
+            return {"say": asking(p)}
+        await asyncio.sleep(0.02)
+    return {"say": "I'm on it."}
+
+
+def spoken(t: dict) -> str:
+    end = re.sub(r"\s*\(\d+ steps?, .*?estimate\.\)", "", t["summary"] or "") or t["error"] or t["status"]      # the times are for the eye
+    return {"done": end if re.match(r"(?:done|pressed|filled|typed|chose|opened|ticked|unticked|put)\b", end, re.I) else f"Done. {end}",
+            "stopped": "Stopped.", "failed": f"I couldn't finish: {end}"}[t["status"]][:300]
+
+
+def asking(p: dict) -> str:
+    if p["kind"] == "question":
+        return str(p.get("question", ""))[:300]
+    how = "Say yes or no." if p.get("category") in VOICE_OK else "Press Approve or Deny on Sidekick."
+    return f"I need your OK to {str(p.get('action', 'continue'))[:160]}. {how}"
 
 
 # ── MCP endpoint ─────────────────────────────────────────────────────────────
@@ -621,6 +703,7 @@ def build_router(ctx) -> APIRouter:
             res = {"protocolVersion": params.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
                    "serverInfo": {"name": "bucs", "version": "1"}}
         elif method == "tools/list":
+            t.listed = True
             res = {"tools": tool_list(t)}
         elif method == "tools/call":
             try:
@@ -669,17 +752,14 @@ class Narrator:
             self.task = t["id"]
             p = e.ctl.pending if e.ctl else None
             key = (t["id"], t["n"], p.get("kind")) if p else None
-            if key and key != self.asked:
-                if p["kind"] == "question":
-                    await self.say(str(p.get("question", ""))[:300])
-                else:
-                    how = "Say yes or no." if p.get("category") in VOICE_OK else "Press Approve or Deny on Sidekick."
-                    await self.say(f"I need your OK to {str(p.get('action', 'continue'))[:160]}. {how}")
+            if key and key not in (self.asked, self.state.get("talk_told")):
+                await self.say(asking(p))
             self.asked = key
         elif self.task == t["id"] and t["status"] in core.FINAL:
             self.task = self.asked = None
-            end = t["summary"] or t["error"] or t["status"]
-            line = {"done": f"Done. {end}", "stopped": "Stopped.", "failed": f"I couldn't finish: {end}"}[t["status"]]
+            if self.state.get("talk_told") == t["id"]:
+                return
+            line = spoken(t)
             eng = self.state.get("engine")
             if eng is not None:
                 eng.context.append((f"(computer task) {t['task']}", line, "jarvis"))

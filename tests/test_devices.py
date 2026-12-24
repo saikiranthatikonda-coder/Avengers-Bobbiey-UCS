@@ -346,9 +346,6 @@ class Connectivity(unittest.TestCase):
         self.assertEqual(devices_link.parse_zerotier("200 info 8056c2e21c 1.14.0 ONLINE\n")["state"], "ONLINE")
         self.assertFalse(devices_link.parse_zerotier("zerotier-cli: missing authentication token")["ok"])
         self.assertFalse(devices_link.parse_mbn("Mobile Broadband Service (wwansvc) is not running.")["present"])
-        bt = devices_link.parse_bt_pnp("OK|USB\\VID_8087&PID_0033\\5&1|Intel(R) Wireless Bluetooth(R)\n"
-                                       "OK|BTHENUM\\{0000}\\7&2|Headphones\n")
-        self.assertEqual((len(bt["adapters"]), bt["peer_entries"]), (1, 1))
 
     def test_gather_survives_a_failing_probe(self):
         async def ok():

@@ -81,7 +81,6 @@
         <div class="dis-mapbox">
           <canvas class="dis-land-cv" id="dis-land" width="${W * 2}" height="${H * 2}" aria-hidden="true"></canvas>
           <svg class="dis-map" id="dis-map" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="World map of current physical events: click a point for detail"></svg>
-          <div class="dis-map-loc" id="dis-loc"></div>
           <div class="dis-imm" id="dis-imm"></div>
         </div>
         <div class="dim-bar" id="dim-bar" hidden role="toolbar" aria-label="Disaster map tracking">
@@ -101,7 +100,7 @@
         <div class="dis-legend">
           <span><i class="sev-crit"></i>CRITICAL</span><span><i class="sev-high"></i>HIGH</span>
           <span><i class="sev-med"></i>MEDIUM</span><span><i class="sev-low"></i>LOW</span>
-          <span><i class="dis-you"></i>YOU · <span id="dis-nearkm">500</span> KM</span>
+          <span><i class="dis-you"></i><span id="dis-loc">YOU</span> · <span id="dis-nearkm">500</span> KM</span>
         </div>
       </div>
       <div class="dis-tl">
@@ -486,7 +485,7 @@ ${esc(i.source)}${i.distance_km != null ? " · " + i.distance_km.toLocaleString(
       ? `${c.total} events · ${c.by_severity.CRITICAL} critical · ${c.near} within ${data.near_km} km of ${loc ? loc.label : "you (location unknown)"}`
       : "No events reported by the reachable feeds right now.";
     document.getElementById("dis-nearkm").textContent = data.near_km;
-    document.getElementById("dis-loc").textContent = loc ? `YOU · ${loc.label}` : "LOCATION UNKNOWN";
+    document.getElementById("dis-loc").textContent = loc ? `YOU · ${loc.label}` : "YOU · LOCATION UNKNOWN";
     renderCounts(); renderList(); renderServices(); renderPrep(); renderSources(); renderSettings(); renderMap();
   }
 

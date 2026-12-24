@@ -12,7 +12,7 @@
 │ FastAPI (main.py) — single process, asyncio                                     │
 │                                                                                 │
 │  hub.py            in-process pub/sub → WS fan-out                              │
-│  agents.py         8 Avenger agents (status, task, queue, confidence)           │
+│  agents.py         ten agents, the AGENT ARMY (status, task, confidence)       │
 │  brain.py          LLM chain: claude CLI → local LLM → rule templates           │
 │  llm_local.py      OpenAI-compatible client (Ollama / LM Studio / vLLM)         │
 │  insights.py       JARVIS Insights engine + executive briefings                 │
@@ -71,6 +71,40 @@ first token ~1.9 s, first audio ~2.5 s, total ~2.5–3.5 s for short replies (pr
 from a subsystem. Events, timings, cancellation, context, speech and the dashboard
 console come for free.
 
+## HUMAN × AI CONNECTION (v10)
+
+Six senses, each a module of its own behind the pipeline above. `connection.py` collects their state for the
+command centre, for the agents and for "what can you see?".
+
+```
+ microphone ─► ears.py (Silero VAD) ─► voice.py (Whisper) ─┐
+ screen ─┐                                                 │
+ camera ─┼─► eyes.py ─► eyes_core.py (PaddleOCR · YOLOX) ──┤        ┌─► Claude, already waiting (hotline.py)
+ papers ─┘   permission · private windows · nothing stored ├─► Engine.submit() ─► brain.py ─► Ollama, offline
+ home   ◄─► homelink.py ◄═ WebSocket ═► Home Assistant ────┤        └─► no AI at all: intents, home, plain commands
+ typing, SIDEKICK, routines ───────────────────────────────┘                │
+                                                                            ▼
+                     ┌───────────────────────── the gate: Send · Delete · Pay · Unlock ask first ───┐
+                     ▼                              ▼                               ▼               ▼
+        reflex.py ◄═ JSON lines ═► reflex_win.py   webhands.py ◄═ MCP ═►            homelink.py     mouth.py ─► tts.py
+        real Windows controls (own process)        Playwright's own browser         the home        Piper · CosyVoice ·
+        no controls? computeruse.py with pictures  window                                           system voice
+```
+
+| Rule | Where |
+|---|---|
+| Optional engines are add-ons: fixed version, checksum, own folder, removable | `addons.py` |
+| Programs with a GPL licence run as their own process and are never shipped | `mouth.py` (Piper) |
+| Anything that may crash or hang is not in BUCS's process: controls, Piper, the browser | `reflex_win.py`, `webhands.py` |
+| One EMERGENCY STOP for everything | `talk.stop_everything` |
+| Data reaches the page over one line, through the same login and role checks | `liveline.py`, `static/liveline.js` |
+
+**Measured 2026-12-24.** Owner's laptop: first word of an answer 0.8–1.7 s from the waiting session, 1.6–2.4 s without it.
+GitHub's machines (Windows, macOS, Linux): text in a picture 0.13–0.28 s (fast) and 0.31–0.67 s (accurate), objects in a photo
+0.05–0.12 s, a sentence spoken by Piper 0.2–0.6 s once it is running, a form with five fields and buttons in a web page 0.2–0.4 s, five steps
+in a Windows program 0.03–0.04 s, a change in Home Assistant visible after 0.007 s. CosyVoice needs a graphics card: on a
+plain processor each second of speech took six.
+
 ## Target stack & migration path
 
 | Layer     | Today                  | Target (Phase 3-4)        | Migration trigger                |
@@ -81,9 +115,9 @@ console come for free.
 | Memory    | Python dicts           | Redis                     | multi-process / worker split     |
 | AI runtime| claude CLI + Ollama ✅ | Ollama-first              | already supported                |
 | Agents    | custom asyncio         | LangGraph                 | Phase 2 agent-to-agent delegation|
-| Vision    | canvas frame-diff      | OpenCV + MediaPipe        | multi-camera, zone detection     |
-| Voice     | faster-whisper + SAPI  | whisper + Kokoro/Piper    | natural-voice requirement        |
-| Auth      | none (loopback only)   | Google OAuth ✅ (calendar) → full login | public deployment   |
+| Vision    | frame-diff + PaddleOCR + YOLOX ✅ (v10) | video understanding | a model that is fast enough on a laptop |
+| Voice     | Silero + Whisper + Piper / CosyVoice ✅ (v10) | speech-to-speech model | runs locally at conversation speed |
+| Auth      | password, sessions, API tokens, roles ✅ | single sign-on | several operators                |
 
 ### Why not rewrite now
 The current asyncio monolith ships value daily and has zero infra cost. Each

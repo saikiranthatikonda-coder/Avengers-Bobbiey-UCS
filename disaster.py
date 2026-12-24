@@ -32,6 +32,7 @@ from typing import Any, Awaitable, Callable
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+import nethttp
 import source_links as sl
 from atomicio import atomic_write_text
 
@@ -848,7 +849,7 @@ def build_router(ctx) -> APIRouter:
 
     @r.get("/api/disaster")
     async def disaster_get(lat: float | None = None, lon: float | None = None):
-        return _engine(ctx).snapshot(lat, lon)
+        return nethttp.quick_json(_engine(ctx).snapshot(lat, lon))
 
     @r.post("/api/disaster/refresh")
     async def disaster_refresh(request: Request, lat: float | None = None, lon: float | None = None):

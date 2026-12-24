@@ -5,7 +5,9 @@
    BucsOrb.badge(agent, text)     an agent's badge (SVG); text is shown for agents without an icon of their own
    BucsOrb.army(agents, names)    the agents around the orb: beams, the orb's canvas and one button per agent
    BucsOrb.gather(canvas)         loading screen: a reactor with the agents as its coils and the orb as its core; it opens onto the page
-   The eyes follow the pointer, widen when it moves fast, and answer a press. No dependencies; pauses off-screen and when hidden. */
+   The eyes follow the pointer, widen when it moves fast, and answer a press. No dependencies; pauses off-screen and when hidden.
+   v10: positions are read after the browser has laid the page out, never during a frame (that forced a full layout each time), and
+   the orb rests at 30 frames a second while nothing happens. */
 (() => {
   "use strict";
   if (window.BucsOrb) return;
@@ -13,7 +15,7 @@
   const AGENTS = { jarvis: "#00d9ff", captain: "#3b82f6", stark: "#ff6b00", widow: "#c74545", hawkeye: "#a78bfa", hulk: "#22c55e", thor: "#facc15", vision: "#e879f9", doom: "#2bd46f", bob: "#f2c14e" };
   const live = { color: AGENTS.jarvis, voice: "", busy: false, ask: false };          // the state every dashboard orb shares
   const ptr = { x: innerWidth / 2, y: innerHeight / 3, v: 0, t: -1e5 }, orbs = new Set();
-  let raf = 0, last = 0;
+  let raf = 0, last = 0, moved = true, seenAt = 0;
   const rgb = h => { const n = parseInt(String(h).slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), out3 = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
 
@@ -21,17 +23,20 @@
     const n = performance.now(), d = Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y);
     ptr.v = Math.max(ptr.v, Math.min(1, d / Math.max(8, n - ptr.t) / 2.6)); ptr.x = e.clientX; ptr.y = e.clientY; ptr.t = n;
   }, { passive: true });
+  // where the orbs are: read right after a frame, when the layout is settled, and only if something may have moved them
+  const measure = () => { seenAt = performance.now(); moved = false; for (const o of orbs) if (o.on) o.box = o.cv.getBoundingClientRect(); };
+  for (const e of ["scroll", "resize"]) addEventListener(e, () => { moved = true; }, { passive: true, capture: true });
   addEventListener("pointerdown", e => {
-    ptr.x = e.clientX; ptr.y = e.clientY; ptr.t = performance.now();
-    for (const o of orbs) { const b = o.cv.getBoundingClientRect(); o[Math.hypot(ptr.x - b.left - b.width / 2, ptr.y - b.top - b.height / 2) < b.width * 0.42 ? "poke" : "tap"] = ptr.t; }
+    ptr.x = e.clientX; ptr.y = e.clientY; ptr.t = performance.now(); measure();
+    for (const o of orbs) { const b = o.box || o.cv.getBoundingClientRect(); o[Math.hypot(ptr.x - b.left - b.width / 2, ptr.y - b.top - b.height / 2) < b.width * 0.42 ? "poke" : "tap"] = ptr.t; }
   }, { passive: true, capture: true });
 
   const make = (cv, st) => ({ cv, st, gx: 0, gy: 0, wide: 0, hot: 0, poke: -1e5, tap: -1e5, on: false, col: rgb(st.color || AGENTS.jarvis), c: cv.getContext("2d") });
   function mount(cv, st) {
     const o = make(cv, st);
     orbs.add(o);
-    new IntersectionObserver(es => { o.on = es[es.length - 1].isIntersecting; kick(); }, { rootMargin: "60px" }).observe(cv);
-    draw(o, 1, 1); return st;
+    new IntersectionObserver(es => { const e = es[es.length - 1]; o.on = e.isIntersecting; o.box = e.boundingClientRect; kick(); }, { rootMargin: "60px" }).observe(cv);
+    o.box = cv.getBoundingClientRect(); draw(o, 1, 1); return st;
   }
   function draw(o, t, dt) {
     const { c, cv, st } = o, S = cv.width, m = S / 2, r = S * 0.31, R = S * 0.38, now = performance.now(), to = rgb(st.color || AGENTS.jarvis);
@@ -39,7 +44,7 @@
     o.col = o.col.map((v, i) => v + (to[i] - v) * slow);                                   // the colour melts from one agent to the next
     const col = `rgb(${o.col.map(Math.round)})`, clear = `rgba(${o.col.map(Math.round)},0)`;
     // where to look: at the pointer, sharply when it is near; around the room when nobody has moved for a while
-    const b = o.at || cv.getBoundingClientRect(), dx = ptr.x - b.left - b.width / 2, dy = ptr.y - b.top - b.height / 2, far = Math.hypot(dx, dy) || 1, pull = far / (far + Math.max(46, b.width * 0.55));
+    const b = o.at || o.box || cv.getBoundingClientRect(), dx = ptr.x - b.left - b.width / 2, dy = ptr.y - b.top - b.height / 2, far = Math.hypot(dx, dy) || 1, pull = far / (far + Math.max(46, b.width * 0.55));
     const away = now - ptr.t > 5000, tx = away ? 0.62 * Math.sin(t * 0.8) * Math.sin(t * 0.33 + 1) : dx / far * pull, ty = away ? 0.3 * Math.sin(t * 0.51) : dy / far * pull;
     o.gx += (tx - o.gx) * quick; o.gy += (ty - o.gy) * quick;
     o.wide += ((away ? 0 : ptr.v) - o.wide) * quick; o.hot += ((far < b.width * 0.42 && !away ? 1 : 0) - o.hot) * quick;
@@ -69,9 +74,13 @@
     let h = r * (st.ask ? 0.36 : st.voice === "listen" ? 0.34 + 0.08 * lvl : st.busy ? 0.21 : 0.3) * (1 + 0.26 * o.wide + 0.1 * o.hot);
     if (squint < 1) h *= 1 - 0.72 * Math.sin(squint * 3.1416);
     if (blink) h = r * 0.03;
-    c.fillStyle = c.strokeStyle = "#fff"; c.shadowColor = col; c.shadowBlur = S * 0.09;
+    c.fillStyle = c.strokeStyle = "#fff"; if (st.still || happy) { c.shadowColor = col; c.shadowBlur = S * 0.09; }
     for (const side of [-1, 1]) {
       const X = clamp(o.gx * 0.46 + side * 0.34, -0.86, 0.86), turn = Math.sqrt(1 - X * X) / 0.94, ex = m + X * r, ey = m + Y * r, ew = w * turn;
+      if (!st.still && !happy) {                                                           // the glow of the eyes, painted instead of blurred: ten times cheaper
+        const gw = ew + S * 0.062, gh = h + S * 0.062; c.save(); c.translate(ex, ey); c.scale(gw, gh);
+        g = c.createRadialGradient(0, 0, 0.45, 0, 0, 1); g.addColorStop(0, col); g.addColorStop(1, clear); c.globalAlpha = 0.8; c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore();
+      }
       c.beginPath();
       if (happy) { c.lineWidth = r * 0.125; c.lineCap = "round"; c.arc(ex, ey + r * 0.09, r * 0.17 * turn, 3.5, 5.92); c.stroke(); }
       else { if (c.roundRect) c.roundRect(ex - ew, ey - h, ew * 2, h * 2, Math.min(ew, h)); else c.rect(ex - ew, ey - h, ew * 2, h * 2); c.fill(); }
@@ -80,10 +89,14 @@
     c.shadowBlur = 0; c.restore();
   }
   const seen = () => !document.hidden && [...orbs].some(o => o.on);
+  // 60 frames a second while you move, press or talk; 30 while it only breathes
+  const lively = n => n - ptr.t < 1500 || [...orbs].some(o => o.on && (o.st.voice || o.st.busy || n - o.poke < 1500 || n - o.tap < 400));
   function loop(ms) {
     raf = 0; ms = ms || performance.now();
+    if (!reduced && ms - last < 30 && !lively(ms)) return kick();
     const dt = Math.min(0.1, (ms - last) / 1000); last = ms; ptr.v *= Math.exp(-dt * 3.2);
     for (const o of orbs) { if (!o.cv.isConnected) orbs.delete(o); else if (o.on) draw(o, reduced ? 1 : ms / 1000, dt); }
+    if (moved || ms - seenAt > 1000) setTimeout(measure);
     kick();
   }
   function kick() { if (raf || !seen()) return; raf = reduced ? setTimeout(loop, 250) : requestAnimationFrame(loop); }
@@ -123,9 +136,9 @@
     const ico = ids.map(k => { const i = new Image(); i.src = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`); return i; });
     const dot = cols.map(k => { const d = document.createElement("canvas"), x = d.getContext("2d"); d.width = d.height = 64; const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "#fff"); g.addColorStop(0.18, `rgba(${k},.95)`); g.addColorStop(0.5, `rgba(${k},.28)`); g.addColorStop(1, `rgba(${k},0)`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return d; });
     const pair = i => Math.min(i, N - i), ease = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(2 - 2 * x, 3) / 2, lit = new Array(N).fill(0);
-    let W, H, D, cx, cy, R, th, S, silk, was = T0, end = 0, open = null, spot = null, gone = false;
+    let W, H, D, cx, cy, R, th, S, silk, was = T0, end = 0, open = null, spot = null, gone = false, home = null, goal = null;
     const fit = () => {
-      D = Math.min(1.75, devicePixelRatio || 1); W = cv.clientWidth || innerWidth; H = cv.clientHeight || innerHeight; cv.width = W * D; cv.height = H * D;
+      D = Math.min(1.75, devicePixelRatio || 1); W = cv.clientWidth || innerWidth; H = cv.clientHeight || innerHeight; cv.width = W * D; cv.height = H * D; home = cv.getBoundingClientRect(); goal = null;
       cx = W / 2; cy = H * y; R = Math.min(W * 0.345, H * 0.24, 300); th = R * 0.2; S = clamp(R * 0.5, 62, 124);
       silk = cols.map(k => { const g = c.createRadialGradient(0, 0, S * 0.36, 0, 0, R); g.addColorStop(0, `rgba(${k},.75)`); g.addColorStop(0.5, `rgba(${k},.16)`); g.addColorStop(1, `rgba(${k},.62)`); return g; });
     };
@@ -192,8 +205,8 @@
       c.globalCompositeOperation = "source-over";
       // SIDEKICK
       st.color = end ? AGENTS.jarvis : AGENTS[ids[Math.floor(Math.max(0, t - 0.42) / 0.34) % N]];
-      const b = cv.getBoundingClientRect(), fly = ease(clamp(go / 0.9, 0, 1)); let X = 0, Y = 0, s = S * (reduced ? 1 : out3((t - 0.05) / 0.5)) * (1 + 0.16 * flash);
-      if (go > 0) { if (spot) { const q = spot.getBoundingClientRect(); X = (q.left + q.width / 2 - b.left - cx) * fly; Y = (q.top + q.height / 2 - b.top - cy) * fly; s += (q.width - s) * fly; } else c.globalAlpha = 1 - fly; }
+      const b = home, fly = ease(clamp(go / 0.9, 0, 1)); let X = 0, Y = 0, s = S * (reduced ? 1 : out3((t - 0.05) / 0.5)) * (1 + 0.16 * flash);
+      if (go > 0) { if (spot) { const q = goal = goal || spot.getBoundingClientRect(); X = (q.left + q.width / 2 - b.left - cx) * fly; Y = (q.top + q.height / 2 - b.top - cy) * fly; s += (q.width - s) * fly; } else c.globalAlpha = 1 - fly; }
       o.at = { left: b.left + cx + X - s / 2, top: b.top + cy + Y - s / 2, width: s, height: s };
       draw(o, now / 1000, dt); c.drawImage(off, X - s / 2, Y - s / 2, s, s); c.globalAlpha = 1;
       if (go >= 1) close();

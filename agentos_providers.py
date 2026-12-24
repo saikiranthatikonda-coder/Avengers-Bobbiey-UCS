@@ -398,6 +398,10 @@ class OllamaAdapter(OpenAICompatAdapter):
         return "Install Ollama from ollama.com, start it, then `ollama pull qwen2.5:7b` (tools) and `ollama pull nomic-embed-text` (memory search)."
 
     async def discover(self) -> list[ModelSpec]:
+        import nethttp
+        if getattr(self, "transport", None) is None and not await nethttp.listening(self.root):
+            self.version = None
+            return []
         async with self._client(5) as c:
             try:
                 v = await c.get(f"{self.root}/api/version")
@@ -426,6 +430,9 @@ class OllamaAdapter(OpenAICompatAdapter):
         return out
 
     async def health(self) -> dict:
+        import nethttp
+        if getattr(self, "transport", None) is None and not await nethttp.listening(self.root):
+            return {"ok": False, "detail": "not running on this computer"}
         t = time.perf_counter()
         try:
             async with self._client(4) as c:

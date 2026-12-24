@@ -249,6 +249,10 @@ class VoiceLoop:
         self.false_barges = 0
         self.merged = 0
         self.barge = turntaking.BargeDetector()
+        self.ear = None                          # ears.Ear: Silero VAD (v10); None = the loudness rule
+        self.ear_note = "not started"
+        self.speech_p = 0.0
+        self.noises = 0                          # recordings thrown away because no voice was in them
         self._mic_on = False                     # someone is speaking right now
         self._stt_busy = False                   # …or their words are being transcribed
         self._open: dict | None = None           # the request being collected: text, agent, cmd, ended
@@ -324,6 +328,17 @@ class VoiceLoop:
         preroll_chunks = 6         # 300 ms pre-roll captured before speech onset
 
         loop = asyncio.get_event_loop()
+        # v10: Silero VAD decides what is speech; the loudness rule stays for PCs without the model
+        import ears
+        if fixed_thr is None:
+            self.ear, self.ear_note = await loop.run_in_executor(None, ears.load)
+        else:
+            self.ear_note = "off: a fixed trigger level is set (JARVIS_VOICE_THRESHOLD)"
+        if self.ear is not None and not os.getenv("JARVIS_END_SILENCE_MS"):
+            end_silence_chunks = ears.END_MS // 50
+        end_s = end_silence_chunks * 0.05
+        await self.hub.broadcast({"type": "log", "level": "info", "msg": "speech detection: " + (
+            f"Silero VAD {self.ear.model.version}, on this PC" if self.ear else f"by loudness ({self.ear_note})")})
         q: asyncio.Queue = asyncio.Queue()
 
         def make_cb(rate):
@@ -358,8 +373,11 @@ class VoiceLoop:
                 self.status = "listening"
                 self.input_in_use = label
                 self._peaks = []
+                if self.ear is not None:
+                    self.ear.reset()
                 with stream_cm as stream:
                     buffer: list = []
+                    voiced = 0
                     barged = False
                     was_muted = False
                     started = 0.0
@@ -388,6 +406,7 @@ class VoiceLoop:
                             f32 = pkt[:, 0].astype(np.float32)
                             b_rms = float(np.sqrt(np.mean(f32 ** 2)))
                             preroll.append(pkt[:, 0])
+                            p = self.ear.feed(pkt[:, 0]) if self.ear is not None else None
                             if self.engine is not None:
                                 if self.clap and self.clap.feed(float(np.max(np.abs(f32))), b_rms,
                                                                 self.noise_rms, time.time()):
@@ -399,13 +418,13 @@ class VoiceLoop:
                                     if not was_muted:
                                         self.barge.start()
                                     was_muted = True
-                                    if self.barge.feed(b_rms, self.noise_rms):
+                                    if self.barge.feed(b_rms, self.noise_rms) and (p is None or p >= ears.OFF):
                                         # v9.19: go quiet at once, then check the words. Our own echo or a
                                         # noise resumes the reply; real speech takes over.
                                         self.barge_ins += 1
                                         self._quiet()
                                         self.muted = was_muted = False
-                                        in_speech, silence_count = True, 0
+                                        in_speech, silence_count, voiced = True, 0, 4
                                         barged, started = True, time.time() - 0.3
                                         self._mic_on = True
                                         buffer = list(preroll)        # keep the words that interrupted
@@ -421,9 +440,14 @@ class VoiceLoop:
                         f32 = samples.astype(np.float32)
                         rms = float(np.sqrt(np.mean(f32 ** 2)))
                         peak = float(np.max(np.abs(f32)))
+                        p = self.speech_p = self.ear.feed(samples) if self.ear is not None else None
                         if not in_speech:     # learn the room while nobody talks
                             self.noise_rms = 0.97 * self.noise_rms + 0.03 * min(rms, self.noise_rms * 3)
                         threshold = fixed_thr or max(120.0, self.noise_rms * 4.5)
+                        if p is None:
+                            talking, quiet = rms > threshold, rms < threshold
+                        else:                 # a voice, and not one from the next room
+                            talking, quiet = p >= ears.ON and rms > self.noise_rms * 1.3, p < ears.OFF
                         now_t = time.time()
                         # v9.17: a muted mic (Windows mute or the laptop's mic key) delivers exact zeros; say so
                         if peak > 0:
@@ -443,7 +467,7 @@ class VoiceLoop:
                             self._lvl_t = now_t
                             await self.hub.broadcast({"type": "mic", "peak": round(self._lvl_peak),
                                                       "rms": round(rms), "noise": round(self.noise_rms),
-                                                      "trigger": round(threshold)})
+                                                      "trigger": round(threshold), "speech": None if p is None else round(p, 2)})
                             self._lvl_peak = 0.0
 
                         if self.clap and self.clap.feed(peak, rms, self.noise_rms, time.time()):
@@ -456,11 +480,13 @@ class VoiceLoop:
 
                         if in_speech:
                             buffer.append(samples)
-                            if rms < threshold:
+                            voiced += p is not None and p >= ears.ON
+                            if quiet:
                                 silence_count += 1
                                 if silence_count >= end_silence_chunks:
                                     self._enqueue(buffer, stt, np, min_utterance_chunks,
-                                                  {"start": started, "end": now_t - 0.7, "barge": barged, "cut": False})
+                                                  {"start": started, "end": now_t - end_s, "barge": barged, "cut": False,
+                                                   "voiced": None if p is None else voiced})
                                     buffer, in_speech, silence_count, barged = [], False, 0, False
                                     preroll.clear()
                             else:
@@ -472,8 +498,8 @@ class VoiceLoop:
                                 preroll.clear()
                         else:
                             preroll.append(samples)
-                            if rms > threshold:
-                                in_speech = True
+                            if talking:
+                                in_speech, voiced = True, 1
                                 started = now_t
                                 self._mic_on = True
                                 self._floor(True)                   # BUCS starts nothing new while you speak
@@ -636,7 +662,10 @@ class VoiceLoop:
                 t.resume()
 
     async def _finish(self, buffer, stt, np, min_chunks, meta=None) -> None:
-        if len(buffer) < min_chunks:
+        import ears
+        noise = (meta or {}).get("voiced") is not None and meta["voiced"] < ears.MIN_VOICED
+        self.noises += noise
+        if len(buffer) < min_chunks or noise:             # too short, or Silero heard no voice in it
             self._false_alarm(meta)
             await self.hub.broadcast({"type": "voice", "event": "idle"})
             return
@@ -1127,7 +1156,8 @@ class VoiceLoop:
     def diagnostics(self) -> dict:
         return {"model": getattr(self, "model_name", None), "mic_quiet": self.mic_quiet(),
                 "mic_peaks": list(getattr(self, "_peaks", [])),
-                "noise_rms": round(self.noise_rms),
+                "noise_rms": round(self.noise_rms), "vad": "silero" if self.ear else "loudness", "vad_note": self.ear_note,
+                "vad_ms": round(self.ear.ms, 2) if self.ear else None, "noises_ignored": self.noises,
                 "echo_rms": round(self.echo_rms), "barge_ins": self.barge_ins,
                 "false_barge_ins": self.false_barges, "merged": self.merged, "barge_bar": round(self.barge.bar(self.noise_rms)),
                 "dropped_stale": getattr(self, "dropped_stale", 0),

@@ -62,14 +62,12 @@
 .rm-card-act button:hover, .rm-card-act a:hover { background: rgba(0, 217, 255, 0.22); color: #fff; }
 
 /* region maps (INDIA · TELANGANA) */
-.map-row { grid-template-columns: minmax(270px, 340px) minmax(0, 1fr) minmax(270px, 340px); }
-@media (max-width: 1280px) { .map-row { grid-template-columns: minmax(0, 1fr); } }
 .rm-wrap { position: relative; display: flex; flex-direction: column; gap: 5px; flex: 1; min-height: 0; }
 .rm-wrap.rm-off { display: none; }
 .rm-bar { display: flex; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
 .rm-metrics, .rm-tog { display: flex; gap: 3px; flex-wrap: wrap; }
 .rm-bar button { font-size: 0.46rem; padding: 0.24rem 0.4rem; }
-.rm-host { flex: 1; min-height: 330px; }
+.rm-host { flex: 1; min-height: clamp(400px, 54vh, 540px); }
 @media (max-width: 1280px) { .rm-host { min-height: 420px; } }
 .rm-tip { position: absolute; z-index: 6; pointer-events: none; font-size: 0.62rem; color: #e8fbff; background: rgba(2, 12, 22, 0.92); border: 1px solid rgba(0, 217, 255, 0.4);
   padding: 0.25rem 0.45rem; border-radius: 4px; white-space: nowrap; transform: translateX(-50%); }
@@ -91,7 +89,8 @@
 .rm-chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
 .rm-chip span { color: #9cc; font-size: 7.5px; letter-spacing: 0.08em; }
 .rm-chip.hq { border-color: #fff; box-shadow: 0 0 12px rgba(0, 217, 255, 0.8); }
-.rm-chip:hover { transform: scale(1.15); z-index: 5; }
+.rm-chip.flip { flex-direction: row-reverse; padding: 1px 2px 1px 4px; }
+.rm-chip:hover { z-index: 5; border-color: #fff; box-shadow: 0 0 14px var(--c); }
 .rm-ev { width: 12px; height: 12px; border-radius: 50%; background: var(--c); border: 1.5px solid #fff; cursor: pointer; padding: 0; position: relative; box-shadow: 0 0 10px var(--c); }
 .rm-ev.out { opacity: 0.6; border-style: dashed; }
 .rm-ev.s3::after, .rm-ev.s4::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--c); animation: rm-ping 1.8s ease-out infinite; }
