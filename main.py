@@ -14,13 +14,14 @@ from pathlib import Path
 from apscheduler.triggers.interval import IntervalTrigger
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import browser
 import intents
 import connectivity
+import pagefiles
 from agenda import Agenda
 from audit import Audit
 from auth import SESSION_TTL, AuthManager
@@ -401,10 +402,10 @@ async def auth_gate(request: Request, call_next):
 
     async def _pass():
         resp = await call_next(request)
-        # dashboard + assets must always revalidate — stale cached app.js/css
-        # after an update breaks new panels silently
+        # an old app.js/css after an update breaks new panels silently: the page and its files are asked for
+        # every time, except a file whose address carries its own time (pagefiles.py)
         if path == "/" or path == "/login" or path.startswith("/static/"):
-            resp.headers["Cache-Control"] = "no-cache"
+            resp.headers["Cache-Control"] = pagefiles.cache_control(path, request.query_params.get("v", "")) if resp.status_code in (200, 206, 304) else "no-cache"
         return resp
 
     if _is_loopback(client):
@@ -512,8 +513,8 @@ async def activate_page():
 
 
 @app.get("/")
-async def root():
-    return FileResponse(STATIC / "index.html")
+def root():
+    return HTMLResponse(pagefiles.page("index.html"))
 
 
 @app.get("/login")

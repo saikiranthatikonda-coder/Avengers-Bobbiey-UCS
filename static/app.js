@@ -246,18 +246,31 @@ function renderNews(items) {
   }
 }
 
-// v9.5 · animation loop helper: capped frame rate, paused while the canvas is off screen or the
-// tab is hidden (a 45-min soak test found the orb globe + waveform spending ~35% of a CPU core)
-function frameLoop(canvas, fps, draw) {
-  let on = true, last = 0;
-  if ("IntersectionObserver" in window) new IntersectionObserver(es => { on = es[0].isIntersecting; }).observe(canvas);
-  const step = ts => {
-    requestAnimationFrame(step);
-    if (!on || document.hidden || ts - last < 1000 / fps - 1) return;
-    last = ts; draw();
-  };
-  requestAnimationFrame(step);
+// One beat for everything that only breathes (the globe, the voice wave, the title, the resting SIDEKICK icon, the radar):
+// 30 frames a second, all in the same frames. A page frame makes the browser look at every running animation again, so a
+// frame that is asked for and then skipped costs as much as one that draws; until v10.0 these loops asked for 60.
+const beat = { due: [], timer: 0, at: 0 };
+function onBeat(fn) {
+  beat.due.push(fn);
+  if (!beat.timer) beat.timer = setTimeout(() => requestAnimationFrame(ts => {
+    const due = beat.due; beat.due = []; beat.timer = 0; beat.at = ts;
+    for (const f of due) try { f(ts); } catch (e) { console.error(e); }          // one broken drawing does not stop the others
+  }), Math.max(0, Math.min(33, beat.at + 25 - performance.now())));               // 25 ms after the last one: the next screen refresh but one
+  return true;
 }
+// draws on the beat while the canvas is on the screen; a hidden tab gets no frames at all
+function frameLoop(canvas, draw) {
+  let on = !("IntersectionObserver" in window), going = false;
+  const step = () => { going = on; if (on) { draw(); onBeat(step); } };
+  const kick = () => { if (on && !going) { going = true; onBeat(step); } };
+  if (on) kick(); else new IntersectionObserver(es => { on = es[es.length - 1].isIntersecting; kick(); }).observe(canvas);
+}
+// the shimmer of the title moves on the same beat: as an animation of its own it asks for 60 frames a second, all day long
+(function () {
+  const title = $(".le-terms"); if (!title) return;
+  const still = matchMedia("(prefers-reduced-motion: reduce)"); title.classList.add("on-beat");
+  frameLoop(title, () => { if (!still.matches) title.style.setProperty("--shimmer", (performance.now() % 6000 / 30).toFixed(1) + "%"); });     // once across in 6 s
+})();
 
 // ── voice waveform ───────────────────────────────────
 class Waveform {
@@ -283,7 +296,7 @@ class Waveform {
     else if (state === "processing") { this.amp = 0.32; this.color = "#ffb86c"; }
     else { this.amp = 0.08; this.color = s.getPropertyValue("--accent").trim() || "#00d9ff"; }
   }
-  start() { frameLoop(this.c, 30, () => this.draw()); }
+  start() { frameLoop(this.c, () => this.draw()); }
   draw() {
     this.t += 2; this.ampCur += (this.amp - this.ampCur) * 0.13;
     const ctx = this.ctx, w = this.cssW, h = this.cssH, cy = h/2;
@@ -368,7 +381,7 @@ class OrbEarth {
     const d = x.getImageData(0, 0, this.W, this.H).data; this.map = new Uint8Array(this.W * this.H);
     for (let i = 0; i < this.map.length; i++) this.map[i] = d[i * 4 + 3];
   }
-  start() { frameLoop(this.c, 30, () => this.draw()); }
+  start() { frameLoop(this.c, () => this.draw()); }
   draw() {
     this.t += 2;                                  // 30 fps since v9.5: same apparent speed
     const ctx = this.ctx, s = this.size, col = this._col, m = s / 2, deg = this.t * 0.18;       // spin W→E with a slight axial tilt
@@ -6227,10 +6240,14 @@ const TimeModule = (() => {
   const btn = () => document.getElementById("time-mod");
   let open = false;
 
+  // the ring runs with the seconds, a quarter of a second at a time, in frames the page draws anyway
+  const ring = document.getElementById("tm-ring"), still = matchMedia("(prefers-reduced-motion: reduce)");
+  let ringAt = -1;
+  const turnRing = () => { const q = Math.floor(Date.now() % 60000 / 250) / 4; if (q !== ringAt) { ringAt = q; ring.setAttribute("stroke-dasharray", `${q} 60`); } };
+  if (ring) frameLoop(ring, () => { if (!still.matches) turnRing(); });
+
   function tick() {
-    const now = new Date();
-    const r = document.getElementById("tm-ring");
-    if (r) r.setAttribute("stroke-dasharray", `${now.getSeconds() + 1} 60`);
+    if (ring && still.matches) turnRing();
     const z = document.getElementById("tm-tz"); if (z && z.textContent === "—") z.textContent = tzShort(localTz);
     if (tm.running && Date.now() >= tm.end) {
       tm.running = false; saveClock(); beep();

@@ -38,7 +38,9 @@ import time
 from pathlib import Path
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
+
+import pagefiles
 
 ROOT = Path(__file__).resolve().parent
 STORE = ROOT / ".update" / "screens.json"
@@ -359,7 +361,7 @@ def build_router(ctx) -> APIRouter:
 
     @r.get("/display")
     async def display_page():
-        return FileResponse(ROOT / "static" / "display.html", headers={"Cache-Control": "no-cache"})
+        return HTMLResponse(pagefiles.page("display.html"), headers={"Cache-Control": "no-cache"})
 
     @r.post("/api/screens/display/hello")
     async def hello(request: Request):

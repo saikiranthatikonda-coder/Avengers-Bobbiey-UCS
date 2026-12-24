@@ -66,7 +66,7 @@ class RegionData(unittest.TestCase):
             raise OSError("offline")
         s = run(rm.RegionMaps({}, fetch=boom).snapshot("india"))
         self.assertFalse(s["weather"]["ok"])
-        self.assertEqual(s["weather"]["error"], "OSError")
+        self.assertEqual(s["weather"]["error"], "offline")
         self.assertTrue(all(p["wx"] is None and p["aq"] is None for p in s["points"]))
         self.assertIsNone(s["extremes"]["hottest"])
 

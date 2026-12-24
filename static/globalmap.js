@@ -1401,7 +1401,7 @@
       globeEl.hidden = false; P.size(); P.limits(orbit ? 1.9 : 1.42, orbit ? 14 : 9); const home = homeView();
       if (first && whole && !reduced) P.fly({ lat: 6, lon: home.lon + 80, dist: home.dist * 2.1, tilt: 0, bearing: 0 }, 0);
       else if (at && !whole && from !== "3d" && from !== "orbit") P.fly({ lat: at.lat, lon: at.lon, dist: Math.max(1.45, Math.min(9, distOfZ(at.z, at.lat))), tilt: 0, bearing: lean }, 0);
-      planetSync(); ctl(); P.play(); reveal(globeEl); tickClock();
+      planetSync(); ctl(); if (S.visible) P.play(); reveal(globeEl); tickClock();        // off the screen it waits: until v10.0 it drew 60 pictures a second far below the window
       const keep = !whole && !orbit && from !== "orbit" && at.z > 2.2, hop = from === "3d" || from === "orbit" ? { lat: at.lat, lon: at.lon, dist: home.dist, tilt: 0, bearing: 0 } : home;
       if (!keep) goHome(hop, first && whole ? 2600 : null).then(idleSpin);
       else if (from === "sat") P.go({ dist: Math.min(home.dist, P.view.dist * 1.25), bearing: 0 });
@@ -1850,8 +1850,9 @@
   }
   // Fullscreen API on the whole map panel; CSS fallback (.gm-fs) when the API is missing, refused,
   // or silently ignored (embedded webviews leave the promise pending)
+  let fsWait = 0;                                                // the fallback waits for the browser's own answer; an answer, or leaving, ends the wait
   function toggleFull() {
-    const on = document.fullscreenElement === mount || mount.classList.contains("gm-fs");
+    const on = document.fullscreenElement === mount || mount.classList.contains("gm-fs"); clearTimeout(fsWait);
     if (on) {
       if (document.fullscreenElement === mount) document.exitFullscreen().catch(() => {});
       mount.classList.remove("gm-fs"); fsLabel(); scheduleResize(); return;
@@ -1859,16 +1860,16 @@
     const fb = () => { if (document.fullscreenElement !== mount && !mount.classList.contains("gm-fs")) { mount.classList.add("gm-fs"); fsLabel(); scheduleResize(); } };
     if (!mount.requestFullscreen) return fb();
     try { const p = mount.requestFullscreen(); if (p && p.catch) p.catch(fb); } catch (e) { return fb(); }
-    setTimeout(fb, 700);
+    fsWait = setTimeout(fb, 700);
   }
   function fsLabel() {
     const on = document.fullscreenElement === mount || mount.classList.contains("gm-fs");
     const b = satv.querySelector('[data-sa="fs"]'); if (b) b.textContent = on ? "✕ EXIT FULLSCREEN" : "⛶ FULLSCREEN";
   }
-  document.addEventListener("fullscreenchange", fsLabel);
+  document.addEventListener("fullscreenchange", () => { clearTimeout(fsWait); fsLabel(); });
   // CSS-fallback full screen has no browser Esc handling: exit it here (an open detail card closes first)
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && mount.classList.contains("gm-fs") && card.hidden) { mount.classList.remove("gm-fs"); fsLabel(); scheduleResize(); }
+    if (e.key === "Escape" && mount.classList.contains("gm-fs") && card.hidden) { clearTimeout(fsWait); mount.classList.remove("gm-fs"); fsLabel(); scheduleResize(); }
   }, true);
   satv.addEventListener("click", e => {
     const m = e.target.closest("[data-sm]");

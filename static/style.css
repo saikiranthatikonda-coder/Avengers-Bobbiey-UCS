@@ -5,6 +5,8 @@
 
 /* the hidden attribute always wins over a display rule (v10.1: an empty green box stood in the agenda) */
 [hidden] { display: none !important; }
+/* what is off the screen rests: its small animations stop, its gauges jump instead of gliding (sectionshell.js, rest) */
+.is-away::before, .is-away::after, .is-away *, .is-away *::before, .is-away *::after { animation-play-state: paused !important; transition: none !important; }
 
 :root {
   --bg: #02060d;
@@ -2582,6 +2584,7 @@ body.observer-mode .dec-btn { opacity: 0.45; }
   color: transparent; filter: drop-shadow(var(--title-shadow)); animation: title-shimmer 6s linear infinite; font-weight: 900; }
 .le-terms .le-stark, .le-terms .le-bob, .le-terms .le-op { color: inherit; text-shadow: none; -webkit-text-fill-color: transparent;
   background: inherit; background-size: inherit; -webkit-background-clip: text; background-clip: text; animation: inherit; }
+.le-terms.on-beat, .le-terms.on-beat * { animation: none !important; background-position: var(--shimmer, 0%) center; }      /* moved by app.js on the page's common beat */
 .le-terms { font-size: 0.98rem; letter-spacing: 0.2em; }
 .cv-short { display: none; }
 @media (min-width: 2100px) { .le-terms { font-size: 1.1rem; } }
@@ -2756,7 +2759,7 @@ a.cmd-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .time-mod:hover, .time-mod:focus-visible, .time-mod[aria-expanded="true"] { border-color: var(--accent); box-shadow: 0 0 12px var(--accent-glow); outline: none; }
 .tm-ring { width: 30px; height: 30px; flex: 0 0 auto; transform: rotate(-90deg); }
 .tm-ring-bg { fill: none; stroke: color-mix(in srgb, var(--accent) 16%, transparent); stroke-width: 2.4; }
-.tm-ring-fg { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; filter: drop-shadow(0 0 3px var(--accent-glow)); transition: stroke-dasharray 0.35s linear; }
+.tm-ring-fg { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; filter: drop-shadow(0 0 3px var(--accent-glow)); }
 .tm-run { fill: transparent; transition: fill 0.3s; }
 .time-mod.tm-active .tm-run { fill: var(--warn); animation: pulse 1.4s ease-in-out infinite; }
 .time-mod.tm-done { border-color: var(--warn); box-shadow: 0 0 14px var(--warn); }
@@ -2767,7 +2770,7 @@ a.cmd-btn { display: inline-flex; align-items: center; text-decoration: none; }
   border-radius: 999px; padding: 0.12rem 0.35rem; white-space: nowrap; }
 @media (max-width: 1500px) { .tm-tz { display: none; } }
 @media (max-width: 1300px) { .time-mod .clock-date { display: none; } .time-mod { height: 34px; } }
-@media (prefers-reduced-motion: reduce) { .tm-ring-fg { transition: none; } .time-mod.tm-active .tm-run { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .time-mod.tm-active .tm-run { animation: none; } }
 
 .time-pop { position: fixed; z-index: 120; max-height: calc(100vh - 80px); overflow-y: auto; padding: 0.8rem 0.9rem 0.9rem;
   border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--panel-edge)); border-radius: 14px;
@@ -3094,6 +3097,8 @@ body.op-split.op-narrow .opd-grip, body.op-split.op-narrow .opd-hint { display: 
 /* voice "full screen the <section>" when the browser refuses the Fullscreen API (no user gesture) */
 .voice-fs { position: fixed !important; inset: 0 !important; z-index: 9000 !important; margin: 0 !important; max-width: none !important; width: auto !important;
   height: auto !important; overflow: auto !important; background: var(--bg-deep, #000206); padding: .8rem 1rem !important; zoom: 1 !important; }
+.fs-host { transform: none !important; filter: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; contain: none !important;
+  perspective: none !important; will-change: auto !important; z-index: 8999 !important; }
 @media (prefers-reduced-motion: reduce) { #op-dock { animation: none; } }
 
 /* ═══ v9.6 · HEADER TOOL ACTIONS (static/toolactions.js) ═══ */

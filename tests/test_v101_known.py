@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT))
 import brief  # noqa: E402
 import disaster  # noqa: E402
 import facts  # noqa: E402
+import pagefiles  # noqa: E402
 import places  # noqa: E402
 import plain  # noqa: E402
 import radar  # noqa: E402
@@ -340,6 +341,71 @@ class Battery(unittest.TestCase):
         self.assertFalse(said[2], "the same step is said once")
         self.assertFalse(said[5], "nothing to warn about on the mains")
         self.assertTrue(said[6], "unplugged again: it may be said again")
+
+
+class PageFiles(unittest.TestCase):
+    """Every file of the page has its own time in its address: kept for good while it is unchanged, new as soon as it is not."""
+
+    def test_every_file_of_the_page_is_stamped(self):
+        for name in ("index.html", "display.html"):
+            html = pagefiles.page(name); refs = re.findall(r"(/static/[\w./-]+)\?v=([\w.-]+)", html)
+            self.assertGreater(len(refs), 2, name)
+            for path, v in refs:
+                self.assertRegex(v, r"^\d+\.\d+\.\d+-[0-9a-f]+$", path)
+                self.assertEqual(pagefiles.cache_control(path, v), pagefiles.KEEP, path)
+
+    def test_a_changed_file_gets_a_new_address(self):
+        d = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, d, True)
+        (d / "x.html").write_text('<script src="/static/a.js?v=1.0.0"></script><script src="/static/gone.js?v=1.0.0"></script>', encoding="utf-8"); (d / "a.js").write_text("1")
+        with mock.patch.object(pagefiles, "STATIC", d):
+            one = pagefiles.page("x.html"); v = re.search(r"a\.js\?v=([\w.-]+)", one)[1]
+            self.assertEqual(pagefiles.cache_control("/static/a.js", v), pagefiles.KEEP)
+            self.assertIn("/static/gone.js?v=1.0.0\"", one)                                       # a missing file keeps its plain address
+            import os; os.utime(d / "a.js", (1, 1_700_000_000))
+            self.assertNotEqual(pagefiles.page("x.html"), one)
+            self.assertEqual(pagefiles.cache_control("/static/a.js", v), pagefiles.ASK)            # the old address is never kept again
+
+    def test_only_an_exact_address_is_kept(self):
+        for path, v in (("/static/app.js", ""), ("/static/app.js", "10.0.0"), ("/static/app.js", "10.0.0-abc"), ("/static/../main.py", "1-1"), ("/", "1-1"), ("/api/health", "1-1")):
+            self.assertEqual(pagefiles.cache_control(path, v), pagefiles.ASK, path)
+
+
+class Resting(unittest.TestCase):
+    """What nobody sees does not make the browser draw."""
+
+    def setUp(self):
+        r = lambda n: (ROOT / "static" / n).read_text(encoding="utf-8")   # noqa: E731
+        self.app, self.css, self.shell, self.map, self.orb = r("app.js"), r("style.css"), r("sectionshell.js"), r("globalmap.js"), r("orb.js")
+
+    def test_sections_off_the_screen_rest(self):
+        self.assertRegex(self.css, r"\.is-away \*.*animation-play-state: paused !important; transition: none !important")
+        self.assertIn('classList.toggle("is-away", !e.isIntersecting && !fills(e.target))', self.shell)
+        for block in (".ss-shell", ".map-row > *", "main.hud-grid > section > *"):
+            self.assertIn(block, self.shell)
+
+    def test_the_globe_waits_for_the_screen(self):
+        self.assertIn("if (S.visible) P.play()", self.map)
+        self.assertEqual(self.map.count("P.play()"), 2)          # when the view is chosen and when the map comes into view, both only while it is visible
+
+    def test_one_beat_for_everything_that_only_breathes(self):
+        loop = self.app[self.app.index("function onBeat"):self.app.index("// ── voice waveform")]
+        self.assertEqual(loop.count("requestAnimationFrame("), 1)          # one request for all drawings of a beat
+        self.assertIn("title-shimmer", self.css); self.assertIn("on-beat", loop)
+        self.assertIn('typeof onBeat === "function" ? onBeat(loop)', self.orb)
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_the_beat_keeps_time_and_survives_a_broken_drawing(self):
+        code = self.app[self.app.index("const beat ="):self.app.index("// draws on the beat while")]
+        run = """let now=1000,frames=0;const timers=[];globalThis.performance={now:()=>now};console.error=()=>{};
+          globalThis.setTimeout=(f,ms)=>{timers.push([now+ms,f]);return timers.length};const asked=[];globalThis.requestAnimationFrame=f=>{asked.push(f);return 1};
+          """ + code + """
+          let a=0,b=0;const A=()=>{a++;onBeat(A)},B=()=>{b++;onBeat(B)};onBeat(A);onBeat(()=>{throw 1});onBeat(B);
+          while(now<2000){now+=1000/60;while(timers.length&&timers[0][0]<=now)timers.shift()[1]();if(asked.length){frames++;for(const f of asked.splice(0))f(now)}}
+          process.stdout.write(JSON.stringify([a,b,frames]))"""
+        a, b, frames = json.loads(subprocess.run(["node", "-e", run], capture_output=True, text=True, timeout=30, check=True).stdout)
+        self.assertEqual(a, b)
+        self.assertTrue(27 <= frames <= 31, frames)                         # 30 frames a second, however many drawings share them
+        self.assertEqual(a, frames)
 
 
 class Page(unittest.TestCase):

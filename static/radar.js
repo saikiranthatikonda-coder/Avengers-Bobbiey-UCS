@@ -588,9 +588,10 @@
     buildBg(); buildTrails(); stats(); alerts(); list(); card(); hud(); drawSector(); drawProfile(); live();
   }
 
+  let near = false;                                            // on the way to the radar: the first sweep is fetched before anybody arrives
   async function poll() {
     clearTimeout(pollT);
-    if (!visible || document.hidden) return;
+    if (document.hidden || !(visible || (near && Date.now() - polledAt > 60000))) return;
     const my = ++seq;
     try {
       const q = new URLSearchParams({ range_km: range });
@@ -704,13 +705,13 @@
     raf = 0;
     if (!visible || document.hidden) return;
     const rm = reduce();
-    if (t - lastF >= (rm ? 500 : 33)) {
+    if (t - lastF >= (rm ? 500 : 20)) {
       const dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0; lastT = t; lastF = t;
       if (!rm) sweep = (sweep + dt * 90) % 360;               // one turn every 4 s
       drawScope(t);
       if (t - lastP >= 250) { lastP = t; drawProfile(); }
     }
-    raf = requestAnimationFrame(loop);
+    raf = onBeat(loop);                                        // 30 frames a second, together with the page's other drawings
   }
   let liveT = 0;                                               // 1 Hz text (fix age, projected range, next poll)
   function tick() { clearTimeout(liveT); liveT = 0; if (!visible || document.hidden) return; live(); liveT = setTimeout(tick, 1000); }
@@ -730,6 +731,7 @@
     visible = v;
     if (v) { size(); start(); poll(); } else { clearTimeout(pollT); }
   }, { rootMargin: "100px" }).observe(mount);
+  new IntersectionObserver(es => { near = es[es.length - 1].isIntersecting; if (near && !visible) { if (!lastWidth) size(); poll(); } }, { rootMargin: "1600px" }).observe(mount);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && visible) { start(); poll(); } });
 
   window.Radar = { refresh: poll, get data() { return data; }, range: r => { range = +r || range; poll(); }, select: k => select(k, { reveal: true }) };

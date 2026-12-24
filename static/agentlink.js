@@ -72,10 +72,16 @@
     india: ".india-panel", telangana: ".telangana-panel", mesh: "#mesh-mount", radar: "#radar-mount", audio: "#audio-mount", screens: "#screens-mount", travel: "#travel-mount", incidents: "#incidents-mount",
     zones: "#incidents-mount", timemachine: "#timemachine-mount", brief: "#brief-mount", trips: "#brief-mount",
     connections: "#connections-mount", news: "#news-list", agenda: "#agenda-list", threats: ".bs-threat", roster: "#avengers-panel" };
+  // a column with a blurred background keeps everything inside itself, even a full-screen panel: what is around the panel lets go until it is closed (as in camfs.js)
+  function fill(el) {
+    unfill(); for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) e.classList.add("fs-host");
+    el.classList.add("voice-fs"); el.scrollTop = 0;
+  }
+  const unfill = () => document.querySelectorAll(".voice-fs, .fs-host").forEach(e => e.classList.remove("voice-fs", "fs-host"));
   function fullscreen(m) {
     if (m.on === false) {
       if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
-      document.querySelectorAll(".voice-fs").forEach(e => e.classList.remove("voice-fs"));
+      unfill();
       const gm = $("#globalmap-mount");
       if (gm && gm.classList.contains("gm-fs")) { const b = gm.querySelector('[data-sa="fs"]'); if (b) b.click(); else gm.classList.remove("gm-fs"); }
       if (window.CamFS && window.CamFS.active) window.CamFS.exit();
@@ -87,18 +93,19 @@
     if (m.target === "camera") { if (window.CamFS) window.CamFS.enter(); return; }
     const el = $(SECTION_SEL[m.target] || "");
     if (!el) { log(`full screen: no “${esc(m.target)}” section on this dashboard`, "warn"); return; }
+    // a block that nobody has scrolled to yet still waits, see-through and shifted, for its entrance (fx.js): inside it nothing can fill the screen
+    const waits = el.closest(".fx-pend"); if (waits) waits.classList.remove("fx-pend");
     if (m.target === "globalmap" || m.target === "map") {
       const b = el.querySelector('[data-sa="fs"]');
       if (b && !el.classList.contains("gm-fs")) { b.click(); log("global map → full screen (Esc to leave)"); return; }
     }
-    el.classList.add("voice-fs");
-    el.scrollTop = 0;
+    fill(el);
     dispatchEvent(new Event("resize"));
     log(`${esc(m.target)} → full screen · say “exit full screen” or press Esc`);
   }
   addEventListener("keydown", e => {
     if (e.key === "Escape" && document.querySelector(".voice-fs")) {
-      document.querySelectorAll(".voice-fs").forEach(x => x.classList.remove("voice-fs")); dispatchEvent(new Event("resize"));
+      unfill(); dispatchEvent(new Event("resize"));
     }
   });
   // "next section" / "previous section": the dashboard's top-level blocks, in page order

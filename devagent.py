@@ -85,7 +85,7 @@ Approved diagnosis and plan:
 
 Rules: make the minimal change that implements the plan; edit only files inside this repo;
 never touch .env, credentials.json, token.json, auth.json or any *_token / pair_code file;
-keep existing behaviour working; if a static/ asset changes, bump its ?v= in static/index.html.
+keep existing behaviour working; a changed static/ file needs no new ?v= (pagefiles.py gives it a new address by itself).
 When done, reply with: CHANGED: <files> and RESULT: <one sentence>."""
 
 
