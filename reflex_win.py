@@ -47,7 +47,7 @@ KIND = {50000: "button", 50002: "checkbox", 50003: "list", 50004: "field", 50005
         50016: "number", 50019: "tab", 50024: "item", 50029: "item", 50030: "page", 50031: "button", 50035: "column"}
 NAME, TYPE, RECT, ENABLED, OFF, FOCUS, PASSWORD, AUTO_ID, HELP, VALUE, READONLY, TOGGLED, SELECTED, EXPANDED = \
     30005, 30003, 30001, 30010, 30022, 30008, 30019, 30011, 30013, 30045, 30046, 30086, 30079, 30070
-RUNTIME_ID = 30000
+RUNTIME_ID, ACCESS = 30000, 30007
 INVOKE, SETTABLE, EXPAND, SELECT, TOGGLE, SCROLL_TO, LEGACY = 10000, 10002, 10005, 10010, 10015, 10017, 10018
 PLAIN = re.compile(r"^(?:ok(?:ay)?|yes(?: to all)?|continue|confirm|next|proceed|apply|accept|done|finish|go|agree|allow|submit|save|got it)$", re.I)
 WEB = {"chrome", "msedge", "brave", "opera", "vivaldi", "electron"}
@@ -77,6 +77,10 @@ def cache(props, pats=()):
 USABLE = any_of(TYPE, list(KIND))
 FACTS = cache([RUNTIME_ID, NAME, TYPE, RECT, ENABLED, OFF, FOCUS, PASSWORD, AUTO_ID, HELP, VALUE, READONLY, TOGGLED, SELECTED, EXPANDED], list(FACE))
 SEEN = A.CreateOrCondition(USABLE, one(TYPE, 50020))          # one search for controls and words together
+LETTERED = A.CreateAndCondition(any_of(TYPE, [50000, 50002, 50011, 50013, 50019, 50031]), A.CreateNotCondition(one(ACCESS, "")))        # with an underlined letter
+LETTER = cache([NAME, TYPE, ENABLED, ACCESS])
+OUTER = A.ControlViewWalker
+WRITES = {"field", "number", "password", "page", "list", "item", "column"}      # a letter is written here, or looks for a row; elsewhere it answers and picks
 ITEMS: dict[int, tuple] = {}                                # id -> (element, window)
 NUMBERS: dict[tuple, int] = {}                              # the same control keeps its number for as long as it exists
 STATE = {"off_ok": "--test" in sys.argv}
@@ -302,15 +306,52 @@ def press(e, h) -> str:
     return "pointer"
 
 
-def cursor(hwnd=0) -> dict:
-    """Where the keys would go right now: the control with the keyboard, in this window (which comes to the front for it) or in the one in front."""
+def _called(e) -> str:
+    return re.sub(r"\s+", " ", e.CachedName or get(e, HELP, "") or "").strip()[:120]
+
+
+def _question(e) -> str:
+    """The sentences around a control, from the nearest frame that has any: "Yes" means nothing without them."""
+    it, end, up = {"rect": rect(e)}, time.perf_counter() + 0.25, e
+    for _ in range(8):
+        up = OUTER.GetParentElementBuildCache(up, FACTS)
+        if not up:
+            break
+        found = up.FindAllBuildCache(4, one(TYPE, 50020), FACTS)
+        texts = [((x.CachedName or "").strip()[:300], rect(x)) for x in (found.GetElement(i) for i in range(min(found.Length, 300)))]
+        near = _around(it, [t for t in texts if t[0]])
+        if near or up.CachedControlType in (50030, 50032) or time.perf_counter() > end:
+            return near
+    return ""
+
+
+def _picks(h, letters: str) -> list[str]:
+    """The buttons and menu entries that have one of these letters underlined. Outside a text field the letter alone presses them."""
+    out = []
+    for w in _popups(program(h)[1], h) + [h]:
+        try:
+            found = A.ElementFromHandle(wt.HWND(w)).FindAllBuildCache(4, LETTERED, LETTER)
+            for x in (found.GetElement(i) for i in range(min(found.Length, 300))):
+                if (get(x, ACCESS, "") or " ").strip()[-1:].lower() in letters and get(x, ENABLED, True) and x.CachedName:
+                    out.append(x.CachedName.strip()[:120])
+        except comtypes.COMError:
+            continue
+    return out[:40]
+
+
+def cursor(hwnd=0, letters="", alt=False) -> dict:
+    """Where the keys would go right now: the control with the keyboard, in this window (which comes to the front for it) or in the one in front.
+    `letters`: which of the buttons there would take one of them for an answer (`picks`); with Alt also while a text field has the cursor."""
     if hwnd and u.GetForegroundWindow() != hwnd and not bring(hwnd):
         raise No("that window could not be brought to the front")
-    end = time.perf_counter() + 0.3
+    start, last = time.perf_counter(), None
+    just = not STATE["off_ok"] and frontwin.idle_ms() < 250     # a key that was just sent: the program may still be working on it
     while True:
         h = hwnd if STATE["off_ok"] else u.GetForegroundWindow() or 0
         app, pid = program(h) if h else ("", 0)
-        kind = name = ""
+        if just and h:
+            calm(h, 200)
+        kind, name, e, tired = "", "", None, time.perf_counter() - start > 0.3
         try:
             if STATE["off_ok"]:                               # a hidden test window: its own memory of the cursor
                 e = A.ElementFromHandle(wt.HWND(h)).FindFirstBuildCache(4, one(FOCUS, True), FACTS)
@@ -318,17 +359,58 @@ def cursor(hwnd=0) -> dict:
                 e = A.GetFocusedElementBuildCache(FACTS)
             if e:
                 kind = "password" if get(e, PASSWORD, False) else KIND.get(e.CachedControlType, "unknown")
-                name = re.sub(r"\s+", " ", e.CachedName or get(e, HELP, "") or "").strip()[:120]
+                name = _called(e)
                 if kind == "page" and not name:
                     name = "text"
-                if e.CurrentProcessId != pid and not name and time.perf_counter() < end:         # the window has just come to the front and is still settling
+                if e.CurrentProcessId != pid and not name and not tired:         # the window has just come to the front and is still settling
                     time.sleep(0.03)
                     continue
         except (comtypes.COMError, ValueError):
-            if time.perf_counter() < end:
+            e = None
+            if not tired:
                 time.sleep(0.03)
                 continue
-        return {"hwnd": h, "title": title(h)[:200], "app": app, "kind": kind or "unknown", "name": name}
+        if just and not tired and ((h, kind, name) != last or frontwin.idle_ms() < (100 if app.lower() in WEB | {"firefox"} else 60)):
+            last = (h, kind, name)                            # only the same answer twice counts, a moment after the key
+            time.sleep(0.015)
+            continue
+        out = {"hwnd": h, "title": title(h)[:200], "app": app, "kind": kind or "unknown", "name": name}
+        try:
+            if e and kind in ("button", "link") and PLAIN.match(name):
+                out["near"] = _question(e)
+            if letters and h and app.lower() not in WEB | {"firefox"} and (alt or (kind or "unknown") not in WRITES):
+                out["picks"] = _picks(h, letters)
+                if out["picks"] and "near" not in out and e:
+                    out["near"] = _question(e)
+        except (comtypes.COMError, ValueError):
+            pass
+        return out
+
+
+def under(x=None, y=None) -> dict:
+    """What a click would press at this point of the screen (without one: where the mouse is)."""
+    p = wt.POINT()
+    if x is None:
+        u.GetCursorPos(ctypes.byref(p))
+    else:
+        p.x, p.y = int(x), int(y)
+    h = u.WindowFromPoint(p)
+    h = (u.GetAncestor(h, 2) or h) if h else 0
+    out = {"hwnd": h, "title": title(h)[:200] if h else "", "app": program(h)[0] if h else "", "kind": "", "name": ""}
+    try:
+        e = A.ElementFromPointBuildCache(p, FACTS)
+        for _ in range(5):                                    # the words and the picture on a button belong to the button
+            kind = KIND.get(e.CachedControlType, "") if e else ""
+            if kind or not e:
+                break
+            e = OUTER.GetParentElementBuildCache(e, FACTS)
+        if e and kind:
+            out.update(kind="password" if get(e, PASSWORD, False) else kind, name=_called(e))
+            if kind in ("button", "link") and PLAIN.match(out["name"]):
+                out["near"] = _question(e)
+    except (comtypes.COMError, ValueError):
+        pass
+    return out
 
 
 def still_there(at) -> None:
@@ -354,7 +436,8 @@ def has_cursor(e) -> bool | None:
 
 
 def aim(e, h) -> None:
-    """Put the keyboard into this field and see whether it stays there: a window that has just come to the front puts its cursor back where it was."""
+    """Put the keyboard into this field and see whether it stays there. Right after a window change the cursor can be elsewhere for a moment
+    (measured before v10.2: in 4 of 12 rounds, for a single look, and no text went wrong). The approval gate relies on this place, so it has to be right."""
     if not bring(h):
         raise No("that window could not be brought to the front")
     there = None
@@ -541,7 +624,7 @@ def act(m) -> dict:
         if how == "keys":
             aim(e, h)
             keys(["ctrl", "a"], 1, h)
-            type_text(text, h)
+            type_text(text if e.CachedControlType == 50030 else re.sub(r"[ \t]*\t[ \t]*", " ", text), h)         # a Tab would leave the field
             how = ""
     elif do == "choose":
         return choose(e, h, text)
@@ -568,7 +651,9 @@ def handle(m) -> dict:
     if op == "act":
         return act(m)
     if op == "cursor":
-        return cursor(int(m.get("hwnd") or 0))
+        return cursor(int(m.get("hwnd") or 0), str(m.get("letters") or ""), bool(m.get("alt")))
+    if op == "under":
+        return under(m.get("x"), m.get("y"))
     if op == "type":
         still_there(m.get("at"))
         type_text(m["text"], int(m["hwnd"]))

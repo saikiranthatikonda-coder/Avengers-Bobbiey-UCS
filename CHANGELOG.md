@@ -5,6 +5,22 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-25 — v10.2.0 · every program by its name, in front of you · keys that ask first
+**If you use COMPUTER USE, please update: in every version since v8.0.0 a key could send, pay or delete without the question you were promised (see "Approvals follow the cursor").**
+- **"Open …" knows every program on the computer.** It knew twelve. Now it is the Start menu (Windows) or the Applications folders (macOS), by the names people say: "open Word", "launch VS Code", "open 7 zip". Several fit: BUCS asks which one. None fits: it says so. The list stays on this computer.
+- **What you open is in front of you, and BUCS says so only when it is.** While you type somewhere else, Windows keeps new windows in the background. Measured with a simulated person writing in another window: v10.1.1 brought 4 of 14 programs, folders and web pages to the front, now it is 16 of 16. Most were there after 0.05 to 1.3 s; the very first start of Firefox took 7 s. In the middle of a word BUCS waits for a pause, 1.5 s at most.
+- **"Switch to Excel"** brings an open window back in about 0.07 s. "Bring up", "go back to" and "the … window" work too.
+- **HYPERDRIVE works across programs.** "Open notepad then type hello then switch to Word then type hello again": the text goes only into the window that was opened. If it isn't there, the chain stops. Before, the text went into whatever was in front.
+- **The programs appear while you type** "open …" in the command bar, SIDEKICK CORE, HYPERDRIVE or Ctrl+K: ↑ ↓ to choose, Enter to open. The answer on the page is the real outcome, not the order.
+- **Ctrl+K finds every section by the name you'd say.** Weather, news, camera, network and licence were not found at all, and "map" led to the headphones.
+- **Approvals follow the cursor.** What Enter, Space or Delete does depends on where the cursor is at that moment.
+  - For a click BUCS knew the button. For a key it had only the AI's own words: "press Enter to send" was asked about, but an Enter the AI didn't explain went through. So a text with Enter could send a message, Tab and Space could press "Pay now", and Delete could remove a file.
+  - Of ten planted cases seven were dangerous, and all seven got through. Now BUCS looks where the cursor is right before the key, and all ten are judged right.
+  - HYPERDRIVE does the same. In a chain, an Enter that sends waits 4 seconds with CANCEL; deleting, paying or running a command stops there and says why. A key you order alone, such as "press enter", still acts at once on the window you are looking at, unless it would delete or pay.
+  - Enter in a command window needs your yes when the AI presses it, and so does opening a terminal, the registry or Services under any of their names.
+- **Fixed on the way:** "open notepad++" opened Notepad. The Tab key was refused in a password field, so a form could not be left there.
+- Tests: `tests/test_v102_programs.py`. `tools/real_checks.py programs` opens twelve programs on a real Windows machine and five on a real Mac.
+
 ## 2026-12-24 — v10.1.1 · an order that fails says so
 More than 800 of the dashboard's buttons were pressed twice: once with BUCS refusing, once with BUCS not answering.
 - **STOP never claims a stop that did not happen.** HYPERDRIVE wrote "STOPPED", and the floating window's section "Stopped.", even when the order never reached BUCS. Now: "NOT STOPPED", with the way that always works: push the mouse into a screen corner. The same for CANCEL during the countdown.

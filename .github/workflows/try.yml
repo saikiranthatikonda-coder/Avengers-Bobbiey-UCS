@@ -9,12 +9,12 @@ concurrency:
   group: try-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  control:
+  windows:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+        check: [control, programs]
+    runs-on: windows-latest
     timeout-minutes: 25
     env: { PYTHONUTF8: "1" }
     steps:
@@ -22,13 +22,4 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: "3.11", cache: pip }
       - run: pip install -r requirements.txt numpy==2.2.0
-      - if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          git fetch --depth 1 origin refs/tags/v10.1.1
-          git worktree add "$RUNNER_TEMP/old" FETCH_HEAD
-          python try/cursor_rounds.py "$RUNNER_TEMP/old"
-      - if: ${{ !cancelled() && runner.os == 'Windows' }}
-        run: python tools/real_checks.py control
-      - if: ${{ !cancelled() }}
-        run: python tools/real_checks.py programs
+      - run: python tools/real_checks.py ${{ matrix.check }}

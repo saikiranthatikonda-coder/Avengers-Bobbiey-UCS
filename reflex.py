@@ -484,7 +484,10 @@ class Run:
         else:
             a, desc = {"type": "click"}, {"on": f"tick “{name}”", "off": f"untick “{name}”", "focus": f"put the cursor in “{name}”"}.get(do, f"press “{name}”")
             why = f"{name}. {first}" if do != "focus" else first
-        g = core.check_action(a, why, bool(first), first, self.eng.settings["approve_all"], cursor=self.cursor if do in ("type", "keys") else None)
+        place = self.cursor if do in ("type", "keys") else None
+        if do == "set" and not self.web and re.search(r"[\r\n]", text):                        # a program that wants to be typed into gets a real Enter
+            place = {"app": self.view.get("app"), "title": self.view.get("title"), "kind": it.get("kind"), "name": name}
+        g = core.check_action(a, why, bool(first), first, self.eng.settings["approve_all"], cursor=place)
         if g.verdict == core.ALLOW:
             g = self._context(do, s, it) or g
         return a, desc, g, why
@@ -501,17 +504,17 @@ class Run:
             return core.GateResult(core.APPROVE, "send", "that address carries data with it")
         return None
 
-    async def _where(self) -> dict:
+    async def _where(self, action: dict) -> dict:
         """Where the keys would go at this moment, asked of the program in front. The list that was read before does not know it any more: a step in
         between has moved the cursor, opened a program or changed the window."""
         if not self.hwnd:
             await self._pick()
-        r = await self.h.ask("cursor", hwnd=self.hwnd)
+        r = await self.h.ask("cursor", hwnd=self.hwnd, letters=core.letters(action), alt="alt" in (action.get("keys") or ()))
         if r.get("error"):
             raise Problem(r["error"])
         cur = {"app": "", "title": "", "kind": "unknown", "name": "", **{k: v for k, v in r.items() if v}}
         near = next((i.get("near") for i in self.view["items"] if (i["kind"], i["name"]) == (cur["kind"], cur["name"]) and self.view.get("hwnd") == self.hwnd), None)
-        return {**cur, "near": near}
+        return {**cur, "near": cur.get("near") or near}
 
     # ── doing ──
     async def step(self, s: dict) -> str:
@@ -550,7 +553,7 @@ class Run:
             if not re.match(r"^https?://[^\s\"'<>]+$", s["url"], re.I) or len(s["url"]) > 2000:
                 raise Problem("that is not a web address")
         if do in ("type", "keys"):
-            self.cursor = await self._where()
+            self.cursor = await self._where({"type": "type", "text": s["text"]} if do == "type" else {"type": "key", "keys": s["parsed"]})
         action, desc, g, why = self.judge(s)
         if g.verdict == core.REFUSE:
             await eng._refused(action, desc if do != "type" else "type [withheld]", g, "", self.frame)
@@ -565,6 +568,7 @@ class Run:
                 if d == "timeout":
                     c.pause("nobody answered: the task is paused")
                 raise Problem(f"the operator said no to: {desc}. Do not try it again; find another way or finish")
+            s["allowed"] = g.category
         await c.checkpoint()
         c.phase("acting")
         t0 = time.perf_counter()
@@ -598,11 +602,22 @@ class Run:
         if do in ("type", "keys"):
             if not (await h.ask("bring", hwnd=self.hwnd)).get("ok"):
                 return False, "that window could not be brought to the front"
-            at = [self.cursor["kind"], self.cursor["name"]]                # what was checked; if the cursor is somewhere else by now, nothing is typed
-            r = await (h.ask("type", 30, text=s["text"], hwnd=self.hwnd, at=at) if do == "type" else h.ask("keys", keys=s["parsed"], repeat=int(s.get("repeat") or 1), hwnd=self.hwnd, at=at))
+            whole = {"type": "type", "text": s["text"]} if do == "type" else {"type": "key", "keys": s["parsed"], "repeat": int(s.get("repeat") or 1)}
+
+            async def where(part):
+                await self.c.checkpoint()
+                self.cursor = await self._where(part)
+                return self.cursor
+
+            async def put(part):
+                at = [self.cursor["kind"], self.cursor["name"]]            # what was checked; if the cursor is somewhere else by now, nothing is typed
+                r = await (h.ask("type", 30, text=part["text"], hwnd=self.hwnd, at=at) if do == "type" else
+                           h.ask("keys", keys=part["keys"], repeat=part["repeat"], hwnd=self.hwnd, at=at))
+                return bool(r.get("ok")), r.get("error", "")
+            ok, res, *_ = await core.by_strokes(whole, where, put, s.get("allowed", ""), self.cursor)
             if do == "keys" and {"alt", "win"} & set(s["parsed"]):
                 self.hwnd = 0                                 # that may have gone to another window
-            return bool(r.get("ok")), r.get("error", "")
+            return ok, res
         if do == "window":
             w = next((x for x in self.windows if x["hwnd"] == s.get("hwnd")), None) or find_window(self.windows, str(s.get("title") or ""))
             if w is None:

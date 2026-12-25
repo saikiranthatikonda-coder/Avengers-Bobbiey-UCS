@@ -96,10 +96,11 @@
 
   window.BucsPrograms = { load, best, open, same: (a, b) => plain(a) === plain(b), verb: ASK };
   const FIELDS = { "ask-input": false, "core-in": false, "hd-in": true };       // true: opens downwards, there is no room above
-  document.addEventListener("focusin", e => {                   // when a field is used for the first time, so also one that its section drew later
+  // when a field is used for the first time, so also one that its section drew later; the first letter counts too, for a field that had the cursor already
+  for (const use of ["focusin", "input"]) document.addEventListener(use, e => {
     const t = e.target;
     if (!Object.hasOwn(FIELDS, t.id) || !t.form || t.dataset.pg) return;
     t.dataset.pg = "1";
     attach(t, FIELDS[t.id]);
-  });
+  }, true);                                                    // before the field itself hears it: the list sees that very letter
 })();

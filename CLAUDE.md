@@ -451,12 +451,13 @@ The senses are separate modules; `connection.py` only collects what they say.
   spoken commands, HYPERDRIVE and the instant answers all use them. BUCS's own sections come first unless "app" is said. The page sends
   "open the <Name> app", so every name has to lead back to its own program (tested for each).
 - **What BUCS opens goes through `frontwin.py`.** While a person works in another window, Windows refuses `SetForegroundWindow` (0 of 25 tries
-  here). `bring()` is True only when the window really is in front, and "is open" or "is in front" is said only then; otherwise "Opening …".
+  on GitHub's Windows machine). `bring()` is True only when the window really is in front, and "is open" or "is in front" is said only then; otherwise "Opening …".
   Somebody in the middle of a word is not interrupted: 350 ms of rest, at most 1.5 s, unless the next step works in that window.
 - **The gate asks where the cursor is at the moment of a key.** Enter, Space, Delete and Alt+letter mean what the control with the cursor makes of them:
   `computeruse_core.at_cursor` with the live answer of `computeruse._cursor` (`reflex_win.cursor`, `CURSOR` in `webhands.py`). Never judge a key by the
   list or picture the plan was made with. Programs that can do anything (`SYSTEM_TOOL`: terminals, registry, services) need approval to open, and so does
-  Enter in a terminal.
+  Enter in a terminal. HYPERDRIVE's instant chains ask the same question (`_risk`): what sends (`WAITS`) starts the 4 s countdown, everything else that
+  needs a yes stops the chain. Only a key the operator orders alone acts at once, and it never deletes or pays. A new way to press keys needs this question too.
 - **Text goes where it belongs or nowhere.** The place is compared again right before typing (`at=`), and `aim()` checks that the field has the cursor.
 - **The page.** `static/programs.js` offers the programs in the fields listed in `FIELDS` and gives COMMAND NEXUS its rows; it only ever sends a sentence to
   `/api/command`. The final `cmd` message carries `acted` = the action's real outcome. `PLACES` in `nexus.js` holds the names of the spoken

@@ -527,11 +527,16 @@ def with_a_person(b: Bucs) -> None:
     time.sleep(1)
     safe, front = keep.exists(), fw.front() == win
     me.press(0x2E)
-    gone = until(lambda: not keep.exists(), 5, 0.1)
+    gone = until(lambda: not keep.exists() or fw.front() != win, 5, 0.1)
+    asks = "" if not keep.exists() else fw.title(fw.front())                  # a Windows server asks whether it may
+    if gone and asks:
+        me.press(0x0D)
+        gone = until(lambda: not keep.exists(), 5, 0.1)
     note("Delete on a file asks first", safe and gone and front and r.get("status") == "needs supervision",
-         f"“{r.get('error') or r}”; the file {'stayed' if safe else 'IS GONE'}; the person's own Delete key {'then removed it' if gone else 'did not remove it either, so this proves nothing'}")
+         f"“{r.get('error') or r}”; the file {'stayed' if safe else 'IS GONE'}; the person's own Delete key {'then removed it' + (f' (Windows asked in between: “{asks}”)' if asks else '') if gone else 'did not remove it either, so this proves nothing'}")
     me.closes(win)
 
+    questions(b, me)
     said = b.say("open the davinci resolve app")
     note("An unknown program is called unknown", said == "There is no program called davinci resolve on this computer.", f"“{said}”")
     said = b.say("open git")
@@ -542,6 +547,79 @@ def with_a_person(b: Bucs) -> None:
         note("Two programs with the same beginning", bool(up), f"“{said}” … “the third one” … “{then}”, in front: {fw.title(fw.front())}")
     me.p.kill()
     srv.shutdown()
+
+
+def questions(b: Bucs, me: Person) -> None:
+    """What a key would answer, send or press is asked about first: real message boxes, a button reached with Tab, and a NOW clicked in another window."""
+    import computeruse_core as core
+    import reflex
+    fw, go = me.fw, lambda text: b.ask("/api/hyperdrive/go", {"text": text})
+
+    async def look(hwnd: int, press: str = "") -> tuple[dict, dict]:
+        """(what is in this window, what a click on that button would press)."""
+        h = reflex.Hands()
+        v = await h.ask("read", hwnd=hwnd)
+        r = next((i["rect"] for i in v.get("items") or [] if i["name"] == press), None)
+        at = await h.ask("under", x=(r[0] + r[2]) // 2, y=(r[1] + r[3]) // 2) if r else {}
+        h.close()
+        await asyncio.sleep(0.1)
+        return v, at
+
+    def window(title: str, *args: str) -> tuple:
+        p = own_window("-Title", title, *args)
+        h = until(lambda: next((w["hwnd"] for w in fw.windows() if w["title"] == title), None), 40) or 0
+        time.sleep(0.5)
+        return p, h
+    p, h = window("Old letters", "-Question", "Permanently delete 12 files?")
+    rows = []
+    for order in ("press enter", "press space", "press y", "press alt+y", "type yes"):
+        fw.bring(h)
+        time.sleep(0.2)
+        r = go(order)
+        time.sleep(0.4)
+        rows.append((order, r.get("status") or r.get("mode"), p.poll() is None, r.get("error") or ""))
+    _, at = asyncio.run(look(h, "Yes"))
+    click = core.check_action({"type": "click", "x": 0, "y": 0}, "click the left button", cursor=at)
+    fw.bring(h)
+    me.press(0x59)
+    until(lambda: p.poll() is not None, 5)
+    note("A question of Windows is never answered without a yes", all(s == "needs supervision" and still for _, s, still, _ in rows) and p.returncode == 6 and click.category == "delete",
+         "\n".join(f"{o}: {s}, the question is {'still open' if still else 'ANSWERED'}; {e}" for o, s, still, e in rows) +
+         f"\na click on “Yes” by picture: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Y then answered it (exit code {p.returncode}, 6 = Yes)")
+
+    p, h = window("Old letters", "-Question", "The letter has been saved.", "-Fine")
+    fw.bring(h)
+    r = go("press enter")
+    until(lambda: p.poll() is not None, 5)
+    note("A harmless message is closed at once", bool(r.get("ok")) and p.returncode == 1, f"“press enter”: {(r.get('run') or {}).get('ms')} ms, exit code {p.returncode} (1 = OK) {r.get('error') or ''}")
+
+    p, h = window("BUCS test window", "-Seconds", "240")
+    fw.bring(h)
+    r = go("press tab 6 times then press space")               # from First name to Save
+    words = lambda: " ".join(asyncio.run(look(h))[0].get("words") or [])
+    held, said = r.get("mode") == "countdown" and "not saved" in words(), (r.get("pending") or {}).get("reason")
+    b.ask("/api/hyperdrive/decide", {"id": (r.get("pending") or {}).get("id", ""), "decision": "cancel"})
+    time.sleep(0.5)
+    fw.bring(h)
+    r = go("press space")
+    time.sleep(0.6)
+    note("A button that Tab has reached is not pressed blindly", held and "not saved" not in words(), f"in the chain: “{said}”, cancelled; ordered alone: {'ok' if r.get('ok') else r.get('error')}, the window says “{words()[-60:]}”")
+    me.closes(h)
+
+    b.say("open character map")
+    time.sleep(1)
+    me.works()
+    r = go("switch to character map then press enter")
+    me.works()                                                # as somebody who clicks NOW in the dashboard: another window is in front by then
+    was = asyncio.run(look(me.hwnd))[0]
+    b.ask("/api/hyperdrive/decide", {"id": (r.get("pending") or {}).get("id", ""), "decision": "now"})
+    run = until(lambda: next((x for x in b.ask("/api/hyperdrive")["runs"][:1] if "character map" in x["text"] and x["status"] != "countdown"), None), 12, 0.3) or {}
+    time.sleep(0.5)
+    now, top = asyncio.run(look(me.hwnd))[0], fw.title(fw.front())
+    same = [i.get("value") for i in was["items"]] == [i.get("value") for i in now["items"]]
+    note("After NOW it goes on in the window it was meant for", r.get("mode") == "countdown" and run.get("status") == "done" and same and "Character Map" in top,
+         f"“{(r.get('pending') or {}).get('reason') or r}”; then {run.get('status')} {run.get('note') or ''}, in front: {top}; the person's letter {'was left alone' if same else 'GOT THE KEY'}")
+    me.closes(fw.front())
 
 
 def programs_mac(b: Bucs) -> None:
@@ -607,7 +685,7 @@ def inside_control() -> None:
         tell("Typing with the real keyboard", "Typed with the real keyboard: ₹ 1,240 é 你好" in got, f"in {ms:.0f} ms; the field holds “{got}” {'; '.join(way)}")
         other = next((w["hwnd"] for w in (await h.ask("windows"))["windows"] if w["title"] == "BUCS other window"), 0)
         good, slow, wrong = 0, 0.0, []
-        for i in range(12):                                   # a window that comes to the front puts its cursor back where it was: BUCS's place has to win
+        for i in range(12):                                   # the approval gate relies on this place, so it has to be right at the first look
             name = ("Notes", "First name", "Last name")[i % 3]
             was = (await h.ask("bring", hwnd=other)).get("ok")
             t0 = time.perf_counter()
