@@ -91,11 +91,18 @@
 /* ── focus overlay ───────────────────────────────────────────── */
 html.ss-lock, html.ss-lock body { overflow: hidden; }
 .ss-ov {
-  position: fixed; inset: 0; z-index: 9400; display: flex; flex-direction: column;
+  position: fixed; inset: 0; z-index: 8000; display: flex; flex-direction: column;
   background: color-mix(in srgb, var(--bg-deep, #02060d) 94%, transparent);
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }
 .ss-ov[hidden] { display: none; }
+/* v10.2: what opens over the page opens over this view too, in its usual order. Behind it, a window took the keyboard and nobody saw it. */
+.ss-lock .dev-panel { z-index: 8058; }
+.ss-lock .jarvis-summon { z-index: 8060; }
+.ss-lock .tool-modal { z-index: 8100; }
+.ss-lock .time-pop { z-index: 8120; }
+.ss-lock .alert-stack { z-index: 8200; }
+.ss-lock .sl-pad { z-index: 8300; }
 .ss-ov-head {
   display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1rem;
   border-bottom: 1px solid color-mix(in srgb, var(--accent, #00d9ff) 30%, transparent);

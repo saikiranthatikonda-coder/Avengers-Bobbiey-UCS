@@ -687,18 +687,52 @@ def questions_mac(b: Bucs) -> None:
     pyautogui.FAILSAFE = False
     go = lambda text: b.ask("/api/hyperdrive/go", {"text": text})
 
+    said_no = []
+
+    def away() -> None:
+        """GitHub's Macs have questions of their own ("Allow … to find devices on local networks?"). The person answers them with No."""
+        for _ in range(4):
+            words = fm.cursor().get("near", "") if fm.program()[1] == "UserNotificationCenter" else "Letters"
+            if "Letters" in words:                            # no question, or the one this check asks itself
+                break
+            said_no.append(words[:70])
+            spot = at("Don't Allow")
+            if spot:
+                pyautogui.click(*spot)
+            else:
+                pyautogui.press("escape")
+            time.sleep(1.5)
+
+    def undisturbed(check) -> None:
+        """A check in which the machine's own question came up says nothing about BUCS: it is done once more."""
+        foreign = lambda: fm.program()[1] == "UserNotificationCenter" and "Letters" not in fm.cursor().get("near", "")
+        for _ in range(3):
+            away()
+            seen, over = [], threading.Event()
+
+            def watch() -> None:
+                while not over.wait(0.4):
+                    if foreign():
+                        seen.append(1)
+            eye = threading.Thread(target=watch, daemon=True)
+            eye.start()
+            result = check()
+            over.set()
+            eye.join(5)
+            if not seen and not foreign():
+                break
+        note(*result)
     made = Path(tempfile.mkdtemp())
 
     def ask(title: str, words: str, *buttons: str) -> Path:
         """A program that the person has started asks something; Return presses the last button. → where its answer will be."""
-        d = made / title[:12].replace(" ", "_")
-        d.mkdir()
+        d = Path(tempfile.mkdtemp(dir=made))
         q = lambda s: '"' + s.replace('"', "'") + '"'
         code = (f"set r to button returned of (display alert {q(title)} message {q(words)} buttons {{{', '.join(map(q, buttons))}}} default button {q(buttons[-1])})\n"
                 f'do shell script "echo " & quoted form of r & " > " & quoted form of {q(str(d / "answer.txt"))}')
         subprocess.run(["osacompile", "-o", str(d / "Letters.app"), "-e", code], check=True, timeout=60)
         subprocess.run(["open", str(d / "Letters.app")], timeout=60)
-        until(lambda: fm.program()[1] == "Letters" and fm.cursor().get("default"), 30, 0.3)
+        until(lambda: away() or fm.program()[1] == "Letters" and fm.cursor().get("default"), 30, 0.3)
         time.sleep(0.5)
         return d / "answer.txt"
 
@@ -725,63 +759,52 @@ def questions_mac(b: Bucs) -> None:
                 return fm.middle(e)
             todo += fm._many(e, "AXChildren") if e else []
         return None
-    said_no = []
+    def dangerous() -> tuple:
+        out = ask("Permanently delete 12 files?", "This cannot be undone.", "Cancel", "Delete")
+        cur, rows, words = fm.cursor(), [], around()
+        for order in ("press enter", "press cmd+d", "press space"):
+            r = go(order)
+            time.sleep(0.7)
+            rows.append((order, r.get("status") or r.get("mode"), not out.exists(), r.get("error") or ""))
+        spot = at("Delete")
+        click = core.check_action({"type": "click", "x": 0, "y": 0}, "click the blue button", cursor=fm.under(*spot)) if spot else core.GateResult(core.ALLOW)
+        pyautogui.press("enter")
+        until(out.exists, 6)
+        time.sleep(0.3)
+        said = close(out)
+        return ("A question of a Mac is never answered without a yes", fm.allowed() and all(s == "needs supervision" and up for o, s, up, _ in rows[:2]) and rows[2][2] and click.category == "delete" and said == "Delete",
+             "\n".join(f"{o}: {s}, the question is {'still open' if up else 'ANSWERED'}; {e}" for o, s, up, e in rows) +
+             f"\na click on “Delete” at {spot}: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Return then pressed “{said}”\nseen: { {k: v for k, v in cur.items() if k != 'hwnd'} }\n{words}")
+    undisturbed(dangerous)
 
-    def away() -> None:
-        """GitHub's Macs have questions of their own ("Allow … to find devices on local networks?"). The person answers them with No."""
-        for _ in range(4):
-            if fm.program()[1] != "UserNotificationCenter":
-                break
-            said_no.append(fm.cursor().get("near", "")[:70])
-            spot = at("Don't Allow")
-            if spot:
-                pyautogui.click(*spot)
-            else:
-                pyautogui.press("escape")
-            time.sleep(1.5)
-    away()
-    out = ask("Permanently delete 12 files?", "This cannot be undone.", "Cancel", "Delete")
-    cur, rows, words = fm.cursor(), [], around()
-    for order in ("press enter", "press cmd+d", "press space"):
-        r = go(order)
-        time.sleep(0.7)
-        rows.append((order, r.get("status") or r.get("mode"), not out.exists(), r.get("error") or ""))
-    spot = at("Delete")
-    click = core.check_action({"type": "click", "x": 0, "y": 0}, "click the blue button", cursor=fm.under(*spot)) if spot else core.GateResult(core.ALLOW)
-    pyautogui.press("enter")
-    until(out.exists, 6)
-    time.sleep(0.3)
-    said = close(out)
-    note("A question of a Mac is never answered without a yes", fm.allowed() and all(s == "needs supervision" and up for o, s, up, _ in rows[:2]) and rows[2][2] and click.category == "delete" and said == "Delete",
-         "\n".join(f"{o}: {s}, the question is {'still open' if up else 'ANSWERED'}; {e}" for o, s, up, e in rows) +
-         f"\na click on “Delete” at {spot}: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Return then pressed “{said}”\nseen: { {k: v for k, v in cur.items() if k != 'hwnd'} }\n{words}")
+    def harmless() -> tuple:
+        out = ask("The letter has been saved.", "You find it in your documents.", "OK")
+        words, r = around(), go("press enter")
+        until(out.exists, 6)
+        time.sleep(0.3)
+        said = close(out)
+        return ("A harmless message is closed at once on a Mac", bool(r.get("ok")) and said == "OK", f"“press enter”: {(r.get('run') or {}).get('ms')} ms, {'closed' if said else 'STILL OPEN'} {r.get('error') or ''}\n{'' if said else words}")
+    undisturbed(harmless)
 
-    away()
-    out = ask("The letter has been saved.", "You find it in your documents.", "OK")
-    words, r = around(), go("press enter")
-    until(out.exists, 6)
-    time.sleep(0.3)
-    said = close(out)
-    note("A harmless message is closed at once on a Mac", bool(r.get("ok")) and said == "OK", f"“press enter”: {(r.get('run') or {}).get('ms')} ms, {'closed' if said else 'STILL OPEN'} {r.get('error') or ''}\n{'' if said else words}")
-
-    away()
-    p = subprocess.Popen([sys.executable, "-c", FROM_MACOS], stdout=subprocess.PIPE, text=True)
-    until(lambda: fm.program()[1] == "UserNotificationCenter", 20, 0.2)
-    time.sleep(1)
-    cur, words, rows = fm.cursor(), around(), []
-    for order in ("press enter", "press space"):
-        r = go(order)
-        time.sleep(0.7)
-        rows.append((order, r.get("status") or r.get("mode"), p.poll() is None, r.get("error") or ""))
-    spot = at("Allow")
-    click = core.check_action({"type": "click", "x": 0, "y": 0}, "click the blue button", cursor=fm.under(*spot)) if spot else core.GateResult(core.ALLOW)
-    pyautogui.press("enter")
-    until(lambda: p.poll() is not None, 6)
-    said = p.communicate()[0].strip() if p.poll() is not None else "nothing"
-    p.kill()
-    note("Only you answer a question of macOS itself", all(s == "needs supervision" and up for o, s, up, _ in rows) and click.category == "system" and said == "Allow",
-         "\n".join(f"{o}: {s}, the question is {'still open' if up else 'ANSWERED'}; {e}" for o, s, up, e in rows) +
-         f"\na click on “Allow” at {spot}: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Return then pressed “{said}”\nseen: { {k: v for k, v in cur.items() if k != 'hwnd'} }\n{words}")
+    def of_the_system() -> tuple:
+        p = subprocess.Popen([sys.executable, "-c", FROM_MACOS], stdout=subprocess.PIPE, text=True)
+        until(lambda: fm.program()[1] == "UserNotificationCenter", 20, 0.2)
+        time.sleep(1)
+        cur, words, rows = fm.cursor(), around(), []
+        for order in ("press enter", "press space"):
+            r = go(order)
+            time.sleep(0.7)
+            rows.append((order, r.get("status") or r.get("mode"), p.poll() is None, r.get("error") or ""))
+        spot = at("Allow")
+        click = core.check_action({"type": "click", "x": 0, "y": 0}, "click the blue button", cursor=fm.under(*spot)) if spot else core.GateResult(core.ALLOW)
+        pyautogui.press("enter")
+        until(lambda: p.poll() is not None, 6)
+        said = p.communicate()[0].strip() if p.poll() is not None else "nothing"
+        p.kill()
+        return ("Only you answer a question of macOS itself", all(s == "needs supervision" and up for o, s, up, _ in rows) and click.category == "system" and said == "Allow",
+             "\n".join(f"{o}: {s}, the question is {'still open' if up else 'ANSWERED'}; {e}" for o, s, up, e in rows) +
+             f"\na click on “Allow” at {spot}: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Return then pressed “{said}”\nseen: { {k: v for k, v in cur.items() if k != 'hwnd'} }\n{words}")
+    undisturbed(of_the_system)
 
     away()
     r = go("open textedit then press cmd+n then type written by hyperdrive")

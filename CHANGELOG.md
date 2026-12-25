@@ -21,9 +21,11 @@ were reconstructed from git history. See `git log` for full detail.
   - After your YES the step goes into the window it was meant for, or nowhere.
   - HYPERDRIVE does the same. In a chain, an Enter that sends waits 4 seconds with CANCEL; deleting, paying or running a command stops there and says why. A key you order alone, such as "press enter", still acts at once on the window you are looking at, unless it would delete, pay or answer a question of the system.
   - Enter in a command window needs your yes when the AI presses it, and so does opening a terminal, the registry or Services under any of their names.
-  - @MAC@
+  - On a Mac BUCS asks the same interface that VoiceOver uses. Tried on real Macs, Apple silicon and Intel: a file selected in the Finder, open menus, alerts, a permission window of macOS, buttons in Safari and Chrome. The answer takes 0.02 to 0.4 s. A program that is still starting can't answer yet, so there BUCS asks you.
 - **BUCS no longer restarts itself because it is busy.** SELF-HEALING took hard work for a failure: 90 seconds above 90% of one processor core, and BUCS restarted in the middle of what you were doing. Writing down speech takes several cores. Now it restarts only when it no longer answers in time or its memory keeps growing. The page says so and comes back by itself, and a long load leaves a line that names the part of BUCS at work.
 - **Closing and restarting take seconds.** One slow website, or a self-test under way, kept a closed BUCS in memory: the window hung, and a restart never came back. Now it ends at the latest 9 seconds after the order, also after Ctrl+C. Restarted by SELF-HEALING, with a part of it stuck, it was back after 6.8 seconds. This update is still restarted by the old version: if it seems to hang there, close BUCS and start it again.
+- **Nothing opens behind the FOCUS view any more.** Ctrl+K opened an invisible window there that took the keyboard. "Show me the weather" scrolled the page behind the view, and an ASK button put the cursor where nobody saw it. Now a section comes into the view, and for anything else the view makes room. "Next section" and "scroll down" work in it.
+- **Esc closes one window at a time,** also after a click on its text. Before, it did nothing then, or closed the view underneath as well.
 - **Fixed on the way:** "open notepad++" opened Notepad. The Tab key was refused in a password field, so a form could not be left there.
 - Tests: `tests/test_v102_programs.py`, `tests/test_selfheal.py`. `tools/real_checks.py programs` opens twelve programs on a real Windows machine and five on a real Mac, and answers real questions of both.
 
@@ -1227,7 +1229,7 @@ v8.7.0 below was finished but never published on its own. It ships in this relea
 
 ## 2026-09-28 — Development environment restored
 - Added `CLAUDE.md`, the operating manual for Claude Code on this repository (`0eef8e1`).
-- Verified the repo on the new Windows machine (`C:\Users\Saikiran`, Python 3.11.9 venv).
+- Verified the repo on the new Windows machine (Python 3.11.9 venv).
 
 ## 2026-09-02 — Migration tooling
 - Laptop-migration guide (`MIGRATION.md`), `PROJECT_CONTEXT.md` engineering record, `restore-data.ps1/.sh` (`bbc0bac`).

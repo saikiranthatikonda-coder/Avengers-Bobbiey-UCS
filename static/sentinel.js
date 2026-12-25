@@ -61,11 +61,11 @@
   function drawer(title, html) {
     let d = card.querySelector(":scope > .s98-drawer");
     if (!d) {
-      d = document.createElement("div"); d.className = "s98-drawer"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Sentinel detail");
+      d = document.createElement("div"); d.className = "s98-drawer"; d.tabIndex = -1; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Sentinel detail");
       d.innerHTML = `<div class="s98-dh"><b></b><button type="button" class="s98-x" aria-label="Close detail">✕</button></div><div class="s98-db"></div>`;
       card.append(d);
       d.querySelector(".s98-x").addEventListener("click", closeDrawer);
-      d.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+      d.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); closeDrawer(); } });
     }
     if (d.hidden) opener = document.activeElement;
     d.dataset.k = title; d.querySelector(".s98-dh b").textContent = title; d.querySelector(".s98-db").innerHTML = html; d.hidden = false;

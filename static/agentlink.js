@@ -64,7 +64,7 @@
 
   // ── 2. UI commands from the agents (voice / chat) ──
   const mapEl = () => $("#globalmap-mount");
-  const showMap = () => { const m = mapEl(); if (m) m.scrollIntoView({ behavior: "smooth", block: "center" }); };
+  const showMap = () => { const m = mapEl(); if (m) goSee(m); };       // app.js: also out of the FOCUS view
   // v9.6 · voice "full screen the <section>" / "exit full screen". A voice command has no user
   // gesture, so the browser refuses the Fullscreen API: panels with their own full-screen control
   // use it (it has a CSS fallback); any other panel gets the .voice-fs overlay.
@@ -140,7 +140,7 @@
         // v8.8 · INDIA / TELANGANA / DISASTER immersive maps (regionmap.js, disaster.js)
         const reg = m.region === "india" || m.region === "telangana" ? m.region : "disaster";
         const panel = reg === "disaster" ? $("#disaster-mount") : $(reg === "india" ? ".india-panel" : ".telangana-panel");
-        if (panel) panel.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (panel) goSee(panel);
         const RM = window.RegionMaps, DM = window.DisasterMap;
         let ok = false;
         if (reg === "disaster") ok = !!(DM && (m.action === "region-mode" ? DM.mode(m.mode) : m.action === "region-tour" ? DM.tour() : false));
@@ -150,13 +150,14 @@
       } else if (m.action === "theme") {
         const b = document.querySelector(`.theme-btn[data-theme="${CSS.escape(m.theme || "")}"]`); if (b) b.click();
       } else if (m.action === "camfs" && window.CamFS) {
-        const cam = $("#operator-cam"); if (cam) cam.scrollIntoView({ behavior: "smooth", block: "center" });
+        const cam = $("#operator-cam"); if (cam) goSee(cam);
         if (m.on === false) window.CamFS.exit(); else window.CamFS.enter();
       } else if (m.action === "scroll") {
         const to = m.to;
-        if (to === "top") scrollTo({ top: 0, behavior: "smooth" });
-        else if (to === "bottom") scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
-        else scrollBy({ top: (to === "up" ? -1 : 1) * innerHeight * (+m.amount || 0.8), behavior: "smooth" });
+        const view = document.querySelector(".ss-ov:not([hidden]) .ss-ov-body"), box = view || window;      // v10.2: in the FOCUS view its section moves
+        if (to === "top") box.scrollTo({ top: 0, behavior: "smooth" });
+        else if (to === "bottom") box.scrollTo({ top: (view || document.body).scrollHeight, behavior: "smooth" });
+        else box.scrollBy({ top: (to === "up" ? -1 : 1) * innerHeight * (+m.amount || 0.8), behavior: "smooth" });
       } else if (m.action === "operator-view" && window.OperatorView) {
         // v9.6 · camera docked beside the dashboard
         if (m.on === false) window.OperatorView.off(); else window.OperatorView.on();
@@ -164,7 +165,8 @@
       } else if (m.action === "fullscreen") {
         fullscreen(m);
       } else if (m.action === "section") {
-        stepSection(m.dir > 0 ? 1 : -1);
+        const SS = window.SectionShell;
+        if (SS && SS.list().some(s => s.focused)) m.dir > 0 ? SS.next() : SS.prev(); else stepSection(m.dir > 0 ? 1 : -1);
       } else if (m.action === "lens") {                  // v9.17: "explain the truth engine" → AI LENS on that section
         const sel = (typeof DASH_TARGETS !== "undefined" && DASH_TARGETS[m.target]) || ("#" + m.target + "-mount");   // eslint-disable-line no-undef
         const el = document.querySelector(sel), sh = el && el.closest(".ss-shell");

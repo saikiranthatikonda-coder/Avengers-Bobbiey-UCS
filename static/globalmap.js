@@ -2143,7 +2143,7 @@
       const lat = it ? it.lat : +o.lat, lon = it ? it.lon : +o.lon;
       if (it && !S.on[it.layer]) { S.on[it.layer] = true; store("layers", S.on); renderLayers(); invalidate(true); }
       const r = mount.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > innerHeight) mount.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+      if (r.bottom < 0 || r.top > innerHeight || document.documentElement.classList.contains("ss-lock")) goSee(mount);      // the FOCUS view covers the page
       if (S.replay != null) setReplay(0);
       if (isFinite(lat) && isFinite(lon)) zoomTo(lat, lon, 4.5, undefined, 12);
       if (it) select({ kind: "item", it }); else if (known) api.highlight(o.layer);

@@ -241,8 +241,8 @@
       else if (k === "ble") bluetooth();
       else if (k === "serial") serial();
       else if (k === "pad") gamepads();
-      else if (k === "smart") document.getElementById("devices-mount")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      else if (k === "node") (document.querySelector(".fleet-panel, #fleet-panel, [id*='fleet']") || document.getElementById("devices-mount"))?.scrollIntoView({ behavior: "smooth", block: "start" });
+      else if (k === "smart") goSee(document.getElementById("devices-mount"));
+      else if (k === "node") goSee(document.querySelector(".fleet-panel, #fleet-panel, [id*='fleet']") || document.getElementById("devices-mount"));
       return;
     }
     const rc = e.target.closest("[data-rmcam]");

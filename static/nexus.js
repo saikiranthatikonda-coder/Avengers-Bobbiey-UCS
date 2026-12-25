@@ -169,7 +169,7 @@
     const ok = !plain && window.SectionShell && window.SectionShell.focus(id);
     if (!ok) {
       const el = document.getElementById(id);
-      if (el) { el.scrollIntoView({ block: "start", behavior: "smooth" }); el.classList.remove("nx-flash"); void el.offsetWidth; el.classList.add("nx-flash"); }
+      if (el) { goSee(el); el.classList.remove("nx-flash"); void el.offsetWidth; el.classList.add("nx-flash"); }
     }
   }
   async function run(it) {
@@ -247,7 +247,7 @@
   // ── open / close ─────────────────────────────────────────────────────────
   function build() {
     root = document.createElement("div");
-    root.id = "nexus"; root.hidden = true;
+    root.id = "nexus"; root.hidden = true; root.tabIndex = -1;       // a click on an answer keeps the focus in here
     root.innerHTML = `<div class="nx-back" data-x="1"></div>
       <div class="nx-box" role="dialog" aria-modal="true" aria-label="Command Nexus">
         <div class="nx-top"><span class="nx-brand">COMMAND NEXUS</span><input id="nx-in" type="text" autocomplete="off" spellcheck="false"
@@ -264,7 +264,6 @@
       if (e.key === "ArrowDown") { e.preventDefault(); sel = (sel + 1) % Math.max(1, items.length); render(); }
       else if (e.key === "ArrowUp") { e.preventDefault(); sel = (sel - 1 + items.length) % Math.max(1, items.length); render(); }
       else if (e.key === "Enter") { e.preventDefault(); run(items[sel] || (inp.value.trim() && { kind: "ask", agent: AGENTS[0], text: inp.value.trim() })); }
-      else if (e.key === "Escape") { e.preventDefault(); close(); }
       else if (e.key === "Tab") e.preventDefault();
     });
     list.addEventListener("mousemove", e => { const li = e.target.closest(".nx-it"); if (li && +li.dataset.i !== sel) { sel = +li.dataset.i; render(); } });
@@ -277,7 +276,8 @@
     prevFocus = document.activeElement; open = true; root.hidden = false; out.hidden = true;
     inp.value = prefill || ""; sel = 0; render(); pulse();
     if (window.BucsPrograms) window.BucsPrograms.load().then(() => { if (open && inp.value.trim()) render(); });
-    requestAnimationFrame(() => { root.classList.add("in"); inp.focus(); });
+    inp.focus({ preventScroll: true });                       // at once: on a busy computer the first letters went elsewhere
+    requestAnimationFrame(() => root.classList.add("in"));
   }
   function close() {
     if (!open) return;
@@ -287,6 +287,7 @@
 
   document.addEventListener("keydown", e => {
     const k = (e.key || "").toLowerCase();
+    if (open && k === "escape") { e.preventDefault(); close(); return; }          // wherever the cursor is; the view underneath stays (sectionshell.js)
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && k === "k") { e.preventDefault(); open ? close() : show(); return; }
     if (k === "/" && !open && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const t = e.target;

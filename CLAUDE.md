@@ -438,6 +438,10 @@ The senses are separate modules; `connection.py` only collects what they say.
 - **In the page** `userLat`/`userLon` is the place shown; only `userFix` says that it is this device's own GPS. Send it to the server as
   the browser's position only then. `placeFrom(source)` names a source in words.
 - **Words:** `plain.why(error)`, `plain.many(3, "alert")`, in the page `many(3, "alert")`. No Python error texts, no "(s)": BUCS reads its texts aloud.
+- **Nothing opens behind the FOCUS view (v10.2).** It covers the page at z-index 8000. A window that floats over the page has a higher one or a
+  `.ss-lock` rule in `sectionshell.css` (a test reads every `position: fixed` in `static/`). Go to a place with `goSee(el)`, never with
+  `scrollIntoView`: the view goes along or makes room. What closes with Esc listens where the cursor can be, and calls `preventDefault()`:
+  one Esc closes one layer.
 - **The page rests.** `sectionshell.js` gives every block off the screen `.is-away`, which stops its animations. Drawings use
   `frameLoop(canvas, draw)` or `onBeat(fn)` (one shared beat, 30 a second), never an endless `requestAnimationFrame` of their own.
   60 frames only while something is touched or really moves. The reason: every page frame makes the browser restyle *all* running
@@ -469,6 +473,9 @@ The senses are separate modules; `connection.py` only collects what they say.
   click, whatever they say and in every language, also for a key the operator orders alone (`from_system`). BUCS can never give itself a permission.
 - **A step goes where it was meant to go, or nowhere.** The place is compared again right before typing (`at=`), `aim()` checks that the field has the
   cursor, and after a YES the window comes back first (`_back`, `same_place`): the operator may have answered on the dashboard.
+- **On a Mac a silent program is "unknown", never harmless.** Browsers describe a page only after somebody has asked for their role (`_focus` wakes them, for
+  clicks too), a program that is still starting costs a second per question (`PATIENCE` = 2 s for all of them), and an open menu has the keyboard
+  whatever else says so (`_menu`). `tools/real_checks.py programs` asks real alerts, a real macOS question and the Finder.
 - **The words on buttons live in `gatewords.py` only.** Whoever reads controls asks `asks(name)` whether the question around it has to come along
   ("Yes", "OK", "Open"). A language added to `dictation.LANGUAGES` needs its row in `TheGate.BUTTONS` (a test compares them).
 - **BUCS ends when it is told to.** Whatever has to be saved is saved in the lifespan's `finally`; 1.5 s later the process is gone, whatever a thread

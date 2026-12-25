@@ -101,7 +101,7 @@
       </div>
       <div class="rd-side">
         <div class="rd-alerts" id="rd-alerts" aria-live="polite"></div>
-        <div class="rd-detail" id="rd-detail" hidden></div>
+        <div class="rd-detail" id="rd-detail" tabindex="-1" hidden></div>
         <div class="dim-bar rd-filter"><span class="dim-lab">SHOW</span>
           <button type="button" data-rf="all" class="on">ALL</button><button type="button" data-rf="aircraft">AIRCRAFT</button>
           <button type="button" data-rf="inbound">INBOUND</button><button type="button" data-rf="event">HAZARDS</button>
@@ -645,7 +645,7 @@
       inp.value = "what's around me";
       inp.dispatchEvent(new Event("input", { bubbles: true }));
       const f = document.getElementById("ask-form");
-      if (f) { f.scrollIntoView({ behavior: "smooth", block: "center" }); if (f.requestSubmit) f.requestSubmit(); else inp.focus(); }
+      if (f) { goSee(f); if (f.requestSubmit) f.requestSubmit(); else inp.focus(); }
     }
   });
   mount.addEventListener("keydown", e => {
@@ -672,7 +672,7 @@
     const i = order.indexOf(sel), dir = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
     select(order[i < 0 ? (dir > 0 ? 0 : order.length - 1) : (i + dir + order.length) % order.length], { reveal: true });
   });
-  mount.addEventListener("keydown", e => { if (e.key === "Escape" && sel && e.target !== cv && e.target.closest(".rd-detail")) { select(null); cv.focus({ preventScroll: true }); } });
+  mount.addEventListener("keydown", e => { if (e.key === "Escape" && sel && e.target !== cv && e.target.closest(".rd-detail")) { e.preventDefault(); select(null); cv.focus({ preventScroll: true }); } });
   cv.addEventListener("mousemove", e => {
     if (!data || data.status !== "ok") return;
     const [mx, my, b] = local(cv, e, W, H), c = hit(hits, mx, my, 12);
