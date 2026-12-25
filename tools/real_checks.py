@@ -23,6 +23,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -372,6 +373,12 @@ class Person:
             a.u.ki.flags, b.u.ki.flags = 4, 6
             self._send(a, b)
 
+    def press(self, vk: int) -> None:
+        a, b = self.Input(type=1), self.Input(type=1)
+        a.u.ki.vk = b.u.ki.vk = vk
+        a.u.ki.flags, b.u.ki.flags = 1, 3
+        self._send(a, b)
+
     def works(self) -> bool:
         """Clicks into the own window and writes: it is in front and had the last input."""
         for top in (-1, -2):                                  # whatever lies on it goes behind it
@@ -506,6 +513,24 @@ def with_a_person(b: Bucs) -> None:
     mine = asyncio.run(text_in(me.hwnd))
     steps = (r.get("run") or {}).get("steps") or []
     note("An unknown program stops the chain", "must not appear" not in mine and not r.get("ok") and len(steps) == 1, "; ".join(f"{s['action']}: {s['result']}" for s in steps) or str(r)[:160])
+
+    # Delete on a selected file asks first. The person's own Delete key then removes it: so the file really was in reach
+    folder = Path(tempfile.mkdtemp(prefix="bucs-check-"))
+    keep = folder / "keep me.txt"
+    keep.write_text("a file", encoding="utf-8")
+    subprocess.Popen(f'explorer.exe /select,"{keep}"')
+    win = until(lambda: next((w["hwnd"] for w in fw.windows() if folder.name in w["title"]), None), 20, 0.1) or 0
+    time.sleep(1.5)
+    fw.bring(win)
+    time.sleep(0.5)
+    r = b.ask("/api/hyperdrive/go", {"text": "press delete"})
+    time.sleep(1)
+    safe, front = keep.exists(), fw.front() == win
+    me.press(0x2E)
+    gone = until(lambda: not keep.exists(), 5, 0.1)
+    note("Delete on a file asks first", safe and gone and front and r.get("status") == "needs supervision",
+         f"“{r.get('error') or r}”; the file {'stayed' if safe else 'IS GONE'}; the person's own Delete key {'then removed it' if gone else 'did not remove it either, so this proves nothing'}")
+    me.closes(win)
 
     said = b.say("open the davinci resolve app")
     note("An unknown program is called unknown", said == "There is no program called davinci resolve on this computer.", f"“{said}”")

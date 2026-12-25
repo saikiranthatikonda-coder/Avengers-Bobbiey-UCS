@@ -77,7 +77,7 @@ class Exam(unittest.IsolatedAsyncioTestCase):
         import browser
         import win_actions
         ps = [mock.patch.object(places, "find", find), mock.patch.object(horizon.Horizon, "hourly", no_hours), mock.patch("subprocess.Popen", never), mock.patch("webbrowser.open", never)]
-        ps += [mock.patch.object(win_actions, n, never) for n in ("open_app", "lock_screen", "media_key", "open_folder") if hasattr(win_actions, n)] + [mock.patch.object(browser, "open_url", never)]
+        ps += [mock.patch.object(win_actions, n, never) for n in ("open_app", "open_program", "switch_to", "lock_screen", "media_key", "open_folder") if hasattr(win_actions, n)] + [mock.patch.object(browser, "open_url", never)]
         for p in ps:
             p.start()
             self.addCleanup(p.stop)

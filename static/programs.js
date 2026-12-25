@@ -1,5 +1,5 @@
 /* PROGRAMS · v10.2 (programs.py) · every program of this computer by its name, wherever a command is typed.
-   Command bar and HYPERDRIVE: after "open …" or "switch to …" the matching programs appear at the field. ↑ ↓ choose, Enter opens, Tab only
+   Command bar, SIDEKICK CORE and HYPERDRIVE: after "open …" or "switch to …" the matching programs appear at the field. ↑ ↓ choose, Enter opens, Tab only
    completes, Esc closes. COMMAND NEXUS (Ctrl+K) lists them between the sections.
    The names come from GET /api/programs, which answers on the computer itself and to a COMMANDER only; everywhere else nothing appears and
    typing works as before. What is chosen is sent as the sentence "open the … app": the same way as a spoken command, nothing else. */
@@ -95,5 +95,11 @@
   }
 
   window.BucsPrograms = { load, best, open, same: (a, b) => plain(a) === plain(b), verb: ASK };
-  [["ask-input", false], ["hd-in", true]].forEach(([id, down]) => { const el = document.getElementById(id); if (el) attach(el, down); });      // above the command bar, below HYPERDRIVE's field
+  const FIELDS = { "ask-input": false, "core-in": false, "hd-in": true };       // true: opens downwards, there is no room above
+  document.addEventListener("focusin", e => {                   // when a field is used for the first time, so also one that its section drew later
+    const t = e.target;
+    if (!Object.hasOwn(FIELDS, t.id) || !t.form || t.dataset.pg) return;
+    t.dataset.pg = "1";
+    attach(t, FIELDS[t.id]);
+  });
 })();

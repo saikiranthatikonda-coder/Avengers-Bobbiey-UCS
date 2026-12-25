@@ -106,6 +106,8 @@ mouth.py           v10: Piper (own process) or a CosyVoice server
 hotline.py         v10: a Claude session that is already waiting
 reflex.py          v10: real Windows controls; reflex_win.py = the helper process
 webhands.py        v10: BUCS's own browser window (Playwright MCP)
+programs.py        v10.2: every installed program by its name (the allow-list)
+frontwin.py        v10.2: brings a window to the front, and says whether it is there
 homelink.py        v10: Home Assistant over its live connection
 addons.py          v10: optional parts, one click each, checked and removable
 liveline.py        v10: every section's data over one WebSocket

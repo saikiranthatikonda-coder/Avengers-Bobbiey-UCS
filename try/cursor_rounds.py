@@ -27,21 +27,26 @@ class Helper(reflex.Hands):
         assert await asyncio.wait_for(self.proc.stdout.readline(), 30)
 
 
-async def fields(h, hwnd):
+async def fields(h, hwnd, kinds=("field",)):
     v = await h.ask("read", hwnd=hwnd)
-    return {i["name"]: i for i in v.get("items") or [] if i["kind"] == "field" and not i.get("readonly")}
+    return {i["name"]: i for i in v.get("items") or [] if i["kind"] in kinds and not i.get("readonly")}
 
 
 async def rounds(who, helper, eye, title, hwnd, other, n):
     ids, eyes = await fields(helper, hwnd), await fields(eye, hwnd)
     names = [x for x in ids if x in eyes]
-    if len(names) < 2:
-        return real_checks.note(f"{who}: {title}", False, f"only {names} to use")
-    stay = moved = never = right = elsewhere = nowhere = refused = 0
+    away = await fields(eye, hwnd, ("field", "button", "checkbox", "list")) if len(names) < 2 else eyes      # a dialog with one text field: from its buttons
+    from_ = list(away)
+    if not names or len(from_) < 2:
+        return real_checks.note(f"{who}: {title}", False, f"only {names} and {from_} to use")
+    stay = moved = never = right = elsewhere = nowhere = refused = apart = 0
     slow, seen_at = 0.0, []
     for i in range(n):
-        name, before = names[i % len(names)], names[(i + 1) % len(names)]
-        await eye.ask("act", n=eyes[before]["id"], do="focus")
+        name = names[i % len(names)]
+        before = [x for x in from_ if x != name][i % (len(from_) - 1)]
+        put = await eye.ask("act", n=away[before]["id"], do="focus")
+        c = await eye.ask("cursor")
+        apart += bool(put.get("ok") and c.get("name") != name)
         await asyncio.sleep(0.05)
         await eye.ask("bring", hwnd=other)
         await asyncio.sleep(0.05)
@@ -67,14 +72,15 @@ async def rounds(who, helper, eye, title, hwnd, other, n):
             refused += not r.get("ok")
             if has != [name]:
                 seen_at.append(f"text for {name} is in {has or 'no field'} {r.get('error') or ''}")
-            eyes = {k: v for k, v in now.items()}
+            eyes = now
+            away = await fields(eye, hwnd, ("field", "button", "checkbox", "list")) if len(names) < 2 else eyes
             for k in has:
                 await eye.ask("act", n=eyes[k]["id"], do="set", text="")
     half = n // 2
     good = stay == half and right == n - half
     real_checks.note(f"{who}: {title}", good or who.startswith("v10.1.1"),
                      f"cursor stays {stay} of {half} (moved away {moved}, never there {never}); text in the right field {right} of {n - half} (elsewhere {elsewhere}, nowhere {nowhere}, refused {refused}); "
-                     f"at most {slow:.0f} ms\n" + "\n".join(seen_at[:6]))
+                     f"at most {slow:.0f} ms; {apart} of {n} rounds began in another place\n" + "\n".join(seen_at[:6]))
 
 
 async def go(old):
@@ -99,6 +105,7 @@ async def go(old):
             await rounds(who, h, eye, title, hw[title], other, 24)
     for h in (eye, new, was):
         h.close()
+    await asyncio.sleep(0.3)
 
 
 ps = [real_checks.own_window(), real_checks.own_window("-Title", "BUCS other window", "-X", "480", "-Y", "160", "-Letter")]

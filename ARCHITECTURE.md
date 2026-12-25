@@ -59,7 +59,7 @@ goes through **one pipeline**, `realtime.Engine.submit()`:
 |---|---|---|
 | Engine | `realtime.py` | Lifecycle, events, cancellation, shared context, latency stats (`/api/engine`) |
 | Fast path | `intents.py`, `facts.py` | Deterministic handlers, only for sentences they understand completely (time, telemetry, network, weather, news, agenda, threats, fleet, missions, dashboard, browser, Windows actions, cancel) + `delegate()` routing table |
-| Actions | `win_actions.py` | Allow-listed Windows actions (apps, folders, media/volume keys, lock). Never arbitrary commands. Audited |
+| Actions | `win_actions.py`, `programs.py`, `frontwin.py` | Allow-listed actions: the programs this computer itself lists, folders, media/volume keys, lock. Never a path or a command. What opens is brought to the front, and that is checked. Audited |
 | Streaming | `brain.py` / `llm_local.py` | `Brain.stream()`: Claude `--output-format stream-json`, stop reading at message end (saves ~2 s), Ollama SSE |
 | Speech | `tts.py` | Persistent PowerShell speaker (~1.4 s vs 2.8 s/utterance), `cancel()` barge-in in ~10 ms, real playback-start callback |
 | Voice | `voice.py` | Wake word → engine. Bare wake word / double clap → `summon`. Double clap while speaking = interrupt |

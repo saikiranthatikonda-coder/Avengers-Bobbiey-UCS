@@ -17,6 +17,8 @@ Safety is the COMPUTER USE gate, unchanged, on every instant action too:
 * sends / posts / submits get a COUNTDOWN (default 4 s) with CANCEL; nothing runs if you cancel.
 * every other sensitive category (payments, deletes, installs, system tools, credentials) is not
   run instantly at all: HYPERDRIVE tells you to run it as a supervised COMPUTER USE task.
+* v10.2: what Enter, Space or Delete does depends on where the cursor is at that moment, so that is asked right before the key (core.at_cursor):
+  the plan can't know it, least of all after "switch to …". A chain waits or stops there; a key ordered alone acts on the window you look at.
 * commander + host machine only; STOP always works; every run is audited.
 """
 
@@ -47,6 +49,7 @@ TIERS = {
                         "keep verifying with a fresh screenshot after anything that changes the page layout."},
 }
 COUNTDOWN_S = 4.0
+WAITS = {"send", "unsure"}                              # what a key may do after the countdown; everything else a key can set off needs a YES
 MAX_CHAIN = 8
 SITES = {"youtube": "youtube.com", "gmail": "mail.google.com", "github": "github.com", "google": "google.com",
          "maps": "maps.google.com", "calendar": "calendar.google.com", "drive": "drive.google.com",
@@ -330,15 +333,25 @@ class Hyperdrive:
                 return self._fail(text, "needs supervision", descs,
                                  f"Not run instantly: {why}. Run it as a COMPUTER USE task so you approve the step.")
             if verdict == "countdown":
-                pid = uuid.uuid4().hex[:8]
-                why = next((g["reason"] for g in gates if g["verdict"] == core.APPROVE), "") or "this sends or submits something"
-                self.pending = {"id": pid, "text": text, "actions": actions, "descs": descs, "reason": why,
-                                "deadline": time.time() + COUNTDOWN_S}
-                await self._emit(phase="countdown", pending=self._pend_pub())
-                asyncio.get_running_loop().create_task(self._countdown(pid))
-                return {"ok": True, "mode": "countdown", "pending": self._pend_pub()}
+                return await self._hold(text, actions, descs, next((g["reason"] for g in gates if g["verdict"] == core.APPROVE), "") or "this sends or submits something")
             return await self._run_instant(text, actions, descs)
         return await self._agent(text)
+
+    async def _hold(self, text, actions, descs, why, steps=None) -> dict:
+        """What sends or submits waits COUNTDOWN_S with CANCEL. `steps` = what the chain has done already."""
+        pid = uuid.uuid4().hex[:8]
+        self.pending = {"id": pid, "text": text, "actions": actions, "descs": descs, "reason": why, "steps": steps or [], "deadline": time.time() + COUNTDOWN_S}
+        await self._emit(phase="countdown", pending=self._pend_pub())
+        asyncio.get_running_loop().create_task(self._countdown(pid))
+        return {"ok": True, "mode": "countdown", "pending": self._pend_pub()}
+
+    async def _risk(self, a: dict):
+        """v10.2: what this key does where the cursor is at this moment. The words of a chain can't tell, least of all after "switch to …"."""
+        eng = self.engine()
+        if not core.asks_cursor(a) or not hasattr(eng, "_cursor") or (self.executor is not None and eng.cursor_fn is None):
+            return None
+        cur = await eng._cursor(a)
+        return core.at_cursor(a, cur) if cur else None
 
     async def _countdown(self, pid: str) -> None:
         while self.pending and self.pending["id"] == pid and time.time() < self.pending["deadline"]:
@@ -346,7 +359,7 @@ class Hyperdrive:
         p = self.pending
         if p and p["id"] == pid:
             self.pending = None
-            await self._run_instant(p["text"], p["actions"], p["descs"], after_countdown=True)
+            await self._run_instant(p["text"], p["actions"], p["descs"], after_countdown=True, steps=p["steps"])
 
     def decide(self, pid: str, now: bool) -> dict:
         p = self.pending
@@ -357,18 +370,27 @@ class Hyperdrive:
             return {"ok": True, "decision": "now"}
         self.pending = None
         self.stats["cancelled"] += 1
-        self._log(p["text"], "cancelled", p["descs"], "you cancelled it during the countdown")
+        self._log(p["text"], "cancelled", p["descs"], "you cancelled it during the countdown", steps=p["steps"])
         asyncio.get_running_loop().create_task(self._emit(phase="cancelled"))
         return {"ok": True, "decision": "cancelled"}
 
-    async def _run_instant(self, text, actions, descs, after_countdown=False) -> dict:
+    async def _run_instant(self, text, actions, descs, after_countdown=False, steps=None) -> dict:
         self.busy = True
         await self._audit("hyperdrive.instant", text[:200])
         t0 = time.perf_counter()
-        steps, ok_all = [], True
+        steps, ok_all, held = list(steps or []), True, ""
+        alone = len(actions) == 1 and not after_countdown      # "press enter": the person sees the window and names the key
         try:
             await self._emit(phase="working", text=text, actions=descs)
-            for a, d in zip(actions, descs):
+            for i, (a, d) in enumerate(zip(actions, descs)):
+                risk = await self._risk(a)
+                if risk and risk.category in WAITS and not (alone or after_countdown):
+                    return await self._hold(text, actions[i:], descs[i:], risk.reason, steps)
+                if risk and risk.category not in WAITS and not (alone and risk.category == "system"):
+                    held, ok_all = f"Not run instantly: {risk.reason}. " + ("Press it yourself if that is what you want." if steps else "Run it as a COMPUTER USE task so you approve the step."), False
+                    await self._audit("hyperdrive.held", f"{text[:120]} · {risk.reason}")
+                    steps.append({"action": d, "ok": False, "ms": 0, "result": held})
+                    break
                 s0 = time.perf_counter()
                 try:
                     ok, txt = await self._exec(a)
@@ -385,10 +407,11 @@ class Hyperdrive:
         finally:
             self.busy = False
         total = round((time.perf_counter() - t0) * 1000, 1)
-        self.stats["instant"] += 1
-        run = self._log(text, "done" if ok_all else "failed", descs, "", steps=steps, ms=total, mode="instant")
+        self.stats["refused" if held else "instant"] += 1
+        run = self._log(text, "done" if ok_all else "needs supervision" if held else "failed", descs, held, steps=steps, ms=total, mode="instant")
         await self._emit(phase="done", run=run)
-        return {"ok": ok_all, "mode": "instant", "run": run}
+        # "needs supervision" starts the whole order again as a task that asks (talk.py): only when nothing of it has been done yet
+        return {"ok": ok_all, "mode": "instant", "run": run, **({"error": held, "status": "held" if len(steps) > 1 else "needs supervision"} if held else {})}
 
     async def _agent(self, text: str) -> dict:
         eng = self.engine()

@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import types
 import time
 import unittest
 from pathlib import Path
@@ -259,7 +260,7 @@ class TheGate(unittest.TestCase):
         self.assertEqual(ask("enter", name="Bold"), "")
         self.assertEqual(ask("enter", name="OK", near="Delete these 14 files permanently?"), "delete")
         self.assertEqual(ask("enter", name="OK", near="The file has been saved."), "")
-        self.assertEqual(ask("enter", name="OK"), "irreversible")                  # nobody has read what it confirms
+        self.assertEqual(ask("enter", name="OK"), "unsure")                        # nobody has read what it confirms
         self.assertEqual(ask("space", kind="field", name="First name"), "")
 
     def test_delete_in_a_list_is_not_delete_in_a_text(self):
@@ -414,6 +415,56 @@ class Hyperdrive(unittest.TestCase):
             self.assertEqual(cu._switch_app("excel"), (False, "no window of excel is open", None))      # the AI is told, and decides itself
         self.assertEqual(did, ["front 3", "open excel"])
 
+    def run_chain(self, text, *places, answer=None):
+        """Run a sentence. `places` = where the cursor is, for each key that asks; None = no question is expected. → (what was done, the answer, the log)"""
+        did, left = [], list(places)
+
+        async def cursor(action):
+            return left.pop(0)
+
+        async def hand(a):
+            did.append(core.describe(a))
+            return True, "ok"
+
+        async def go():
+            eng = types.SimpleNamespace(cursor_fn=True, _cursor=cursor, status=lambda: "idle", history=[])
+            h = hyperdrive.Hyperdrive({"state": {"computeruse": eng}, "audit": lambda *a: None})
+            h.executor = hand
+            r = await h.go(text)
+            if r.get("mode") == "countdown" and answer is not None:
+                self.assertFalse(h.busy)
+                h.decide(r["pending"]["id"], now=answer)
+                await asyncio.sleep(0.3)
+            return r, h
+        r, h = asyncio.run(go())
+        self.assertEqual(left, [], "each key that matters asks once: " + text)
+        return did, r, h.runs[0]
+
+    def test_a_key_in_a_chain_is_judged_where_the_cursor_is_then(self):
+        file, chat = {"app": "explorer", "kind": "item", "name": "Report.docx"}, {"app": "WhatsApp", "title": "WhatsApp", "kind": "field", "name": "Type a message"}
+        shell, page = {"app": "WindowsTerminal", "kind": "field", "name": "PowerShell"}, {"app": "WINWORD", "title": "Report - Word", "kind": "page", "name": "Page 1 content"}
+        did, r, log = self.run_chain("switch to file explorer then select all then press delete", file)
+        self.assertEqual((len(did), r["ok"], r["status"]), (2, False, "held"))                # nothing is deleted, and nobody starts it all over again
+        self.assertIn("Report.docx", r["error"])
+        self.assertEqual((log["status"], len(log["steps"])), ("needs supervision", 3))
+        did, r, _ = self.run_chain("switch to terminal then type dir then press enter", shell, answer=True)
+        self.assertEqual(len(did), 2)                                                        # the 4 seconds were over, the command still isn't run
+        did, r, log = self.run_chain("switch to whatsapp then press enter", chat, answer=False)
+        self.assertEqual((did, r["mode"], log["status"], len(log["steps"])), (["switch to whatsapp"], "countdown", "cancelled", 1))
+        did, r, log = self.run_chain("switch to whatsapp then press enter", chat, chat, answer=True)                 # asked again after the 4 seconds
+        self.assertEqual((did, log["status"], len(log["steps"])), (["switch to whatsapp", "key enter"], "done", 2))
+        did, r, log = self.run_chain("switch to whatsapp then press enter", chat, {"app": "chrome", "kind": "button", "name": "Pay now"}, answer=True)
+        self.assertEqual((did, log["status"]), (["switch to whatsapp"], "needs supervision"))                        # the cursor has moved in the meantime
+        did, r, _ = self.run_chain("switch to word then select all then press delete", page)
+        self.assertEqual((len(did), r["ok"]), (3, True))                                     # in a text it is an ordinary key
+
+    def test_a_key_ordered_alone(self):
+        for text, place, runs in (("press enter", {"app": "WhatsApp", "kind": "field", "name": "Type a message"}, True), ("press enter", {"app": "cmd", "kind": "field", "name": ""}, True),
+                                  ("press enter", {"app": "chrome", "kind": "button", "name": "Pay now"}, False), ("press delete", {"app": "explorer", "kind": "item", "name": "Report.docx"}, False)):
+            did, r, _ = self.run_chain(text, place)
+            self.assertEqual((len(did), r["ok"], r.get("status")), (1, True, None) if runs else (0, False, "needs supervision"), (text, place))
+        self.assertEqual(self.run_chain("new tab then scroll down")[1]["ok"], True)          # and nobody is asked for harmless keys
+
     def test_a_name_is_never_a_path_or_a_command(self):
         for bad in ("calc & del *", "C:\\x.exe", "a|b", "x; rm", "a`b", "$(x)", 'a"b', "x/y", "", "y" * 61):
             for t in ("open_app", "switch_app"):
@@ -464,7 +515,7 @@ class Page(unittest.TestCase):
     def test_the_list_while_typing(self):
         js = (ROOT / "static" / "programs.js").read_text(encoding="utf-8")
         names = [x["name"] for x in installed()]
-        got = self.node("const sent = [];\nglobalThis.window = globalThis; globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {}; globalThis.document = { getElementById: () => null };\n"
+        got = self.node("const sent = [];\nglobalThis.window = globalThis; globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {}; globalThis.document = { addEventListener: () => {} };\n"
                         f"globalThis.fetch = async (u, o) => {{ sent.push(o ? JSON.parse(o.body).text : u); return {{ json: async () => o ? {{ ok: false, error: 'locked' }} : {{ names: {json.dumps(names)} }} }}; }};\n" + js +
                         "\n(async () => { const P = window.BucsPrograms; await P.load(); const r = {}; for (const q of ['wo', 'vsc', 'visual studio', 'notepad', 'xyzxyz', '']) r[q] = P.best(q);"
                         " const refused = await P.open('Word'); await P.open('Weather App');"

@@ -469,6 +469,12 @@ PLAIN = re.compile(r"^(?:ok(?:ay)?|yes(?: to all)?|continue|confirm|next|proceed
 PRESSED = ("button", "link", "tab", "menu", "checkbox", "option", "item", "column")
 
 
+def asks_cursor(action: dict) -> bool:
+    """A key whose meaning depends on where the cursor is (at_cursor). For all others nobody has to look."""
+    keys = set(action.get("keys") or ())
+    return "enter" in keys or keys in ({"space"}, {"delete"}, {"ctrl", "d"}) or action.get("type") == "type" and bool(re.search(r"[\r\n]", action.get("text") or ""))
+
+
 def at_cursor(action: dict, cur: dict) -> GateResult | None:
     """v10.2: what a key does depends on where the cursor is. In a chat Enter sends, on a button it presses, in a command window it runs; Delete in a
     list of files deletes. `cur` is that place at this moment, never as it was when the window was read: {"app", "title", "kind", "name", "near"};
@@ -486,7 +492,7 @@ def at_cursor(action: dict, cur: dict) -> GateResult | None:
             if m:
                 return GateResult(APPROVE, cat, f"{label}: that key presses “{name}”" + (f" next to “{m.group(0).strip()}”" if plain else ""))
         if plain and not cur.get("near"):
-            return GateResult(APPROVE, "irreversible", f"that key presses “{name}”, and what it confirms is not known")
+            return GateResult(APPROVE, "unsure", f"that key presses “{name}”, and what it confirms is not known")
         return None
     if keys in ({"delete"}, {"ctrl", "d"}) and kind in ("item", "option") and app not in CELLS:
         return GateResult(APPROVE, "delete", f"Delete removes “{name}”")

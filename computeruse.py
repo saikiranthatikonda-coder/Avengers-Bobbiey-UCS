@@ -284,8 +284,8 @@ class Engine:
 
     # ── task lifecycle ──────────────────────────────────────────────────
     async def _cursor(self, action: dict) -> dict | None:
-        """Where the keys would go, for the gate (core.at_cursor). Not asked for a click, nor by a test that brings its own screen."""
-        if action.get("type") not in ("type", "key", "hold_key"):
+        """Where the keys would go, for the gate (core.at_cursor). Not asked for a click or a harmless key, nor by a test that brings its own screen."""
+        if not core.asks_cursor(action):
             return None
         if self.cursor_fn is not None:
             return self.cursor_fn()
