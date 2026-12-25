@@ -955,6 +955,58 @@ class TestWindow(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
+class OverTheFocusView(unittest.TestCase):
+    """The FOCUS view covers the page. Ctrl+K opened its window behind it: nobody saw it, and it had the keyboard."""
+    # stays behind it on purpose: the page's background, the camera beside the page, two buttons of the page itself; the display page has no FOCUS view
+    BEHIND = (".bg-", "#op-dock", "#nx-launch", ".power-pop", ".dp-")
+
+    def test_no_window_opens_behind_it(self):
+        css = {f.name: re.sub(r"/\*.*?\*/", "", f.read_text(encoding="utf-8"), flags=re.S) for f in (ROOT / "static").glob("*.css")}
+        view = int(re.search(r"\.ss-ov \{[^}]*z-index: (\d+)", css["sectionshell.css"])[1])
+        raised = {m[1]: int(m[2]) for m in re.finditer(r"\.ss-lock (\S+) \{ z-index: (\d+)", css["sectionshell.css"])}
+        seen = 0
+        for name, text in css.items():
+            for rule, body in re.findall(r"([^{}]+)\{([^{}]*position:\s*fixed[^{}]*)\}", text):
+                z = re.search(r"z-index:\s*(\d+)", body)
+                last = rule.split(",")[0].split()[-1]
+                if not z or last == ".ss-ov" or last.startswith(self.BEHIND):
+                    continue
+                seen += 1
+                self.assertGreater(max(int(z[1]), raised.get(last, 0)), view, f"{last} in {name} opens behind the FOCUS view")
+        self.assertGreater(seen, 9)
+        order = [raised[k] for k in (".dev-panel", ".jarvis-summon", ".tool-modal", ".time-pop", ".alert-stack")]
+        self.assertEqual(order, sorted(order))                       # among themselves they lie as they do over the page
+
+    def test_going_somewhere_leads_out_of_it(self):
+        js = {n: (ROOT / "static" / f"{n}.js").read_text(encoding="utf-8") for n in ("app", "nexus", "agentlink", "sectionshell", "devicemesh", "globalmap", "radar")}
+        go = js["app"][js["app"].index("function goSee(el) {"):]
+        self.assertLess(go.index("window.SectionShell.reveal(el)"), go.index("scrollTo("))
+        for name, calls in {"nexus": "goSee(el);", "agentlink": "goSee(m);", "devicemesh": 'goSee(document.getElementById("devices-mount"))', "globalmap": "goSee(mount);", "radar": "goSee(f);"}.items():
+            self.assertIn(calls, js[name], name)
+        shell = js["sectionshell"]
+        self.assertIn("if (!s || !focus(s)) { close(); return false; }", shell)
+        away = shell[shell.index('document.addEventListener("focusin"'):]
+        self.assertLess(away.index('position === "fixed") return'), away.index("close();"))           # a window above it is no reason to close
+
+    def test_esc_closes_one_layer(self):
+        read = lambda n: (ROOT / "static" / f"{n}.js").read_text(encoding="utf-8")
+        shell = read("sectionshell")
+        esc = shell[shell.index("function onEsc(e) {"):shell.index("function onKey(e) {")]
+        self.assertIn("e.defaultPrevented", esc)
+        self.assertIn('window.addEventListener("keydown", onEsc);', shell)                            # the last to hear it
+        self.assertNotIn("Escape", shell[shell.index("function onKey(e) {"):shell.index("function reveal(el) {")])
+        for name in ("privacy", "sentinel", "timemachine", "sections98"):                             # a click on the text keeps the keyboard in the drawer
+            self.assertIn('d.tabIndex = -1; d.setAttribute("role", "dialog");', read(name), name)
+            self.assertRegex(read(name), r'd\.addEventListener\("keydown", e => \{ if \(e\.key === "Escape"\) \{ e\.preventDefault\(\); close(Drawer)?\(\); \} \}\);', name)
+        self.assertIn('if (open && k === "escape") { e.preventDefault(); close(); return; }', read("nexus"))
+        self.assertIn('id="cx-modal" hidden tabindex="-1"', read("connections"))
+
+    def test_the_first_letter_counts(self):
+        nexus = (ROOT / "static" / "nexus.js").read_text(encoding="utf-8")
+        show = nexus[nexus.index("function show(prefill) {"):]
+        self.assertLess(show.index("inp.focus({ preventScroll: true });"), show.index("requestAnimationFrame("))
+
+
 class Page(unittest.TestCase):
     """static/programs.js and COMMAND NEXUS, run in Node."""
 

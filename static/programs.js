@@ -86,7 +86,7 @@
       if (step) { on = on < 0 ? (step > 0 ? 0 : n - 1) : (on + step + n) % n; mark(); }
       else if (e.key === "Enter" && on >= 0 && !e.shiftKey) take(on, true);
       else if (e.key === "Tab" && !e.shiftKey) take(Math.max(0, on), false);
-      else if (e.key === "Escape") { hide(); if (down) return; }       // HYPERDRIVE: Esc twice stops everything, so this one has to count too
+      else if (e.key === "Escape") { hide(); if (down) { e.preventDefault(); return; } }       // HYPERDRIVE: Esc twice stops everything, so this one has to count too
       else { if (e.key === "Enter") hide(); return; }
       e.preventDefault(); e.stopPropagation();
     }, true);
