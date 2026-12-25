@@ -2,17 +2,17 @@
   "kind": "bucs-release",
   "version": "10.2.0",
   "date": "2026-12-25",
-  "commit": "b6062c8",
+  "commit": "7257be1",
   "notes": [
     "Say \"open\" and the name of any program on your computer, or \"switch to\" one that is open. It comes to the front, also while you type somewhere else.",
     "If you use COMPUTER USE, please update: since v8.0.0 a key could send, pay or delete without asking you first. Now BUCS checks what a key, a text or a click really hits, and asks.",
     "HYPERDRIVE works across programs: \"open notepad then type hello then switch to Word\".",
     "BUCS no longer restarts itself because it is busy, for example while you talk to it.",
     "Closing and restarting take seconds. This one update is still restarted by the old version: if it seems to hang, close BUCS and start it again.",
-    "Ctrl+K finds every section by the name you would say. Nothing opens behind the FOCUS view any more, and Esc closes one window at a time."
+    "Ctrl+K finds every section by the name you would say, and lies on top everywhere, also over a map in full screen. Esc closes one window at a time."
   ],
   "url": "releases/bucs-10.2.0.zip",
-  "sha256": "5c5949afca562483ca3eb123833ab781afa216901c52354fe36011cefc857a7e",
-  "size": 2749796,
-  "sig": "VMF_bJn_S_ItGPcy58zWhv2zaFPN4A_IWO6VDHJhxooFEBmOejS8cL6amYUBO6XEQs4CohMduL7nnoXAZ6goCA"
+  "sha256": "4dd72bcd224e974bd929d771fcaf01e572a509871344c3ab72d17a350e95166e",
+  "size": 2751728,
+  "sig": "XAlYyJc4SvyHg3XrWv6P3mOTHWlL_6yIZ0z6q3MCPJHXwzQiC7_BrPnZ1G6ld2FMDnclHwZCudiIF8dZaAcqCw"
 }
