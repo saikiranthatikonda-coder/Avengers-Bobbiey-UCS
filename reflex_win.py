@@ -26,15 +26,17 @@ import comtypes.client                                      # noqa: E402
 comtypes.client.GetModule("UIAutomationCore.dll")
 from comtypes.gen import UIAutomationClient as U            # noqa: E402
 
+import frontwin                                             # noqa: E402
+from frontwin import program, title, windows                # noqa: E402
+
 A = comtypes.CoCreateInstance(comtypes.GUID("{e22ad333-b25f-460c-83d0-0581107395c9}"), interface=U.IUIAutomation2, clsctx=1)
 A.ConnectionTimeout, A.TransactionTimeout = 1500, 2500
-u, k32 = ctypes.windll.user32, ctypes.windll.kernel32
+u = ctypes.windll.user32
 u.GetForegroundWindow.restype = u.GetAncestor.restype = u.GetWindow.restype = u.WindowFromPoint.restype = wt.HWND
 u.WindowFromPoint.argtypes = [wt.POINT]
 u.GetAncestor.argtypes, u.GetWindow.argtypes = [wt.HWND, wt.UINT], [wt.HWND, wt.UINT]
-k32.OpenProcess.restype = wt.HANDLE
 u.SendMessageTimeoutW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM, wt.UINT, wt.UINT, ctypes.c_void_p]
-for f in ("SetForegroundWindow", "IsWindowVisible", "IsIconic", "BringWindowToTop", "IsWindow", "IsHungAppWindow"):
+for f in ("IsWindowVisible", "IsWindow", "IsHungAppWindow"):
     getattr(u, f).argtypes = [wt.HWND]
 try:
     ctypes.windll.shcore.SetProcessDpiAwareness(2)
@@ -99,38 +101,6 @@ def pattern(e, pid, cached=True):
         return p.QueryInterface(getattr(U, f"IUIAutomation{FACE[pid]}Pattern")) if p else None
     except (comtypes.COMError, ValueError):
         return None
-
-
-def program(hwnd) -> tuple[str, int]:
-    pid = wt.DWORD()
-    u.GetWindowThreadProcessId(wt.HWND(hwnd), ctypes.byref(pid))
-    h, name = k32.OpenProcess(0x1000, False, pid.value), ""
-    if h:
-        b, n = ctypes.create_unicode_buffer(500), wt.DWORD(500)
-        if k32.QueryFullProcessImageNameW(wt.HANDLE(h), 0, b, ctypes.byref(n)):
-            name = os.path.splitext(os.path.basename(b.value))[0]
-        k32.CloseHandle(wt.HANDLE(h))
-    return name, pid.value
-
-
-def title(hwnd) -> str:
-    b = ctypes.create_unicode_buffer(400)
-    u.GetWindowTextW(wt.HWND(hwnd), b, 400)
-    return b.value
-
-
-def windows() -> list[dict]:
-    out, front = [], u.GetForegroundWindow()
-
-    @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
-    def cb(h, _):
-        cloaked = wt.DWORD()
-        ctypes.windll.dwmapi.DwmGetWindowAttribute(wt.HWND(h), 14, ctypes.byref(cloaked), 4)
-        if u.IsWindowVisible(h) and title(h) and not cloaked.value and not (u.GetWindowLongW(wt.HWND(h), -20) & 0x80):       # no tool windows
-            out.append({"hwnd": h, "title": title(h)[:200], "app": program(h)[0], "front": h == front, "small": bool(u.IsIconic(h))})
-        return True
-    u.EnumWindows(cb, 0)
-    return out
 
 
 def calm(hwnd, ms: int) -> bool:
@@ -289,24 +259,7 @@ class No(Exception):
 
 
 def bring(hwnd) -> bool:
-    if STATE["off_ok"]:
-        return True
-    if u.GetForegroundWindow() == hwnd:
-        return True
-    if u.IsIconic(hwnd):
-        u.ShowWindow(wt.HWND(hwnd), 9)
-    u.SetForegroundWindow(hwnd)
-    if u.GetForegroundWindow() != hwnd:                       # Windows guards the front window: join its input queue for a moment
-        me, other = k32.GetCurrentThreadId(), u.GetWindowThreadProcessId(u.GetForegroundWindow(), None)
-        u.AttachThreadInput(me, other, True)
-        u.BringWindowToTop(hwnd)
-        u.SetForegroundWindow(hwnd)
-        u.AttachThreadInput(me, other, False)
-    for _ in range(20):
-        if u.GetForegroundWindow() == hwnd:
-            return True
-        time.sleep(0.01)
-    return False
+    return STATE["off_ok"] or frontwin.bring(hwnd)
 
 
 def element(n):
@@ -349,11 +302,83 @@ def press(e, h) -> str:
     return "pointer"
 
 
-def guard_typing(expect) -> None:
+def cursor(hwnd=0) -> dict:
+    """Where the keys would go right now: the control with the keyboard, in this window (which comes to the front for it) or in the one in front."""
+    if hwnd and u.GetForegroundWindow() != hwnd and not bring(hwnd):
+        raise No("that window could not be brought to the front")
+    end = time.perf_counter() + 0.3
+    while True:
+        h = hwnd if STATE["off_ok"] else u.GetForegroundWindow() or 0
+        app, pid = program(h) if h else ("", 0)
+        kind = name = ""
+        try:
+            if STATE["off_ok"]:                               # a hidden test window: its own memory of the cursor
+                e = A.ElementFromHandle(wt.HWND(h)).FindFirstBuildCache(4, one(FOCUS, True), FACTS)
+            else:
+                e = A.GetFocusedElementBuildCache(FACTS)
+            if e:
+                kind = "password" if get(e, PASSWORD, False) else KIND.get(e.CachedControlType, "unknown")
+                name = re.sub(r"\s+", " ", e.CachedName or get(e, HELP, "") or "").strip()[:120]
+                if kind == "page" and not name:
+                    name = "text"
+                if e.CurrentProcessId != pid and not name and time.perf_counter() < end:         # the window has just come to the front and is still settling
+                    time.sleep(0.03)
+                    continue
+        except (comtypes.COMError, ValueError):
+            if time.perf_counter() < end:
+                time.sleep(0.03)
+                continue
+        return {"hwnd": h, "title": title(h)[:200], "app": app, "kind": kind or "unknown", "name": name}
+
+
+def still_there(at) -> None:
+    if at and not STATE["off_ok"]:
+        c = cursor()
+        if [c["kind"], c["name"]] != list(at):
+            raise No("the cursor moved to another place in the meantime, so nothing was typed")
+
+
+def has_cursor(e) -> bool | None:
+    """The keyboard is in this control, or in a part of it (the text of a drop-down field). None: this program doesn't say."""
+    try:
+        f = A.GetFocusedElement()
+        for i in range(6):
+            if not f:
+                return False if i else None
+            if A.CompareElements(f, e):
+                return True
+            f = A.RawViewWalker.GetParentElement(f)
+        return False
+    except (comtypes.COMError, ValueError):
+        return None
+
+
+def aim(e, h) -> None:
+    """Put the keyboard into this field and see whether it stays there. Right after a window change the cursor can be elsewhere for a moment
+    (measured before v10.2: in 4 of 12 rounds, for a single look, and no text went wrong). The approval gate relies on this place, so it has to be right."""
+    if not bring(h):
+        raise No("that window could not be brought to the front")
+    there = None
+    for _ in range(8):
+        e.SetFocus()
+        calm(h, 500)
+        if STATE["off_ok"]:
+            return
+        there = has_cursor(e)
+        if there:
+            time.sleep(0.01)
+            if has_cursor(e):
+                return
+        time.sleep(0.03)
+    if there is False:
+        raise No("the cursor does not go into that field, so nothing was typed")
+
+
+def guard_typing(expect, leaving=False) -> None:
     if u.GetForegroundWindow() != expect and not STATE["off_ok"]:
         raise No("another window came to the front, so nothing more was typed")
     try:
-        if A.GetFocusedElement().CurrentIsPassword:
+        if not leaving and A.GetFocusedElement().CurrentIsPassword:
             raise No("this is a password field; only the operator fills it in")
     except comtypes.COMError:
         pass
@@ -404,7 +429,7 @@ EXT = {33, 34, 35, 36, 37, 38, 39, 40, 45, 46, 91}
 
 
 def keys(names, repeat, expect) -> None:
-    guard_typing(expect)
+    guard_typing(expect, leaving=set(names) in ({"tab"}, {"shift", "tab"}))         # the way out of a password field types nothing into it
     codes = []
     for n in names:
         v = VK.get(n) or (u.VkKeyScanW(ord(n)) & 0xFF if len(n) == 1 else None)
@@ -504,8 +529,7 @@ def act(m) -> dict:
     elif do == "press":
         how = press(e, h)
     elif do == "focus":
-        bring(h)
-        e.SetFocus()
+        aim(e, h)
     elif do == "set":
         p = pattern(e, SETTABLE)
         if p is not None and not get(e, READONLY, False):
@@ -516,10 +540,7 @@ def act(m) -> dict:
         else:
             how = "keys"
         if how == "keys":
-            if not bring(h):
-                raise No("that window could not be brought to the front")
-            e.SetFocus()
-            calm(h, 500)
+            aim(e, h)
             keys(["ctrl", "a"], 1, h)
             type_text(text, h)
             how = ""
@@ -547,10 +568,14 @@ def handle(m) -> dict:
         return {"windows": windows()}
     if op == "act":
         return act(m)
+    if op == "cursor":
+        return cursor(int(m.get("hwnd") or 0))
     if op == "type":
+        still_there(m.get("at"))
         type_text(m["text"], int(m["hwnd"]))
         return {"ok": True}
     if op == "keys":
+        still_there(m.get("at"))
         keys(m["keys"], max(1, min(50, int(m.get("repeat", 1)))), int(m["hwnd"]))
         calm(int(m["hwnd"]), 1000)
         return {"ok": True}
@@ -558,7 +583,9 @@ def handle(m) -> dict:
         h = u.WindowFromPoint(wt.POINT(int(m["x"]), int(m["y"])))
         return {"hwnd": (u.GetAncestor(h, 2) or h) if h else 0}
     if op == "bring":
-        return {"ok": bring(int(m["hwnd"]))}
+        return {"ok": True} if bring(int(m["hwnd"])) else {"ok": False, "error": "that window could not be brought to the front"}
+    if op == "arrive":                                        # what was just opened: wait for its window and bring it to the front
+        return {"ok": True, **frontwin.arrive(dict(m["before"]), m.get("app", ""), float(m.get("within", 8)), bool(m.get("page")), polite=0)}
     if op == "front":
         h = u.GetForegroundWindow() or 0
         return {"hwnd": h, "title": title(h), "app": program(h)[0] if h else "", "calm": calm(h, int(m.get("ms", 300))) if h else True}

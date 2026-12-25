@@ -31,14 +31,11 @@ from types import SimpleNamespace
 from fastapi import APIRouter
 
 import computeruse_core as core
+import programs
 
 ROOT = Path(__file__).parent
 OWN = re.compile(r"^BUCS(?:\s*·|\s+SIDEKICK|\s*$)")                   # the dashboard and SIDEKICK: never read, never pressed
-BROWSERS = {"chrome", "msedge", "brave", "firefox", "opera", "vivaldi", "arc", "zen"}
-EDITORS = {"notepad", "winword", "code", "cursor", "wordpad", "notepad++", "sublime_text", "devenv", "pycharm64", "excel", "powerpnt", "onenote", "obsidian"}
-CHATS = re.compile(r"\b(whatsapp|slack|teams|telegram|discord|signal|messenger|messages|skype|instagram|outlook|gmail|mail|chat)\b", re.I)
-SEARCHY = re.compile(r"\b(search|find|filter|address|url|look ?up|go to|name|where to)\b", re.I)
-PLAIN = re.compile(r"^(?:ok(?:ay)?|yes(?: to all)?|continue|confirm|next|proceed|apply|accept|done|finish|go|agree|allow|submit|save|got it)$", re.I)
+PLAIN = core.PLAIN
 ROUNDS, MAX_STEPS, MAX_TEXT = 12, 200, 8000
 IDLE_S = 600
 
@@ -128,8 +125,10 @@ class Hands:
                 raise
 
     async def apps(self) -> list[dict]:
+        if programs.CURRENT and programs.CURRENT.items:       # read once for all of BUCS, and kept fresh there
+            return programs.CURRENT.items
         if not self._apps:
-            self._apps = (await self.ask("apps", 30)).get("apps") or []
+            self._apps = [a for a in (await self.ask("apps", 30)).get("apps") or [] if programs._usable(a["name"], a["id"])]
         return self._apps
 
     def close(self) -> None:
@@ -194,15 +193,8 @@ def find_window(windows: list[dict], want: str) -> dict | None:
 
 
 def find_app(apps: list[dict], want: str) -> dict | None:
-    w = norm(want)
-    by = {norm(a["name"]): a for a in apps}
-    if w in by:
-        return by[w]
-    starts = sorted((n for n in by if n.startswith(w + " ") or n.endswith(" " + w)), key=len)
-    if starts:
-        return by[starts[0]]
-    close = difflib.get_close_matches(w, list(by), 1, 0.86)
-    return by[close[0]] if close else None
+    hits = programs.find(apps, want)
+    return hits[0] if len(hits) == 1 else None
 
 
 # ═══ PLAIN COMMANDS: no AI ═══════════════════════════════════════════════════
@@ -405,6 +397,7 @@ class Run:
         self.hwnd = 0
         self.frame = core.Frame(0, 0, 1, 1, 1, 1)
         self.said: list[str] = []
+        self.cursor: dict | None = None
         self.web = getattr(hands, "web", False)
         self.t0 = time.monotonic()
         self.stat = {"steps": 0, "ms": 0.0, "hand_s": 0.0, "rounds": 0, "reads": 0, "total_s": 0.0, "web": self.web}
@@ -491,7 +484,7 @@ class Run:
         else:
             a, desc = {"type": "click"}, {"on": f"tick “{name}”", "off": f"untick “{name}”", "focus": f"put the cursor in “{name}”"}.get(do, f"press “{name}”")
             why = f"{name}. {first}" if do != "focus" else first
-        g = core.check_action(a, why, bool(first), first, self.eng.settings["approve_all"])
+        g = core.check_action(a, why, bool(first), first, self.eng.settings["approve_all"], cursor=self.cursor if do in ("type", "keys") else None)
         if g.verdict == core.ALLOW:
             g = self._context(do, s, it) or g
         return a, desc, g, why
@@ -504,14 +497,21 @@ class Run:
                 m = rx.search(around)
                 if m:
                     return core.GateResult(core.APPROVE, cat, f'“{it["name"]}” next to “{m.group(0).strip()}”: {label}')
-        if do == "keys" and s["parsed"] == ["enter"]:
-            f = next((i for i in self.view["items"] if i.get("focus")), {})
-            here = f'{self.view.get("title", "")} {self.view.get("app", "")}'
-            if self.view.get("app", "").lower() not in EDITORS and not SEARCHY.search(f.get("name", "")) and (CHATS.search(here) or f.get("kind") == "field"):
-                return core.GateResult(core.APPROVE, "send", "Enter here may send or submit what was typed")
         if do == "url" and len(s["url"].partition("?")[2]) > 60 and s["url"] not in self.t["task"]:
             return core.GateResult(core.APPROVE, "send", "that address carries data with it")
         return None
+
+    async def _where(self) -> dict:
+        """Where the keys would go at this moment, asked of the program in front. The list that was read before does not know it any more: a step in
+        between has moved the cursor, opened a program or changed the window."""
+        if not self.hwnd:
+            await self._pick()
+        r = await self.h.ask("cursor", hwnd=self.hwnd)
+        if r.get("error"):
+            raise Problem(r["error"])
+        cur = {"app": "", "title": "", "kind": "unknown", "name": "", **{k: v for k, v in r.items() if v}}
+        near = next((i.get("near") for i in self.view["items"] if (i["kind"], i["name"]) == (cur["kind"], cur["name"]) and self.view.get("hwnd") == self.hwnd), None)
+        return {**cur, "near": near}
 
     # ── doing ──
     async def step(self, s: dict) -> str:
@@ -540,7 +540,8 @@ class Run:
         if do == "open":
             a = {"name": s.get("app"), "id": s["id"]} if s.get("id") else find_app(await self.h.apps(), str(s.get("app") or ""))
             if a is None:
-                raise Problem(f"no program called “{s.get('app')}” is in the Start menu")
+                hits = [x["name"] for x in programs.find(await self.h.apps(), str(s.get("app") or ""))]
+                raise Problem(f"“{s.get('app')}” can be {programs.listing(hits)}; use the full name" if hits else f"no program called “{s.get('app')}” is in the Start menu")
             if not eng.settings["allow_apps"]:
                 raise Problem("starting programs is switched off in the COMPUTER USE settings")
             s.update(app=a["name"], id=a["id"])
@@ -548,6 +549,8 @@ class Run:
             s["url"] = str(s.get("url") or "")
             if not re.match(r"^https?://[^\s\"'<>]+$", s["url"], re.I) or len(s["url"]) > 2000:
                 raise Problem("that is not a web address")
+        if do in ("type", "keys"):
+            self.cursor = await self._where()
         action, desc, g, why = self.judge(s)
         if g.verdict == core.REFUSE:
             await eng._refused(action, desc if do != "type" else "type [withheld]", g, "", self.frame)
@@ -595,7 +598,8 @@ class Run:
         if do in ("type", "keys"):
             if not (await h.ask("bring", hwnd=self.hwnd)).get("ok"):
                 return False, "that window could not be brought to the front"
-            r = await (h.ask("type", 30, text=s["text"], hwnd=self.hwnd) if do == "type" else h.ask("keys", keys=s["parsed"], repeat=int(s.get("repeat") or 1), hwnd=self.hwnd))
+            at = [self.cursor["kind"], self.cursor["name"]]                # what was checked; if the cursor is somewhere else by now, nothing is typed
+            r = await (h.ask("type", 30, text=s["text"], hwnd=self.hwnd, at=at) if do == "type" else h.ask("keys", keys=s["parsed"], repeat=int(s.get("repeat") or 1), hwnd=self.hwnd, at=at))
             if do == "keys" and {"alt", "win"} & set(s["parsed"]):
                 self.hwnd = 0                                 # that may have gone to another window
             return bool(r.get("ok")), r.get("error", "")
@@ -607,7 +611,7 @@ class Run:
             r = await h.ask("bring", hwnd=self.hwnd)
             return bool(r.get("ok")), r.get("error", "")
         if do == "open":
-            before = {w["hwnd"] for w in (await h.ask("windows")).get("windows") or []}
+            before = await self._before()
             r = await h.ask("launch", id=s["id"])
             if not r.get("ok"):
                 return False, r.get("error", "it did not start")
@@ -617,34 +621,31 @@ class Run:
             self.hwnd = 0
             return bool(r.get("ok")), r.get("error", "")
         if do == "url":
-            before = {w["hwnd"]: w["title"] for w in (await h.ask("windows")).get("windows") or []}
+            before = await self._before()
             ok, res, _ = await self.eng._execute({"type": "open_url", "url": s["url"]}, self.frame, None)
             if not ok:
                 return False, res
-            for _ in range(60):
-                ws = (await h.ask("windows")).get("windows") or []
-                w = next((w for w in ws if w["app"].lower() in BROWSERS and (w["front"] or w["hwnd"] not in before) and before.get(w["hwnd"]) != w["title"]), None)
-                if w:
-                    self.hwnd = w["hwnd"]
-                    return True, ""
-                await asyncio.sleep(0.1)
-            self.hwnd = 0
+            r = await h.ask("arrive", 10, before=before, page=True, within=2)      # opening it has already waited for the window
+            self.hwnd = r.get("hwnd") or 0
             return True, ""
         if do == "wait":
             await asyncio.sleep(max(0.05, min(10.0, float(s.get("s") or 1))))
             return True, ""
         return False, f"unknown step “{do}”"
 
-    async def _new_window(self, before: set, app: str) -> tuple[bool, str]:
-        for _ in range(100):
-            ws = (await self.h.ask("windows")).get("windows") or []
-            w = next((w for w in ws if w["hwnd"] not in before), None) or next((w for w in ws if w["front"] and norm(app) in norm(w["title"] + " " + w["app"])), None)
-            if w:
-                self.hwnd = w["hwnd"]
-                await self.h.ask("front", ms=1500)
-                return True, ""
-            await asyncio.sleep(0.08)
-        return False, "it was started, but no window of it has appeared"
+    async def _before(self) -> list:
+        return [[w["hwnd"], w["title"]] for w in (await self.h.ask("windows")).get("windows") or []]
+
+    async def _new_window(self, before: list, app: str) -> tuple[bool, str]:
+        """The window of a program that was just started, in front and ready (frontwin.arrive)."""
+        r = await self.h.ask("arrive", 13, before=before, app=app, within=9)
+        if not r.get("seen"):
+            return False, r.get("error") or "it was started, but no window of it has appeared"
+        self.hwnd = r["hwnd"]
+        if not r.get("front"):
+            return False, "it is open, but it could not be brought to the front"
+        await self.h.ask("front", ms=1500)
+        return True, ""
 
     async def _click(self, x: int, y: int) -> tuple[bool, str]:
         """A control that only answers to a real click."""

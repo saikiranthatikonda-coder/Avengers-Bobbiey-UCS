@@ -106,7 +106,7 @@ class Base(unittest.TestCase):
         import win_actions
         noop = lambda *a, **k: {"ok": True, "say": "stubbed", "opened": False}  # noqa: E731
         self._patches = [mock.patch.object(win_actions, n, noop) for n in
-                         ("open_app", "open_folder", "lock_screen", "media_key") if hasattr(win_actions, n)]
+                         ("open_app", "open_program", "switch_to", "open_folder", "lock_screen", "media_key") if hasattr(win_actions, n)]
         self._patches.append(mock.patch.object(browser, "open_url", noop))
         self._patches.append(mock.patch.object(livefacts, "ground", mock.AsyncMock(return_value="")))
         for p in self._patches:

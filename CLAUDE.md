@@ -116,6 +116,7 @@ Flat Python layout. Everything runs in one process from `main.py`.
 | `liveline.py` | Every section's data over one WebSocket |
 | `routines.py` | APScheduler jobs: agent ticks, syncs, orchestration, decisions, briefing |
 | `roadmap.py` | Live "Product Evolution" panel. Probes the running system for capabilities |
+| `programs.py` | Every installed program by the name people say; `frontwin.py` brings a window to the front and says whether it is there (§6m) |
 | `browser.py` | Opens URLs in a real Chrome/Edge window and parses "open …" browser intents (`/api/browser`) |
 
 **Other directories**
@@ -188,6 +189,7 @@ needs setup. **PLANNED** = not built.
 | Vision presence (camera) | PARTIAL | Browser-side frame analysis. AI image description goes through the Claude CLI (`brain.see`, no tools, the picture is part of the message). Not yet re-verified with a camera on this machine |
 | Screen and document reading, objects in the camera picture (`eyes.py`) | IMPLEMENTED, engines are add-ons | Checked with real pictures, a scanned PDF and a photo on Windows, macOS and Linux (`tools/real_checks.py eyes`) |
 | Real Windows controls (`reflex.py`) · own browser (`webhands.py`) | IMPLEMENTED (Windows · all systems) | Checked with real programs, the real keyboard and a real browser (`tools/real_checks.py control` / `browser`) |
+| Every installed program by its name, in front (`programs.py`, `frontwin.py`) | IMPLEMENTED (Windows · macOS) | Checked with a simulated person typing in another window (`tools/real_checks.py programs`). On Linux BUCS doesn't start programs and says so |
 | Home Assistant, live (`homelink.py`) | IMPLEMENTED, needs the owner's address and token | Checked against a real Home Assistant (`tools/real_checks.py home`) |
 | Voice STT / wake words + double-clap summon | IMPLEMENTED, enabled here | `JARVIS_VOICE=1`, `JARVIS_WHISPER_MODEL=base` (multilingual, better for Indian English than `.en`). Deps installed (faster-whisper 1.1.0, sounddevice 0.5.1, numpy 2.2.0, onnxruntime 1.20.1). Verified: mic capture, model load, STT, wake-word routing, listener online in the live app. **Live spoken-command test still pending** |
 | TTS | IMPLEMENTED | Windows System.Speech via PowerShell. Audio defaults to muted. Piper is an add-on, CosyVoice a server the owner runs (`mouth.py`) |
@@ -223,7 +225,8 @@ ideally the running endpoint) before calling something implemented.
   `state["engine"].submit(text, source="agent")` (background, never interrupts speech).
 - **Never block the loop, always be cancellable.** Long work = `slow=True` + `run(progress)`
   (instant spoken ack, progress events). Don't swallow `asyncio.CancelledError`.
-- **Windows actions only via `win_actions.py`'s allow-list.** The LLM never executes
+- **Windows actions only via `win_actions.py`'s allow-list**: the names it knows plus the programs the computer itself lists
+  (`programs.py`, §6m), started by the identifier the computer gave, never by a path or a command line. The LLM never executes
   actions; only intents do, and the engine audits every one. Destructive or
   consequential actions need a confirmation step (none are allow-listed today).
 - **Stream, then speak by sentence** (`SentenceChunker`: first sentence ≥4 chars goes
@@ -440,6 +443,28 @@ The senses are separate modules; `connection.py` only collects what they say.
 - **Page files** (`pagefiles.py`): each `/static/…?v=` address gets the file's own time when the page is sent, and such an address is kept
   for good. A changed file needs no new number; `?v=` equals `VERSION` at a release.
 
+### 6m. v10.2 — every program by its name, in front — rules that must hold
+- **`programs.py` is the allow-list.** The Start menu (Windows, read by the control helper) or the Applications folders (macOS). The names are
+  private: `/api/programs` answers a COMMANDER on this computer only, logs carry counts, and tests use `tests/fixtures/startmenu.txt`
+  (GitHub's public Windows image), never a real computer's list.
+- **One decision about "open X".** `programs.first()` says whether a website or the program is meant, `programs.switching()` reads "switch to …";
+  spoken commands, HYPERDRIVE and the instant answers all use them. BUCS's own sections come first unless "app" is said. The page sends
+  "open the <Name> app", so every name has to lead back to its own program (tested for each).
+- **What BUCS opens goes through `frontwin.py`.** While a person works in another window, Windows refuses `SetForegroundWindow` (0 of 25 tries
+  on GitHub's Windows machine). `bring()` is True only when the window really is in front, and "is open" or "is in front" is said only then; otherwise "Opening …".
+  Somebody in the middle of a word is not interrupted: 350 ms of rest, at most 1.5 s, unless the next step works in that window.
+- **The gate asks where the cursor is at the moment of a key.** Enter, Space, Delete and Alt+letter mean what the control with the cursor makes of them:
+  `computeruse_core.at_cursor` with the live answer of `computeruse._cursor` (`reflex_win.cursor`, `CURSOR` in `webhands.py`). Never judge a key by the
+  list or picture the plan was made with. Programs that can do anything (`SYSTEM_TOOL`: terminals, registry, services) need approval to open, and so does
+  Enter in a terminal. HYPERDRIVE's instant chains ask the same question (`_risk`): what sends (`WAITS`) starts the 4 s countdown, everything else that
+  needs a yes stops the chain. Only a key the operator orders alone acts at once, and it never deletes or pays. A new way to press keys needs this question too.
+- **Text goes where it belongs or nowhere.** The place is compared again right before typing (`at=`), and `aim()` checks that the field has the cursor.
+- **The page.** `static/programs.js` offers the programs in the fields listed in `FIELDS` and gives COMMAND NEXUS its rows; it only ever sends a sentence to
+  `/api/command`. The final `cmd` message carries `acted` = the action's real outcome. `PLACES` in `nexus.js` holds the names of the spoken
+  commands for every `DASH_TARGETS` key; a new section needs its names in both (a test compares them).
+- **A check must notice its own faults.** `tools/real_window.ps1` once lost a field to a parameter of the same name, which looked like a fault of BUCS:
+  `real_checks.py` now stops when its test window is incomplete. PowerShell doesn't tell `$notes` from `$Notes`.
+
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 
 - `VERSION` is the product version (semver). Every customer-facing change ships as a release:
@@ -510,6 +535,7 @@ Names only. **Never print values.**
 | `JARVIS_TTS`, `JARVIS_VOICE_NAME`, `JARVIS_VOICE_RATE` | `tts.py` | Spoken output |
 | `JARVIS_VOICE`, `JARVIS_WHISPER_MODEL`, `JARVIS_VOICE_THRESHOLD` | `voice.py` | Wake-word / STT |
 | `BUCS_SILERO`, `BUCS_REFLEX`, `BUCS_HOTLINE` | `ears.py`, `reflex.py`, `hotline.py` | `0` switches off Silero (loudness decides again), the real Windows controls (pictures again) or the waiting Claude session. For finding faults; all on by default |
+| `BUCS_PROGRAMS` | `programs.py` | `off`: only the names BUCS knows by itself, the list of installed programs isn't read. The tests use it |
 | `JARVIS_MAC_VOICE` | `tts.py` | macOS voice (in code, not in `.env.example`) |
 | `JARVIS_INSIGHTS` | `main.py` → scheduler | `0` stops scheduling insight jobs (default on) |
 | `JARVIS_PIN` | `main.py` (role switch) | Optional commander PIN |
@@ -779,8 +805,8 @@ Tests must pass on a clean install too (GitHub has no onnxruntime, faster-whispe
 or sounddevice): ask `addons.installed("voice")` and test both ways.
 
 **Real engines, real machines.** `tools/real_checks.py` runs a whole isolated BUCS with
-the real programs: `voice`, `eyes PHOTO`, `browser`, `control` (Windows; it types with the real
-keyboard, so only on GitHub or with `--here`), `home URL`, `cosyvoice URL SPEAKER`.
+the real programs: `voice`, `eyes PHOTO`, `browser`, `control` (Windows) and `programs` (Windows, macOS; both type
+with the real keyboard, so only on GitHub or with `--here`), `home URL`, `cosyvoice URL SPEAKER`.
 `.github/workflows/integrations.yml` runs all of them on Windows, macOS and Linux: on a push to a
 branch `integrations/...` or by hand (Actions → Integrations → Run workflow). Every result is a
 note on the run's page. A new integration gets a check there before anyone says it works; the

@@ -10,13 +10,21 @@ equivalent is used where one exists (`open -a` for mapped apps, `open` for the
 standard home folders, AppleScript for volume/mute); everything else, and every
 action on other hosts, returns ok=False with an honest reason. No Windows API
 (ctypes.windll, os.startfile, CREATE_NO_WINDOW) is touched off Windows.
+
+v10.2: every program of the Start menu (or the Mac's Applications folders) can be opened by its name (programs.py): that list, which
+the computer itself gives, is the allow-list. And what is opened comes to the front (frontwin.py); the answer says "is open" only
+when its window is there.
 """
 
 import ctypes
 import os
 import platform
 import subprocess
+import threading
+import time
 from pathlib import Path
+
+import frontwin
 
 IS_WIN = platform.system() == "Windows"
 IS_MAC = platform.system() == "Darwin"
@@ -81,8 +89,62 @@ def _mac_run(args: list[str], timeout: float = 5) -> tuple[bool, str]:
         return False, str(e)
 
 
-def open_app(name: str) -> dict:
+def _shown(label: str, start, patience: float) -> dict:
+    """Start something and see to it that its window is in front. Waits `patience` seconds for the answer; a program that needs longer is
+    still brought to the front when its window appears. With more than two seconds of patience somebody waits to work in it: then it does not
+    wait for a rest of the operator's hands, and the answer is certain. {"ok", "say", "front": True / False / None = not known yet}"""
+    before, t0, box = frontwin.known(), time.perf_counter(), {}
+    work = patience > 2
+
+    def run():
+        try:
+            start()
+        except Exception as e:
+            box["error"] = str(e)
+            return
+        box.update(frontwin.arrive(before, label, patience if work else 10.0, start=t0, polite=0 if work else 1.5))
+    t = threading.Thread(target=run, daemon=True, name="open " + label[:24])
+    t.start()
+    t.join(patience + 2 if work else patience)
+    if "error" in box:
+        return {"ok": False, "say": f"Couldn't open {label}: {box['error']}"}
+    if box.get("seen") and not box["front"]:
+        return {"ok": True, "front": False, "say": f"{label} is open, but behind the window in front: Windows did not let it come forward."}
+    if box.get("seen") is False:                              # it was waited for, and there is nothing to see
+        return {"ok": True, "front": False, "say": f"{label} was started, but no window of it has appeared yet."}
+    return {"ok": True, "front": True, "ms": box["ms"], "say": f"{label} is open."} if box.get("front") else {"ok": True, "front": None, "say": f"Opening {label}."}
+
+
+def open_program(name: str, ident: str, patience: float = 0.9) -> dict:
+    """A program from the list the computer itself gives (programs.py): never a path or a command from a sentence."""
+    if IS_MAC:
+        ok, err = _mac_run(["open", ident], 15)
+        if not ok:
+            return {"ok": False, "say": f"Couldn't open {name}: {err or 'open failed'}"}
+        return {"ok": True, "front": True, "say": f"Opening {name}.", "action": "open_app", "target": name}      # macOS brings it to the front itself
+    if not IS_WIN:
+        return _unsupported("Launching apps")
+    r = _shown(name, lambda: os.startfile(ident if ident.lower().endswith(".lnk") else "shell:AppsFolder\\" + ident), patience)      # type: ignore[attr-defined]
+    return {**r, "action": "open_app", "target": name}
+
+
+def switch_to(hwnd: int, name: str) -> dict:
+    """Bring a window that is open already to the front."""
+    if frontwin.bring(hwnd):
+        return {"ok": True, "say": f"{name} is in front.", "action": "switch", "target": name}
+    return {"ok": False, "say": f"Windows did not let {name} come to the front."}
+
+
+def open_app(name: str, patience: float = 0.9) -> dict:
+    """One of the names below, or any program of this computer whose name fits and is unmistakable."""
+    import programs
     key = name.lower().strip()
+    if (IS_WIN or IS_MAC) and key not in APPS:
+        hits = programs.find(programs.CURRENT.items, name) if programs.CURRENT else []
+        if len(hits) == 1:
+            return open_program(hits[0]["name"], hits[0]["id"], patience)
+        if hits:
+            return {"ok": False, "say": f"{name} can be {programs.listing([h['name'] for h in hits])}. Say which one."}
     if IS_MAC:
         if key not in APPS:
             return {"ok": False, "say": f"{name} isn't on my approved app list, sir."}
@@ -99,32 +161,30 @@ def open_app(name: str) -> dict:
     if key not in APPS:
         return {"ok": False, "say": f"{name} isn't on my approved app list, sir."}
     label, cmd = APPS[key]
-    try:
-        subprocess.Popen(cmd, close_fds=True, creationflags=_flags())
-        return {"ok": True, "say": f"Opening {label}.", "action": "open_app", "target": label}
-    except Exception as e:
-        return {"ok": False, "say": f"Couldn't open {label}: {e}"}
+    r = _shown(label, lambda: subprocess.Popen(cmd, close_fds=True, creationflags=_flags()), patience)
+    return {**r, "action": "open_app", "target": label}
 
 
-def open_folder(name: str) -> dict:
+# Where Windows itself says these folders are: with OneDrive's backup, <home>\Documents is not the folder with the documents
+SHELL_FOLDERS = {"Downloads": "Downloads", "Documents": "Personal", "Desktop": "Desktop", "Pictures": "My Pictures", "Music": "My Music", "Videos": "My Video"}
+
+
+def open_folder(name: str, patience: float = 0.9) -> dict:
     if not (IS_WIN or IS_MAC):
         return _unsupported("Opening folders")
     sub = FOLDERS.get(name.lower().strip())
     if not sub:
         return {"ok": False, "say": f"I don't have a folder called {name}, sir."}
-    path = Path.home() / sub
-    if not path.exists():
-        return {"ok": False, "say": f"Your {sub} folder doesn't exist on this machine."}
     if IS_MAC:
+        path = Path.home() / sub
+        if not path.exists():
+            return {"ok": False, "say": f"Your {sub} folder doesn't exist on this machine."}
         ok, err = _mac_run(["open", str(path)])
         if ok:
             return {"ok": True, "say": f"Opening {sub}.", "action": "open_folder", "target": str(path)}
         return {"ok": False, "say": f"Couldn't open {sub}: {err or 'open failed'}"}
-    try:
-        os.startfile(str(path))                       # type: ignore[attr-defined]
-        return {"ok": True, "say": f"Opening {sub}.", "action": "open_folder", "target": str(path)}
-    except Exception as e:
-        return {"ok": False, "say": f"Couldn't open {sub}: {e}"}
+    r = _shown(sub, lambda: os.startfile("shell:" + SHELL_FOLDERS[sub]), patience)      # type: ignore[attr-defined]
+    return {**r, "action": "open_folder", "target": sub}
 
 
 # macOS: volume/mute through AppleScript (no key injection, no extra permission).

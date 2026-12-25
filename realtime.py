@@ -79,6 +79,7 @@ class Command:
     reply: str = ""
     error: str = ""
     marks: dict = field(default_factory=dict)   # stage → ms since created
+    acted: bool | None = None            # an action's real outcome, None when nothing was to be done
     speak: bool = False                  # replies to this command are spoken
     note: str = ""                       # what happened just before (an approved step), for the agent only
     tools: list = field(default_factory=list)
@@ -316,7 +317,7 @@ class Engine:
             await self._emit(cmd, "acting", detail=res.get("action", {}).get("name", ""))
             out = await asyncio.get_running_loop().run_in_executor(None, res["do"])
             say = out.get("say") or ("Done." if out.get("ok") else "That didn't work, sir.")
-            res.setdefault("action", {})["ok"] = bool(out.get("ok"))
+            res.setdefault("action", {})["ok"] = cmd.acted = bool(out.get("ok"))
         if res.get("action"):
             await self._audit(f"action.{res['action'].get('name', 'unknown')}",
                               f"{cmd.source}: {cmd.text[:80]} → {'ok' if res['action'].get('ok', True) else 'failed'}")
@@ -511,7 +512,7 @@ class Engine:
             if cmd.reply and cmd.path != "control":
                 self.context.append((cmd.text, cmd.reply, cmd.handled_by))
         await self._emit(cmd, stage, reply=cmd.reply[:600], path=cmd.path, intent=cmd.intent,
-                         marks=cmd.marks, error=cmd.error)
+                         marks=cmd.marks, error=cmd.error, **({} if cmd.acted is None else {"acted": cmd.acted}))
         self.active.pop(cmd.id, None)
         self.recent.append(cmd)
         cmd.done.set()

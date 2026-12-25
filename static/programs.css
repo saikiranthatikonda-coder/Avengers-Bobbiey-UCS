@@ -1,0 +1,14 @@
+/* PROGRAMS · v10.2 · the programs of this computer at the field in which "open …" is typed (programs.js) */
+.pg-field { position: relative; }
+.pg-list { position: absolute; left: 0; right: 0; bottom: calc(100% + 0.4rem); z-index: 40; margin: 0; padding: 0.25rem; list-style: none; max-height: 18rem; overflow: auto;
+  background: var(--bg, #02060d); border: 1px solid var(--accent); border-radius: 6px; box-shadow: 0 0 22px var(--accent-glow); }
+.pg-list.pg-down { bottom: auto; top: calc(100% + 0.4rem); }
+.pg-list[hidden] { display: none; }
+.pg-list li { display: flex; align-items: center; gap: 0.55rem; min-height: 1.9rem; padding: 0.15rem 0.45rem; border-radius: 4px; cursor: pointer;
+  font-family: var(--font-mono); font-size: 0.74rem; color: var(--text); }
+.pg-list li i { flex: none; width: 1.3rem; height: 1.3rem; display: grid; place-items: center; border-radius: 4px; border: 1px solid var(--panel-edge); font-style: normal;
+  font-family: var(--font-display); font-size: 0.6rem; font-weight: 700; color: var(--accent); }
+.pg-list li span { min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.pg-list li[data-i]:hover, .pg-list li[aria-selected="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.pg-list li[aria-selected="true"] { box-shadow: inset 2px 0 0 var(--accent); }
+.pg-list .pg-foot { min-height: 0; justify-content: space-between; cursor: default; padding: 0.3rem 0.45rem 0.15rem; font-family: var(--font-display); font-size: 0.5rem; letter-spacing: 0.14em; color: var(--text-dim); }

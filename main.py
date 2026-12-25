@@ -675,7 +675,7 @@ async def ask(req: Ask, request: Request):
     intent = intents.browser_intent(req.prompt)
     if intent:
         try:
-            result = browser.open_url(intent["url"], fullscreen=intent["fullscreen"])
+            result = await asyncio.to_thread(browser.open_url, intent["url"], intent["fullscreen"])
             success = bool(result.get("opened"))
         except Exception as e:
             result = {"opened": False, "error": str(e)}
@@ -1014,7 +1014,7 @@ class BrowserReq(BaseModel):
 
 @app.post("/api/browser/open")
 async def browser_open(req: BrowserReq):
-    result = browser.open_url(req.url, fullscreen=req.fullscreen, app_mode=req.app_mode)
+    result = await asyncio.to_thread(browser.open_url, req.url, req.fullscreen, req.app_mode)
     await state["hub"].broadcast({
         "type": "browser", "event": "opened",
         "url": req.url, "name": req.url, **result,
@@ -2124,7 +2124,7 @@ def _exit_soon(reason: str) -> None:
 import importlib  # noqa: E402
 
 FEATURE_MODULES = ("addons", "disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
-                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "sidekick", "hotline", "eyes", "mouth", "homelink", "reflex", "webhands", "connection", "liveline")
+                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "sidekick", "hotline", "eyes", "mouth", "homelink", "reflex", "webhands", "programs", "connection", "liveline")
 state["app"] = app            # v9.17: section readers (dashboard_context) need the ASGI app for live snapshots
 _feature_ctx = {"state": state, "app": app, "audit": lambda action, detail="": _audit(action, detail),
                 "commander": lambda: _commander(), "host_only": lambda request: _host_only(request),

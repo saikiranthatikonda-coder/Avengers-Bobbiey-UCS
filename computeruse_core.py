@@ -24,17 +24,18 @@ from dataclasses import dataclass, field
 CLICKS = ("click", "double_click", "right_click", "middle_click", "triple_click")
 POINTER = CLICKS + ("move",)
 ACTION_TYPES = POINTER + (
-    "drag", "scroll", "type", "key", "open_app", "open_url", "wait", "read_file",
+    "drag", "scroll", "type", "key", "open_app", "switch_app", "open_url", "wait", "read_file",
     "list_dir", "screenshot", "zoom", "done", "ask_user", "mouse_down", "mouse_up",
     "hold_key", "cursor_position",
 )
 # actions the JSON adapters may use (the native toolset adds zoom / mouse_down|up / hold_key / cursor_position)
-JSON_ACTION_TYPES = POINTER + ("drag", "scroll", "type", "key", "open_app", "open_url", "wait",
+JSON_ACTION_TYPES = POINTER + ("drag", "scroll", "type", "key", "open_app", "switch_app", "open_url", "wait",
                                "read_file", "list_dir", "screenshot", "done", "ask_user")
 # actions that change something on the machine — the gate inspects these
-EFFECTFUL = CLICKS + ("drag", "type", "key", "open_app", "open_url", "mouse_down", "hold_key")
+EFFECTFUL = CLICKS + ("drag", "type", "key", "open_app", "switch_app", "open_url", "mouse_down", "hold_key")
 
 MAX_TYPE = 500
+APP_NAME = re.compile(r"(?=.{1,60}$)[\w .+&'#(),!-]+")          # "Microsoft Teams (work or school)", "C# Interactive": never a path, a switch with quotes or a command
 MODIFIERS = ("ctrl", "shift", "alt", "win", "command", "option")
 KEY_ALIASES = {
     "return": "enter", "escape": "esc", "control": "ctrl", "ctl": "ctrl", "del": "delete",
@@ -181,10 +182,10 @@ def validate_action(raw, w: int, h: int, allowed: tuple = ACTION_TYPES) -> dict:
             a["repeat"] = max(1, min(20, _int(raw.get("repeat", 1), "repeat")))
         else:
             a["seconds"] = max(0.1, min(5.0, float(raw.get("duration", raw.get("seconds", 1)) or 1)))
-    elif t == "open_app":
+    elif t in ("open_app", "switch_app"):
         app = str(raw.get("app") or raw.get("name") or "").strip()
-        if not app or len(app) > 60 or not re.fullmatch(r"[\w .+&'-]+", app):
-            raise ActionError("open_app needs a plain application name")
+        if not APP_NAME.fullmatch(app):
+            raise ActionError(f"{t} needs a plain application name")
         a["app"] = app
     elif t == "open_url":
         url = str(raw.get("url") or "").strip()
@@ -240,6 +241,8 @@ def describe(a: dict) -> str:
         return f"hold {'+'.join(a['keys'])} {a['seconds']:.1f}s"
     if t == "open_app":
         return f"open app {a['app']}"
+    if t == "switch_app":
+        return f"switch to {a['app']}"
     if t == "open_url":
         return f"open {a['url'][:120]}"
     if t == "wait":
@@ -436,6 +439,7 @@ CATEGORIES: list[tuple[str, str, re.Pattern]] = [
 SENSITIVE_KEYS = {
     frozenset({"shift", "delete"}): ("delete", "Shift+Delete deletes permanently"),
     frozenset({"ctrl", "enter"}): ("send", "Ctrl+Enter usually sends / submits"),
+    frozenset({"alt", "s"}): ("send", "Alt+S sends the mail in Outlook"),
     frozenset({"win", "r"}): ("system", "opens the Run dialog (command execution)"),
     frozenset({"win", "x"}): ("system", "opens the system power-user menu"),
     frozenset({"win", "i"}): ("system", "opens system Settings"),
@@ -445,6 +449,57 @@ SENSITIVE_KEYS = {
 SYSTEM_APPS = {"settings", "control panel", "task manager", "terminal", "windows terminal", "cmd",
                "powershell", "registry editor", "regedit", "system preferences", "system settings",
                "activity monitor", "disk utility", "keychain access"}
+# v10.2: any program of the Start menu can be opened by name, so the tools that change the computer itself are known by more than one name
+SYSTEM_TOOL = re.compile(r"\b(?:git (?:bash|cmd)|ubuntu|debian|kali|wsl|subsystem for linux|power ?shell|command prompt|terminal|console|registry|computer management|device manager|"
+                         r"disk (?:management|clean ?up|utility)|services|task scheduler|event viewer|windows tools|administrative tools|hyper-?v|recovery|component services|"
+                         r"system (?:configuration|information)|odbc|iscsi|group policy|security policy|memory diagnostic|defragment|windows security)\b", re.I)
+# Windows in which Enter runs whatever is written there. The AI may write a command; a person lets it run.
+TERMINALS = {"windowsterminal", "openconsole", "conhost", "cmd", "powershell", "pwsh", "powershell_ise", "wt", "mintty", "git-bash", "bash", "wsl", "ubuntu", "debian", "putty", "kitty",
+             "conemu", "conemu64", "cmder", "alacritty", "wezterm", "wezterm-gui", "hyper", "tabby", "warp", "mobaxterm", "terminal", "iterm", "iterm2", "ghostty", "gnome-terminal", "konsole",
+             "xterm", "termius"}
+_CONSOLE = re.compile(r"\b(?:terminal|console|command prompt|powershell)\b", re.I)
+# Programs in which Enter is a new line or the next cell; names of fields in which it only looks something up; and those in which it sends
+EDITORS = {"notepad", "winword", "code", "cursor", "windsurf", "zed", "wordpad", "notepad++", "sublime_text", "devenv", "pycharm64", "idea64", "webstorm64", "studio64", "excel", "powerpnt", "onenote",
+           "obsidian", "soffice", "soffice.bin", "wps", "et", "wpp", "textedit", "pages", "numbers", "keynote", "xcode", "notes", "stickynotes"}
+CELLS = {"excel", "et", "soffice", "soffice.bin", "numbers"}
+CHATS = re.compile(r"\b(whatsapp|slack|teams|telegram|discord|signal|messenger|messages|skype|instagram|outlook|gmail|mail|chat)\b", re.I)
+SEARCHY = re.compile(r"\b(search|find|filter|address (?:and|bar)|enter address|url|look ?up|go to|file ?name|rename|where to|what do you want to (?:play|watch|listen))\b", re.I)
+MESSAGY = re.compile(r"\b(chat|message|reply|comment|post|tweet|prompt)\b", re.I)
+PLAIN = re.compile(r"^(?:ok(?:ay)?|yes(?: to all)?|continue|confirm|next|proceed|apply|accept|done|finish|go|agree|allow|submit|save|got it)$", re.I)
+PRESSED = ("button", "link", "tab", "menu", "checkbox", "option", "item", "column")
+
+
+def asks_cursor(action: dict) -> bool:
+    """A key whose meaning depends on where the cursor is (at_cursor). For all others nobody has to look."""
+    keys = set(action.get("keys") or ())
+    return "enter" in keys or keys in ({"space"}, {"delete"}, {"ctrl", "d"}) or action.get("type") == "type" and bool(re.search(r"[\r\n]", action.get("text") or ""))
+
+
+def at_cursor(action: dict, cur: dict) -> GateResult | None:
+    """v10.2: what a key does depends on where the cursor is. In a chat Enter sends, on a button it presses, in a command window it runs; Delete in a
+    list of files deletes. `cur` is that place at this moment, never as it was when the window was read: {"app", "title", "kind", "name", "near"};
+    kind "unknown" counts as a field."""
+    t, kind, name = action.get("type"), cur.get("kind") or "", (cur.get("name") or "").strip()
+    app, title = (cur.get("app") or "").lower(), cur.get("title") or ""
+    keys = set(action.get("keys") or ()) if t in ("key", "hold_key") else set()
+    line = t == "type" and bool(re.search(r"[\r\n]", action.get("text") or ""))          # a line break in a text is an Enter as well
+    if (line or "enter" in keys) and (app in TERMINALS or _CONSOLE.search(name)):
+        return GateResult(APPROVE, "system", "Enter in a command window runs what is written there")
+    if keys in ({"enter"}, {"space"}) and kind in PRESSED:
+        plain = PLAIN.match(name)
+        for cat, label, rx in CATEGORIES:
+            m = rx.search(f'{name} {title} {cur.get("near") or ""}' if plain else name)
+            if m:
+                return GateResult(APPROVE, cat, f"{label}: that key presses “{name}”" + (f" next to “{m.group(0).strip()}”" if plain else ""))
+        if plain and not cur.get("near"):
+            return GateResult(APPROVE, "unsure", f"that key presses “{name}”, and what it confirms is not known")
+        return None
+    if keys in ({"delete"}, {"ctrl", "d"}) and kind in ("item", "option") and app not in CELLS:
+        return GateResult(APPROVE, "delete", f"Delete removes “{name}”")
+    if (line or keys == {"enter"}) and not SEARCHY.search(name):
+        if MESSAGY.search(name) or app not in EDITORS and (kind in ("field", "number", "unknown") or CHATS.search(f"{title} {app}")):
+            return GateResult(APPROVE, "send", "Enter here may send or submit what was typed")
+    return None
 
 _SECRET_NOUN = re.compile(r"(?<![\w])(?:password\w*|passcode|passphrase|pin|cvv|cvc|otp|2fa|mfa|"
                           r"one[-\s]time|verification\s+code|security\s+code|secret|api\s+key|token|"
@@ -518,9 +573,9 @@ def _sentences(text: str) -> list[str]:
 
 
 def check_action(action: dict, reasoning: str = "", sensitive: bool = False, sensitive_reason: str = "",
-                 approve_all: bool = False) -> GateResult:
+                 approve_all: bool = False, cursor: dict | None = None) -> GateResult:
     """The gate. REFUSE beats APPROVE beats ALLOW. Context = the model's declared intent +
-    its reasoning (which names the buttons it is about to press) + the action payload."""
+    its reasoning (which names the buttons it is about to press) + the action payload + the place of the cursor (at_cursor)."""
     t = action.get("type")
     reasoning = str(reasoning or "")
     if t == "type":
@@ -534,6 +589,9 @@ def check_action(action: dict, reasoning: str = "", sensitive: bool = False, sen
                                                     "it never types secrets; take over and enter it yourself")
     if t not in EFFECTFUL:
         return GateResult(ALLOW)
+    here = at_cursor(action, cursor) if cursor else None
+    if here:
+        return here
     payload = ""
     if t == "type":
         payload = action["text"]
@@ -541,7 +599,7 @@ def check_action(action: dict, reasoning: str = "", sensitive: bool = False, sen
         payload = action["url"].replace("/", " ").replace("-", " ").replace("_", " ")
     elif t == "open_app":
         payload = action["app"]
-        if action["app"].lower() in SYSTEM_APPS:
+        if action["app"].lower() in SYSTEM_APPS or SYSTEM_TOOL.search(action["app"]):
             return GateResult(APPROVE, "system", f"opening {action['app']} (system tools)")
     elif t in ("key", "hold_key"):
         hit = SENSITIVE_KEYS.get(frozenset(action["keys"]))

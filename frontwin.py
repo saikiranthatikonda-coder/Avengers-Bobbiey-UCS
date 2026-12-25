@@ -1,0 +1,230 @@
+"""FRONT WINDOW (Windows) · which window is in front, and bringing one there (v10.2).
+
+Windows gives the front only to the program that had the last input. Everything else ends as a blinking button in the taskbar: measured on a
+real Windows while a person went on typing in another window, half of the programs and all folders and web pages BUCS opened stayed behind it.
+So whatever BUCS opens or switches to goes through here: "open my downloads" and "open Word" (win_actions.py), web pages (browser.py),
+HYPERDRIVE and SIDEKICK's hands (reflex_win.py). An answer says "in front" only when Windows confirms it, and a person in the middle of a word
+is not interrupted: the window waits for a short rest of their hands.
+
+Off Windows nothing is touched: there are no windows to list, and arrive() answers that it does not know.
+"""
+
+from __future__ import annotations
+
+import os
+import platform
+import re
+import subprocess
+import time
+
+WIN = os.name == "nt"
+BROWSERS = {"chrome", "msedge", "brave", "firefox", "opera", "vivaldi", "arc", "zen"}
+OURS = re.compile(r"^BUCS(?:\s*·|\s+SIDEKICK|\s*$)")                  # the dashboard and SIDEKICK are never "the new window"
+
+if WIN:
+    import ctypes
+    from ctypes import wintypes as wt
+    u, k32, dwm = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32"), ctypes.WinDLL("dwmapi")      # own copies: nobody else's declarations change
+    u.GetForegroundWindow.restype = u.GetAncestor.restype = u.GetLastActivePopup.restype = wt.HWND
+    u.GetAncestor.argtypes = [wt.HWND, wt.UINT]
+    for _f in ("SetForegroundWindow", "IsWindowVisible", "IsIconic", "BringWindowToTop", "IsWindow", "IsWindowEnabled", "GetLastActivePopup"):
+        getattr(u, _f).argtypes = [wt.HWND]
+    u.ShowWindowAsync.argtypes = [wt.HWND, ctypes.c_int]
+    k32.GetTickCount.restype = wt.DWORD
+    u.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+    u.GetWindowLongW.argtypes = [wt.HWND, ctypes.c_int]
+    u.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.c_void_p]
+    u.GetGUIThreadInfo.argtypes = [wt.DWORD, ctypes.c_void_p]
+    u.SendMessageTimeoutW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM, wt.UINT, wt.UINT, ctypes.c_void_p]
+    dwm.DwmGetWindowAttribute.argtypes = [wt.HWND, wt.DWORD, ctypes.c_void_p, wt.DWORD]
+    k32.OpenProcess.restype = wt.HANDLE
+    k32.CloseHandle.argtypes = [wt.HANDLE]
+    k32.QueryFullProcessImageNameW.argtypes = [wt.HANDLE, wt.DWORD, wt.LPWSTR, ctypes.c_void_p]
+
+    class _Input(ctypes.Structure):
+        _fields_ = [("type", wt.DWORD), ("rest", ctypes.c_size_t * (4 if ctypes.sizeof(ctypes.c_size_t) == 8 else 6))]       # all zero: a mouse message
+
+    class _Last(ctypes.Structure):
+        _fields_ = [("size", wt.UINT), ("tick", wt.DWORD)]
+
+    class _Gui(ctypes.Structure):
+        _fields_ = [("size", wt.DWORD), ("flags", wt.DWORD), ("active", wt.HWND), ("focus", wt.HWND), ("capture", wt.HWND), ("menu", wt.HWND), ("moving", wt.HWND),
+                    ("caret", wt.HWND), ("at", wt.RECT)]
+
+
+# ── looking ──
+def front() -> int:
+    return (u.GetForegroundWindow() or 0) if WIN else 0
+
+
+def title(hwnd) -> str:
+    if not WIN:
+        return ""
+    b = ctypes.create_unicode_buffer(400)
+    u.GetWindowTextW(hwnd, b, 400)
+    return b.value
+
+
+def program(hwnd) -> tuple[str, int]:
+    """(name of the program, its process number)"""
+    if not WIN:
+        return "", 0
+    pid = wt.DWORD()
+    u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    h, name = k32.OpenProcess(0x1000, False, pid.value), ""
+    if h:
+        b, n = ctypes.create_unicode_buffer(500), wt.DWORD(500)
+        if k32.QueryFullProcessImageNameW(h, 0, b, ctypes.byref(n)):
+            name = os.path.splitext(os.path.basename(b.value))[0]
+        k32.CloseHandle(h)
+    return name, pid.value
+
+
+def front_program() -> str:
+    """The name of the program in front ("WindowsTerminal", "Terminal" on a Mac), or "" when that cannot be known."""
+    if WIN:
+        return program(front())[0]
+    if platform.system() == "Darwin":
+        try:
+            who = subprocess.run(["lsappinfo", "front"], capture_output=True, text=True, timeout=2).stdout.strip()
+            got = subprocess.run(["lsappinfo", "info", "-only", "name", who], capture_output=True, text=True, timeout=2).stdout
+            m = re.search(r'=\s*"([^"]*)"', got)
+            return m[1] if m else ""
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    return ""
+
+
+def windows() -> list[dict]:
+    """The windows a person would find in the taskbar, in the order they lie on top of each other."""
+    if not WIN:
+        return []
+    out, top = [], front()
+
+    @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+    def cb(h, _):
+        cloaked = wt.DWORD()
+        dwm.DwmGetWindowAttribute(h, 14, ctypes.byref(cloaked), 4)
+        if u.IsWindowVisible(h) and title(h) and not cloaked.value and not (u.GetWindowLongW(h, -20) & 0x80):                  # no tool windows
+            out.append({"hwnd": h, "title": title(h)[:200], "app": program(h)[0], "front": h == top, "small": bool(u.IsIconic(h))})
+        return True
+    u.EnumWindows(cb, 0)
+    return out
+
+
+def idle_ms() -> int:
+    """How long mouse and keyboard have been resting."""
+    if not WIN:
+        return 1 << 30
+    a = _Last(ctypes.sizeof(_Last), 0)
+    return (k32.GetTickCount() - a.tick) & 0xFFFFFFFF if u.GetLastInputInfo(ctypes.byref(a)) else 1 << 30
+
+
+# ── bringing one to the front ──
+def _ask(h) -> None:
+    u.SetForegroundWindow(h)
+
+
+def _empty_mouse(h) -> None:
+    """A mouse message without movement and without a button: from then on this program had the last input, and Windows lets it ask."""
+    a = _Input()
+    u.SendInput(1, ctypes.byref(a), ctypes.sizeof(a))
+    u.SetForegroundWindow(h)
+
+
+def _join(h) -> None:
+    """Share the input queue of the program in front for a moment. Last, because it waits for that program."""
+    me, other = k32.GetCurrentThreadId(), u.GetWindowThreadProcessId(front(), None)
+    u.AttachThreadInput(me, other, True)
+    u.BringWindowToTop(h)
+    u.SetForegroundWindow(h)
+    u.AttachThreadInput(me, other, False)
+
+
+def bring(hwnd) -> bool:
+    """Put this window in front, also while somebody works in another one. True only when Windows confirms it."""
+    if not WIN or not hwnd or not u.IsWindow(hwnd):
+        return False
+    if u.IsIconic(hwnd):
+        u.ShowWindowAsync(hwnd, 9)
+        _until(lambda: not u.IsIconic(hwnd), 0.4)
+    want = [hwnd]
+    if not u.IsWindowEnabled(hwnd):                           # its own question is open: that is what has to be seen
+        p = u.GetLastActivePopup(hwnd)
+        if p and p != hwnd and u.IsWindowVisible(p):
+            want.insert(0, p)
+    there = lambda: front() in want
+    if there():
+        return True
+    for way, wait in ((_ask, 0.0), (_empty_mouse, 0.12), (_join, 0.2)):
+        way(want[0])
+        if _until(there, wait):
+            _settle(want[0])
+            return True
+    return False
+
+
+def _settle(hwnd) -> None:
+    """Wait (0.2 s at most) until the window itself has taken note that it is in front, so that the next question about its cursor gets the
+    settled answer. A precaution: measured without it, no text landed in a wrong field."""
+    g, r, thread = _Gui(ctypes.sizeof(_Gui)), ctypes.c_size_t(), u.GetWindowThreadProcessId(hwnd, None)
+    _until(lambda: u.GetGUIThreadInfo(thread, ctypes.byref(g)) and g.active == hwnd, 0.2)
+    u.SendMessageTimeoutW(hwnd, 0, 0, 0, 2, 300, ctypes.byref(r))
+
+
+def _until(true, seconds: float, step: float = 0.005) -> bool:
+    end = time.perf_counter() + seconds
+    while not true():
+        if time.perf_counter() >= end:
+            return False
+        time.sleep(step)
+    return True
+
+
+# ── after something was opened ──
+def words(s: str) -> str:
+    return re.sub(r"[\W_]+", " ", (s or "").lower()).strip()
+
+
+def belongs(w: dict, name: str) -> bool:
+    """Does this window look like the program or folder of that name?"""
+    n, here = words(name), f" {words(w['title'])} {words(w['app'])} "
+    return bool(n) and (f" {n} " in here or n.replace(" ", "") == words(w["app"]).replace(" ", ""))
+
+
+def known() -> dict[int, str]:
+    """The windows before something is opened: {window: title}."""
+    return {w["hwnd"]: w["title"] for w in windows()}
+
+
+def arrive(before: dict[int, str], name: str = "", wait: float = 8.0, page: bool = False, start: float | None = None, polite: float = 1.5) -> dict:
+    """Wait for the window that belongs to what was just opened, and bring it to the front. If somebody is typing or moving the mouse at that
+    moment, it waits up to `polite` seconds for a rest.
+
+    A new window counts; one that carries the name at once, any other after a moment. A program that is open only once has no new window:
+    then the one it already had. With `page` a browser window that shows something new counts as well. Answers
+    {"seen", "front", "hwnd", "title", "app", "ms"}; seen is None where windows cannot be watched (not on Windows)."""
+    t0 = start or time.perf_counter()
+    if not WIN:
+        return {"seen": None, "front": None, "ms": 0}
+    first = None
+    while True:
+        now, ws = time.perf_counter() - t0, [w for w in windows() if not OURS.match(w["title"])]
+        new = [w for w in ws if w["hwnd"] not in before]
+        w = next((w for w in new if belongs(w, name)), None)
+        if w is None and new:
+            first = first or now
+            if page or now - first > 0.35:
+                w = new[0]
+        if w is None and page:
+            w = next((w for w in ws if w["app"].lower() in BROWSERS and before.get(w["hwnd"]) != w["title"]), None)
+        if w is None and not page and name and now > 1.2:
+            w = next((w for w in ws if belongs(w, name)), None)
+        if w is not None:
+            if front() != w["hwnd"]:
+                _until(lambda: idle_ms() > 350 or front() == w["hwnd"], polite, 0.03)
+            ok = bring(w["hwnd"])
+            return {"seen": True, "front": ok, "hwnd": w["hwnd"], "title": w["title"], "app": w["app"], "ms": round((time.perf_counter() - t0) * 1000)}
+        if now > wait:
+            return {"seen": False, "front": False, "ms": round(now * 1000)}
+        time.sleep(0.03)

@@ -21,6 +21,7 @@ import time
 from datetime import datetime
 
 import browser
+import programs
 import win_actions
 
 _SECTIONS = {
@@ -538,7 +539,8 @@ _MISHEAR = [
 def normalize(text: str) -> str:
     """Lower-case spoken command without fillers, a leading agent name or polite preamble, with
     the usual Whisper mis-hearings of BUCS commands corrected."""
-    low = re.sub(r"[^\w\s'.:/-]", " ", (text or "").lower())
+    low = re.sub(r"\b([a-z])#", r"\1 sharp", re.sub(r"(?<=\w)\+\+", " plus plus", (text or "").lower()))      # v10.2: "open notepad++" opened Notepad
+    low = re.sub(r"[^\w\s'.:/-]", " ", low)
     low = re.sub(r"\s+", " ", low).strip(" .")
     for _ in range(4):
         new = _POLITE.sub("", _LEAD_NAME.sub("", _FILLER.sub("", low))).strip(" .")
@@ -1171,7 +1173,7 @@ SITES = {
     "google maps": "https://maps.google.com", "maps": "https://maps.google.com",
     "google": "https://www.google.com", "github": "https://github.com",
     "linkedin": "https://www.linkedin.com", "netflix": "https://www.netflix.com",
-    "spotify": "https://open.spotify.com", "whatsapp": "https://web.whatsapp.com",
+    "spotify": "https://open.spotify.com", "whatsapp": "https://web.whatsapp.com", "whatsapp web": "https://web.whatsapp.com",
     "bucs website": "https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/",
     "bobbiey website": "https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/",
 }
@@ -1191,6 +1193,11 @@ async def i_browser(ctx, text, low):
     intent = browser_intent(text)
     if not intent:
         return None
+    known = programs.of(ctx)
+    if known and programs.first(known.items, _opening(low), low):
+        got = await i_programs(ctx, text, low)
+        if got:
+            return got
 
     def do():
         try:
@@ -1204,6 +1211,28 @@ async def i_browser(ctx, text, low):
     return _r(None, action={"name": "browser.open", "target": intent["url"]}, do=do,
               ui=[{"type": "browser", "event": "opened", "url": intent["url"], "name": intent["name"],
                    "fullscreen": intent["fullscreen"]}])
+
+
+def _program(hit: dict) -> dict:
+    return _r(None, action={"name": "win.open_app", "target": hit["name"]}, do=lambda: win_actions.open_program(hit["name"], hit["id"]))
+
+
+async def i_programs(ctx, text, low):
+    """v10.2: any program of this computer by its name, and "switch to Word" for a window that is open. Last, so BUCS's own sections and commands
+    keep their names; "open the weather app" is the program."""
+    got = await programs.meant(ctx, normalize(text), _opening(low))
+    if not got:
+        return None
+    if "count" in got:
+        return _r(f"I can open {got['count']} programs of this computer by name. Say “open” and the name." if got["count"] else "I could not read which programs this computer has.")
+    if "none" in got:
+        return _r(f"There is no program called {got['none']} on this computer.")
+    if "ask" in got:
+        return _r(f"That can be {programs.listing(got['ask'])}. Which one?")
+    if got["do"] == "switch":
+        name = got["name"] if got["name"] != got["name"].lower() else got["name"][:1].upper() + got["name"][1:]
+        return _r(None, action={"name": "win.switch", "target": name}, do=lambda: win_actions.switch_to(got["window"]["hwnd"], name))
+    return _program(got["program"])
 
 
 _OPEN_SECTION = re.compile(r"^(?:open|show|display|bring up|pull up|launch|see|view)(?: up)?(?: me)?\s+(.+)$")
@@ -1238,7 +1267,7 @@ async def i_home(ctx, text, low):
 
 
 HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_home, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_facts, i_intel93, i_osint_mesh,
-            i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_ui, i_windows, i_browser, i_network, i_privacy, i_memory, i_vision, i_missions, i_dashboard]
+            i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_ui, i_windows, i_browser, i_network, i_privacy, i_memory, i_vision, i_missions, i_dashboard, i_programs]
 
 
 _HOWTO = re.compile(r"\bhow (?:do|does|did|to|can|could|should|would|come)\b|^\W*why\b|\bshow me how\b")
