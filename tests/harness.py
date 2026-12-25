@@ -109,7 +109,12 @@ class IsolatedServer:
                 self.proc.kill()
         if getattr(self, "_log", None):
             self._log.close()
-        shutil.rmtree(self.dir, ignore_errors=True)
+        # On Windows the python.exe of .venv starts the real one, which lets go of its databases a moment after this one has ended.
+        for _ in range(40):
+            shutil.rmtree(self.dir, ignore_errors=True)
+            if not self.dir.exists():
+                break
+            time.sleep(0.1)
 
     def log(self) -> str:
         try:
