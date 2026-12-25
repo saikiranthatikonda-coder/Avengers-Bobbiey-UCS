@@ -2,7 +2,8 @@
 # They download several GB, so they run by hand and on integrations/** branches, not on every push.
 #
 #   parts      Silero VAD, Whisper, Piper, PaddleOCR, PDF, YOLOX, Playwright MCP    Linux, macOS, Windows
-#   control    direct control of real Windows programs                              Windows
+#   control    direct control of real programs                                      Windows
+#              "open …", "switch to …" while a person works in another window       Windows, macOS
 #   home       Home Assistant in a container, with its demo home                    Linux
 #   cosyvoice  CosyVoice 300M on the processor                                      Linux
 #
@@ -69,14 +70,21 @@ jobs:
         run: python tools/real_checks.py browser
 
   control:
-    runs-on: windows-latest
-    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.11", cache: pip }
       - run: pip install -r requirements.txt numpy==2.2.0
-      - run: python tools/real_checks.py control
+      - if: runner.os == 'Windows'
+        run: python tools/real_checks.py control
+      - if: ${{ !cancelled() }}
+        run: python tools/real_checks.py programs
 
   home:
     runs-on: ubuntu-latest

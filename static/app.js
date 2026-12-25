@@ -2761,7 +2761,7 @@ function goSee(el) {
 }
 goSee.hand = 0;                                               // the last time the operator scrolled by hand: never fight it
 for (const ev of ["wheel", "touchstart", "mousedown", "keydown"]) addEventListener(ev, () => { goSee.hand = performance.now(); }, { passive: true, capture: true });
-function execDashCmd(target) {
+function execDashCmd(target, by = "voice") {
   const sel = DASH_TARGETS[target]; if (!sel) return;
   const el = document.querySelector(sel); if (!el) return;
   // v9.8: a collapsed section (sectionshell.js) opens when you go to it by voice or link
@@ -2769,7 +2769,7 @@ function execDashCmd(target) {
   goSee(el);
   el.classList.add("flash-target");
   setTimeout(() => el.classList.remove("flash-target"), 2200);
-  logEvent(`<span class="tag">[voice]</span> dashboard control → ${target}`);
+  logEvent(`<span class="tag">[${by}]</span> dashboard control → ${target}`);
 }
 
 /* ═══ CALENDAR INTELLIGENCE ══════════════════════════ */
@@ -4034,7 +4034,11 @@ function handle(msg) {
     case "log":
       logEvent(`<span class="tag">[sys]</span> ${escapeHTML(msg.msg)}`, msg.level || "info"); break;
     case "system":
-      logEvent(`<span class="tag">[sys]</span> ${escapeHTML(msg.msg)}`); break;
+      logEvent(`<span class="tag">[sys]</span> ${escapeHTML(msg.msg)}`);
+      if (msg.event === "restarting" && !window._bucsStopping) {        // SELF-HEALING, or an update started on another device
+        sysOverlay("⟳", "BUCS restarts", `${escapeHTML(msg.msg)}<br>This page reloads by itself when BUCS is back.`); waitForReturn();
+      }
+      break;
     case "update":
       renderVersion(msg); break;
     case "selfheal":
@@ -5581,7 +5585,7 @@ const SECTION_INFO = {
     stats: d => [["PLAN", d.paid ? "BUCS PRO" : "NOT LICENSED"], ["MODE", d.owner ? "OWNER" : d.licensed ? "LICENSED" : "LOCKED"], ["KEY", d.key || "—"],
       ["DAYS LEFT", d.owner ? "∞" : d.days_left], ["INSTALL ID", d.install_id]],
     list: d => Object.entries(d.entitlements || {}).map(([k, v]) => `${v ? "✓" : "🔒"} ${k.replace(/_/g, " ")}`) },
-  "SELF-HEALING · AUTONOMIC CORE": { about: "BUCS watches its own health every 30 s, repairs what it safely can (restarts crashed background tasks, refreshes stale feeds, restarts the scheduler), asks the connected AI to explain failures, and restarts itself through the launcher as a last resort. Code changes are never automatic.",
+  "SELF-HEALING · AUTONOMIC CORE": { about: "BUCS watches its own health every 30 s, repairs what it safely can (restarts crashed background tasks, refreshes stale feeds, restarts the scheduler), asks the connected AI to explain failures, and restarts itself as a last resort: only when it no longer answers or its memory keeps growing. Being busy is no failure. Code changes are never automatic.",
     api: "/api/health", source: "selfheal.py: real measurements of this process (event-loop lag, CPU, RAM), its tasks and scheduler, and feed freshness.",
     stats: d => [["OVERALL", (d.overall || "").toUpperCase()], ["AUTO-REPAIR", d.auto ? "ON" : "OFF"], ["RESTARTS 24 H", d.restarts_24h], ["UNDER LAUNCHER", d.under_launcher ? "YES" : "NO"]],
     list: d => Object.entries(d.checks || {}).map(([k, c]) => `${c.status.toUpperCase()} · ${k} — ${c.detail}`) },

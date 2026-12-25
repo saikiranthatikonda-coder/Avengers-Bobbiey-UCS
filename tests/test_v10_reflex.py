@@ -29,7 +29,7 @@ WIN = {"hwnd": 100, "title": "Customer form", "app": "forms", "front": True, "sm
 class FakeHands:
     def __init__(self, items=None, windows=None, title="Customer form", words=()):
         self.items, self.wins, self.title, self.words = [dict(i) for i in items or FORM], [dict(w) for w in windows or [WIN]], title, list(words)
-        self.did, self.closed, self.gone, self.reads, self.slow = [], 0, set(), 0, 0.0
+        self.did, self.closed, self.gone, self.reads, self.slow, self.opens = [], 0, set(), 0, 0.0, []
 
     async def ask(self, op, wait=0, **kw):
         await asyncio.sleep(self.slow)
@@ -46,10 +46,31 @@ class FakeHands:
             self.did.append((kw["do"], it["name"], kw.get("text", "")))
             if kw["do"] == "set":
                 it["value"] = kw["text"]
+            if kw["do"] in ("set", "focus"):
+                self.cursor_to(kw["n"])
             return {"ok": True}
         if op in ("type", "keys"):
             self.did.append((op, "", kw.get("text") or "+".join(kw["keys"])))
+        if op == "cursor":                                    # as the real helper: where the keyboard is now, not when the window was read
+            i, w = next((i for i in self.items if i.get("focus")), {}), next((w for w in self.wins if w["hwnd"] == kw.get("hwnd")), self.wins[0])
+            return {"hwnd": w["hwnd"], "title": w["title"], "app": w["app"], "kind": i.get("kind", "page"), "name": i.get("name", "text")}
+        if op == "arrive":
+            new = [w for w in self.wins if w["hwnd"] not in dict(kw["before"])]
+            self.did.append(("arrive", kw.get("app", ""), bool(kw.get("page"))))
+            return {"ok": True, "seen": bool(new), "front": bool(new) and not new[0].get("stuck"), **({k: new[0][k] for k in ("hwnd", "title", "app")} if new else {})}
+        if op == "launch":
+            self.did.append(("launch", "", kw["id"]))
+            self.wins += self.opens
+        if op == "keys" and kw["keys"] == ["tab"]:
+            at = next((k for k, i in enumerate(self.items) if i.get("focus")), -1)
+            self.cursor_to(self.items[(at + 1) % len(self.items)]["id"])
         return {"ok": True, "hwnd": 100}
+
+    def cursor_to(self, n):
+        for i in self.items:
+            i.pop("focus", None)
+            if i["id"] == n:
+                i["focus"] = True
 
     async def apps(self):
         return [{"name": "Notepad", "id": "np"}, {"name": "Paint", "id": "pt"}]

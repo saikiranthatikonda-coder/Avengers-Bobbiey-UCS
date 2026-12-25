@@ -6,7 +6,7 @@
 
 **You talk. It listens, sees, thinks, speaks and acts, with your approval. Ten AI agents behind one face, your whole world on one live dashboard, on your own PC, with any model.**
 
-[![Release](https://img.shields.io/badge/release-v10.1.1-00d9ff?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v10.2.0-00d9ff?style=flat-square)](CHANGELOG.md)
 [![Tests](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml/badge.svg)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 ![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-0b2236?style=flat-square)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-2bd46f?style=flat-square)
@@ -36,7 +36,8 @@ BUCS now listens, sees, thinks, speaks, acts and runs your home, in one place an
 | [**CosyVoice**](https://github.com/FunAudioLLM/CosyVoice) | Speaks through your own voice server | both test sentences understood word for word; without a graphics card it needs 6 s per second of speech |
 
 - **Faster than a hand.** On Windows, SIDEKICK presses the real buttons and fills the real fields of a program: five steps in 0.03 to 0.04 s. No pointer to chase, no picture to guess from.
-- **Always your decision.** Send, delete, pay and unlock ask first. Password fields are never filled in or read. **EMERGENCY STOP** ends everything at once.
+- **Every program by its name (v10.2).** "Open Word", "switch to Excel", "open my downloads": it is in front of you, also while you type somewhere else. In that test v10.1 managed 4 of 14, now it is 16 of 16. A slow program follows as soon as your hands rest. HYPERDRIVE chains them: "open notepad then type hello".
+- **Always your decision.** Send, delete, pay and unlock ask first, judged by what the key, the text or the click really hits at that moment, not only by what the AI says about it. Password fields are never filled in or read. **EMERGENCY STOP** ends everything at once.
 - **Nothing hidden.** Every sense shows if it is on, what it is made of and how fast it really is. Optional parts come with one click, their licence and their size, and leave with one click.
 - **Says when it doesn't know (v10.1).** Weather, time, meetings, battery, hazards and aircraft are answered at once, without an AI, but only when BUCS understood the whole sentence. A silent feed is called unknown, never "all clear", and every distance says what it is measured from.
 - **Light on your computer (v10.1).** What is off the screen rests. In the same test the page kept the browser busy 45% of the time instead of 97%.

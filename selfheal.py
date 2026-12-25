@@ -3,7 +3,8 @@ the connected AI to diagnose what it can't, and restarts itself as a last resort
 
 Every CHECK_EVERY seconds it measures real signals (never estimates):
   event loop  — scheduling lag of the asyncio loop (a blocked loop freezes everything)
-  cpu / ram   — this process's own CPU share and memory
+  cpu / ram   — this process's own CPU share and memory. Being busy is no failure: writing down speech takes several cores for as long
+                as somebody talks. A long load gets one line in the log that names the part of BUCS at work, never a restart (v10.2)
   tasks       — the runtime background tasks (telemetry, network, voice) are alive
   scheduler   — APScheduler is running and its jobs exist
   weather / news / google — time since each last succeeded
@@ -13,14 +14,18 @@ Repairs are SAFE and reversible: restart a crashed background task, re-run a
 stale feed, restart the scheduler. Code changes are never made automatically —
 the AI diagnosis can be handed to engineering mode, which still requires the
 commander's approval. A full process restart (through the launcher, which rolls
-back if needed) is the last resort, limited to once per RESTART_COOLDOWN and
-only when BUCS runs under the launcher (BUCS_LAUNCHER=1).
+back if needed) is the last resort: only for a BUCS that no longer answers or
+whose memory keeps growing, limited to once per RESTART_COOLDOWN and only when
+BUCS runs under the launcher (BUCS_LAUNCHER=1).
 """
 
 import asyncio
 import json
 import os
+import sys
+import threading
 import time
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -28,6 +33,8 @@ STATE_FILE = HERE / ".update" / "selfheal.json"
 CHECK_EVERY = 30
 RESTART_COOLDOWN = 30 * 60
 AI_COOLDOWN = 15 * 60
+WAITING = {"threading.py", "queue.py", "thread.py", "windows_events.py", "selectors.py", "socket.py", "ssl.py", "subprocess.py"}      # a thread that is here does nothing
+RESTART_FOR = {"event_loop": "it no longer answered in time", "memory": "its memory kept growing"}
 
 
 class SelfHeal:
@@ -40,6 +47,9 @@ class SelfHeal:
         self._ai_ts = 0.0
         self._lag_ms = 0.0
         self._strikes: dict[str, int] = {}
+        self._struck: dict[str, float] = {}
+        self._busy_since = 0.0
+        self._named: dict[str, float] = {}
         self._proc = None
         self._load()
 
@@ -83,6 +93,41 @@ class SelfHeal:
         await asyncio.sleep(0.05)
         return max(0.0, (time.perf_counter() - t - 0.05) * 1000)
 
+    def _busiest(self) -> str:
+        """The part of BUCS that is at work right now: "voice._transcribe". Half a second of looking at which thread uses the processor, and where it is.
+        Speech and pictures are worked on by threads of a library: then it is the part that waits for that library."""
+        used = lambda: {t.id: t.user_time + t.system_time for t in self._proc.threads()}
+        before, seen, asked = used(), {}, Counter()
+        for _ in range(10):
+            time.sleep(0.05)
+            frames = sys._current_frames()
+            for t in threading.enumerate():
+                f = frames.get(t.ident)
+                if f is None or t is threading.current_thread():
+                    continue
+                works = Path(f.f_code.co_filename).name not in WAITING
+                while f is not None and Path(f.f_code.co_filename).parent != HERE:
+                    f = f.f_back
+                part = f"{Path(f.f_code.co_filename).stem}.{f.f_code.co_name}" if f else t.name.split("-")[0]
+                seen.setdefault(t.native_id, Counter())[part] += 1
+                if works and f:
+                    asked[part] += 1
+        now = used()
+        top = max(now, key=lambda i: now[i] - before.get(i, now[i]), default=None)
+        return (seen.get(top) or asked or Counter(["a library"])).most_common(1)[0][0]
+
+    async def _watch_load(self, cpu: float) -> None:
+        now = time.time()
+        if cpu < 90:
+            self._busy_since = 0.0
+        elif not self._busy_since:
+            self._busy_since = now
+        elif now - self._busy_since >= 2.5 * CHECK_EVERY:
+            part = await asyncio.to_thread(self._busiest)
+            if now - self._named.get(part, 0) > 6 * 3600:      # once is enough to know it
+                self._named[part] = now
+                await self._note("busy", f"BUCS has been busy for {now - self._busy_since:.0f} s ({cpu:.0f}% of one core), mostly in {part}")
+
     def _set(self, key: str, status: str, detail: str, value=None) -> None:
         self.checks[key] = {"status": status, "detail": detail, "value": value, "ts": time.time()}
 
@@ -103,8 +148,11 @@ class SelfHeal:
                 self._proc.cpu_percent(None)
             cpu = self._proc.cpu_percent(None)
             rss = self._proc.memory_info().rss / 1048576
-            self._set("cpu", "ok" if cpu < 60 else "warn" if cpu < 90 else "fail", f"{cpu:.0f}% of one core", round(cpu))
-            self._set("memory", "ok" if rss < 1200 else "warn" if rss < 2500 else "fail", f"{rss:.0f} MB", round(rss))
+            share = cpu / (psutil.cpu_count() or 1)
+            most = max(2500, psutil.virtual_memory().total / 1048576 * 0.35)       # a large speech model alone needs 1.5 to 3 GB
+            self._set("cpu", "ok" if share < 50 else "warn", f"{share:.0f}% of this computer", round(share, 1))
+            self._set("memory", "ok" if rss < most / 2 else "warn" if rss < most else "fail", f"{rss:.0f} MB", round(rss))
+            await self._watch_load(cpu)
         except Exception as e:
             self._set("cpu", "unknown", f"unavailable: {e}")
 
@@ -198,14 +246,15 @@ class SelfHeal:
             if k not in bad:
                 self._strikes.pop(k)
         for k in bad:
-            self._strikes[k] = self._strikes.get(k, 0) + 1
+            if time.time() - self._struck.get(k, 0) > CHECK_EVERY * 0.6:       # three clicks on RUN CHECKS are not 90 s of failure
+                self._strikes[k], self._struck[k] = self._strikes.get(k, 0) + 1, time.time()
         persistent = [k for k, n in self._strikes.items() if n >= 3]        # ~90 s of failure
         if bad and time.time() - self._ai_ts > AI_COOLDOWN:
             await self.diagnose(auto=True)
-        if persistent and repair and any(k in ("event_loop", "cpu", "memory") for k in persistent):
+        if persistent and repair and any(k in RESTART_FOR for k in persistent):
             await self._restart("persistent failure: " + ", ".join(persistent))
 
-    CORE_CHECKS = ("event_loop", "cpu", "memory", "tasks", "scheduler")
+    CORE_CHECKS = ("event_loop", "memory", "tasks", "scheduler")
 
     def catastrophic(self) -> list[str]:
         """Core checks that have FAILED for >= 3 consecutive measurements (~90 s). Used by
@@ -229,10 +278,11 @@ class SelfHeal:
             return
         self._restarts.append(time.time())
         await self._note("restart", f"restarting BUCS to recover ({why})", "error")
-        import signal
-        from updater import request_exit
-        request_exit(HERE, "restart")
-        asyncio.get_running_loop().call_later(1.0, signal.raise_signal, signal.SIGINT)
+        hub = self.state.get("hub")
+        if hub:
+            plain = " and ".join(text for k, text in RESTART_FOR.items() if k in why) or why
+            await hub.broadcast({"type": "system", "event": "restarting", "msg": f"BUCS restarts itself: {plain}."})
+        self.state["exit_soon"]("restart")                    # main._exit_soon: the same way out as "shut down", with its safety net
 
     async def diagnose(self, auto: bool = False) -> dict:
         """Plain-language diagnosis from the connected AI, grounded in the real check results."""

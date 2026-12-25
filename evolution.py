@@ -459,13 +459,21 @@ class Evolution:
                 await self._log(f"heartbeat: {plain.many(len(res['new']), 'new improvement')} identified")
             return {"ok": True, "ms": ms, **{k: len(v) for k, v in res.items()}}
 
+    @staticmethod
+    def quiet() -> bool:
+        """Nobody has touched this computer for ten minutes and it has memory to spare: the moment for the complete self-test, which takes minutes.
+        The button RUN TESTS starts it at any time."""
+        import frontwin
+        import psutil
+        return frontwin.idle_ms() > 600_000 and psutil.virtual_memory().available > 1.5 * 2 ** 30
+
     async def _maybe_scheduled(self) -> None:
         now = time.time()
         if self.owner and not self.tests["running"]:
             last = (self.tests.get("last") or {}).get("ts", 0)
             due = max(last + self.settings["tests_every_h"] * 3600, PROCESS_START + 600)
             self.tests["next"] = due
-            if now >= due:
+            if now >= due and await asyncio.to_thread(self.quiet):
                 self._spawn(self.run_tests())
         r_last = (self.research or {}).get("ts", 0)
         if (self.owner or self.active_install) and now - r_last > self.settings["research_every_h"] * 3600 \
@@ -532,7 +540,7 @@ class Evolution:
 
             def run():
                 t0 = time.time()
-                proc = subprocess.Popen([py, "-m", "unittest", "discover", "-s", "tests"], cwd=self.root,
+                proc = sbx.background([py, "-m", "unittest", "discover", "-s", "tests"], cwd=self.root,
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=NO_WINDOW,
                                         env={**os.environ, "PYTHONIOENCODING": "utf-8"})
                 try:

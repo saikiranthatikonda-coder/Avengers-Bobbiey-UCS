@@ -3,6 +3,7 @@ import platform
 import re
 import shutil
 import subprocess
+import threading
 import webbrowser
 from pathlib import Path
 
@@ -60,10 +61,29 @@ def _find_browser() -> tuple[str | None, str | None]:
     return (None, None)
 
 
-def open_url(url: str, fullscreen: bool = False, app_mode: bool = True) -> dict:
+def open_url(url: str, fullscreen: bool = False, app_mode: bool = True, patience: float = 0.0) -> dict:
     """Open a URL in a real browser window. Chrome/Edge preferred for fullscreen + app mode.
-    Only http(s) web URLs: never a local path, custom protocol or a browser switch."""
-    import re
+    Only http(s) web URLs: never a local path, custom protocol or a browser switch.
+    v10.2: the window comes to the front (Windows). With `patience` the answer waits up to that many seconds and says in "front" whether it is there."""
+    import frontwin
+    before = frontwin.known()
+    r = _open(url, fullscreen, app_mode)
+    if r.get("opened") and frontwin.WIN:
+        box: dict = {}
+
+        def show():
+            box.update(frontwin.arrive(before, "", max(8.0, patience), page=True, polite=0 if patience else 1.5))
+            if box.get("seen") is False:
+                frontwin.later(before, page=True)              # the first start of a browser can take longer than that
+        t = threading.Thread(target=show, daemon=True, name="page to the front")
+        t.start()
+        if patience:
+            t.join(patience)
+            r["front"] = bool(box.get("front"))
+    return r
+
+
+def _open(url: str, fullscreen: bool, app_mode: bool) -> dict:
     from urllib.parse import urlsplit
     url = (url or "").strip()
     if not re.match(r"^https?://", url, re.I) or not urlsplit(url).netloc or any(c in url for c in '\r\n"'):

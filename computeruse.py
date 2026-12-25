@@ -186,6 +186,8 @@ class Engine:
         self.adapter_factory = None
         self.titles_fn = None
         self.direct_fn = None              # async (engine, deadline) -> True when the task ended there
+        self.cursor_fn = None              # () -> where the cursor is (core.at_cursor)
+        self._yes, self._at = "", None     # for the step under way: the category the operator allowed, and the place the gate has judged
 
     # ── persistence ─────────────────────────────────────────────────────
     def _load(self, name: str, default):
@@ -282,6 +284,51 @@ class Engine:
                 "hotkey": core.EMERGENCY_HOTKEY if os.name == "nt" else "", "failsafe": "mouse into any screen corner"}
 
     # ── task lifecycle ──────────────────────────────────────────────────
+    async def _cursor(self, action: dict, frame: core.Frame | None = None) -> dict | None:
+        """Where this action would land, for the gate (core.at_cursor): the control with the keyboard, or the one under the click. Not asked for a harmless
+        key, nor by a test that brings its own screen."""
+        if not core.asks_cursor(action):
+            return None
+        if self.cursor_fn is not None:
+            return self.cursor_fn()
+        if self.executor is not None or self.capture_fn is not None:
+            return None
+        import frontwin
+        import reflex
+        hands = self.state.setdefault("reflex_hands", reflex.Hands()) if reflex.available()[0] else None
+        if action["type"] in core.PRESS:
+            x, y = frame.to_screen(action["x"], action["y"]) if frame is not None and "x" in action else (None, None)
+            if hands is not None:
+                r = await hands.ask("under", 2, x=x, y=y)
+            elif core.IS_MAC:
+                import frontmac
+                r = await asyncio.to_thread(frontmac.under, x, y)
+            else:
+                return None
+            return r if r.get("kind") else None
+        if hands is not None:
+            r = await hands.ask("cursor", 3, letters=core.letters(action), alt="alt" in (action.get("keys") or ()))
+            if r.get("kind"):                                 # this way works where programs do not describe themselves: an unknown place is not a field here
+                return {**r, "kind": "" if r["kind"] == "unknown" else r["kind"]}
+        if core.IS_MAC:
+            import frontmac
+            return await asyncio.to_thread(frontmac.cursor)
+        return {"app": await asyncio.to_thread(frontwin.front_program)}
+
+    async def _here(self):
+        """What is in front while the operator is asked (None: a test's own screen)."""
+        if self.executor is not None or self.capture_fn is not None:
+            return None
+        import frontwin
+        return await asyncio.to_thread(frontwin.here)
+
+    async def _back(self, action: dict, frame: core.Frame | None, was: dict | None, front) -> bool:
+        """The operator has answered, perhaps in another window (the dashboard): the step goes where it was meant to go, or nowhere."""
+        import frontwin
+        if front and not await asyncio.to_thread(frontwin.back, front):
+            return False
+        return was is None or core.same_place(was, await self._cursor(action, frame))
+
     def direct_ready(self) -> bool:
         """Real controls first? (Windows, switched on, and not a test that brings its own screen)"""
         if self.direct_fn is not None:
@@ -451,15 +498,7 @@ class Engine:
     # ── the loop ────────────────────────────────────────────────────────
     def _job(self, frame: core.Frame) -> models.Job:
         t = self.task
-        try:
-            import win_actions
-            apps = sorted(win_actions.APPS) if os.name == "nt" else []
-        except Exception:
-            apps = []
-        if os.name != "nt":
-            apps = ["any installed application by name"] if os.uname().sysname == "Darwin" else []
-        if not self.settings["allow_apps"]:
-            apps = []
+        apps = ["the name of any program installed on this computer"] if self.settings["allow_apps"] and _platform() in ("Windows", "Darwin") else []
         mon = (f"Monitor {self.settings['monitor']} of the desktop."
                if self.settings["monitor"] != 1 else "")
         return models.Job(task=t["task"], step=t["n"] + 1, max_steps=t["max_steps"], platform=_platform(),
@@ -664,13 +703,15 @@ class Engine:
                         await self._audit("computeruse.reply", t["id"])
                         continue
                     # ── gate ──
+                    self._yes, self._at = "", await self._cursor(action, frame)
                     gate = core.check_action(action, plan.reasoning, bool(item.get("sensitive")),
-                                             item.get("sensitive_reason") or "", s["approve_all"])
+                                             item.get("sensitive_reason") or "", s["approve_all"], cursor=self._at)
                     if gate.verdict == core.REFUSE:
                         res["text"] = await self._refused(action, desc if a_type != "type" else "type [withheld secret]", gate, plan.reasoning, frame)
                         failed = True
                         continue
                     if gate.verdict == core.APPROVE:
+                        front = await self._here()
                         d = await self._ask_approval(action, gate, plan.reasoning, frame, desc)
                         if d != "approve":
                             denials += 1
@@ -686,6 +727,14 @@ class Engine:
                                 c.pause("approval timed out — task paused")
                             if denials >= 5:
                                 raise _Fail("the operator denied 5 actions")
+                            continue
+                        self._yes = gate.category
+                        if a_type in core.POINTER + ("drag", "type", "key", "hold_key", "mouse_down") and not await self._back(action, frame, self._at, front):
+                            res["text"] = "Approved, but the window changed while the operator decided, so nothing was done. Take a fresh screenshot and do that step again."
+                            failed = True
+                            self._record(action, desc, "not done: the window had changed", False, plan.reasoning, gate.as_dict(), frame)
+                            if not native:
+                                t["notes"].append(res["text"])
                             continue
                     # ── execute ──
                     await c.checkpoint()
@@ -783,11 +832,13 @@ class Engine:
             if not s["allow_apps"]:
                 raise core.ActionError("launching apps is disabled in settings")
             return await asyncio.to_thread(_open_app, a["app"])
+        if t == "switch_app":
+            return await asyncio.to_thread(_switch_app, a["app"])
         if t == "open_url":
             if not s["allow_urls"]:
                 raise core.ActionError("opening URLs is disabled in settings")
             import browser
-            r = await asyncio.to_thread(browser.open_url, a["url"], False, False)
+            r = await asyncio.to_thread(browser.open_url, a["url"], False, False, 6)
             return bool(r.get("opened")), "OK" if r.get("opened") else r.get("error", "failed"), None
         inp, wd = self.inp, self.watchdog
         if inp is None:
@@ -796,8 +847,12 @@ class Engine:
         try:
             wd.agent_busy.set()
             import pyautogui
+
+            async def where(part):
+                await self.ctl.checkpoint()
+                return await self._cursor(part, frame)
             try:
-                return await asyncio.to_thread(_drive, inp, a, frame)
+                return await core.by_strokes(a, where, lambda part: asyncio.to_thread(_drive, inp, part, frame), self._yes, self._at)
             except pyautogui.FailSafeException as e:
                 raise _Emergency(str(e) or "fail-safe corner") from None
         finally:
@@ -900,15 +955,30 @@ def _open_app(name: str) -> tuple[bool, str, None]:
     sysname = platform.system()
     if sysname == "Windows":
         import win_actions
-        r = win_actions.open_app(name)
-        return bool(r.get("ok")), r.get("say", ""), None
+        r = win_actions.open_app(name, 10)                    # the next step works in that window: it has to be there first
+        return bool(r.get("ok") and r.get("front")), r.get("say", ""), None
     if sysname == "Darwin":
         try:
-            p = subprocess.run(["open", "-a", name], capture_output=True, text=True, timeout=10)
+            import programs
+            hits = programs.find(programs.CURRENT.items, name) if programs.CURRENT else []        # "VS Code" is "Visual Studio Code.app"
+            p = subprocess.run(["open", "-a", hits[0]["id"] if len(hits) == 1 else name], capture_output=True, text=True, timeout=10)
             return p.returncode == 0, "OK" if p.returncode == 0 else (p.stderr.strip()[:200] or "not found"), None
         except Exception as e:
             return False, str(e)[:200], None
     return False, "launching apps is supported on Windows and macOS only", None
+
+
+def _switch_app(name: str) -> tuple[bool, str, None]:
+    """The window of a program that is open already, to the front."""
+    if _platform() != "Windows":
+        return _open_app(name)                                # a Mac brings the running program to the front by itself
+    import programs
+    import win_actions
+    w = programs.open_window(name)
+    if not w:
+        return False, f"no window of {name} is open", None
+    r = win_actions.switch_to(w["hwnd"], name)
+    return r["ok"], r["say"], None
 
 
 def _drive(inp, a: dict, frame: core.Frame) -> tuple[bool, str, None]:

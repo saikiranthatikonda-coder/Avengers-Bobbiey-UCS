@@ -414,7 +414,7 @@ class Launcher:
             if restart.exists():
                 restart.unlink(missing_ok=True)
                 shutdown.unlink(missing_ok=True)          # an update restart wins over a stale stop
-                log("restarting into the updated version")
+                log("restarting")
                 try:
                     if verify.exists() and json.loads(verify.read_text(encoding="utf-8")).get("requirements_changed"):
                         self.pip_install()

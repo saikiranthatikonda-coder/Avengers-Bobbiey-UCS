@@ -2,6 +2,8 @@ import asyncio
 import json
 import mimetypes
 import os
+import sys
+import threading
 import time
 
 import httpx
@@ -364,6 +366,12 @@ async def lifespan(app: FastAPI):
         if state.get("runtime_started"):
             scheduler.shutdown(wait=False)
         tts.stop()
+        if "evolution_sandbox" in sys.modules:
+            sys.modules["evolution_sandbox"].stop_all()        # v10.2: a self-test under way ends with BUCS
+        state["closed_at"] = time.time()                       # everything is saved and switched off: _end_anyway counts from here
+        program = getattr(sys.modules.get("__main__"), "__spec__", None)
+        if program and program.name.startswith("uvicorn"):     # Ctrl+C ends it too; never when a test or another program holds this app
+            _end_anyway("stop")
 
 
 app = FastAPI(lifespan=lifespan, title="JARVIS")
@@ -675,7 +683,7 @@ async def ask(req: Ask, request: Request):
     intent = intents.browser_intent(req.prompt)
     if intent:
         try:
-            result = browser.open_url(intent["url"], fullscreen=intent["fullscreen"])
+            result = await asyncio.to_thread(browser.open_url, intent["url"], intent["fullscreen"])
             success = bool(result.get("opened"))
         except Exception as e:
             result = {"opened": False, "error": str(e)}
@@ -1014,7 +1022,7 @@ class BrowserReq(BaseModel):
 
 @app.post("/api/browser/open")
 async def browser_open(req: BrowserReq):
-    result = browser.open_url(req.url, fullscreen=req.fullscreen, app_mode=req.app_mode)
+    result = await asyncio.to_thread(browser.open_url, req.url, req.fullscreen, req.app_mode)
     await state["hub"].broadcast({
         "type": "browser", "event": "opened",
         "url": req.url, "name": req.url, **result,
@@ -2115,6 +2123,37 @@ def _exit_soon(reason: str) -> None:
     import signal
     request_exit(Path(__file__).parent, reason)
     asyncio.get_running_loop().call_later(0.8, signal.raise_signal, signal.SIGINT)
+    _end_anyway(reason)
+
+
+def _end_anyway(reason: str) -> None:
+    """v10.2: a thread that waited for a slow answer kept the closed BUCS in memory and its restart from coming back. Now BUCS ends 1.5 s after
+    everything is saved and switched off, at the latest after 9 s, and writes down what it did not wait for: names of functions, no contents."""
+    if state.get("ending"):
+        return
+    state["ending"], loop = reason, asyncio.get_running_loop()
+
+    def gone():
+        end = time.time() + 9
+        while time.time() < end and time.time() - state.get("closed_at", end) < 1.5:
+            time.sleep(0.1)
+        try:
+            import faulthandler
+            with open(Path(__file__).parent / ".update" / "closing.log", "w", encoding="utf-8") as f:
+                f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {reason}: ended without waiting for these\n")
+                for t in asyncio.all_tasks(loop):
+                    f.write(f"task {getattr(t.get_coro(), '__qualname__', '?')}: " + " < ".join(f"{Path(s.f_code.co_filename).name}:{s.f_lineno}" for s in t.get_stack(limit=3)) + "\n")
+                f.flush()
+                faulthandler.dump_traceback(file=f, all_threads=True)
+        except Exception:
+            pass
+        if "evolution_sandbox" in sys.modules:
+            sys.modules["evolution_sandbox"].stop_all()
+        os._exit(0)
+    threading.Thread(target=gone, daemon=True, name="closing").start()
+
+
+state["exit_soon"] = _exit_soon                                # SELF-HEALING restarts BUCS this way (selfheal.py)
 
 
 # ═══ FEATURE MODULES (disaster.py, devices.py, secagent.py) ═══
@@ -2124,7 +2163,7 @@ def _exit_soon(reason: str) -> None:
 import importlib  # noqa: E402
 
 FEATURE_MODULES = ("addons", "disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
-                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "sidekick", "hotline", "eyes", "mouth", "homelink", "reflex", "webhands", "connection", "liveline")
+                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "sidekick", "hotline", "eyes", "mouth", "homelink", "reflex", "webhands", "programs", "connection", "liveline")
 state["app"] = app            # v9.17: section readers (dashboard_context) need the ASGI app for live snapshots
 _feature_ctx = {"state": state, "app": app, "audit": lambda action, detail="": _audit(action, detail),
                 "commander": lambda: _commander(), "host_only": lambda request: _host_only(request),

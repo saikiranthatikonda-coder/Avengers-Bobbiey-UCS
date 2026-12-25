@@ -1,6 +1,7 @@
 /* COMMAND NEXUS · v9.15 — one keystroke to anything in BUCS.
    Ctrl+K (⌘K on a Mac) or "/" opens it. Type to:
      · jump to any section (fuzzy match on its live title) — opens it in FOCUS view
+     · ▣ open any program of this computer by its name (v10.2, programs.js)
      · ⚡ run it with HYPERDRIVE (the server's Computer Use gate decides; a countdown opens the
        HYPERDRIVE panel so CANCEL is on screen)
      · 🐝 give it to MISSION SWARM · ⚔ fight it out in MODEL ARENA
@@ -21,6 +22,22 @@
   const LENS_RX = /^(explain|lens|what does|what's on|whats on|read me)\s+(the\s+)?/i;
   const SWARM_VERB = /^(plan|am i|should i|what should|brief me|how is|is it safe|prepare|summari[sz]e my|what's happening|whats happening)\b/i;
   const RECENT_KEY = "bucs.nexus.recent.v1";
+  /* v10.2 · every place on the page by the names people use for it, the small cards too: the same keys and words as the spoken commands (DASH_TARGETS in
+     app.js, VOICE_SECTIONS and ALONE_SECTIONS in intents.py; a test keeps them equal) */
+  const PLACES = {
+    core: ["HUMAN × AI CONNECTION", "sidekick core|core|human x ai connection|human ai connection|human by ai connection|ai connection|connection center|connection centre|command center|command centre|senses"],
+    hyperdrive: ["HYPERDRIVE", "hyper drive"], mind: ["AGENT MIND", "mind"], forge: ["ROUTINE FORGE", "routines|forge"], swarm: ["MISSION SWARM", "swarm"], frontier: ["AI FRONTIER", "frontier"],
+    arena: ["MODEL ARENA", "arena"], truth: ["TRUTH ENGINE", "truth"], horizon: ["HORIZON", "next 24 hours"], globalmap: ["GLOBAL ACTIVITY MAP", "global map|activity map|world map|globe|earth|map|satellite"],
+    weather: ["WEATHER", "forecast|weather forecast|rain|temperature"], news: ["WORLD FEED", "news|news feed|headlines"], agenda: ["AGENDA", "calendar|schedule|meetings"], camera: ["OPERATOR CAMERA", "camera|webcam"],
+    roster: ["AGENT ARMY", "roster|agents|avengers|army|team"], network: ["NETWORK", "internet|wifi"], brief: ["SITUATION BRIEF", "brief"], trips: ["TRIPS", "flights"], osint: ["OSINT THEATRE", "osint|osint theater|world monitor|intelligence theatre"],
+    disaster: ["DISASTER RESPONSE", "disaster|disasters|disaster map|disaster centre|disaster center|earthquakes"], incidents: ["WATCH ZONES & INCIDENTS", "incidents|watch zones|zones"], radar: ["SURROUNDINGS RADAR", "radar|situational awareness|situation awareness|surroundings"],
+    travel: ["TRAVEL MODE", "travel|my trip location|new location"], mesh: ["DEVICE MESH", "mesh"], devices: ["DEVICES", "devices"], audio: ["AUDIO LINK", "audio|audio devices|bluetooth|headset"], screens: ["SCREEN LINK", "screens|displays|digital screens"],
+    connections: ["CONNECTIONS HUB", "connections"], computeruse: ["COMPUTER USE", "computer use"], phone: ["PHONE AGENT", "phone|call desk"], privacy: ["PRIVACY SHIELD", "privacy"], sentinel: ["DOOM SENTINEL", "sentinel"],
+    secagent: ["CYBER ANALYST", "security agent"], threats: ["THREAT MONITOR", "threats|threat|security|threat matrix|threat board"], timemachine: ["TIME MACHINE", "history"], openintel: ["OPEN INTELLIGENCE", "open intel"],
+    agentos: ["AI CORE", "ai control center|control center"], evolution: ["AUTONOMOUS EVOLUTION", "evolution"], insights: ["JARVIS INSIGHTS", "insights"], readiness: ["MISSION READINESS", "readiness"], system: ["RESOURCE MONITOR", "system|system monitor|system vitals|resources|cpu|memory"],
+    hardware: ["EXTERNAL HARDWARE", "hardware"], fleet: ["COMMAND FLEET", "fleet|nodes|computers"], selfheal: ["SELF-HEALING", "self healing|self heal"], missions: ["MISSIONS", "orchestration"], decisions: ["DECISION SUPPORT", "decisions"],
+    productivity: ["OPERATOR PRODUCTIVITY", "productivity|focus"], brain: ["LOCAL AI", "brain|local models"], enterprise: ["ENTERPRISE COMMAND", "enterprise"], licence: ["LICENCE", "license"], india: ["INDIA · NATIONAL GRID", "india|india map|national grid"], telangana: ["TELANGANA", "telangana map"],
+  };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const post = (u, b) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b || {}) })
     .then(async r => { let j = {}; try { j = await r.json(); } catch (e) {} if (!r.ok && j.ok === undefined) j.ok = false; return j; });
@@ -61,10 +78,22 @@
     document.querySelectorAll("main .panel[id], main section[id]").forEach(el => {
       if (have.has(el.id) || el.closest(".ss-shell")) return;
       const t = el.querySelector(".panel-title, .bs-title, h2, h3");
-      const title = t ? t.textContent.replace(/\s+/g, " ").replace(/ⓘ/g, "").trim() : "";
+      const title = t ? t.textContent.replace(/\s+/g, " ").replace(/[ⓘ◇].*$/, "").trim() : "";
       if (title && el.offsetParent !== null) { out.push({ id: el.id, title, plain: true, kick: "" }); have.add(el.id); }
     });
+    const at = typeof DASH_TARGETS === "undefined" ? {} : DASH_TARGETS, named = new Set(), flat = s => s.toLowerCase().replace(/[^a-z0-9]+/g, " ");
+    for (const [key, [name, words]] of Object.entries(PLACES)) {
+      const el = at[key] && document.querySelector(at[key]); if (!el) continue;
+      const own = named.has(el) ? null : out.find(s => s.id && s.id === el.id), say = (name + "|" + words).toLowerCase();
+      named.add(el);
+      if (!own) { out.push({ id: el.id, place: key, title: name, kick: "", words: say }); continue; }
+      own.words = say;
+      if (!flat(own.title).includes(flat(name))) { own.kick = own.title; own.title = name; }      // the name is what is looked for, the headline explains it
+    }
     return out;
+  }
+  function called(q, words) {
+    return Math.max(0, ...(words || "").split("|").map(w => w === q ? 100 : w && w.startsWith(q) ? 92 : w.includes(" " + q) ? 80 : 0));
   }
 
   function recent() { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]").slice(0, 5); } catch (e) { return []; } }
@@ -91,24 +120,28 @@
       recent().forEach(r => res.push({ ...r, hint: "RECENT", score: 1 }));
       const FEATURED = ["core-mount", "hyperdrive-mount", "mind-mount", "forge-mount", "swarm-mount", "frontier-mount", "arena-mount", "truth-mount", "horizon-mount", "osint-mount", "disaster-mount"];
       const all = sections(), rank = s => { const i = FEATURED.indexOf(s.id); return i < 0 ? 99 : i; };
-      all.slice().sort((a, b) => rank(a) - rank(b)).slice(0, 8).forEach(s => res.push({ kind: "sec", id: s.id, label: s.title, kick: s.kick, hint: "SECTION", score: 0, plain: s.plain }));
+      all.slice().sort((a, b) => rank(a) - rank(b)).slice(0, 8).forEach(s => res.push({ kind: "sec", id: s.id, label: s.title, kick: s.kick, hint: "SECTION", score: 0, plain: s.plain, place: s.place }));
       return res;
     }
     if (FORGE_RX.test(raw)) res.push({ kind: "forge", text: raw, label: `ROUTINE FORGE: ${raw}`, hint: "SCHEDULE IT", score: 190 });
     if (LENS_RX.test(raw)) {
       const q2 = raw.replace(LENS_RX, "").replace(/\s+(section|panel)$/i, "");
-      const best = sections().map(s => ({ s, sc: Math.max(score(q2, s.title), score(q2, s.kick || ""), score(q2, s.id.replace(/-(mount|row)$/, "").replace(/[-_]/g, " "))) }))
-        .filter(x => x.sc >= 20).sort((a, b) => b.sc - a.sc).slice(0, 3);
+      const best = sections().map(s => ({ s, sc: Math.max(called(q2.toLowerCase(), s.words), score(q2, s.title), score(q2, s.kick || ""), score(q2, s.id.replace(/-(mount|row)$/, "").replace(/[-_]/g, " "))) }))
+        .filter(x => x.sc >= 20 && x.s.id).sort((a, b) => b.sc - a.sc).slice(0, 3);
       best.forEach((x, i) => res.push({ kind: "lens", id: x.s.id, label: `AI LENS: explain ${x.s.title}`, kick: x.s.kick, hint: "EXPLAIN", score: 230 - i * 10 }));
     }
-    const oneWord = !/\s/.test(raw) && raw.length <= 14;
+    const bare = raw.replace(/^(?:please\s+)?(?:(?:open|show(?: me)?|go to|jump to|bring up)\s+)?(?:(?:the|my)\s+)?(?=\S)/i, "").replace(/(\S)\s+(?:section|panel|card)$/i, "$1").toLowerCase();
+    const oneWord = !/\s/.test(bare) && bare.length <= 14;
     sections().forEach(s => {
       const words = s.id.replace(/-(mount|row)$/, "").replace(/[-_]/g, " ");
-      let sc = Math.max(score(raw, s.title), score(raw, s.kick || "") * 0.95, score(raw, words) * 0.95);
-      if (sc >= 24 && oneWord) sc += 45;   // a single word is usually a place to go, not a question
-      if (sc < 12) sc = 0;              // a single word is usually a place to go, not a question
-      if (sc > 0) res.push({ kind: "sec", id: s.id, label: s.title, kick: s.kick, hint: "SECTION", score: sc, plain: s.plain });
+      const name = called(bare, s.words);
+      let sc = Math.max(name, score(bare, s.title), score(bare, s.kick || "") * 0.95, score(bare, words) * 0.95);
+      if (name === 100 && bare !== raw.toLowerCase()) sc = 190;           // "open weather": BUCS's own section, as for a spoken command
+      else if (sc >= 24 && oneWord) sc += 45;                             // a single word is usually a place to go, not a question
+      if (sc >= 12) res.push({ kind: "sec", id: s.id, label: s.title, kick: s.kick, hint: "SECTION", score: sc, plain: s.plain, place: s.place });
     });
+    const P = window.BucsPrograms, opens = P && P.verb.exec(raw);          // a section with the same name comes first, unless "open …" is typed
+    (P && !/^(?:open|launch|start|switch|bring up|run)$/i.test(raw) ? P.best(opens ? opens[2] : raw, opens ? 5 : 3) : []).forEach((n, i) => res.push({ kind: "app", name: n, label: `Open ${n}`, hint: "PROGRAM", score: (opens ? 185 : P.same(n, raw) ? 144 : 90) - i }));
     const hdBoost = HD_VERB.test(raw) ? 120 : 8, swBoost = SWARM_VERB.test(raw) ? 110 : 6;
     res.push({ kind: "hd", text: raw.replace(/^hyper ?drive[,:]?\s*/i, ""), label: `HYPERDRIVE: ${raw}`, hint: HD_VERB.test(raw) ? "DOES IT" : "PC ACTION", score: hdBoost });
     res.push({ kind: "ask", agent: AGENTS[0], text: raw, label: `Ask JARVIS: “${raw}”`, hint: "ANSWER HERE", score: 60 });
@@ -141,11 +174,20 @@
   }
   async function run(it) {
     if (!it || busy) return;
-    if (it.kind === "sec") { remember({ k: "sec:" + it.id, kind: "sec", id: it.id, label: it.label, plain: it.plain }); return goSection(it.id, it.plain); }
+    if (it.kind === "sec") {
+      remember({ k: "sec:" + (it.place || it.id), kind: "sec", id: it.id, label: it.label, plain: it.plain, place: it.place });
+      if (it.place) { close(); return execDashCmd(it.place, "nexus"); }       // app.js: a card inside a row, or a part of a column
+      return goSection(it.id, it.plain);
+    }
     if (it.kind === "ask" && !it.text) { inp.value = "@" + it.agent[0] + " "; inp.focus(); return render(); }
     busy = true; root.classList.add("busy");
     try {
-      if (it.kind === "hd") {
+      if (it.kind === "app") {
+        say(`<span class="nx-spin"></span> Opening ${esc(it.name)}…`);
+        const r = await window.BucsPrograms.open(it.name);
+        remember({ k: "app:" + it.name, kind: "app", name: it.name, label: it.label });
+        say(`${r.ok ? "" : "<b>Not opened.</b> "}${esc(r.say)}`, r.ok ? "good" : "bad");
+      } else if (it.kind === "hd") {
         say(`<span class="nx-spin"></span> HYPERDRIVE is checking “${esc(it.text)}” against the safety gate…`);
         const r = await post("/api/hyperdrive/go", { text: it.text });
         remember({ k: "hd:" + it.text, kind: "hd", text: it.text, label: `HYPERDRIVE: ${it.text}` });
@@ -209,7 +251,7 @@
     root.innerHTML = `<div class="nx-back" data-x="1"></div>
       <div class="nx-box" role="dialog" aria-modal="true" aria-label="Command Nexus">
         <div class="nx-top"><span class="nx-brand">COMMAND NEXUS</span><input id="nx-in" type="text" autocomplete="off" spellcheck="false"
-          role="combobox" aria-expanded="true" aria-controls="nx-list" placeholder="Jump to a section, or say what to do…  (@widow to ask an agent)"><kbd>ESC</kbd></div>
+          role="combobox" aria-expanded="true" aria-controls="nx-list" placeholder="Jump to a section, open a program, or say what to do…"><kbd>ESC</kbd></div>
         <div class="nx-pulse" id="nx-pulse"></div>
         <ul class="nx-list" id="nx-list" role="listbox"></ul>
         <div class="nx-out" id="nx-out" hidden aria-live="polite"></div>
@@ -234,6 +276,7 @@
     if (open) { inp.focus(); return; }
     prevFocus = document.activeElement; open = true; root.hidden = false; out.hidden = true;
     inp.value = prefill || ""; sel = 0; render(); pulse();
+    if (window.BucsPrograms) window.BucsPrograms.load().then(() => { if (open && inp.value.trim()) render(); });
     requestAnimationFrame(() => { root.classList.add("in"); inp.focus(); });
   }
   function close() {

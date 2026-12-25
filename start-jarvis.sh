@@ -109,7 +109,7 @@ while true; do
   RC=$?
   if [ -f "$UPD/restart.flag" ]; then
     rm -f "$UPD/restart.flag" "$UPD/shutdown.flag"
-    echo "[boot] Restarting into the updated version..."
+    echo "[boot] Restarting..."
     if [ -f "$UPD/verify.json" ] && ./.venv/bin/python -c 'import json,sys; sys.exit(0 if json.load(open(".update/verify.json")).get("requirements_changed") else 1)'; then
       ./.venv/bin/python -m pip install -q -r requirements.txt
     fi
