@@ -31,7 +31,7 @@
         <ul class="cx-na" id="cx-na"></ul>
       </div>
     </div>
-    <div class="cx-modal" id="cx-modal" hidden role="dialog" aria-label="Connect an account"></div>
+    <div class="cx-modal" id="cx-modal" hidden tabindex="-1" role="dialog" aria-label="Connect an account"></div>
   </div>`;
   const $ = id => document.getElementById(id);
   let data = null;
@@ -150,7 +150,7 @@
     const rc = t.closest("[data-cx-rmcal]");
     if (rc) { if (!confirm("Remove this calendar link?")) return; await post("/api/connectors/ics/disconnect", { index: +rc.dataset.cxRmcal }); await load(); }
   });
-  modal.addEventListener("keydown", e => { if (e.key === "Escape") modal.hidden = true; });
+  modal.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); modal.hidden = true; } });
   $("cx-ask").addEventListener("click", () => {
     const inp = document.getElementById("ask-input"); if (!inp) return;
     inp.value = "What changed in my agenda and connected accounts since my last briefing?";

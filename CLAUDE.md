@@ -438,6 +438,10 @@ The senses are separate modules; `connection.py` only collects what they say.
 - **In the page** `userLat`/`userLon` is the place shown; only `userFix` says that it is this device's own GPS. Send it to the server as
   the browser's position only then. `placeFrom(source)` names a source in words.
 - **Words:** `plain.why(error)`, `plain.many(3, "alert")`, in the page `many(3, "alert")`. No Python error texts, no "(s)": BUCS reads its texts aloud.
+- **Nothing opens behind the FOCUS view (v10.2).** It covers the page at z-index 8000. A window that floats over the page has a higher one or a
+  `.ss-lock` rule in `sectionshell.css` (a test reads every `position: fixed` in `static/`). Go to a place with `goSee(el)`, never with
+  `scrollIntoView`: the view goes along or makes room. What closes with Esc listens where the cursor can be, and calls `preventDefault()`:
+  one Esc closes one layer.
 - **The page rests.** `sectionshell.js` gives every block off the screen `.is-away`, which stops its animations. Drawings use
   `frameLoop(canvas, draw)` or `onBeat(fn)` (one shared beat, 30 a second), never an endless `requestAnimationFrame` of their own.
   60 frames only while something is touched or really moves. The reason: every page frame makes the browser restyle *all* running

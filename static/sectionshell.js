@@ -10,7 +10,7 @@
    Sections are never re-rendered: the real DOM node is moved (into the shell, into the focus
    overlay and back), so each panel's own JS, canvases and maps keep working. A window "resize"
    event is dispatched after every layout change so canvases/maps re-measure themselves.
-   API (for voice commands): window.SectionShell = { focus, next, prev, close, collapse, tall, list, refresh } */
+   API (for voice commands): window.SectionShell = { focus, next, prev, close, reveal, collapse, tall, list, refresh } */
 (function () {
   "use strict";
   if (window.SectionShell) return;
@@ -303,14 +303,15 @@
     btn.setAttribute("aria-expanded", String(open));
     if (open) { const on = box.querySelector(".on") || box.querySelector("button"); on && on.focus(); }
   }
+  function onEsc(e) {                                                 // the last to hear it: what lies on top of this view closes first
+    if (e.key !== "Escape" || e.defaultPrevented || !ov || ov.hidden) return;
+    e.preventDefault();
+    if (!ov.querySelector(".ss-ov-index").hidden) toggleIndex(false); else close();
+  }
   function onKey(e) {
     if (!ov || ov.hidden) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      if (!ov.querySelector(".ss-ov-index").hidden) toggleIndex(false); else close();
-      return;
-    }
     const t = e.target;
+    if (t && t !== document.body && !ov.contains(t)) return;          // a window above this view has the keyboard
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === "ArrowRight") { e.preventDefault(); next(); }
@@ -318,10 +319,34 @@
     else if (e.key === "Tab") {                                     // keep focus inside the dialog
       const f = [...ov.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")].filter(x => !x.disabled && x.offsetParent !== null);
       if (!f.length) return;
+      if (!ov.contains(document.activeElement)) { e.preventDefault(); f[0].focus(); return; }
       if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
       else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
     }
   }
+
+  /* v10.2: somebody goes to a place on the page ("show me the weather") while this view covers it. A section comes into the view, for
+     anything else the view makes room. → true: the place is in here now */
+  function reveal(el) {
+    if (!ov || ov.hidden || !el) return false;
+    if (!ov.contains(el)) {
+      const s = shellOf(el);
+      if (!s || !focus(s)) { close(); return false; }
+    }
+    el.scrollIntoView({ block: el.offsetHeight > innerHeight * 0.8 ? "start" : "center", behavior: reduceMotion() ? "instant" : "smooth" });
+    return true;
+  }
+  // the same when a button in here puts the cursor somewhere else on the page: ASK puts it into the command bar
+  let pressed = -1e9;
+  for (const t of ["pointerdown", "keydown"]) addEventListener(t, () => { pressed = performance.now(); }, { capture: true, passive: true });
+  document.addEventListener("focusin", e => {
+    if (!ov || ov.hidden || ov.contains(e.target) || performance.now() - pressed > 1500) return;       // only what the person has just done
+    let top = e.target;
+    while (top.parentElement && top.parentElement !== document.body) top = top.parentElement;
+    if (getComputedStyle(top).position === "fixed") return;           // a window above this view
+    close();
+    (window.goSee || (x => x.scrollIntoView({ block: "center" })))(e.target);
+  });
 
   function returnCurrent() {
     if (!ovCur) return;
@@ -357,6 +382,7 @@
       ov.hidden = false;
       document.documentElement.classList.add("ss-lock");
       document.addEventListener("keydown", onKey, true);
+      window.addEventListener("keydown", onEsc);
       ov.querySelector('[data-ov="close"]').focus();
     }
     if (!reduceMotion()) { body.classList.remove("ss-enter"); void body.offsetWidth; body.classList.add("ss-enter"); }
@@ -372,6 +398,7 @@
     ov.hidden = true;
     document.documentElement.classList.remove("ss-lock");
     document.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("keydown", onEsc);
     kickResize();
     try { if (ovPrevFocus && ovPrevFocus.isConnected) ovPrevFocus.focus({ preventScroll: true }); } catch (e) {}
     if (s) s.shell.scrollIntoView({ block: "nearest", behavior: "auto" });
@@ -394,7 +421,7 @@
   function init() {
     build(); rest();
     window.SectionShell = {
-      focus, next, prev, close, list,
+      focus, next, prev, close, reveal, list,
       collapse: (id, on) => { const s = resolve(id); return s ? setCollapsed(s, on === undefined ? !s.collapsed : on) : false; },
       tall: (id, on) => { const s = resolve(id); return s ? setTall(s, on === undefined ? !s.tall : on) : false; },
       refresh: () => { shells.forEach(queueOverflow); refreshSummaries(); },

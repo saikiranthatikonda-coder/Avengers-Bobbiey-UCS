@@ -22,11 +22,11 @@
     let d = card.querySelector(":scope > .s98-drawer"), opener = null;
     const close = () => { d.hidden = true; if (opener && opener.focus && card.contains(opener)) opener.focus(); };
     if (!d) {
-      d = document.createElement("div"); d.className = "s98-drawer"; d.hidden = true; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", label);
+      d = document.createElement("div"); d.className = "s98-drawer"; d.hidden = true; d.tabIndex = -1; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", label);
       d.innerHTML = `<div class="s98-dh"><b></b><button type="button" class="s98-x" aria-label="Close detail">✕</button></div><div class="s98-db"></div>`;
       card.append(d);
       d.querySelector(".s98-x").addEventListener("click", close);
-      d.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+      d.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); close(); } });
     }
     return {
       open(title, html, key) {

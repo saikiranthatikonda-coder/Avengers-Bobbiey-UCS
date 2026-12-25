@@ -1219,7 +1219,7 @@ function locChip(g) {
       if (chip.dataset.mode === "manual") {
         await fetch("/api/geo/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "gps" }) });
         initGeo(); window.dispatchEvent(new CustomEvent("bucs:location-changed"));
-      } else if (typeof execDashCmd === "function") execDashCmd({ target: "travel" });
+      } else if (typeof execDashCmd === "function") execDashCmd("travel", "location");
       else { const t = document.querySelector("#travel-mount"); if (t) goSee(t); }
     });
   }
@@ -1647,7 +1647,7 @@ document.querySelectorAll(".tool-card").forEach(btn => {
 });
 $("#modal-close")?.addEventListener("click", closeToolModal);
 $("#modal-backdrop")?.addEventListener("click", closeToolModal);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeToolModal(); });
+document.addEventListener("keydown", (e) => { const m = $("#tool-modal"); if (e.key === "Escape" && m && !m.hidden) { e.preventDefault(); closeToolModal(); } });
 
 // header tool-cards: one live figure each (all from real endpoints)
 async function refreshToolCardStats() {
@@ -2752,6 +2752,7 @@ const DASH_TARGETS = {
 /* v10: go to a place on the page. Far away: jump near it, then glide the last bit, so it is there at once and nothing between has to be drawn.
    A place taller than the window starts at its top. Sections that fill themselves while they come into view can move it: aim once more. */
 function goSee(el) {
+  if (window.SectionShell && window.SectionShell.reveal(el)) return;       // v10.2: in the FOCUS view, the page lies behind it (sectionshell.js)
   const at = () => { const r = el.getBoundingClientRect(); return Math.max(0, Math.round(scrollY + r.top - (r.height > innerHeight * 0.8 ? 40 : (innerHeight - r.height) / 2))); };
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, far = at() - scrollY, t0 = performance.now();
   if (Math.abs(far) > innerHeight * 1.2) scrollTo({ top: at() - Math.sign(far) * innerHeight * 0.45, behavior: "instant" });
@@ -6384,7 +6385,7 @@ const TimeModule = (() => {
     window.addEventListener("resize", () => { if (open) place(); });
     window.addEventListener("scroll", () => { if (open) place(); }, { passive: true });
     document.addEventListener("click", (e) => { const path = e.composedPath ? e.composedPath() : []; if (open && !path.includes(p) && !path.includes(b)) show(false); });
-    document.addEventListener("keydown", (e) => { if (open && e.key === "Escape") { show(false); b.focus(); } });
+    document.addEventListener("keydown", (e) => { if (open && e.key === "Escape") { e.preventDefault(); show(false); b.focus(); } });
     p.addEventListener("click", (e) => {
       const t = e.target;
       if (t.closest("[data-tp-close]")) return show(false);
