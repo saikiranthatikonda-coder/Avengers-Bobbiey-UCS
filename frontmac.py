@@ -14,13 +14,14 @@ import time
 from ctypes import POINTER, byref, c_bool, c_char_p, c_double, c_float, c_int32, c_long, c_uint32, c_ulong
 from ctypes import c_void_p as Ptr
 
+from gatewords import asks
+
 MAC = sys.platform == "darwin"
 UTF8, TRUSTED_WAIT = 0x08000100, 1.0
 KIND = {"AXButton": "button", "AXMenuButton": "button", "AXDisclosureTriangle": "button", "AXPopUpButton": "list", "AXCheckBox": "checkbox", "AXRadioButton": "option",
         "AXTextField": "field", "AXTextArea": "field", "AXComboBox": "field", "AXSearchField": "field", "AXLink": "link", "AXMenuItem": "menu", "AXMenuBarItem": "menu",
         "AXCell": "item", "AXRow": "item", "AXOutlineRow": "item", "AXSlider": "slider", "AXIncrementor": "number", "AXWebArea": "page"}
 LISTS = {"AXOutline", "AXTable", "AXList", "AXBrowser", "AXCollection"}
-PLAIN = re.compile(r"^(?:ok(?:ay)?|yes(?: to all)?|continue|confirm|next|proceed|apply|accept|done|finish|go|agree|allow|submit|save|got it)$", re.I)
 _lib = None
 
 
@@ -101,6 +102,19 @@ def program() -> tuple[int, str]:
     return int(pid[1]) if pid else 0, name[1] if name else ""
 
 
+class _Point(ctypes.Structure):
+    _fields_ = [("x", c_double), ("y", c_double)]
+
+
+def mouse() -> tuple[float, float]:
+    cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+    cg.CGEventCreate.restype, cg.CGEventCreate.argtypes = Ptr, [Ptr]
+    cg.CGEventGetLocation.restype, cg.CGEventGetLocation.argtypes = _Point, [Ptr]
+    e = Ref(cg.CGEventCreate(None))
+    p = cg.CGEventGetLocation(e.p)
+    return p.x, p.y
+
+
 def _app(pid: int) -> Ref | None:
     p = _lib[0].AXUIElementCreateApplication(pid) if pid else None
     if not p:
@@ -161,6 +175,15 @@ def _question(e: Ref) -> str:
     return ""
 
 
+def middle(e: Ref) -> tuple[float, float] | None:
+    """The middle of a control on the screen."""
+    p, s = (c_double * 2)(), (c_double * 2)()
+    a, b = _attr(e, "AXPosition"), _attr(e, "AXSize")
+    if a is None or b is None or not _lib[0].AXValueGetValue(a.p, 1, p) or not _lib[0].AXValueGetValue(b.p, 2, s):
+        return None
+    return p[0] + s[0] / 2, p[1] + s[1] / 2
+
+
 def cursor() -> dict:
     """Where the keys would go right now. `default` = the button a Return presses in this window, whatever has the keyboard."""
     pid, name = program()
@@ -183,16 +206,18 @@ def cursor() -> dict:
     if push:
         out["default"] = _name(push)
         out["near"] = _question(push)
-    elif out["kind"] in ("button", "link") and PLAIN.match(out["name"]):
+    elif out["kind"] in ("button", "link") and asks(out["name"]):
         out["near"] = _question(e)
     return out
 
 
-def under(x: float, y: float) -> dict:
-    """What a click would press at this point of the screen."""
+def under(x: float | None = None, y: float | None = None) -> dict:
+    """What a click would press at this point of the screen (without one: where the mouse is)."""
     out = {"hwnd": 0, "app": "", "title": "", "kind": "", "name": ""}
     if not allowed():
         return out
+    if x is None or y is None:
+        x, y = mouse()
     ax, v, pid = _lib[0], Ptr(), c_int32()
     whole = Ref(ax.AXUIElementCreateSystemWide())
     ax.AXUIElementSetMessagingTimeout(whole.p, TRUSTED_WAIT)
@@ -207,7 +232,7 @@ def under(x: float, y: float) -> dict:
         kind = _kind(e)
         if kind:
             out.update(kind=kind, name=_name(e))
-            if kind in ("button", "link") and PLAIN.match(out["name"]):
+            if kind in ("button", "link") and asks(out["name"]):
                 out["near"] = _question(e)
             break
         e = _attr(e, "AXParent")

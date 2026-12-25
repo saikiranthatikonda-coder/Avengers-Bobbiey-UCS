@@ -1,8 +1,12 @@
 # A small window for tools/real_checks.py control: ordinary Windows fields and buttons, nothing behind them. -Letter: only one large text field,
-# the window in which the simulated person works. PowerShell doesn't tell $notes from $Notes: a parameter must never have a variable's name.
-param([int]$Seconds = 300, [string]$Title = "BUCS test window", [int]$X = 60, [int]$Y = 60, [switch]$Letter)
+# the window in which the simulated person works. -Question "…": a real message box with Yes and No (-Fine: only OK); its answer is the exit code. PowerShell doesn't tell $notes from $Notes: a parameter must never have a variable's name.
+param([int]$Seconds = 300, [string]$Title = "BUCS test window", [int]$X = 60, [int]$Y = 60, [switch]$Letter, [string]$Question = "", [switch]$Fine)
 $ErrorActionPreference = "Stop"                              # a window with a field missing would look like a fault of BUCS
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+if ($Question) {
+  if ($Fine) { exit [int][Windows.Forms.MessageBox]::Show($Question, $Title, "OK", "Information") }
+  exit [int][Windows.Forms.MessageBox]::Show($Question, $Title, "YesNo", "Warning")
+}
 $f = New-Object Windows.Forms.Form
 $f.Text = $Title; $f.StartPosition = "Manual"; $f.Location = "$X,$Y"; $f.Size = "640,520"
 if ($Letter) {

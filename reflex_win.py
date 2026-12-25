@@ -28,6 +28,7 @@ from comtypes.gen import UIAutomationClient as U            # noqa: E402
 
 import frontwin                                             # noqa: E402
 from frontwin import program, title, windows                # noqa: E402
+from gatewords import asks                                  # noqa: E402
 
 A = comtypes.CoCreateInstance(comtypes.GUID("{e22ad333-b25f-460c-83d0-0581107395c9}"), interface=U.IUIAutomation2, clsctx=1)
 A.ConnectionTimeout, A.TransactionTimeout = 1500, 2500
@@ -49,7 +50,6 @@ NAME, TYPE, RECT, ENABLED, OFF, FOCUS, PASSWORD, AUTO_ID, HELP, VALUE, READONLY,
     30005, 30003, 30001, 30010, 30022, 30008, 30019, 30011, 30013, 30045, 30046, 30086, 30079, 30070
 RUNTIME_ID, ACCESS = 30000, 30007
 INVOKE, SETTABLE, EXPAND, SELECT, TOGGLE, SCROLL_TO, LEGACY = 10000, 10002, 10005, 10010, 10015, 10017, 10018
-PLAIN = re.compile(r"^(?:ok(?:ay)?|yes(?: to all)?|continue|confirm|next|proceed|apply|accept|done|finish|go|agree|allow|submit|save|got it)$", re.I)
 WEB = {"chrome", "msedge", "brave", "opera", "vivaldi", "electron"}
 FACE = {INVOKE: "Invoke", SETTABLE: "Value", EXPAND: "ExpandCollapse", SELECT: "SelectionItem", TOGGLE: "Toggle", SCROLL_TO: "ScrollItem", LEGACY: "LegacyIAccessible"}
 
@@ -178,7 +178,7 @@ def read(hwnd=0, limit=1500) -> dict:
             it["name"] = _near(it, texts)
     items = [it for it in items if it["name"] or it["kind"] in ("field", "page", "list")]
     for it in items:
-        if it["kind"] in ("button", "link") and PLAIN.match(it["name"].strip()):
+        if it["kind"] in ("button", "link") and asks(it["name"]):
             it["near"] = _around(it, texts)                   # "Yes" means nothing without the question above it
     owned = {it["name"] for it in items}
     seen, words = set(), []
@@ -339,9 +339,9 @@ def _picks(h, letters: str) -> list[str]:
     return out[:40]
 
 
-def cursor(hwnd=0, letters="") -> dict:
+def cursor(hwnd=0, letters="", alt=False) -> dict:
     """Where the keys would go right now: the control with the keyboard, in this window (which comes to the front for it) or in the one in front.
-    `letters`: which of the buttons there would take one of them for an answer (`picks`)."""
+    `letters`: which of the buttons there would take one of them for an answer (`picks`); with Alt also while a text field has the cursor."""
     if hwnd and u.GetForegroundWindow() != hwnd and not bring(hwnd):
         raise No("that window could not be brought to the front")
     start, last = time.perf_counter(), None
@@ -376,9 +376,9 @@ def cursor(hwnd=0, letters="") -> dict:
             continue
         out = {"hwnd": h, "title": title(h)[:200], "app": app, "kind": kind or "unknown", "name": name}
         try:
-            if e and kind in ("button", "link") and PLAIN.match(name):
+            if e and kind in ("button", "link") and asks(name):
                 out["near"] = _question(e)
-            if letters and h and app.lower() not in WEB | {"firefox"} and (kind or "unknown") not in WRITES:
+            if letters and h and app.lower() not in WEB | {"firefox"} and (alt or (kind or "unknown") not in WRITES):
                 out["picks"] = _picks(h, letters)
                 if out["picks"] and "near" not in out and e:
                     out["near"] = _question(e)
@@ -406,7 +406,7 @@ def under(x=None, y=None) -> dict:
             e = OUTER.GetParentElementBuildCache(e, FACTS)
         if e and kind:
             out.update(kind="password" if get(e, PASSWORD, False) else kind, name=_called(e))
-            if kind in ("button", "link") and PLAIN.match(out["name"]):
+            if kind in ("button", "link") and asks(out["name"]):
                 out["near"] = _question(e)
     except (comtypes.COMError, ValueError):
         pass
@@ -651,7 +651,7 @@ def handle(m) -> dict:
     if op == "act":
         return act(m)
     if op == "cursor":
-        return cursor(int(m.get("hwnd") or 0), str(m.get("letters") or ""))
+        return cursor(int(m.get("hwnd") or 0), str(m.get("letters") or ""), bool(m.get("alt")))
     if op == "under":
         return under(m.get("x"), m.get("y"))
     if op == "type":

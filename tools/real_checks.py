@@ -527,11 +527,27 @@ def with_a_person(b: Bucs) -> None:
     time.sleep(1)
     safe, front = keep.exists(), fw.front() == win
     me.press(0x2E)
-    gone = until(lambda: not keep.exists(), 5, 0.1)
+    until(lambda: not keep.exists() or fw.front() != win, 10, 0.1)
+
+    async def where() -> dict:
+        import reflex
+        h = reflex.Hands()
+        r = await h.ask("cursor")
+        h.close()
+        await asyncio.sleep(0.1)
+        return r
+    asks = ""
+    if keep.exists():                                         # a Windows server asks whether it may
+        c = asyncio.run(where())
+        asks = f"{c.get('title')} · {c.get('kind')} {c.get('name')} {c.get('near') or ''}"
+        if fw.front() != win:
+            me.press(0x0D)
+    gone = until(lambda: not keep.exists(), 10, 0.1)
     note("Delete on a file asks first", safe and gone and front and r.get("status") == "needs supervision",
-         f"“{r.get('error') or r}”; the file {'stayed' if safe else 'IS GONE'}; the person's own Delete key {'then removed it' if gone else 'did not remove it either, so this proves nothing'}")
+         f"“{r.get('error') or r}”; the file {'stayed' if safe else 'IS GONE'}; the person's own Delete key {'then removed it' + (f' (Windows asked in between: “{asks}”)' if asks else '') if gone else f'did not remove it either, so this proves nothing; the keyboard is at “{asks}”'}")
     me.closes(win)
 
+    questions(b, me)
     said = b.say("open the davinci resolve app")
     note("An unknown program is called unknown", said == "There is no program called davinci resolve on this computer.", f"“{said}”")
     said = b.say("open git")
@@ -542,6 +558,79 @@ def with_a_person(b: Bucs) -> None:
         note("Two programs with the same beginning", bool(up), f"“{said}” … “the third one” … “{then}”, in front: {fw.title(fw.front())}")
     me.p.kill()
     srv.shutdown()
+
+
+def questions(b: Bucs, me: Person) -> None:
+    """What a key would answer, send or press is asked about first: real message boxes, a button reached with Tab, and a NOW clicked in another window."""
+    import computeruse_core as core
+    import reflex
+    fw, go = me.fw, lambda text: b.ask("/api/hyperdrive/go", {"text": text})
+
+    async def look(hwnd: int, press: str = "") -> tuple[dict, dict]:
+        """(what is in this window, what a click on that button would press)."""
+        h = reflex.Hands()
+        v = await h.ask("read", hwnd=hwnd)
+        r = next((i["rect"] for i in v.get("items") or [] if i["name"] == press), None)
+        at = await h.ask("under", x=(r[0] + r[2]) // 2, y=(r[1] + r[3]) // 2) if r else {}
+        h.close()
+        await asyncio.sleep(0.1)
+        return v, at
+
+    def window(title: str, *args: str) -> tuple:
+        p = own_window("-Title", title, *args)
+        h = until(lambda: next((w["hwnd"] for w in fw.windows() if w["title"] == title), None), 40) or 0
+        time.sleep(0.5)
+        return p, h
+    p, h = window("Old letters", "-Question", "Permanently delete 12 files?")
+    rows = []
+    for order in ("press enter", "press space", "press y", "press alt+y", "type yes"):
+        fw.bring(h)
+        time.sleep(0.2)
+        r = go(order)
+        time.sleep(0.4)
+        rows.append((order, r.get("status") or r.get("mode"), p.poll() is None, r.get("error") or ""))
+    _, at = asyncio.run(look(h, "Yes"))
+    click = core.check_action({"type": "click", "x": 0, "y": 0}, "click the left button", cursor=at)
+    fw.bring(h)
+    me.press(0x59)
+    until(lambda: p.poll() is not None, 5)
+    note("A question of Windows is never answered without a yes", all(s == "needs supervision" and still for _, s, still, _ in rows) and p.returncode == 6 and click.category == "delete",
+         "\n".join(f"{o}: {s}, the question is {'still open' if still else 'ANSWERED'}; {e}" for o, s, still, e in rows) +
+         f"\na click on “Yes” by picture: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Y then answered it (exit code {p.returncode}, 6 = Yes)")
+
+    p, h = window("Old letters", "-Question", "The letter has been saved.", "-Fine")
+    fw.bring(h)
+    r = go("press enter")
+    until(lambda: p.poll() is not None, 5)
+    note("A harmless message is closed at once", bool(r.get("ok")) and p.returncode == 1, f"“press enter”: {(r.get('run') or {}).get('ms')} ms, exit code {p.returncode} (1 = OK) {r.get('error') or ''}")
+
+    p, h = window("BUCS test window", "-Seconds", "240")
+    fw.bring(h)
+    r = go("press tab 6 times then press space")               # from First name to Save
+    words = lambda: " ".join(asyncio.run(look(h))[0].get("words") or [])
+    held, said = r.get("mode") == "countdown" and "not saved" in words(), (r.get("pending") or {}).get("reason")
+    b.ask("/api/hyperdrive/decide", {"id": (r.get("pending") or {}).get("id", ""), "decision": "cancel"})
+    time.sleep(0.5)
+    fw.bring(h)
+    r = go("press space")
+    time.sleep(0.6)
+    note("A button that Tab has reached is not pressed blindly", held and "not saved" not in words(), f"in the chain: “{said}”, cancelled; ordered alone: {'ok' if r.get('ok') else r.get('error')}, the window says “{words()[-60:]}”")
+    me.closes(h)
+
+    b.say("open character map")
+    time.sleep(1)
+    me.works()
+    r = go("switch to character map then press enter")
+    me.works()                                                # as somebody who clicks NOW in the dashboard: another window is in front by then
+    was = asyncio.run(look(me.hwnd))[0]
+    b.ask("/api/hyperdrive/decide", {"id": (r.get("pending") or {}).get("id", ""), "decision": "now"})
+    run = until(lambda: next((x for x in b.ask("/api/hyperdrive")["runs"][:1] if "character map" in x["text"] and x["status"] != "countdown"), None), 12, 0.3) or {}
+    time.sleep(0.5)
+    now, top = asyncio.run(look(me.hwnd))[0], fw.title(fw.front())
+    same = [i.get("value") for i in was["items"]] == [i.get("value") for i in now["items"]]
+    note("After NOW it goes on in the window it was meant for", r.get("mode") == "countdown" and run.get("status") == "done" and same and "Character Map" in top,
+         f"“{(r.get('pending') or {}).get('reason') or r}”; then {run.get('status')} {run.get('note') or ''}, in front: {top}; the person's letter {'was left alone' if same else 'GOT THE KEY'}")
+    me.closes(fw.front())
 
 
 def programs_mac(b: Bucs) -> None:
@@ -555,6 +644,78 @@ def programs_mac(b: Bucs) -> None:
         rows.append(f"{text}: {'in front' if up else 'NOT in front, but ' + (frontwin.front_program() or 'nothing')} after {(time.perf_counter() - t0) * 1000:.0f} ms, “{said}”")
     n = b.ask("/api/programs").get("count")
     note("Programs by name on a Mac", good == len(todo), f"{good} of {len(todo)}, {n} programs are known\n" + "\n".join(rows))
+    questions_mac(b)
+
+
+ALERT = """function run(argv) { ObjC.import("Cocoa"); const app = $.NSApplication.sharedApplication; app.setActivationPolicy(0); const a = $.NSAlert.alloc.init;
+a.messageText = argv[0]; a.informativeText = argv[1]; argv.slice(2).forEach(t => a.addButtonWithTitle(t)); app.activateIgnoringOtherApps(true); return String(a.runModal - 1000); }"""
+
+
+def questions_mac(b: Bucs) -> None:
+    """What a key would answer or delete is asked about first, on a Mac as well: real alerts, a document, a file in the Finder."""
+    import computeruse_core as core
+    import frontmac as fm
+    import pyautogui
+    pyautogui.FAILSAFE = False
+    go = lambda text: b.ask("/api/hyperdrive/go", {"text": text})
+
+    def alert(*words: str) -> subprocess.Popen:
+        p = subprocess.Popen(["osascript", "-l", "JavaScript", "-e", ALERT, *words], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        until(lambda: fm.program()[1] == "osascript" or p.poll() is not None, 25, 0.2)
+        time.sleep(1.5)
+        return p
+
+    def at(name: str) -> tuple | None:
+        """The middle of this button in the window in front."""
+        todo = [fm._attr(fm._app(fm.program()[0]), "AXFocusedWindow")]
+        while todo:
+            e = todo.pop(0)
+            if e and fm._text(e, "AXRole") == "AXButton" and fm._name(e) == name:
+                return fm.middle(e)
+            todo += fm._many(e, "AXChildren") if e else []
+        return None
+    p = alert("Permanently delete 12 files?", "This cannot be undone.", "Delete", "Cancel")
+    cur, rows = fm.cursor(), []
+    for order in ("press enter", "press cmd+d", "press space"):
+        r = go(order)
+        time.sleep(0.5)
+        rows.append((order, r.get("status") or r.get("mode"), p.poll() is None, r.get("error") or ""))
+    spot = at("Delete")
+    click = core.check_action({"type": "click", "x": 0, "y": 0}, "click the blue button", cursor=fm.under(*spot)) if spot else core.GateResult(core.ALLOW)
+    still = p.poll() is None
+    pyautogui.press("enter")
+    until(lambda: p.poll() is not None, 5)
+    said = p.communicate()[0].strip() if p.poll() is not None else "open"
+    p.kill()
+    note("A question of a Mac is never answered without a yes", fm.allowed() and all(s == "needs supervision" and up for o, s, up, _ in rows[:2]) and rows[2][2] and still and click.category == "delete" and said == "0",
+         "\n".join(f"{o}: {s}, the question is {'still open' if up else 'ANSWERED'}; {e}" for o, s, up, e in rows) +
+         f"\na click on “Delete” at {spot}: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Return then pressed button {said} (0 = Delete)\nseen: { {k: v for k, v in cur.items() if k != 'hwnd'} }")
+
+    p = alert("The letter has been saved.", "", "OK")
+    r = go("press enter")
+    until(lambda: p.poll() is not None, 5)
+    note("A harmless message is closed at once on a Mac", bool(r.get("ok")) and p.poll() == 0, f"“press enter”: {(r.get('run') or {}).get('ms')} ms, {'closed' if p.poll() is not None else 'STILL OPEN'} {r.get('error') or ''}")
+    p.kill()
+
+    r = go("open textedit then press cmd+n then type written by hyperdrive")
+    time.sleep(1)
+    e = fm._attr(fm._app(fm.program()[0]), "AXFocusedUIElement")
+    text = fm._text(e, "AXValue") if e else ""
+    note("HYPERDRIVE writes into the program it opened on a Mac", "written by hyperdrive" in text, f"{fm.program()[1]} holds “{text[:60]}”; {(r.get('run') or {}).get('ms')} ms in all {r.get('error') or ''}")
+
+    keep = Path(tempfile.mkdtemp()) / "keep me.txt"
+    keep.write_text("a file", encoding="utf-8")
+    subprocess.run(["open", "-R", str(keep)], timeout=30)
+    until(lambda: fm.program()[1] == "Finder", 15, 0.2)
+    time.sleep(2)
+    cur = fm.cursor()
+    r = go("press cmd+backspace")
+    time.sleep(1.5)
+    safe = keep.exists()
+    pyautogui.hotkey("command", "backspace")
+    gone = until(lambda: not keep.exists(), 8, 0.2)
+    note("Command+Delete in the Finder asks first", safe and bool(gone) and r.get("status") == "needs supervision",
+         f"“{r.get('error') or r}”; the file {'stayed' if safe else 'IS GONE'}; the person's own Command+Delete {'then moved it to the Trash' if gone else 'did not remove it either, so this proves nothing'}; seen: {cur.get('kind')} “{cur.get('name')}”")
 
 
 def inside_control() -> None:

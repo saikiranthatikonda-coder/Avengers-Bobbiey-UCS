@@ -15,10 +15,13 @@ jobs:
       matrix:
         os: [macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     env: { PYTHONUTF8: "1" }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
-        with: { python-version: "3.11" }
-      - run: python try/ax.py
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt numpy==2.2.0
+      - run: python tools/real_checks.py programs
+      - if: ${{ !cancelled() }}
+        run: python try/ax.py

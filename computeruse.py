@@ -297,15 +297,22 @@ class Engine:
         import reflex
         hands = self.state.setdefault("reflex_hands", reflex.Hands()) if reflex.available()[0] else None
         if action["type"] in core.PRESS:
-            if hands is None:
-                return None
             x, y = frame.to_screen(action["x"], action["y"]) if frame is not None and "x" in action else (None, None)
-            r = await hands.ask("under", 2, x=x, y=y)
+            if hands is not None:
+                r = await hands.ask("under", 2, x=x, y=y)
+            elif core.IS_MAC:
+                import frontmac
+                r = await asyncio.to_thread(frontmac.under, x, y)
+            else:
+                return None
             return r if r.get("kind") else None
         if hands is not None:
-            r = await hands.ask("cursor", 3, letters=core.letters(action))
+            r = await hands.ask("cursor", 3, letters=core.letters(action), alt="alt" in (action.get("keys") or ()))
             if r.get("kind"):                                 # this way works where programs do not describe themselves: an unknown place is not a field here
                 return {**r, "kind": "" if r["kind"] == "unknown" else r["kind"]}
+        if core.IS_MAC:
+            import frontmac
+            return await asyncio.to_thread(frontmac.cursor)
         return {"app": await asyncio.to_thread(frontwin.front_program)}
 
     async def _here(self):

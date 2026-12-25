@@ -20,6 +20,8 @@ import sys
 import time
 from dataclasses import dataclass, field
 
+import gatewords as words
+
 # ═══ ACTION SCHEMA ═══════════════════════════════════════════════════════════
 
 CLICKS = ("click", "double_click", "right_click", "middle_click", "triple_click")
@@ -482,7 +484,6 @@ CELLS = {"excel", "et", "soffice", "soffice.bin", "numbers"}
 CHATS = re.compile(r"\b(whatsapp|slack|teams|telegram|discord|signal|messenger|messages|skype|instagram|outlook|gmail|mail|chat)\b", re.I)
 SEARCHY = re.compile(r"\b(search|find|filter|address (?:and|bar)|enter address|url|look ?up|go to|file ?name|rename|where to|what do you want to (?:play|watch|listen))\b", re.I)
 MESSAGY = re.compile(r"\b(chat|message|reply|comment|post|tweet|prompt)\b", re.I)
-PLAIN = re.compile(r"^(?:ok(?:ay)?|yes(?: to all)?|continue|confirm|next|proceed|apply|accept|done|finish|go|agree|allow|submit|save|got it)$", re.I)
 PRESSED = ("button", "link", "tab", "menu", "checkbox", "option", "item", "column")
 SUBMITS = ("field", "number", "password", "checkbox", "option", "list", "slider", "unknown")     # Enter here sends a web form or presses the button a dialog has chosen
 MAILS = re.compile(r"\b(?:outlook|olk|hxoutlook|thunderbird|mail|gmail)\b", re.I)
@@ -496,11 +497,15 @@ def _letter(keys) -> str:
     return min(rest).lower() if len(rest) == 1 and len(min(rest)) == 1 and min(rest).isalnum() else ""
 
 
+def _mac(keys) -> set:
+    return {"command" if k == "win" else k for k in keys} if IS_MAC else set(keys)
+
+
 def asks_cursor(action: dict) -> bool:
     """An action whose meaning depends on where it lands (at_cursor): a text, a click, and the keys that press, send, answer or delete.
     For all others nobody has to look."""
     keys = set(action.get("keys") or ())
-    return action.get("type") in ("type",) + PRESS or "enter" in keys or keys in ({"space"}, {"delete"}, {"ctrl", "d"}) or bool(keys and _letter(keys))
+    return action.get("type") in ("type",) + PRESS or "enter" in keys or keys in ({"space"}, {"delete"}, {"ctrl", "d"}) or _mac(keys) == {"command", "d"} or bool(keys and _letter(keys))
 
 
 def letters(action: dict) -> str:
@@ -511,49 +516,70 @@ def letters(action: dict) -> str:
 
 
 def pressed(name: str, title: str = "", near: str = "", how: str = "that key", ask_unknown: bool = True) -> GateResult | None:
-    """What it means to press this control. "Yes" means nothing without the question it answers."""
-    plain = PLAIN.match(name)
-    for cat, label, rx in CATEGORIES:
-        m = rx.search(f"{name} {title} {near}" if plain else name)
+    """What it means to press this control. "Yes" means nothing without the question it answers, "No" can throw away what isn't saved, and "Replace",
+    harmless in a sentence, is a deed as a button (gatewords.py)."""
+    n, around = words.clean(name), f"{title} {near}".replace("’", "'").strip()
+    plain, saves, short, no = words.PLAIN.match(n), words.SAVES.match(n), words.SHORT.match(n), words.NO.match(n)
+    ask = lambda cat, label, m=None: GateResult(APPROVE, cat, f"{label}: {how} presses “{name}”" + (f" next to “{m.group(0).strip()}”" if m else ""))
+    for cat, label, rx in () if words.FREE.match(n) else CATEGORIES + words.ELSEWHERE:
+        if rx.search(n):
+            return ask(cat, label)
+        m = rx.search(around) if plain and not (saves and cat == "irreversible") else None              # saving is the safe answer to "or lose it"
         if m:
-            return GateResult(APPROVE, cat, f"{label}: {how} presses “{name}”" + (f" next to “{m.group(0).strip()}”" if plain else ""))
+            return ask(cat, label, m)
+    for cat, label, rx in words.DEEDS:
+        if rx.match(n):
+            return ask(cat, label)
+    for cat, label, rx in words.QUESTIONS if plain or short else ():
+        skip = saves and cat == "irreversible" and rx is not words.OVERWRITES or cat == "payment" and (not plain or words.CALM.match(n))
+        m = None if skip else rx.search(around)
+        if m:
+            return ask(cat, label, m)
+    if no and words.UNSAVED.search(around):
+        return GateResult(APPROVE, "irreversible", f"irreversible choice: {how} presses “{name}”, and what isn't saved would be lost")
     if plain and not near and ask_unknown:
         return GateResult(APPROVE, "unsure", f"{how} presses “{name}”, and what it confirms is not known")
     return None
 
 
-def _label(kind: str, name: str, app: str) -> bool:
+def says(kind: str, name: str, app: str) -> bool:
     """Do these words say what the control does? A row of a list, a headline or a file says what it contains: "Invoice: payment due" only opens a mail."""
-    return kind in ("button", "menu", "checkbox") or len(name.split()) <= 6 and not (kind in ("item", "option") and app in FILES)
+    return kind in ("button", "menu", "checkbox") or (len(name.split()) <= 6 or bool(words.DEED_FIRST.match(name))) and not (kind in ("item", "option") and app.lower() in FILES)
 
 
 def at_cursor(action: dict, cur: dict) -> GateResult | None:
     """v10.2: what a key, a text or a click does depends on where it lands. In a chat Enter sends, on a button it presses, in a command window it runs;
     Delete in a list of files deletes; a space or a line break inside a text is that key as well; "y" answers a question.
     `cur` is that place at this moment, never as it was when the window was read: {"app", "title", "kind", "name", "near", "picks"}. kind "unknown"
-    counts as a field. `picks` = the buttons and menu entries which the letters() of this action would press there."""
+    counts as a field. `picks` = the buttons and menu entries which the letters() of this action would press there; `default` = the button Return presses
+    in a question on a Mac, whatever has the keyboard."""
     t, kind, name = action.get("type"), cur.get("kind") or "", (cur.get("name") or "").strip()
     app, title, near = (cur.get("app") or "").lower(), cur.get("title") or "", cur.get("near") or ""
     keys = set(action.get("keys") or ()) if t in ("key", "hold_key") else set()
     text = str(action.get("text") or "") if t == "type" else ""
     if t in PRESS:
-        return pressed(name, title, near, "that click", ask_unknown=False) if kind in PRESSED and _label(kind, name, app) else None
+        return pressed(name, title, near, "that click", ask_unknown=False) if kind in PRESSED and says(kind, name, app) else None
     if text and kind == "password":
         return GateResult(REFUSE, "secret", "this is a password field; only the operator fills it in")
     line = bool(re.search(r"[\r\n]", text))
-    if (line or "enter" in keys) and (app in TERMINALS or _CONSOLE.search(name)):
-        return GateResult(APPROVE, "system", "Enter in a command window runs what is written there")
     here = text.split("\t")[0]                               # a Tab leaves this place: the rest is judged where it lands (by_strokes)
     enter, space = keys == {"enter"} or line, keys == {"space"} or " " in here
     how = "that text" if text else "that key"
     presses = kind in PRESSED and (space or enter and (not text or bool(re.search(r"[\r\n]", here))))
-    hit = pressed(name, title, near, how) if presses and _label(kind, name, app) else None
+    hit = pressed(name, title, near, how) if presses and says(kind, name, app) else None
+    main = cur.get("default") or ""
+    if not hit and main and (enter or _mac(keys) == {"command", "d"}):
+        hit = pressed(main, title, near, how)
+        if not hit and not enter:                             # Command+D is "Don't Save" or "Delete" in a question
+            return GateResult(APPROVE, "irreversible", "Command+D answers this question with “Don’t Save” or “Delete”")
     if hit:
         return hit
     for pick in cur.get("picks") or []:
         hit = pressed(pick, title, near, how)
         if hit:
             return hit
+    if (line or "enter" in keys) and not presses and (app in TERMINALS or _CONSOLE.search(name)):
+        return GateResult(APPROVE, "system", "Enter in a command window runs what is written there")
     if keys in ({"delete"}, {"ctrl", "d"}) and app not in CELLS and (kind in ("item", "option") or kind in ("page", "unknown") and MAILS.search(app)):
         return GateResult(APPROVE, "delete", f"Delete removes “{name}”" if name and kind != "page" else "Delete may remove the mail that is open")
     if enter and not SEARCHY.search(name) and not (presses and kind not in SUBMITS):         # an Enter that presses a harmless button sends nothing
@@ -590,7 +616,7 @@ async def by_strokes(action: dict, where, do, allowed: str = "", cur: dict | Non
 
 def same_place(a: dict | None, b: dict | None) -> bool:
     """Nothing has moved the cursor in between (or nobody can tell)."""
-    return not a or not b or all((a.get(k) or "") == (b.get(k) or "") for k in ("hwnd", "app", "kind", "name"))
+    return not a or not b or all((a.get(k) or "") == (b.get(k) or "") for k in ("hwnd", "app", "kind", "name", "default"))
 
 
 _SECRET_NOUN = re.compile(r"(?<![\w])(?:password\w*|passcode|passphrase|pin|cvv|cvc|otp|2fa|mfa|"
@@ -700,7 +726,7 @@ def check_action(action: dict, reasoning: str = "", sensitive: bool = False, sen
     if sensitive:
         cat = next((c for c, _, rx in CATEGORIES if rx.search(sensitive_reason)), "declared")
         return GateResult(APPROVE, cat, sensitive_reason or "the model flagged this step as sensitive")
-    context = f"{reasoning}\n{payload}"
+    context = f"{reasoning}\n{payload}".replace("’", "'")
     for cat, label, rx in CATEGORIES:
         m = rx.search(context)
         if m:

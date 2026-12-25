@@ -35,7 +35,6 @@ import programs
 
 ROOT = Path(__file__).parent
 OWN = re.compile(r"^BUCS(?:\s*·|\s+SIDEKICK|\s*$)")                   # the dashboard and SIDEKICK: never read, never pressed
-PLAIN = core.PLAIN
 ROUNDS, MAX_STEPS, MAX_TEXT = 12, 200, 8000
 IDLE_S = 600
 
@@ -483,7 +482,7 @@ class Run:
             a, desc = {"type": "open_url", "url": s["url"]}, f"open {s['url'][:100]}"
         else:
             a, desc = {"type": "click"}, {"on": f"tick “{name}”", "off": f"untick “{name}”", "focus": f"put the cursor in “{name}”"}.get(do, f"press “{name}”")
-            why = f"{name}. {first}" if do != "focus" else first
+            why = f"{name}. {first}" if do != "focus" and core.says(it.get("kind", ""), name, self.view.get("app") or "") else first
         place = self.cursor if do in ("type", "keys") else None
         if do == "set" and not self.web and re.search(r"[\r\n]", text):                        # a program that wants to be typed into gets a real Enter
             place = {"app": self.view.get("app"), "title": self.view.get("title"), "kind": it.get("kind"), "name": name}
@@ -494,12 +493,10 @@ class Run:
 
     def _context(self, do: str, s: dict, it: dict) -> core.GateResult | None:
         """What a button's own name does not say."""
-        if do == "press" and PLAIN.match(norm(it.get("name", ""))):
-            around = f'{self.view.get("title", "")} {it.get("near", "")}'
-            for cat, label, rx in core.CATEGORIES:
-                m = rx.search(around)
-                if m:
-                    return core.GateResult(core.APPROVE, cat, f'“{it["name"]}” next to “{m.group(0).strip()}”: {label}')
+        if do in ("press", "on") and core.says(it.get("kind", ""), it.get("name", ""), self.view.get("app") or ""):
+            hit = core.pressed(it["name"], self.view.get("title") or "", it.get("near") or "", "that", ask_unknown=False)
+            if hit:
+                return hit
         if do == "url" and len(s["url"].partition("?")[2]) > 60 and s["url"] not in self.t["task"]:
             return core.GateResult(core.APPROVE, "send", "that address carries data with it")
         return None
@@ -509,7 +506,7 @@ class Run:
         between has moved the cursor, opened a program or changed the window."""
         if not self.hwnd:
             await self._pick()
-        r = await self.h.ask("cursor", hwnd=self.hwnd, letters=core.letters(action))
+        r = await self.h.ask("cursor", hwnd=self.hwnd, letters=core.letters(action), alt="alt" in (action.get("keys") or ()))
         if r.get("error"):
             raise Problem(r["error"])
         cur = {"app": "", "title": "", "kind": "unknown", "name": "", **{k: v for k, v in r.items() if v}}

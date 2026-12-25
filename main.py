@@ -2,6 +2,8 @@ import asyncio
 import json
 import mimetypes
 import os
+import sys
+import threading
 import time
 
 import httpx
@@ -364,6 +366,8 @@ async def lifespan(app: FastAPI):
         if state.get("runtime_started"):
             scheduler.shutdown(wait=False)
         tts.stop()
+        if "evolution_sandbox" in sys.modules:
+            sys.modules["evolution_sandbox"].stop_all()        # v10.2: a self-test under way ends with BUCS
 
 
 app = FastAPI(lifespan=lifespan, title="JARVIS")
@@ -2115,6 +2119,11 @@ def _exit_soon(reason: str) -> None:
     import signal
     request_exit(Path(__file__).parent, reason)
     asyncio.get_running_loop().call_later(0.8, signal.raise_signal, signal.SIGINT)
+
+    def gone():                                                # v10.2: a thread that still waits for a slow answer must not keep the closed BUCS (or its restart) hanging
+        time.sleep(20)
+        os._exit(0)
+    threading.Thread(target=gone, daemon=True, name="closing").start()
 
 
 # ═══ FEATURE MODULES (disaster.py, devices.py, secagent.py) ═══

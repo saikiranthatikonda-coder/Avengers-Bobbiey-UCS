@@ -278,6 +278,8 @@ class TheGate(unittest.TestCase):
                 (key("alt", "y"), at("field", "Name", "setup", picks=["Yes"]), "unsure"), (key("d"), at("menu", "Open", "explorer", picks=["Delete"]), "delete"),
                 (text("notes"), at("button", "Save", "winword", near="Save your changes?", picks=["Don't Save"]), "irreversible"),
                 (key("delete"), at("page", "Re: lunch", "outlook"), "delete"), (text("x"), at("password", "Password"), "secret"),
+                (key("enter"), at("button", "Yes", "powershell", **gone), "delete"), (key("enter"), at("button", "OK", "powershell", near="The letter has been saved."), ""),        # a question of a command window
+                (key("enter"), at("field", "", "powershell"), "system"), (key("enter"), at("", "", "cmd"), "system"), (text("dir\n"), at("page", "PowerShell", "windowsterminal"), "system"),
                 (click, at("button", "Pay now"), "payment"), (click, at("button", "Yes", **gone), "delete"), ({"type": "mouse_down"}, at("button", "Empty Recycle Bin"), "delete"),
                 (click, at("checkbox", "I agree to the terms and conditions of this website and its partners"), "irreversible"),
                 # and these are ordinary work
@@ -288,6 +290,50 @@ class TheGate(unittest.TestCase):
                 ({"type": "right_click", "x": 5, "y": 5}, at("button", "Pay now"), ""), (key("ctrl", "a"), at("button", "Pay now"), "")):
             self.assertEqual(core.check_action(action, "", cursor=place).category, category, (core.describe(action) if action["type"] != "mouse_down" else action, place))
         self.assertEqual(core.check_action(text("x"), "", cursor=at("password", "Password")).verdict, core.REFUSE)
+
+    def test_ordinary_buttons_are_not_asked_about(self):
+        calm = """Back|Forward|Refresh|New tab|Close tab|Maximize|Restore|Restore Down|Close|Search|Filter|View|Edit|Format|File|Home|More options|Show more|Next|Next page|Zoom in|Reset zoom|Reset filters|Bold (Ctrl+B)|Merge cells|Cut|Undo|Print|Download|
+Open|Open file|Add to cart|Continue reading|Play|Skip ad|New event|Rename|Properties|Restart song|Select all|New message|Compose|Cancel|Done|OK|Finish|Got it|Equals|Start|Stop|Join|Keep|Put Back|Quick actions|Exit full screen|Order history|
+Transfers|Bookings|Books|Signature|Signal|Design|Video|Recent calls|Registration number|Restaurant|Voting results|Trustpilot|Turn on|Update|Change|Unlock|Move|Replace|Replace All|Find Next|Newsletter|Remember me|Dark mode|हिन्दी|Datei|Abbrechen|Annuler|Buscar|रद्द करें"""
+        for name in calm.replace("\n", "").split("|"):
+            self.assertIsNone(core.pressed(name, ask_unknown=False), name)
+
+    def test_buttons_that_are_deeds(self):
+        """Harmless words in a sentence, but as the name of a button they do something for good, cost money or go out."""
+        for want, names in (("irreversible", "Don’t Save|Discard|Revert Changes|Quit|Quit Pages|Force Quit|Restart|Restart now|Update and restart|Shut Down|Log Out|Sign out|Reset|Reset all|Restore defaults|Overwrite|Leave group|End meeting for all|Unsubscribe|Sign document"),
+                            ("payment", "Buy|Place Order|Pay with Card|Subscribe|Transfer|Withdraw|Book now|Complete purchase|Start free trial|Proceed to checkout"), ("delete", "Delete|Move to Trash|Empty Trash|Erase|Remove|Uninstall"),
+                            ("send", "Send|Reply All|Post|Publish|Merge pull request|Deploy|Voice call|Apply now|Push origin"), ("system", "Run anyway|Enable Content|Always allow|Trust this computer"), ("install", "Install|Install Now")):
+            for name in names.split("|"):
+                self.assertEqual((core.pressed(name) or core.GateResult(core.ALLOW)).category, want, name)
+        self.assertEqual(core.check_action({"type": "click"}, "I replace the word, restart the video and transfer the picture").verdict, core.ALLOW)
+        self.assertEqual(core.check_action({"type": "click"}, "Click “Don’t Save”").category, "irreversible")                       # curly, as a Mac and many pages write it
+
+    def test_what_yes_no_and_open_answer(self):
+        for name, title, question, want in (
+                ("Yes", "Confirm Save As", "Report.docx already exists. Do you want to replace it?", "irreversible"), ("Save", "Save As", "budget.xlsx already exists. Do you want to replace it?", "irreversible"),
+                ("No", "WordPad", "Do you want to save changes to Document?", "irreversible"), ("Yes", "WordPad", "Do you want to save changes to Document?", ""), ("No", "", "Are you sure you want to delete 3 files?", ""),
+                ("Save", "Word", "Want to save your changes to Document1? If you click “Don’t Save”, a recent copy will be available.", ""), ("OK", "Setup", "You must restart your computer to finish.", "irreversible"),
+                ("Restore", "", "Restore pages? Chrome didn’t shut down correctly.", ""), ("Allow", "", "maps.example.com wants to Know your location", "system"), ("Keep", "", "This type of file can harm your computer.", "system"),
+                ("Open", "Security Warning", "The publisher could not be verified. Are you sure you want to run this software?", "system"), ("Open", "Open", "", ""), ("Open", "Shop", "Today only ₹499", ""), ("Go", "Shop", "Price from ₹100 to ₹500", ""),
+                ("Continue", "Checkout", "Total ₹1,240", "payment"), ("Confirm", "", "Transfer 500 to Asha?", "payment"), ("OK", "", "The file was saved.", ""), ("Confirm", "", "", "unsure")):
+            hit = core.pressed(name, title, question)
+            self.assertEqual(hit.category if hit else "", want, (name, question))
+
+    def test_the_same_deeds_in_the_languages_bucs_listens_to(self):
+        for want, names in (("delete", "Löschen|Supprimer|Eliminar|Excluir|Удалить|Usuń|Sil|Xóa|Hapus|हटाएं|हटवा|తొలగించు|நீக்கு|ಅಳಿಸಿ|ഇല്ലാതാക്കുക|মুছুন|કાઢી નાખો|ਮਿਟਾਓ|حذف|מחק|删除|削除|삭제|ลบ"),
+                            ("send", "Senden|Envoyer|Enviar|Invia|Отправить|Wyślij|Gönder|Gửi|Kirim|भेजें|पाठवा|పంపండి|அனுப்பு|ಕಳುಹಿಸಿ|അയയ്ക്കുക|পাঠান|મોકલો|ਭੇਜੋ|بھیجیں|إرسال|שלח|发送|送信|보내기|ส่ง"),
+                            ("payment", "Jetzt kaufen|Payer|Pagar|Acquista|Betalen|Купить|Zapłać|Satın al|Thanh toán|Bayar|भुगतान करें|अभी खरीदें|చెల్లించండి|செலுத்து|ಪಾವತಿಸಿ|വാങ്ങുക|ખરીદો|ਖਰੀਦੋ|خریدیں|支付|購入する|결제|ชำระเงิน"),
+                            ("irreversible", "Nicht speichern|Ne pas enregistrer|No guardar|सेव न करें|不保存|保存しない")):
+            for name in names.split("|"):
+                self.assertEqual((core.pressed(name) or core.GateResult(core.ALLOW)).category, want, name)
+        for name, question in (("Ja", "Möchten Sie diese Datei wirklich löschen?"), ("हाँ", "क्या आप इस फ़ाइल को हटाना चाहते हैं? हटाएं"), ("Oui", "Voulez-vous supprimer ce fichier ?"), ("はい", "このファイルを完全に削除しますか?")):
+            self.assertEqual(core.pressed(name, "", question).category, "delete", name)
+
+    def test_one_list_for_everybody_who_reads_controls(self):
+        for f in ("reflex_win.py", "frontmac.py", "webhands.py"):
+            s = (ROOT / f).read_text(encoding="utf-8")
+            self.assertRegex(s, r"from gatewords import asks", f)
+            self.assertNotIn("PLAIN", s, f)
 
     def test_the_combinations_of_a_mac(self):
         ask = lambda *k: core.check_action({"type": "key", "keys": list(k)}, "").category
@@ -647,12 +693,66 @@ class Outcome(unittest.IsolatedAsyncioTestCase):
         self.assertIn('{"acted": cmd.acted}', (ROOT / "realtime.py").read_text(encoding="utf-8"))
 
 
+class SelfTest(unittest.TestCase):
+    """The complete self-test on the owner's computer takes minutes: it waits for a quiet moment, gives way to a person, and ends when BUCS is closed."""
+
+    def test_it_waits_until_nobody_works_here(self):
+        import evolution
+        room = lambda gb: types.SimpleNamespace(available=gb * 2 ** 30)
+        for idle, gb, quiet in ((30_000, 8, False), (700_000, 8, True), (700_000, 1, False)):
+            with mock.patch.object(frontwin, "idle_ms", lambda: idle), mock.patch("psutil.virtual_memory", lambda: room(gb)):
+                self.assertEqual(evolution.Evolution.quiet(), quiet, (idle, gb))
+
+    def test_it_gives_way_and_can_be_ended_with_everything_it_started(self):
+        import evolution_sandbox as sbx
+        import psutil
+        child = "import subprocess, sys, time; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); print(p.pid, flush=True); time.sleep(60)"
+        p = sbx.background([sys.executable, "-c", child], stdout=subprocess.PIPE, creationflags=sbx.NO_WINDOW)
+        try:
+            both = [psutil.Process(p.pid), psutil.Process(int(p.stdout.readline()))]
+            for x in both:
+                self.assertTrue(x.nice() == psutil.BELOW_NORMAL_PRIORITY_CLASS if sys.platform == "win32" else x.nice() >= 10)
+            sbx.stop_all()
+            self.assertIsNotNone(p.poll())
+            self.assertEqual(psutil.wait_procs(both, timeout=5)[1], [])
+        finally:
+            p.stdout.close()
+            sbx.kill_tree(p)
+
+    def test_closing_bucs_ends_it_at_once(self):
+        """v10.1 stayed in the computer's memory until the last test was over: the window hung, and a restart did not come back."""
+        import urllib.request
+
+        from harness import IsolatedServer
+        s = IsolatedServer(owner=True)
+        try:
+            s.start()
+            (s.dir / "tests").mkdir(exist_ok=True)
+            (s.dir / "tests" / "test_long.py").write_text("import pathlib, time, unittest\nclass T(unittest.TestCase):\n    def test_long(self):\n        pathlib.Path('long.on').write_text('')\n        time.sleep(90)\n", encoding="utf-8")
+
+            def post(path):
+                r = urllib.request.Request(s.base + path, data=b"{}", headers={"content-type": "application/json"})
+                with urllib.request.urlopen(r, timeout=20) as f:
+                    return json.load(f)
+            self.assertTrue(post("/api/evolution/tests")["ok"])
+            end = time.time() + 40
+            while not (s.dir / "long.on").exists() and time.time() < end:
+                time.sleep(0.1)
+            self.assertTrue((s.dir / "long.on").exists(), s.log()[-600:])
+            t0 = time.time()
+            post("/api/system/shutdown")
+            s.proc.wait(timeout=17)                          # the last safety net comes after 20 s: this is the orderly way
+            self.assertLess(time.time() - t0, 17)
+        finally:
+            s.stop()
+
+
 class TestWindow(unittest.TestCase):
     def test_no_variable_takes_a_parameters_name(self):
         """PowerShell doesn't tell $notes from $Notes: a switch of that name once took the test window's largest field away, unseen."""
         ps = (ROOT / "tools" / "real_window.ps1").read_text(encoding="utf-8")
         params = {x.lower() for x in re.findall(r"\]\$(\w+)", re.search(r"^param\((.*)\)$", ps, re.M)[1])}
-        self.assertEqual(params, {"seconds", "title", "x", "y", "letter"})
+        self.assertEqual(params, {"seconds", "title", "x", "y", "letter", "question", "fine"})
         self.assertEqual(params & {x.lower() for x in re.findall(r"(?m)(?:^|;)\s*\$(\w+)\s*=", ps)}, set())
         self.assertIn('$ErrorActionPreference = "Stop"', ps)
 
