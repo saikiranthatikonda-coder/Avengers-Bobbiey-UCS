@@ -9,18 +9,17 @@ concurrency:
   group: try-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  front:
-    runs-on: windows-latest
-    timeout-minutes: 15
+  control:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     env: { PYTHONUTF8: "1" }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.11", cache: pip }
       - run: pip install -r requirements.txt numpy==2.2.0
-      - run: python try/try_front2.py names
-        if: ${{ !cancelled() }}
-      - run: python try/try_front2.py apps
-        if: ${{ !cancelled() }}
-      - run: python try/try_front2.py pages
-        if: ${{ !cancelled() }}
+      - run: python tools/real_checks.py control

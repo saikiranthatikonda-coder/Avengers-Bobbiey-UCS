@@ -1,0 +1,338 @@
+"""v10.2 · Every program of this computer by its name, and what is opened comes to the front. Nothing here starts, moves or types anything:
+the windows are made up, and whatever could act on this computer raises."""
+
+import asyncio
+import re
+import sys
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import computeruse_core as core                              # noqa: E402
+import frontwin                                              # noqa: E402
+import intents                                               # noqa: E402
+import programs                                              # noqa: E402
+import win_actions                                           # noqa: E402
+import test_v10_reflex as hands                              # noqa: E402
+from test_v101_sentences import Exam, never, world           # noqa: E402
+
+COMMON = ["Word", "Excel", "PowerPoint", "Outlook", "Outlook (classic)", "OneNote", "Microsoft Teams (work or school)", "Microsoft Teams (personal)", "Microsoft Store", "Visual Studio Code",
+          "Visual Studio 2022", "Visual Studio 2019", "Spotify", "WhatsApp", "Zoom Workplace", "Adobe Photoshop 2024", "Adobe Premiere Pro 2024", "GIMP 2.10.36", "OBS Studio (64bit)",
+          "VLC media player", "Notepad++", "Blender 4.2", "Slack", "Weather", "Photos", "Calendar", "Docker Desktop", "GitHub Desktop", "LibreOffice Writer", "LibreOffice Calc", "Tally Prime",
+          "Numbers", "Maps", "News", "Clock", "Media Player", "Signal"]
+
+
+def installed() -> list[dict]:
+    rows = [l.split(" | ", 1) for l in (ROOT / "tests" / "fixtures" / "startmenu.txt").read_text(encoding="utf-8").splitlines() if " | " in l and not l.startswith("#")]
+    return [{"name": n, "id": i} for n, i in rows if programs._usable(n, i)] + [{"name": n, "id": "test." + n} for n in COMMON]
+
+
+def win(hwnd, title, app, front=False):
+    return {"hwnd": hwnd, "title": title, "app": app, "front": front, "small": False}
+
+
+class TheRightProgram(unittest.TestCase):
+    def test_names_as_people_say_them(self):
+        items = installed()
+        for said, name in {"word": "Word", "ms word": "Word", "Microsoft Word": "Word", "power point": "PowerPoint", "ppt": "PowerPoint", "vs code": "Visual Studio Code", "visual studio 2019": "Visual Studio 2019",
+                           "photoshop": "Adobe Photoshop 2024", "premiere": "Adobe Premiere Pro 2024", "gimp": "GIMP 2.10.36", "obs": "OBS Studio (64bit)", "vlc": "VLC media player", "notepad": "Notepad",
+                           "notepad plus plus": "Notepad++", "Notepad++": "Notepad++", "zoom": "Zoom Workplace", "outlook": "Outlook", "outlook classic": "Outlook (classic)", "edge": "Microsoft Edge", "docker": "Docker Desktop",
+                           "windbg": "WinDbg (X64)", "python": "Python 3.15 (64-bit)", "cmd": "Command Prompt", "git bash": "Git Bash", "tally": "Tally Prime", "store": "Microsoft Store", "exel": "Excel", "spotifi": "Spotify",
+                           "blander": "Blender 4.2", "files": "", "maid": ""}.items():
+            self.assertEqual([x["name"] for x in programs.find(items, said)], [name] if name else [], said)
+
+    def test_two_programs_are_a_question_and_a_newer_version_is_not(self):
+        f = lambda s, exact=False: [x["name"] for x in programs.find(installed(), s, exact)]
+        self.assertEqual(f("git"), ["Git Bash", "Git CMD", "Git GUI"])
+        self.assertEqual(f("libreoffice"), ["LibreOffice Writer", "LibreOffice Calc"])
+        self.assertEqual(f("teams"), ["Microsoft Teams (work or school)", "Microsoft Teams (personal)"])
+        self.assertEqual(f("libreoffice", True), [])
+        two = [{"name": n, "id": n} for n in ("Visual Studio 2019", "Visual Studio 2022", "Visual Studio 2017")]
+        self.assertEqual([x["name"] for x in programs.find(two, "visual studio")], ["Visual Studio 2022"])
+
+    def test_what_is_no_program(self):
+        for said in ("", "a", "bank account", "my startup", "word and write a letter", "studio", "code", "microsoft", "windows", "app", "the", "settings page", "source documents folder structure best practice"):
+            self.assertEqual(programs.find(installed(), said), [], said)
+        names = {x["name"] for x in installed()}
+        self.assertFalse([n for n in names if re.search(r"Uninstall|Manual|Documentation|Release Notes|README|Website|FAQ|Help", n)])
+        self.assertGreater(len(names), 120)
+
+
+class Sentences(Exam):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        for p in (mock.patch.object(win_actions, "open_program", never), mock.patch.object(win_actions, "switch_to", never), mock.patch.object(programs.Programs, "_read", never)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.now = []
+        p = mock.patch.object(frontwin, "windows", lambda: [dict(w) for w in self.now])
+        p.start()
+        self.addCleanup(p.stop)
+
+    def home(self):
+        return {**world(), "programs": programs.Programs(installed())}
+
+    async def test_no_other_sentence_starts_a_program(self):
+        """The 363 sentences of v10.1 again, on a computer with 140 programs: every one still goes where it went."""
+        self.w, wrong = self.home(), []
+        for l in (ROOT / "tests" / "fixtures" / "sentences.txt").read_text(encoding="utf-8").splitlines():
+            if l and not l.startswith("#"):
+                want, q = l.split("|", 1)
+                rule, intent = await self.taken_by(q)
+                if not {rule, intent} & set(want.split("/")):
+                    wrong.append(f"{q!r}: wanted {want}, got {rule}/{intent}")
+        self.assertEqual(wrong, [])
+
+    async def test_open_by_name(self):
+        for q, name in {"open word": "Word", "Open Word.": "Word", "please open VS Code": "Visual Studio Code", "Jarvis, launch Spotify": "Spotify", "open notepad++": "Notepad++", "open up photoshop for me": "Adobe Photoshop 2024",
+                        "start the zoom app": "Zoom Workplace", "start blender": "Blender 4.2", "open the weather app": "Weather", "open the calendar app": "Calendar", "run slack": "Slack", "open whatsapp": "WhatsApp",
+                        "fire up docker": "Docker Desktop", "can you open excel please": "Excel", "open the photos app": "Photos", "open github desktop": "GitHub Desktop", "show me photos": "Photos"}.items():
+            r = await intents.match(self.home(), q)
+            self.assertEqual((r or {}).get("action"), {"name": "win.open_app", "target": name}, q)
+
+    async def test_what_stays_what_it_was(self):
+        for q, want in {"open notepad": ("win.open_app", "notepad"), "open github": ("browser.open", "https://github.com"), "open google": ("browser.open", "https://www.google.com"),
+                        "open whatsapp web": ("browser.open", "https://web.whatsapp.com"), "open the spotify website": ("browser.open", "https://open.spotify.com"), "open maps": ("browser.open", "https://maps.google.com"),
+                        "open the weather": ("dashboard.open", "weather")}.items():
+            a = (await intents.match(self.home(), q) or {}).get("action") or {}
+            self.assertEqual((a.get("name"), a.get("target")), want, q)
+        for q in ("run the numbers", "show me the numbers", "start the news", "open a word document about cats", "how do I open word?", "bring me coffee", "bring me the news", "switch to hindi",
+                  "go to sleep", "go back to work", "open the door", "launch a rocket", "write to Slack"):
+            a = (await intents.match(self.home(), q) or {}).get("action") or {}
+            self.assertNotIn(a.get("name"), ("win.open_app", "win.switch"), q)
+
+    async def test_which_one(self):
+        w = self.home()
+        r = await intents.match(w, "open git")
+        self.assertEqual(r["say"], "That can be Git Bash, Git CMD or Git GUI. Which one?")
+        self.assertIsNone(r.get("action"))
+        self.assertEqual((await intents.match(w, "the second one please"))["action"]["target"], "Git CMD")
+        self.assertIsNone(await intents.match(w, "the second one"))                   # answered: the question is over
+        await intents.match(w, "open git")
+        self.assertEqual((await intents.match(w, "Git GUI"))["action"]["target"], "Git GUI")
+        await intents.match(w, "open git")
+        w["programs"].asked = (time.time() - 30, w["programs"].asked[1])
+        self.assertIsNone(await intents.match(w, "the first one"))
+
+    async def test_a_window_that_is_open(self):
+        self.now = [win(5, "BUCS · Unified Command System", "chrome", True), win(1, "Budget 2027 - Excel", "EXCEL"), win(2, "Hindi songs - YouTube - Google Chrome", "chrome"), win(3, "Report.docx - Word", "WINWORD"),
+                    win(4, "Windows PowerShell", "WindowsTerminal"), win(6, "Artist - Song", "Spotify"), win(7, "main.py - app - Visual Studio Code", "Code")]
+        for q, hwnd in {"switch to word": 3, "go back to Excel": 1, "switch to chrome": 2, "bring up spotify": 6, "bring the terminal to the front": 4, "switch to VS Code": 7, "switch to the budget window": 1, "focus on word": 3}.items():
+            r = await intents.match(self.home(), q)
+            self.assertEqual((r or {}).get("action", {}).get("name"), "win.switch", q)
+            with mock.patch.object(win_actions, "switch_to", lambda h, n: h):
+                self.assertEqual(r["do"](), hwnd, q)
+        self.assertEqual((await intents.match(self.home(), "switch to blender"))["action"], {"name": "win.open_app", "target": "Blender 4.2"})      # not open yet
+        for q in ("switch to hindi", "switch to bucs"):
+            self.assertIsNone(await intents.match(self.home(), q), q)
+
+    async def test_an_unknown_program_is_called_unknown(self):
+        r = await intents.match(self.home(), "open the davinci resolve app")
+        self.assertEqual(r["say"], "There is no program called davinci resolve on this computer.")
+        self.assertIsNone(await intents.match(self.home(), "open davinci resolve"))    # perhaps a page or a file: the agent
+        self.assertIsNone(await intents.match({**world(), "programs": programs.Programs()}, "open the davinci resolve app"))      # the list is not known yet: no claim
+        n = len(self.home()["programs"].items)
+        self.assertIn(f"I can open {n} programs", (await intents.match(self.home(), "which programs can you open?"))["say"])
+
+    async def test_nothing_is_read_before_bucs_runs(self):
+        p = programs.Programs()
+        self.assertEqual(await p.named("word"), [])
+        self.assertEqual((p.tried, p.items), (0.0, []))
+
+
+class InFront(unittest.TestCase):
+    """frontwin.arrive with made-up windows: which one counts as "what was just opened"."""
+
+    def setUp(self):
+        self.ws, self.fronted, self.top, self.idle = [win(1, "Letter - Word", "WINWORD", True)], [], 1, 9999
+        for name, value in {"WIN": True, "windows": lambda: [dict(w) for w in self.ws], "front": lambda: self.top, "idle_ms": lambda: self.idle, "bring": self.bring}.items():
+            p = mock.patch.object(frontwin, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        self.before = frontwin.known()
+
+    def bring(self, h):
+        self.fronted.append(h)
+        self.top = h
+        return True
+
+    def test_a_new_window_with_the_name_counts_at_once(self):
+        self.ws += [win(2, "Update available", "helper"), win(3, "Downloads", "explorer")]
+        r = frontwin.arrive(self.before, "Downloads", 2)
+        self.assertEqual((r["seen"], r["front"], r["hwnd"]), (True, True, 3))
+        self.assertLess(r["ms"], 300)
+
+    def test_another_new_window_counts_after_a_moment(self):
+        self.ws.append(win(2, "Untitled", "strange"))
+        r = frontwin.arrive(self.before, "Some Program", 2)
+        self.assertEqual(r["hwnd"], 2)
+        self.assertGreaterEqual(r["ms"], 330)
+
+    def test_a_page_in_a_browser_that_was_open(self):
+        self.ws.append(win(2, "Old page - Google Chrome", "chrome"))
+        before = frontwin.known()
+        self.ws[1]["title"] = "New page - Google Chrome"
+        self.assertEqual(frontwin.arrive(before, page=True, wait=1)["hwnd"], 2)
+
+    def test_a_program_that_opens_only_once(self):
+        self.ws.append(win(2, "Artist - Song", "Spotify"))
+        r = frontwin.arrive(frontwin.known(), "Spotify", 3)
+        self.assertEqual((r["hwnd"], r["front"]), (2, True))
+
+    def test_bucs_itself_never_counts_and_nothing_is_nothing(self):
+        self.ws.append(win(2, "BUCS SIDEKICK", "python"))
+        r = frontwin.arrive(self.before, "Calculator", 0.6)
+        self.assertEqual((r["seen"], r["front"], self.fronted), (False, False, []))
+
+    def test_nobody_is_interrupted_in_the_middle_of_a_word(self):
+        self.idle = 20
+        self.ws.append(win(2, "Downloads", "explorer"))
+        t0 = time.perf_counter()
+        r = frontwin.arrive(self.before, "Downloads", 2, polite=0.5)
+        self.assertTrue(r["front"])
+        self.assertGreater(time.perf_counter() - t0, 0.45)                             # typing without a pause: it waits, but not for ever
+        self.top = 1
+        self.assertLess(frontwin.arrive(self.before, "Downloads", 2, polite=0)["ms"], 200)
+
+    def test_off_windows_it_does_not_know(self):
+        with mock.patch.object(frontwin, "WIN", False):
+            self.assertIsNone(frontwin.arrive({}, "Word", 5)["seen"])
+
+
+class TrueAnswers(unittest.TestCase):
+    def shown(self, arrived, patience=0.5, start=lambda: None, after=0.0):
+        def arrive(*a, **k):
+            time.sleep(after)
+            return arrived
+        with mock.patch.object(frontwin, "arrive", arrive), mock.patch.object(frontwin, "known", dict):
+            return win_actions._shown("Word", start, patience)
+
+    def test_open_is_said_only_when_it_is_there(self):
+        self.assertEqual(self.shown({"seen": True, "front": True, "ms": 210})["say"], "Word is open.")
+        self.assertEqual(self.shown({"seen": True, "front": True, "ms": 900}, 0.05, after=0.3), {"ok": True, "front": None, "say": "Opening Word."})
+        self.assertIn("behind the window in front", self.shown({"seen": True, "front": False, "ms": 300})["say"])
+        r = self.shown({"seen": False, "front": False, "ms": 9000})
+        self.assertEqual((r["front"], r["say"]), (False, "Word was started, but no window of it has appeared yet."))
+
+        def broken():
+            raise OSError("the file is missing")
+        self.assertEqual(self.shown({}, start=broken), {"ok": False, "say": "Couldn't open Word: the file is missing"})
+
+    def test_only_the_computers_own_list_can_be_started(self):
+        with mock.patch.object(win_actions, "IS_WIN", True), mock.patch.object(win_actions, "IS_MAC", False), mock.patch.object(win_actions, "open_program", side_effect=lambda n, i, p: (n, i)), \
+                mock.patch.object(programs, "CURRENT", programs.Programs(installed())):
+            self.assertEqual(win_actions.open_app("vs code"), ("Visual Studio Code", "test.Visual Studio Code"))
+            self.assertEqual(win_actions.open_app("git")["say"], "git can be Git Bash, Git CMD or Git GUI. Say which one.")
+            for bad in ("C:\\Windows\\System32\\cmd.exe", "..\\evil.exe", "shell:startup", "https://example.com", "notepad.exe & calc"):
+                self.assertFalse(win_actions.open_app(bad)["ok"], bad)
+
+
+class TheGate(unittest.TestCase):
+    def test_what_a_key_does_depends_on_the_place(self):
+        enter, line, text = {"type": "key", "keys": ["enter"]}, {"type": "type", "text": "dir\n"}, {"type": "type", "text": "dir"}
+        ask = lambda a, **cur: core.check_action(a, "", cursor=cur).category
+        for app in ("WindowsTerminal", "cmd", "powershell", "mintty", "Terminal", "iTerm2"):
+            self.assertEqual([ask(a, app=app, kind="page", name="text") for a in (enter, line, text)], ["system", "system", ""], app)
+        self.assertEqual(ask(enter, app="Code", kind="field", name="Terminal 1, powershell"), "system")
+        self.assertEqual(ask(enter, app="Code", kind="field", name="Chat Input"), "send")
+        for cur in ({"app": "Code", "kind": "field", "name": "app.py"}, {"app": "notepad", "kind": "page", "name": "Text editor"}, {"app": "excel", "kind": "item", "name": "A1"},
+                    {"app": "chrome", "title": "WhatsApp", "kind": "field", "name": "Address and search bar"}, {"app": "explorer", "kind": "field", "name": "File name:"}, {"app": "chrome", "title": "Maps", "kind": "page", "name": "Maps"}):
+            self.assertEqual([ask(a, **cur) for a in (enter, line)], ["", ""], cur)
+        for cur in ({"app": "whatsapp", "kind": "page", "name": "text"}, {"app": "chrome", "title": "Form", "kind": "field", "name": "First name"}, {"app": "chrome", "title": "Form", "kind": "field", "name": "Street address"},
+                    {"app": "game", "kind": "unknown", "name": ""}):
+            self.assertEqual([ask(a, **cur) for a in (enter, line)], ["send", "send"], cur)
+        self.assertEqual(ask(text, app="whatsapp", kind="field", name="Type a message"), "")
+
+    def test_enter_and_space_press_the_button_with_the_focus(self):
+        ask = lambda key, **cur: core.check_action({"type": "key", "keys": [key]}, "", cursor={"app": "shop", "kind": "button", **cur}).category
+        self.assertEqual([ask(k, name="Pay now") for k in ("enter", "space")], ["payment", "payment"])
+        self.assertEqual([ask(k, name="Send") for k in ("enter", "space")], ["send", "send"])
+        self.assertEqual(ask("enter", name="Bold"), "")
+        self.assertEqual(ask("enter", name="OK", near="Delete these 14 files permanently?"), "delete")
+        self.assertEqual(ask("enter", name="OK", near="The file has been saved."), "")
+        self.assertEqual(ask("enter", name="OK"), "irreversible")                  # nobody has read what it confirms
+        self.assertEqual(ask("space", kind="field", name="First name"), "")
+
+    def test_delete_in_a_list_is_not_delete_in_a_text(self):
+        ask = lambda **cur: core.check_action({"type": "key", "keys": ["delete"]}, "", cursor=cur).category
+        self.assertEqual(ask(app="explorer", kind="item", name="invoice.pdf"), "delete")
+        self.assertEqual(ask(app="excel", kind="item", name="A1"), "")
+        self.assertEqual(ask(app="winword", kind="page", name="Page 1 content"), "")
+        self.assertEqual(core.check_action({"type": "key", "keys": ["alt", "s"]}, "").category, "send")
+
+    def test_tools_that_change_the_computer_need_a_yes(self):
+        tools = [n for n in (x["name"] for x in installed()) if core.check_action({"type": "open_app", "app": n}).verdict == core.APPROVE]
+        for n in ("Command Prompt", "Git Bash", "PowerShell 7 (x64)", "Services", "Task Scheduler", "Recovery Drive", "Windows Defender Firewall with Advanced Security", "Developer Command Prompt for VS", "WSL"):
+            self.assertIn(n, tools)
+        for n in ("Word", "Notepad", "Spotify", "Paint", "Google Chrome", "Blender 4.2", "Calculator"):
+            self.assertNotIn(n, tools)
+
+
+F = lambda i, n, **k: hands.ctl(i, "field", n, **k)
+FORMER_GAPS = {                                              # until v10.1.1 every one of these went through without a question
+    "message box, type, Enter": ("teamnotes", "Team - Notes", [F(1, "Search", focus=True), F(2, "Message to the team")], '{"do":"focus","n":2}\n{"do":"type","text":"hi all"}\n{"do":"keys","keys":"enter"}\n', "send", ["", "hi all"]),
+    "a text with a line break": ("whatsapp", "WhatsApp", [F(1, "Type a message", focus=True)], '{"do":"type","text":"hi all\\n"}\n', "send", []),
+    "Tab, then Enter": ("teamnotes", "Team - Notes", [F(1, "Search", focus=True), hands.ctl(2, "button", "Send")], '{"do":"keys","keys":"tab"}\n{"do":"keys","keys":"enter"}\n', "send", ["tab"]),
+    "Tab, then Space": ("shop", "Shop", [F(1, "Search", focus=True), hands.ctl(2, "button", "Pay now")], '{"do":"keys","keys":"tab"}\n{"do":"keys","keys":"space"}\n', "payment", ["tab"]),
+    "a contact form": ("chrome", "Contact form - Google Chrome", [F(1, "First name", focus=True)], '{"do":"keys","keys":"enter"}\n', "send", []),
+    "a file": ("explorer", "Invoices - File Explorer", [hands.ctl(1, "item", "invoice.pdf", focus=True)], '{"do":"keys","keys":"delete"}\n', "delete", []),
+}
+
+
+class Hands(hands.Base):
+    async def gate(self, app, title, items, plan):
+        h = hands.FakeHands(items, windows=[{**hands.WIN, "title": title, "app": app}], title=title)
+        eng = self.engine(h, [plan, '{"do":"done","say":"ok"}', '{"do":"done","say":"ok"}'])
+        asked = []
+        await eng.start_task("please do the thing we talked about")
+        for _ in range(600):
+            await asyncio.sleep(0.004)
+            p = eng.ctl.pending
+            if p and (not asked or asked[-1][0] is not p):
+                asked.append((p, p["category"]))
+                eng.decide("deny")
+            if eng.runner.done():
+                break
+        return [c for _, c in asked], [d[2] for d in h.did]
+
+    async def test_the_cursor_is_asked_at_the_moment_of_the_key(self):
+        for name, (app, title, items, plan, category, done) in FORMER_GAPS.items():
+            with self.subTest(name):
+                self.assertEqual(await self.gate(app, title, items, plan), ([category], done))
+
+    async def test_harmless_keys_are_not_asked_about(self):
+        for app, title, items, plan, done in (
+                ("chrome", "New tab - Google Chrome", [F(1, "Address and search bar", focus=True)], '{"do":"type","text":"example.com"}\n{"do":"keys","keys":"enter"}\n', ["example.com", "enter"]),
+                ("spotify", "Spotify", [F(1, "What do you want to play?", focus=True)], '{"do":"keys","keys":"enter"}\n', ["enter"]),
+                ("notepad", "Untitled - Notepad", [F(1, "Text editor", focus=True)], '{"do":"type","text":"one\\ntwo\\n"}\n{"do":"keys","keys":"delete"}\n', ["one\ntwo\n", "delete"])):
+            self.assertEqual(await self.gate(app, title, items, plan), ([], done), title)
+
+    async def test_a_program_that_was_opened_is_the_place_for_the_next_keys(self):
+        """"Open WhatsApp, type hello, press Enter" in one answer: the gate looks at WhatsApp, not at the window before."""
+        h = hands.FakeHands([F(1, "Type a message", focus=True)], windows=[{**hands.WIN, "title": "Untitled - Notepad", "app": "notepad"}])
+        h.opens = [{"hwnd": 200, "title": "WhatsApp", "app": "whatsapp", "front": True, "small": False}]
+
+        async def apps():
+            return [{"name": "WhatsApp", "id": "wa"}]
+        h.apps = apps
+        eng = self.engine(h, ['{"do":"open","app":"WhatsApp"}\n{"do":"type","text":"hello"}\n{"do":"keys","keys":"enter"}\n', '{"do":"done","say":"ok"}'])
+        t = await self.go(eng, "say hello in the family group", "deny")
+        self.assertEqual([d[0] for d in h.did], ["launch", "arrive", "type"])
+        self.assertIn("said no", " ".join(str(x) for x in t["steps"]) + self.ai.asked[1])
+
+    async def test_a_window_that_stays_behind_is_said_and_nothing_is_typed(self):
+        h = hands.FakeHands()
+        h.opens = [{"hwnd": 200, "title": "Paint", "app": "mspaint", "front": False, "small": False, "stuck": True}]
+        eng = self.engine(h, ['{"do":"open","app":"Paint"}\n{"do":"type","text":"hello"}\n', '{"do":"done","say":"stopped"}'])
+        await self.go(eng, "draw something in paint please")
+        self.assertEqual([d[0] for d in h.did], ["launch", "arrive"])
+        self.assertIn("it could not be brought to the front", self.ai.asked[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,7 +4,8 @@ a whole isolated copy that is asked through the same routes as the dashboard.
   python tools/real_checks.py voice                    Silero VAD, Whisper, Piper: a sentence is made, heard and written down again
   python tools/real_checks.py eyes PHOTO [OWN.onnx]    PaddleOCR on a picture and a PDF, YOLOX (and your own YOLO file) on a photo of cats
   python tools/real_checks.py browser                  Playwright MCP: fills in a form on a page of this script
-  python tools/real_checks.py control                  Windows: BUCS's control helper on a window of this script, and Notepad
+  python tools/real_checks.py control                  Windows: BUCS's control helper on a window of this script, and "open …", "switch to …" while a
+                                                       simulated person works in another window; macOS: "open …"
   python tools/real_checks.py home URL [CONTAINER]     a Home Assistant that was just started, with its demo integration
   python tools/real_checks.py cosyvoice URL SPEAKER    a running CosyVoice server
 
@@ -55,10 +56,15 @@ def same(got: str, want: str) -> float:
 class Bucs:
     """An isolated BUCS, asked like the dashboard asks it."""
 
+    def __init__(self, **env):
+        self.extra = env
+
     def __enter__(self):
         sys.path.insert(0, str(ROOT / "tests"))
         from harness import IsolatedServer
         self.s = IsolatedServer(owner=True)
+        plain = self.s.env
+        self.s.env = lambda: {**plain(), **self.extra}
         self.s.start()
         return self
 
@@ -283,16 +289,229 @@ def inside_browser() -> None:
 # ═══ CONTROL: the real buttons and fields of a Windows program ═══════════════
 
 def control() -> None:
-    if os.name != "nt" or not (CI or "--here" in sys.argv):
-        sys.exit("this check opens windows and types with the real keyboard: Windows only, in CI or with --here")
-    p = subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "tools" / "real_window.ps1")], creationflags=0x08000000)
+    if not (CI or "--here" in sys.argv):
+        sys.exit("this check opens windows and types with the real keyboard: only in CI or with --here")
+    sys.path.insert(0, str(ROOT))
+    if sys.platform == "darwin":
+        with Bucs(BUCS_PROGRAMS="on") as b:
+            return programs_mac(b)
+    if os.name != "nt":
+        sys.exit("Windows and macOS only")
+    p = own_window()
     try:
-        with Bucs() as b:
+        with Bucs(BUCS_PROGRAMS="on") as b:
             r = b.ask("/api/connection/test", {"sense": "act"})
             note("The control helper runs in BUCS", r.get("passed"), r.get("detail") or str(r))
             b.inside("control")
+            p.kill()
+            with_a_person(b)
     finally:
         p.kill()
+
+
+def own_window(*args: str) -> subprocess.Popen:
+    return subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "tools" / "real_window.ps1"), *args], creationflags=0x08000000)
+
+
+def until(fn, s: float = 10, step: float = 0.02):
+    end = time.time() + s
+    while time.time() < end:
+        v = fn()
+        if v:
+            return v
+        time.sleep(step)
+    return None
+
+
+class Person:
+    """Somebody who works at this computer: a window of their own, real clicks and real letters (SendInput). Windows then keeps every other
+    program out of the front, exactly as it does on a desk."""
+
+    def __init__(self):
+        import ctypes
+        from ctypes import wintypes as wt
+
+        import frontwin
+
+        class Mouse(ctypes.Structure):
+            _fields_ = [("dx", wt.LONG), ("dy", wt.LONG), ("data", wt.DWORD), ("flags", wt.DWORD), ("time", wt.DWORD), ("extra", ctypes.c_size_t)]
+
+        class Key(ctypes.Structure):
+            _fields_ = [("vk", wt.WORD), ("scan", wt.WORD), ("flags", wt.DWORD), ("time", wt.DWORD), ("extra", ctypes.c_size_t)]
+
+        class Any(ctypes.Union):
+            _fields_ = [("mi", Mouse), ("ki", Key)]
+
+        class Input(ctypes.Structure):
+            _fields_ = [("type", wt.DWORD), ("u", Any)]
+        self.fw, self.u, self.Input, self.c, self.wt = frontwin, ctypes.WinDLL("user32"), Input, ctypes, wt
+        self.u.SetWindowPos.argtypes = [wt.HWND, wt.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wt.UINT]
+        self.u.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+        self.p = own_window("-Title", "Letter to a friend", "-X", "560", "-Y", "40", "-Notes", "-Seconds", "900")
+        self.hwnd = until(lambda: next((w["hwnd"] for w in frontwin.windows() if w["title"] == "Letter to a friend"), None), 40)
+
+    def _send(self, *ev) -> None:
+        self.u.SendInput(len(ev), (self.Input * len(ev))(*ev), self.c.sizeof(self.Input))
+
+    def write(self, text: str) -> None:
+        for ch in text:
+            a, b = self.Input(type=1), self.Input(type=1)
+            a.u.ki.scan = b.u.ki.scan = ord(ch)
+            a.u.ki.flags, b.u.ki.flags = 4, 6
+            self._send(a, b)
+
+    def works(self) -> bool:
+        """Clicks into the own window and writes: it is in front and had the last input."""
+        for top in (-1, -2):                                  # whatever lies on it goes behind it
+            self.u.SetWindowPos(self.hwnd, top, 0, 0, 0, 0, 0x13)
+        r = self.wt.RECT()
+        self.u.GetWindowRect(self.wt.HWND(self.hwnd), self.c.byref(r))
+        self.u.SetCursorPos(r.left + 120, r.top + 120)
+        a, b = self.Input(type=0), self.Input(type=0)
+        a.u.mi.flags, b.u.mi.flags = 2, 4
+        self._send(a, b)
+        ok = until(lambda: self.fw.front() == self.hwnd, 1.5)
+        self.write("abc")
+        time.sleep(0.05)
+        return bool(ok)
+
+    def goes_on(self, seconds: float = 1.0) -> None:
+        """Writes on while BUCS works."""
+        def run():
+            for _ in range(int(seconds / 0.08)):
+                self.write("x")
+                time.sleep(0.08)
+        threading.Thread(target=run, daemon=True).start()
+
+    def closes(self, hwnd: int) -> None:
+        pid = self.fw.program(hwnd)[1]
+        self.u.PostMessageW(hwnd, 0x10, 0, 0)
+        if not until(lambda: not self.u.IsWindow(self.wt.HWND(hwnd)), 3):
+            subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)
+
+
+def with_a_person(b: Bucs) -> None:
+    me = Person()
+    fw = me.fw
+
+    class Page(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("content-type", "text/html")
+            self.end_headers()
+            self.wfile.write(b"<title>Page " + self.path.strip("/").encode() + b"</title><h1>hello</h1>")
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def trial(text: str, busy: bool) -> tuple[bool, str]:
+        """One sentence while the person works. (in front at the end, what happened)"""
+        ready, before, came, stop = me.works(), fw.known(), [], threading.Event()
+        new = lambda: [w["hwnd"] for w in fw.windows() if w["hwnd"] != me.hwnd and (w["hwnd"] not in before or w["app"].lower() in fw.BROWSERS and before[w["hwnd"]] != w["title"])]
+        t0 = time.perf_counter()
+
+        def watch():
+            while not stop.is_set():
+                f = fw.front()
+                if f != me.hwnd and f in new():
+                    came.append((time.perf_counter() - t0) * 1000)
+                    return
+                time.sleep(0.01)
+        threading.Thread(target=watch, daemon=True).start()
+        if busy:
+            me.goes_on()
+        said = b.say(text)
+        true = not said.endswith(" is open.") or fw.front() in new()
+        until(lambda: came, 12)
+        time.sleep(1.5)
+        stop.set()
+        hs, at = new(), fw.front()
+        ok = bool(ready and hs and at in hs and true)
+        for h in hs:
+            if h not in before:
+                me.closes(h)
+        time.sleep(0.3)
+        return ok, f"{'busy' if busy else 'calm'} {f'{came[0]:.0f} ms' if came else 'never in front'}" + ("" if at in hs else f", at the end in front: {fw.program(at)[0]}") + \
+            ("" if true else f", but it said “{said}”") + ("" if ready else ", the person was not ready") + ("" if hs else f", no window; it said “{said}”")
+
+    groups = {"Programs by name": ["open notepad", "open the calculator", "open paint", "open file explorer", "open task manager", "open settings", "open control panel", "open terminal",
+                                   "open character map", "open the system information app", "launch firefox", "open 7 zip"],
+              "Folders and web pages": ["open my downloads", "open the documents folder", *[f"open http://127.0.0.1:{srv.server_port}/{n}" for n in ("one", "two")]]}
+    for name, texts in groups.items():
+        rows, good = [], 0
+        for text in texts:
+            got = [trial(text, busy) for busy in (False, True)]
+            good += sum(ok for ok, _ in got)
+            rows.append(f"{text}: " + " · ".join(("" if ok else "✗ ") + how for ok, how in got))
+        note(f"{name}, in front while a person works in another window", good == 2 * len(texts), f"{good} of {2 * len(texts)}; from the sentence to the window in front\n" + "\n".join(rows))
+
+    # a window that is open already
+    me.works()
+    before = set(fw.known())
+    b.say("open notepad")
+    pad = until(lambda: next((w["hwnd"] for w in fw.windows() if w["hwnd"] not in before and "notepad" in w["app"].lower()), None), 10) or 0
+    rows, good = [], 0
+    for i in range(6):
+        me.works()
+        if i % 2:
+            me.goes_on()
+        t0 = time.perf_counter()
+        said = b.say("switch to notepad")
+        there = until(lambda: fw.front() == pad, 2)
+        good += bool(there and said == "Notepad is in front.")
+        rows.append(f"{(time.perf_counter() - t0) * 1000:.0f} ms “{said}”")
+    note("Switching to an open window", good == 6, f"{good} of 6: " + ", ".join(rows))
+    me.closes(pad)
+
+    # a chain: the text goes into the program that was opened, not into the window in which the person works
+    import reflex
+
+    async def text_in(hwnd: int) -> str:
+        h = reflex.Hands()                                    # a second helper, not the one of BUCS
+        v = await h.ask("read", hwnd=hwnd)
+        h.close()
+        await asyncio.sleep(0.1)
+        return " ".join(str(i.get("value") or "") for i in v.get("items") or [])
+    me.works()
+    before = set(fw.known())
+    r = b.ask("/api/hyperdrive/go", {"text": "open notepad then type written by hyperdrive"})
+    pad = until(lambda: next((w["hwnd"] for w in fw.windows() if w["hwnd"] not in before and "notepad" in w["app"].lower()), None), 10) or 0
+    time.sleep(1)
+    there, mine = asyncio.run(text_in(pad)), asyncio.run(text_in(me.hwnd))
+    note("HYPERDRIVE types into the program it opened", "written by hyperdrive" in there and "hyperdrive" not in mine, f"Notepad holds “{there[:60]}”; the person's letter {'was left alone' if 'hyperdrive' not in mine else 'got the text'}; "
+         f"{(r.get('run') or {}).get('ms')} ms in all")
+    me.closes(pad)
+    r = b.ask("/api/hyperdrive/go", {"text": "open zxqv then type this must not appear"})
+    time.sleep(0.5)
+    mine = asyncio.run(text_in(me.hwnd))
+    steps = (r.get("run") or {}).get("steps") or []
+    note("An unknown program stops the chain", "must not appear" not in mine and not r.get("ok") and len(steps) == 1, "; ".join(f"{s['action']}: {s['result']}" for s in steps) or str(r)[:160])
+
+    said = b.say("open the davinci resolve app")
+    note("An unknown program is called unknown", said == "There is no program called davinci resolve on this computer.", f"“{said}”")
+    said = b.say("open git")
+    if "Which one?" in said:
+        me.works()
+        then = b.say("the third one")
+        up = until(lambda: "git" in fw.title(fw.front()).lower(), 8)
+        note("Two programs with the same beginning", bool(up), f"“{said}” … “the third one” … “{then}”, in front: {fw.title(fw.front())}")
+    me.p.kill()
+    srv.shutdown()
+
+
+def programs_mac(b: Bucs) -> None:
+    import frontwin
+    rows, good, todo = [], 0, {"open textedit": "TextEdit", "open the calculator": "Calculator", "open activity monitor": "Activity Monitor", "open the chess app": "Chess", "open my downloads": "Finder"}
+    for text, want in todo.items():
+        t0 = time.perf_counter()
+        said = b.say(text)
+        up = until(lambda w=want: frontwin.front_program() == w, 15, 0.1)
+        good += bool(up)
+        rows.append(f"{text}: {'in front' if up else 'NOT in front, but ' + (frontwin.front_program() or 'nothing')} after {(time.perf_counter() - t0) * 1000:.0f} ms, “{said}”")
+    n = b.ask("/api/programs").get("count")
+    note("Programs by name on a Mac", good == len(todo), f"{good} of {len(todo)}, {n} programs are known\n" + "\n".join(rows))
 
 
 def inside_control() -> None:
@@ -325,13 +544,31 @@ def inside_control() -> None:
         tell("Real buttons and fields of a Windows program", "saved Asha Rao, Chennai, newsletter yes" in words, f"read in {ms:.0f} ms, five steps in {act:.0f} ms; the window says “{words[-90:]}” {bad or ''}")
         r = await h.ask("act", n=num("Password"), do="set", text="x")
         tell("The agent does not fill in passwords", not r.get("ok"), r.get("error") or "it was filled in")
-        await h.ask("act", n=num("Notes"), do="focus")
-        t0 = time.perf_counter()
-        r = await h.ask("type", 30, text="Typed with the real keyboard: ₹ 1,240 é 你好", hwnd=hwnd)
-        ms = (time.perf_counter() - t0) * 1000
+        way = []
+        for _ in range(3):                                    # GitHub's own set-up opens windows too; the helper then stops typing, as it should
+            await h.ask("bring", hwnd=hwnd)
+            await h.ask("act", n=num("Notes"), do="focus")
+            c = await h.ask("cursor", hwnd=hwnd)
+            t0 = time.perf_counter()
+            r = await h.ask("type", 30, text="Typed with the real keyboard: ₹ 1,240 é 你好", hwnd=hwnd, at=[c.get("kind"), c.get("name")])
+            ms = (time.perf_counter() - t0) * 1000
+            if r.get("ok"):
+                break
+            f = await h.ask("front", ms=20)
+            way.append(f"{r.get('error')} (in front: {f.get('app')} “{f.get('title')}”)")
         v, items, _ = await read()
         got = str(items.get("Notes", {}).get("value", ""))
-        tell("Typing with the real keyboard", "Typed with the real keyboard: ₹ 1,240 é 你好" in got, f"in {ms:.0f} ms; the field holds “{got}” {r.get('error') or ''}")
+        tell("Typing with the real keyboard", "Typed with the real keyboard: ₹ 1,240 é 你好" in got, f"in {ms:.0f} ms; the field holds “{got}” {'; '.join(way)}")
+        r = await h.ask("type", 30, text="must not appear", hwnd=hwnd, at=["field", "First name"])
+        v, items, _ = await read()
+        tell("Nothing is typed when the cursor has moved", not r.get("ok") and "must not appear" not in str(items.get("Notes", {}).get("value", "")), r.get("error") or "it was typed")
+        places = [(c.get("kind"), c.get("name"))]
+        for do, n in (("focus", "First name"), ("tab", ""), ("tab", ""), ("tab", ""), ("tab", ""), ("tab", ""), ("tab", "")):
+            await (h.ask("act", n=num(n), do="focus") if do == "focus" else h.ask("keys", keys=["tab"], hwnd=hwnd))
+            c = await h.ask("cursor", hwnd=hwnd)
+            places.append((c.get("kind"), c.get("name")))
+        want = [("field", "Notes"), ("field", "First name"), ("field", "Last name"), ("password", "Password"), ("list", "Office"), ("checkbox", "Newsletter"), ("field", "Notes"), ("button", "Save")]
+        tell("The gate knows where the cursor is", places == want, " → ".join(f"{k} {n}" for k, n in places))
         apps = (await h.ask("apps", 60)).get("apps") or []
         pad = next((a for a in apps if a["name"].lower() == "notepad"), None)
         if pad is None:

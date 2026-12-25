@@ -221,7 +221,7 @@ CUSTOM_TOOLS = [
      "(payment, sign-in, delete/move files, send/post/submit, install, settings, anything irreversible).",
      "input_schema": {"type": "object", "properties": {"reason": {"type": "string"}}, "required": ["reason"],
                       "additionalProperties": False}},
-    {"name": "bucs_open_app", "description": "Launch an approved desktop application by name.",
+    {"name": "bucs_open_app", "description": "Open an installed program by its name. Its window is in front when this returns.",
      "input_schema": {"type": "object", "properties": {"app": {"type": "string"}}, "required": ["app"],
                       "additionalProperties": False}},
     {"name": "bucs_open_url", "description": "Open an http(s) URL in the browser.",

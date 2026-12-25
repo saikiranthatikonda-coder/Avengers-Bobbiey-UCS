@@ -48,6 +48,14 @@ KEYS = {"ctrl": "Control", "alt": "Alt", "shift": "Shift", "win": "Meta", "comma
 SECRETS = """async (page) => { const out = []; for (const f of page.frames()) { try { out.push(...await f.$$eval(
  'input[type=password], input[autocomplete^="cc-"], input[autocomplete="one-time-code"], input[autocomplete$="password"]', a => a.map(e => e.value).filter(Boolean))) } catch (e) {} } return out }"""
 KIND = "(e) => [e.type || '', e.getAttribute('autocomplete') || '']"
+# The element with the cursor, through the inner pages of components; an inner frame stays "unknown"
+CURSOR = """() => { let e = document.activeElement; while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement;
+if (!e || e === document.body || e === document.documentElement) return {kind: "page", name: ""};
+const t = e.tagName.toLowerCase(), y = (e.type || "").toLowerCase(), r = e.getAttribute("role") || "", l = e.labels && e.labels[0] ? e.labels[0].innerText : "";
+const kind = t === "iframe" ? "unknown" : t === "select" ? "list" : ["button", "submit", "reset", "image"].includes(y) || t === "button" || r === "button" ? "button" : ["checkbox", "radio"].includes(y) ? "checkbox" :
+  t === "a" || r === "link" ? "link" : t === "input" || t === "textarea" || e.isContentEditable || ["textbox", "searchbox", "combobox"].includes(r) ? (y === "password" ? "password" : "field") : "item";
+const name = e.getAttribute("aria-label") || l || e.placeholder || (kind === "field" ? e.name || e.id || "" : (kind === "button" && t === "input" ? e.value : e.innerText) || "");
+return {kind, name: ((y === "search" || r === "searchbox" ? "search " : "") + name).replace(/\\s+/g, " ").trim().slice(0, 120)}; }"""
 SECRET_NAME = re.compile(r"\b(?:password|passcode|passphrase|pin|cvv|cvc|otp|one[- ]time|verification code|security code|card number|secret|api key|token)\b", re.I)
 _KEY = re.compile(r'^(?P<role>[\w/-]+)(?: "(?P<name>(?:[^"\\]|\\.)*)")?(?P<attrs>(?: \[[^\]]*\])*)$')
 _TAB = re.compile(r"^- (\d+): (\(current\) )?\[(.*)\]\((.*)\)\s*$", re.M)
@@ -123,7 +131,8 @@ def nodes(text: str) -> list[dict]:
 
 def page(text: str, secrets: list[str] | None = None) -> tuple[list[dict], list[str]]:
     """(controls with their Playwright refs, the words on the page)."""
-    from reflex import PLAIN, norm
+    from computeruse_core import PLAIN
+    from reflex import norm
     ns, items, words, order = nodes(text), [], [], []
     hide = [s for s in secrets or [] if s]
 
@@ -299,6 +308,25 @@ class WebHands:
     async def _front(self, **_) -> dict:
         return {"ok": True}
 
+    async def _cursor(self, hwnd: int = 0, **_) -> dict:
+        tab = next((t for t in self.tabs if t["front"]), None) or {"hwnd": 1, "title": "", "app": "browser"}
+        here = {"hwnd": tab["hwnd"], "title": tab["title"], "app": tab["app"]}
+        if self.modal:
+            return {**here, "kind": "button", "name": "OK", "near": self.modal["text"]}
+        ok, text = await self.tool("browser_evaluate", function=CURSOR)
+        try:
+            m = json.loads(re.search(r"\{.*?\}", text, re.S)[0]) if ok else {}
+        except (TypeError, ValueError):
+            m = {}
+        return {**here, "kind": str(m.get("kind") or "unknown"), "name": str(m.get("name") or "")[:120]}
+
+    def _moved(self, n: int) -> None:
+        """After a step the cursor is in this control: typing goes there, not to where it was when the page was read."""
+        for k, i in self.refs.items():
+            i.pop("focus", None)
+            if k == n:
+                i["focus"] = True
+
     # ── reading ──
     async def _hidden(self) -> list[str]:
         ok, text = await self.tool("browser_run_code_unsafe", code=SECRETS)
@@ -394,7 +422,10 @@ class WebHands:
         if do in ("on", "off"):
             return {"ok": True} if it.get("on") == (do == "on") else self._done(*await self.tool("browser_click", **ref))
         if do == "set":
-            return self._done(*await self.tool("browser_type", text=text, **ref))
+            r = self._done(*await self.tool("browser_type", text=text, **ref))
+            if r["ok"]:
+                self._moved(n)
+            return r
         if do == "choose":
             opts = it.get("options") or []
             low = text.strip().lower()
@@ -405,7 +436,10 @@ class WebHands:
                 return {"ok": False, "error": "that list opens like a menu: press it, read again, then press the entry"}
             r = self._done(*await self.tool("browser_select_option", values=[hit], **ref))
             return {**r, "chosen": hit}
-        return self._done(*await self.tool("browser_click", **ref))
+        r = self._done(*await self.tool("browser_click", **ref))
+        if r["ok"] and it["kind"] in ("field", "number"):
+            self._moved(n)
+        return r
 
     def _done(self, ok: bool, text: str) -> dict:
         if ok:

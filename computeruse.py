@@ -186,6 +186,7 @@ class Engine:
         self.adapter_factory = None
         self.titles_fn = None
         self.direct_fn = None              # async (engine, deadline) -> True when the task ended there
+        self.cursor_fn = None              # () -> where the cursor is (core.at_cursor)
 
     # ── persistence ─────────────────────────────────────────────────────
     def _load(self, name: str, default):
@@ -282,6 +283,22 @@ class Engine:
                 "hotkey": core.EMERGENCY_HOTKEY if os.name == "nt" else "", "failsafe": "mouse into any screen corner"}
 
     # ── task lifecycle ──────────────────────────────────────────────────
+    async def _cursor(self, action: dict) -> dict | None:
+        """Where the keys would go, for the gate (core.at_cursor). Not asked for a click, nor by a test that brings its own screen."""
+        if action.get("type") not in ("type", "key", "hold_key"):
+            return None
+        if self.cursor_fn is not None:
+            return self.cursor_fn()
+        if self.executor is not None or self.capture_fn is not None:
+            return None
+        import frontwin
+        import reflex
+        if reflex.available()[0]:
+            r = await self.state.setdefault("reflex_hands", reflex.Hands()).ask("cursor", 3)
+            if r.get("kind"):                                 # this way works where programs do not describe themselves: an unknown place is not a field here
+                return {**r, "kind": "" if r["kind"] == "unknown" else r["kind"]}
+        return {"app": await asyncio.to_thread(frontwin.front_program)}
+
     def direct_ready(self) -> bool:
         """Real controls first? (Windows, switched on, and not a test that brings its own screen)"""
         if self.direct_fn is not None:
@@ -451,15 +468,7 @@ class Engine:
     # ── the loop ────────────────────────────────────────────────────────
     def _job(self, frame: core.Frame) -> models.Job:
         t = self.task
-        try:
-            import win_actions
-            apps = sorted(win_actions.APPS) if os.name == "nt" else []
-        except Exception:
-            apps = []
-        if os.name != "nt":
-            apps = ["any installed application by name"] if os.uname().sysname == "Darwin" else []
-        if not self.settings["allow_apps"]:
-            apps = []
+        apps = ["the name of any program installed on this computer"] if self.settings["allow_apps"] and _platform() in ("Windows", "Darwin") else []
         mon = (f"Monitor {self.settings['monitor']} of the desktop."
                if self.settings["monitor"] != 1 else "")
         return models.Job(task=t["task"], step=t["n"] + 1, max_steps=t["max_steps"], platform=_platform(),
@@ -665,7 +674,7 @@ class Engine:
                         continue
                     # ── gate ──
                     gate = core.check_action(action, plan.reasoning, bool(item.get("sensitive")),
-                                             item.get("sensitive_reason") or "", s["approve_all"])
+                                             item.get("sensitive_reason") or "", s["approve_all"], cursor=await self._cursor(action))
                     if gate.verdict == core.REFUSE:
                         res["text"] = await self._refused(action, desc if a_type != "type" else "type [withheld secret]", gate, plan.reasoning, frame)
                         failed = True
@@ -787,7 +796,7 @@ class Engine:
             if not s["allow_urls"]:
                 raise core.ActionError("opening URLs is disabled in settings")
             import browser
-            r = await asyncio.to_thread(browser.open_url, a["url"], False, False)
+            r = await asyncio.to_thread(browser.open_url, a["url"], False, False, 6)
             return bool(r.get("opened")), "OK" if r.get("opened") else r.get("error", "failed"), None
         inp, wd = self.inp, self.watchdog
         if inp is None:
@@ -900,11 +909,13 @@ def _open_app(name: str) -> tuple[bool, str, None]:
     sysname = platform.system()
     if sysname == "Windows":
         import win_actions
-        r = win_actions.open_app(name)
-        return bool(r.get("ok")), r.get("say", ""), None
+        r = win_actions.open_app(name, 10)                    # the next step works in that window: it has to be there first
+        return bool(r.get("ok") and r.get("front")), r.get("say", ""), None
     if sysname == "Darwin":
         try:
-            p = subprocess.run(["open", "-a", name], capture_output=True, text=True, timeout=10)
+            import programs
+            hits = programs.find(programs.CURRENT.items, name) if programs.CURRENT else []        # "VS Code" is "Visual Studio Code.app"
+            p = subprocess.run(["open", "-a", hits[0]["id"] if len(hits) == 1 else name], capture_output=True, text=True, timeout=10)
             return p.returncode == 0, "OK" if p.returncode == 0 else (p.stderr.strip()[:200] or "not found"), None
         except Exception as e:
             return False, str(e)[:200], None

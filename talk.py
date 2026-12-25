@@ -621,8 +621,10 @@ async def instant(state: dict, cmd, title=None) -> dict | None:
             return got
     for a in acts:
         if a["type"] == "open_app":
+            import programs
             import win_actions
-            if a["app"].lower() not in {str(x).lower() for x in win_actions.APPS}:
+            known = programs.of(state)
+            if a["app"].lower() not in {str(x).lower() for x in win_actions.APPS} and len(await known.named(a["app"], exact=True) if known else []) != 1:
                 return None
         elif a["type"] == "open_url" and not re.search(r"\b(?:go to|open|visit|navigate to)\b", cmd.text, re.I):
             return None                                  # "look up …" is a question for the agent

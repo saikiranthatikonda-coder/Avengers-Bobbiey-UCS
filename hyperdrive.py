@@ -23,6 +23,7 @@ Safety is the COMPUTER USE gate, unchanged, on every instant action too:
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import time
 import uuid
@@ -268,13 +269,13 @@ class Hyperdrive:
             return True, "OK"
         if t == "open_url":
             import browser
-            r = await asyncio.to_thread(browser.open_url, a["url"], False, False)
+            r = await asyncio.to_thread(browser.open_url, a["url"], False, False, 6)
             return bool(r.get("opened")), "opened" if r.get("opened") else r.get("error", "failed")
         if t == "open_app":
             import computeruse as cu
             ok, txt, _ = await asyncio.to_thread(cu._open_app, a["app"])
-            if ok:
-                await asyncio.sleep(1.2)       # let the window take focus before typing into it
+            if ok and os.name != "nt":
+                await asyncio.sleep(1.2)       # let the window take focus before typing into it; on Windows it is in front by now
             return ok, txt or "opened"
         if self.inp is None:
             import computeruse_screen as scr
