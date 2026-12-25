@@ -539,7 +539,7 @@ _MISHEAR = [
 def normalize(text: str) -> str:
     """Lower-case spoken command without fillers, a leading agent name or polite preamble, with
     the usual Whisper mis-hearings of BUCS commands corrected."""
-    low = re.sub(r"(?<=\w)\+\+", " plus plus", (text or "").lower())      # v10.2: "open notepad++" opened Notepad
+    low = re.sub(r"\b([a-z])#", r"\1 sharp", re.sub(r"(?<=\w)\+\+", " plus plus", (text or "").lower()))      # v10.2: "open notepad++" opened Notepad
     low = re.sub(r"[^\w\s'.:/-]", " ", low)
     low = re.sub(r"\s+", " ", low).strip(" .")
     for _ in range(4):
@@ -1189,19 +1189,15 @@ def browser_intent(text: str) -> dict | None:
     return None
 
 
-APP_FIRST = {"youtube", "gmail", "google calendar", "linkedin", "netflix", "spotify", "whatsapp"}      # when the program itself is installed, "open Spotify" means it
-
-
 async def i_browser(ctx, text, low):
     intent = browser_intent(text)
     if not intent:
         return None
-    what, known = _opening(low), programs.of(ctx)
-    if known and what in APP_FIRST and not re.search(r"\b(?:web|website|site|page|browser|tab|online)\b", low):
-        if any(programs.rank(x["name"], what) == 4 for x in known.items):
-            got = await i_programs(ctx, text, low)
-            if got:
-                return got
+    known = programs.of(ctx)
+    if known and programs.first(known.items, _opening(low), low):
+        got = await i_programs(ctx, text, low)
+        if got:
+            return got
 
     def do():
         try:

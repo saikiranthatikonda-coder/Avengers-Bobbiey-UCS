@@ -31,7 +31,7 @@ SAID = {"vs code": "visual studio code", "vscode": "visual studio code", "vs": "
         "gimp": "gnu image manipulation program", "intellij": "intellij idea", "acrobat": "adobe acrobat", "ms word": "word", "ms excel": "excel", "ms teams": "microsoft teams"}
 MAKERS = {"microsoft", "google", "adobe", "mozilla", "apache", "jetbrains", "apple", "autodesk", "oracle", "nvidia", "amd", "intel", "hp", "dell", "lenovo", "asus", "acer", "samsung"}
 SMALL = {"app", "application", "desktop", "for", "windows", "mac", "macos", "x64", "x86", "64", "32", "bit", "64bit", "32bit", "edition", "community", "professional", "enterprise",
-         "personal", "home", "free", "stable", "lts", "new", "the", "work", "school", "or", "workplace", "client", "launcher", "beta"}
+         "personal", "home", "free", "stable", "lts", "new", "the", "work", "school", "or", "and", "workplace", "client", "launcher", "beta"}
 VAGUE = {"windows", "microsoft", "google", "adobe", "new", "my", "all", "tool", "tools", "app", "apps", "program", "programs", "menu", "help", "home", "office", "data", "system", "manager",
          "center", "centre", "service", "services", "support", "update", "viewer", "editor", "client", "server", "connection", "document", "documents", "file", "files", "folder", "page",
          "web", "site", "website", "online", "desktop", "settings", "control", "player", "studio", "code", "project", "test", "view", "power", "remote", "command", "event", "disk"}
@@ -92,6 +92,21 @@ def find(items: list[dict], said: str, exact: bool = False) -> list[dict]:
         if key not in newest or age > newest[key][0]:
             newest[key] = (age, it)
     return [it for _, it in newest.values()] if len(newest) <= 4 else []
+
+
+APP_FIRST = {"youtube", "gmail", "google calendar", "linkedin", "netflix", "spotify", "whatsapp", "claude", "chatgpt"}
+_WEB = re.compile(r"\b(?:web|website|site|page|browser|tab|online)\b")
+_APP = re.compile(r"\b(?:app|application|program)\b")
+
+
+def first(items: list[dict], what: str | None, low: str) -> bool:
+    """A name that is a website too: does "open …" mean the installed program? Yes for the few above, for a name with a dot ("Battle.net") and
+    whenever "app" is said. Never when "website", "tab" or the like is said."""
+    app = _APP.search(low)
+    if not what or _WEB.search(low) or not (app or what in APP_FIRST or "." in what):
+        return False
+    need = 3 if app and not MAKERS & set(what.split()) else 4                # "the Google Calendar app" is not Windows's Calendar
+    return any(rank(x["name"], what) >= need for x in items)
 
 
 # ── what is installed ──
@@ -184,8 +199,8 @@ def of(state: dict) -> Programs | None:
 # ── the commands ──
 _SURE = re.compile(r"^(?:open|launch|fire up)\b|\b(?:app|application|program)\b")            # "run the numbers", "show me maths" only sound like a program's name
 _BACK = re.compile(r"^(?:bring up|pull up|show|display|go to)\b")                            # a window that is open already comes first
-_SWITCH = re.compile(r"^(?:(?:switch|change|jump|go|return)(?: me)?(?: back| over)* to|bring|focus(?: on)?|activate)\s+(?:the |my |back )*(.+?)(\s+(?:window|app|application|program))?"
-                     r"(\s+(?:back|forward|to the (?:front|top|foreground)|back up))?$")
+_SWITCH = re.compile(r"^(?:(?:switch|change|jump|go|return)(?: me)?(?: back| over)* to|bring(?! up\b)|focus(?: on)?|activate)\s+(?:the |my |back )*(.+?)(\s+(?:window|app|application|program))?"
+                     r"(\s+(?:back|forward|to the (?:front|top|foreground)|(?:back )?up))?$")
 _HOW_MANY = re.compile(r"^(?:which|what|how many) (?:programs|apps|applications) (?:can you (?:open|start|launch)|do (?:you know|i have)|are (?:installed|there))(?: on (?:this|my|the) (?:computer|pc|laptop|mac))?$")
 _WHICH = re.compile(r"^(?:the )?(first|second|third|fourth|last|1|2|3|4)(?: one)?(?: please)?$")
 _NUMBER = {"first": 0, "1": 0, "second": 1, "2": 1, "third": 2, "3": 2, "fourth": 3, "4": 3, "last": -1}
@@ -193,6 +208,12 @@ _NUMBER = {"first": 0, "1": 0, "second": 1, "2": 1, "third": 2, "3": 2, "fourth"
 
 def listing(names: list[str]) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " or " + names[-1]
+
+
+def switching(low: str) -> tuple[str, bool] | None:
+    """(what is meant, is it called by its title) when a sentence wants a window that is open already."""
+    m = _SWITCH.match(low)
+    return (m[1], "window" in (m[2] or "")) if m and (m[2] or m[3] or not low.startswith("bring ")) else None          # "bring me coffee" is no window
 
 
 async def meant(state: dict, text: str, what: str | None) -> dict | None:
@@ -213,12 +234,12 @@ async def meant(state: dict, text: str, what: str | None) -> dict | None:
         if not p.items:
             await p.refresh()
         return {"count": len(p.items)}
-    m = _SWITCH.match(low)
-    if m and (m[2] or m[3] or not low.startswith("bring ")):  # "bring me coffee" is no window
-        w = await asyncio.to_thread(open_window, m[1], "window" in (m[2] or ""))
+    go = switching(low)
+    if go:
+        w = await asyncio.to_thread(open_window, *go)
         if w:
-            return {"do": "switch", "window": w, "name": m[1]}
-        hits = await p.named(m[1], exact=True)
+            return {"do": "switch", "window": w, "name": go[0]}
+        hits = await p.named(go[0], exact=True)
         return {"do": "open", "program": hits[0]} if len(hits) == 1 else None
     if not what:
         return None

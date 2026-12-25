@@ -338,11 +338,46 @@ def still_there(at) -> None:
             raise No("the cursor moved to another place in the meantime, so nothing was typed")
 
 
-def guard_typing(expect) -> None:
+def has_cursor(e) -> bool | None:
+    """The keyboard is in this control, or in a part of it (the text of a drop-down field). None: this program doesn't say."""
+    try:
+        f = A.GetFocusedElement()
+        for i in range(6):
+            if not f:
+                return False if i else None
+            if A.CompareElements(f, e):
+                return True
+            f = A.RawViewWalker.GetParentElement(f)
+        return False
+    except (comtypes.COMError, ValueError):
+        return None
+
+
+def aim(e, h) -> None:
+    """Put the keyboard into this field and see whether it stays there: a window that has just come to the front puts its cursor back where it was."""
+    if not bring(h):
+        raise No("that window could not be brought to the front")
+    there = None
+    for _ in range(8):
+        e.SetFocus()
+        calm(h, 500)
+        if STATE["off_ok"]:
+            return
+        there = has_cursor(e)
+        if there:
+            time.sleep(0.01)
+            if has_cursor(e):
+                return
+        time.sleep(0.03)
+    if there is False:
+        raise No("the cursor does not go into that field, so nothing was typed")
+
+
+def guard_typing(expect, leaving=False) -> None:
     if u.GetForegroundWindow() != expect and not STATE["off_ok"]:
         raise No("another window came to the front, so nothing more was typed")
     try:
-        if A.GetFocusedElement().CurrentIsPassword:
+        if not leaving and A.GetFocusedElement().CurrentIsPassword:
             raise No("this is a password field; only the operator fills it in")
     except comtypes.COMError:
         pass
@@ -393,7 +428,7 @@ EXT = {33, 34, 35, 36, 37, 38, 39, 40, 45, 46, 91}
 
 
 def keys(names, repeat, expect) -> None:
-    guard_typing(expect)
+    guard_typing(expect, leaving=set(names) in ({"tab"}, {"shift", "tab"}))         # the way out of a password field types nothing into it
     codes = []
     for n in names:
         v = VK.get(n) or (u.VkKeyScanW(ord(n)) & 0xFF if len(n) == 1 else None)
@@ -493,8 +528,7 @@ def act(m) -> dict:
     elif do == "press":
         how = press(e, h)
     elif do == "focus":
-        bring(h)
-        e.SetFocus()
+        aim(e, h)
     elif do == "set":
         p = pattern(e, SETTABLE)
         if p is not None and not get(e, READONLY, False):
@@ -505,10 +539,7 @@ def act(m) -> dict:
         else:
             how = "keys"
         if how == "keys":
-            if not bring(h):
-                raise No("that window could not be brought to the front")
-            e.SetFocus()
-            calm(h, 500)
+            aim(e, h)
             keys(["ctrl", "a"], 1, h)
             type_text(text, h)
             how = ""

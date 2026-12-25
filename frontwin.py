@@ -34,6 +34,8 @@ if WIN:
     u.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
     u.GetWindowLongW.argtypes = [wt.HWND, ctypes.c_int]
     u.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.c_void_p]
+    u.GetGUIThreadInfo.argtypes = [wt.DWORD, ctypes.c_void_p]
+    u.SendMessageTimeoutW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM, wt.UINT, wt.UINT, ctypes.c_void_p]
     dwm.DwmGetWindowAttribute.argtypes = [wt.HWND, wt.DWORD, ctypes.c_void_p, wt.DWORD]
     k32.OpenProcess.restype = wt.HANDLE
     k32.CloseHandle.argtypes = [wt.HANDLE]
@@ -44,6 +46,10 @@ if WIN:
 
     class _Last(ctypes.Structure):
         _fields_ = [("size", wt.UINT), ("tick", wt.DWORD)]
+
+    class _Gui(ctypes.Structure):
+        _fields_ = [("size", wt.DWORD), ("flags", wt.DWORD), ("active", wt.HWND), ("focus", wt.HWND), ("capture", wt.HWND), ("menu", wt.HWND), ("moving", wt.HWND),
+                    ("caret", wt.HWND), ("at", wt.RECT)]
 
 
 # ── looking ──
@@ -153,8 +159,17 @@ def bring(hwnd) -> bool:
     for way, wait in ((_ask, 0.0), (_empty_mouse, 0.12), (_join, 0.2)):
         way(want[0])
         if _until(there, wait):
+            _settle(want[0])
             return True
     return False
+
+
+def _settle(hwnd) -> None:
+    """Wait until the window itself has taken note that it is in front. Only then its cursor is where it stays: keys and a new place for the
+    cursor that come earlier can end up in the field that had it before."""
+    g, r, thread = _Gui(ctypes.sizeof(_Gui)), ctypes.c_size_t(), u.GetWindowThreadProcessId(hwnd, None)
+    _until(lambda: u.GetGUIThreadInfo(thread, ctypes.byref(g)) and g.active == hwnd, 0.2)
+    u.SendMessageTimeoutW(hwnd, 0, 0, 0, 2, 300, ctypes.byref(r))
 
 
 def _until(true, seconds: float, step: float = 0.005) -> bool:

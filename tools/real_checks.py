@@ -4,13 +4,14 @@ a whole isolated copy that is asked through the same routes as the dashboard.
   python tools/real_checks.py voice                    Silero VAD, Whisper, Piper: a sentence is made, heard and written down again
   python tools/real_checks.py eyes PHOTO [OWN.onnx]    PaddleOCR on a picture and a PDF, YOLOX (and your own YOLO file) on a photo of cats
   python tools/real_checks.py browser                  Playwright MCP: fills in a form on a page of this script
-  python tools/real_checks.py control                  Windows: BUCS's control helper on a window of this script, and "open …", "switch to …" while a
-                                                       simulated person works in another window; macOS: "open …"
+  python tools/real_checks.py control                  Windows: BUCS's control helper on a window of this script
+  python tools/real_checks.py programs                 Windows: "open …", "switch to …" and chains while a simulated person works in another window;
+                                                       macOS: "open …"
   python tools/real_checks.py home URL [CONTAINER]     a Home Assistant that was just started, with its demo integration
   python tools/real_checks.py cosyvoice URL SPEAKER    a running CosyVoice server
 
-The isolated copy adds its parts into its own temporary folder, so the BUCS on this computer is not touched. `control` opens windows and
-types with the real keyboard: it runs only in CI, or with --here. .github/workflows/integrations.yml runs all of them."""
+The isolated copy adds its parts into its own temporary folder, so the BUCS on this computer is not touched. `control` and `programs`
+open windows and type with the real keyboard: they run only in CI, or with --here. .github/workflows/integrations.yml runs all of them."""
 
 from __future__ import annotations
 
@@ -288,25 +289,36 @@ def inside_browser() -> None:
 
 # ═══ CONTROL: the real buttons and fields of a Windows program ═══════════════
 
-def control() -> None:
+def _may() -> None:
     if not (CI or "--here" in sys.argv):
         sys.exit("this check opens windows and types with the real keyboard: only in CI or with --here")
     sys.path.insert(0, str(ROOT))
-    if sys.platform == "darwin":
-        with Bucs(BUCS_PROGRAMS="on") as b:
-            return programs_mac(b)
+
+
+def control() -> None:
+    _may()
     if os.name != "nt":
-        sys.exit("Windows and macOS only")
-    p = own_window()
+        sys.exit("Windows only")
+    ps = [own_window(), own_window("-Title", "BUCS other window", "-X", "480", "-Y", "160", "-Notes")]
     try:
-        with Bucs(BUCS_PROGRAMS="on") as b:
+        with Bucs() as b:
             r = b.ask("/api/connection/test", {"sense": "act"})
             note("The control helper runs in BUCS", r.get("passed"), r.get("detail") or str(r))
             b.inside("control")
-            p.kill()
-            with_a_person(b)
     finally:
-        p.kill()
+        for p in ps:
+            p.kill()
+
+
+def programs() -> None:
+    _may()
+    with Bucs(BUCS_PROGRAMS="on") as b:
+        if sys.platform == "darwin":
+            programs_mac(b)
+        elif os.name == "nt":
+            with_a_person(b)
+        else:
+            sys.exit("Windows and macOS only")
 
 
 def own_window(*args: str) -> subprocess.Popen:
@@ -482,6 +494,12 @@ def with_a_person(b: Bucs) -> None:
     there, mine = asyncio.run(text_in(pad)), asyncio.run(text_in(me.hwnd))
     note("HYPERDRIVE types into the program it opened", "written by hyperdrive" in there and "hyperdrive" not in mine, f"Notepad holds “{there[:60]}”; the person's letter {'was left alone' if 'hyperdrive' not in mine else 'got the text'}; "
          f"{(r.get('run') or {}).get('ms')} ms in all")
+    me.works()
+    r = b.ask("/api/hyperdrive/go", {"text": "switch to notepad then type and once more"})
+    time.sleep(0.8)
+    there, mine = asyncio.run(text_in(pad)), asyncio.run(text_in(me.hwnd))
+    note("HYPERDRIVE goes back to it and writes on", "written by hyperdrive" in there and "and once more" in there and "once more" not in mine,
+         f"Notepad holds “{there[:80].strip()}”; the person's letter {'was left alone' if 'once more' not in mine else 'got the text'}; {(r.get('run') or {}).get('ms')} ms in all {r.get('error') or ''}")
     me.closes(pad)
     r = b.ask("/api/hyperdrive/go", {"text": "open zxqv then type this must not appear"})
     time.sleep(0.5)
@@ -559,6 +577,23 @@ def inside_control() -> None:
         v, items, _ = await read()
         got = str(items.get("Notes", {}).get("value", ""))
         tell("Typing with the real keyboard", "Typed with the real keyboard: ₹ 1,240 é 你好" in got, f"in {ms:.0f} ms; the field holds “{got}” {'; '.join(way)}")
+        other = next((w["hwnd"] for w in (await h.ask("windows"))["windows"] if w["title"] == "BUCS other window"), 0)
+        good, slow, wrong = 0, 0.0, []
+        for i in range(12):                                   # a window that comes to the front puts its cursor back where it was: BUCS's place has to win
+            name = ("Notes", "First name", "Last name")[i % 3]
+            was = (await h.ask("bring", hwnd=other)).get("ok")
+            t0 = time.perf_counter()
+            r = await h.ask("act", n=num(name), do="focus")
+            slow = max(slow, (time.perf_counter() - t0) * 1000)
+            await asyncio.sleep(0.12)
+            c = await h.ask("cursor")
+            ok = bool(other and was and r.get("ok") and c.get("title") == "BUCS test window" and c.get("name") == name)
+            good += ok
+            if not ok:
+                wrong.append(f"{name}: {r.get('error') or c.get('title')} / {c.get('name')}")
+        tell("The cursor stays where BUCS puts it, also right after a window change", good == 12, f"{good} of 12, at most {slow:.0f} ms {'; '.join(wrong)}")
+        await h.ask("act", n=num("Notes"), do="focus")
+        c = await h.ask("cursor", hwnd=hwnd)
         r = await h.ask("type", 30, text="must not appear", hwnd=hwnd, at=["field", "First name"])
         v, items, _ = await read()
         tell("Nothing is typed when the cursor has moved", not r.get("ok") and "must not appear" not in str(items.get("Notes", {}).get("value", "")), r.get("error") or "it was typed")
@@ -580,6 +615,9 @@ def inside_control() -> None:
                 new = next((w for w in (await h.ask("windows"))["windows"] if w["hwnd"] not in before and "notepad" in (w["title"] + w["app"]).lower()), None)
                 await asyncio.sleep(0.05)
             tell("Opening a program", new is not None, f"Notepad was open after {(time.perf_counter() - t0) * 1000:.0f} ms, out of {len(apps)} known programs {r.get('error') or ''}")
+            if new:
+                import ctypes
+                ctypes.windll.user32.PostMessageW(new["hwnd"], 0x10, 0, 0)      # and closed again
         h.close()
     asyncio.run(go())
 
@@ -723,7 +761,7 @@ if __name__ == "__main__":
         sys.path.insert(0, os.getcwd())
         globals()["inside_" + args[1]](*args[2:])
         sys.exit()
-    if not args or args[0] not in ("voice", "eyes", "browser", "control", "home", "cosyvoice"):
+    if not args or args[0] not in ("voice", "eyes", "browser", "control", "programs", "home", "cosyvoice"):
         sys.exit(__doc__)
     try:
         globals()[args[0]](*args[1:])

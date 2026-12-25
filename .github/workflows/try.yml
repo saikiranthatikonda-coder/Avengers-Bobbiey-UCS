@@ -22,4 +22,7 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: "3.11", cache: pip }
       - run: pip install -r requirements.txt numpy==2.2.0
-      - run: python tools/real_checks.py control
+      - if: runner.os == 'Windows'
+        run: python tools/real_checks.py control
+      - if: ${{ !cancelled() }}
+        run: python tools/real_checks.py programs

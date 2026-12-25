@@ -24,17 +24,18 @@ from dataclasses import dataclass, field
 CLICKS = ("click", "double_click", "right_click", "middle_click", "triple_click")
 POINTER = CLICKS + ("move",)
 ACTION_TYPES = POINTER + (
-    "drag", "scroll", "type", "key", "open_app", "open_url", "wait", "read_file",
+    "drag", "scroll", "type", "key", "open_app", "switch_app", "open_url", "wait", "read_file",
     "list_dir", "screenshot", "zoom", "done", "ask_user", "mouse_down", "mouse_up",
     "hold_key", "cursor_position",
 )
 # actions the JSON adapters may use (the native toolset adds zoom / mouse_down|up / hold_key / cursor_position)
-JSON_ACTION_TYPES = POINTER + ("drag", "scroll", "type", "key", "open_app", "open_url", "wait",
+JSON_ACTION_TYPES = POINTER + ("drag", "scroll", "type", "key", "open_app", "switch_app", "open_url", "wait",
                                "read_file", "list_dir", "screenshot", "done", "ask_user")
 # actions that change something on the machine — the gate inspects these
-EFFECTFUL = CLICKS + ("drag", "type", "key", "open_app", "open_url", "mouse_down", "hold_key")
+EFFECTFUL = CLICKS + ("drag", "type", "key", "open_app", "switch_app", "open_url", "mouse_down", "hold_key")
 
 MAX_TYPE = 500
+APP_NAME = re.compile(r"(?=.{1,60}$)[\w .+&'#(),!-]+")          # "Microsoft Teams (work or school)", "C# Interactive": never a path, a switch with quotes or a command
 MODIFIERS = ("ctrl", "shift", "alt", "win", "command", "option")
 KEY_ALIASES = {
     "return": "enter", "escape": "esc", "control": "ctrl", "ctl": "ctrl", "del": "delete",
@@ -181,10 +182,10 @@ def validate_action(raw, w: int, h: int, allowed: tuple = ACTION_TYPES) -> dict:
             a["repeat"] = max(1, min(20, _int(raw.get("repeat", 1), "repeat")))
         else:
             a["seconds"] = max(0.1, min(5.0, float(raw.get("duration", raw.get("seconds", 1)) or 1)))
-    elif t == "open_app":
+    elif t in ("open_app", "switch_app"):
         app = str(raw.get("app") or raw.get("name") or "").strip()
-        if not app or len(app) > 60 or not re.fullmatch(r"[\w .+&'-]+", app):
-            raise ActionError("open_app needs a plain application name")
+        if not APP_NAME.fullmatch(app):
+            raise ActionError(f"{t} needs a plain application name")
         a["app"] = app
     elif t == "open_url":
         url = str(raw.get("url") or "").strip()
@@ -240,6 +241,8 @@ def describe(a: dict) -> str:
         return f"hold {'+'.join(a['keys'])} {a['seconds']:.1f}s"
     if t == "open_app":
         return f"open app {a['app']}"
+    if t == "switch_app":
+        return f"switch to {a['app']}"
     if t == "open_url":
         return f"open {a['url'][:120]}"
     if t == "wait":

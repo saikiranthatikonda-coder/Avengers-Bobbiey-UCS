@@ -792,6 +792,8 @@ class Engine:
             if not s["allow_apps"]:
                 raise core.ActionError("launching apps is disabled in settings")
             return await asyncio.to_thread(_open_app, a["app"])
+        if t == "switch_app":
+            return await asyncio.to_thread(_switch_app, a["app"])
         if t == "open_url":
             if not s["allow_urls"]:
                 raise core.ActionError("opening URLs is disabled in settings")
@@ -920,6 +922,19 @@ def _open_app(name: str) -> tuple[bool, str, None]:
         except Exception as e:
             return False, str(e)[:200], None
     return False, "launching apps is supported on Windows and macOS only", None
+
+
+def _switch_app(name: str) -> tuple[bool, str, None]:
+    """The window of a program that is open already, to the front."""
+    if _platform() != "Windows":
+        return _open_app(name)                                # a Mac brings the running program to the front by itself
+    import programs
+    import win_actions
+    w = programs.open_window(name)
+    if not w:
+        return False, f"no window of {name} is open", None
+    r = win_actions.switch_to(w["hwnd"], name)
+    return r["ok"], r["say"], None
 
 
 def _drive(inp, a: dict, frame: core.Frame) -> tuple[bool, str, None]:

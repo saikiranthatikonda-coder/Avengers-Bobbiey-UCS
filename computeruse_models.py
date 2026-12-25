@@ -78,7 +78,7 @@ Actions (coordinates are pixels in THIS screenshot, origin top-left):
  drag {x,y,x2,y2}  scroll {direction: up|down|left|right, amount: 1-10, x?, y?}
  type {text}  (types into the focused field; click the field first)
  key {keys: "enter" | "ctrl+s" | "alt+tab" ...}
- open_app {app}  open_url {url}  wait {seconds}
+ open_app {app}  switch_app {app}  (its window that is open already comes to the front)  open_url {url}  wait {seconds}
  read_file {path}  list_dir {path}  (only inside the approved folders)
  screenshot {}  (just look again)  ask_user {question}  done {summary}
 Click the CENTRE of the target. Verify each step on the next screenshot before moving on. When the task is complete, use done."""
@@ -94,7 +94,7 @@ def system_prompt(job: Job, native: bool) -> str:
     parts.append("File reading is " + ("allowed only inside: " + "; ".join(job.allowed_dirs)
                                        if job.allowed_dirs else "disabled (no folders approved)") + ".")
     if native:
-        parts.append("Use the computer tools for the screen. Use bucs_open_app / bucs_open_url to launch things, "
+        parts.append("Use the computer tools for the screen. Use bucs_open_app / bucs_open_url to launch things and bucs_switch_app to go back to a program that is open, "
                      "bucs_read_file / bucs_list_dir for approved folders, bucs_request_approval BEFORE any sensitive "
                      "step, bucs_ask_user when you need the human, and bucs_done when finished (or impossible).")
     else:
@@ -224,6 +224,9 @@ CUSTOM_TOOLS = [
     {"name": "bucs_open_app", "description": "Open an installed program by its name. Its window is in front when this returns.",
      "input_schema": {"type": "object", "properties": {"app": {"type": "string"}}, "required": ["app"],
                       "additionalProperties": False}},
+    {"name": "bucs_switch_app", "description": "Bring the window of a program that is already open to the front (surer than alt+tab).",
+     "input_schema": {"type": "object", "properties": {"app": {"type": "string"}}, "required": ["app"],
+                      "additionalProperties": False}},
     {"name": "bucs_open_url", "description": "Open an http(s) URL in the browser.",
      "input_schema": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"],
                       "additionalProperties": False}},
@@ -239,7 +242,7 @@ _MEMBER = {"left_click": "click", "right_click": "right_click", "middle_click": 
            "left_click_drag": "drag", "left_mouse_down": "mouse_down", "left_mouse_up": "mouse_up",
            "scroll": "scroll", "type": "type", "key": "key", "hold_key": "hold_key", "wait": "wait",
            "screenshot": "screenshot", "zoom": "zoom", "cursor_position": "cursor_position"}
-_CUSTOM = {"bucs_done": "done", "bucs_ask_user": "ask_user", "bucs_open_app": "open_app",
+_CUSTOM = {"bucs_done": "done", "bucs_ask_user": "ask_user", "bucs_open_app": "open_app", "bucs_switch_app": "switch_app",
            "bucs_open_url": "open_url", "bucs_read_file": "read_file", "bucs_list_dir": "list_dir"}
 
 

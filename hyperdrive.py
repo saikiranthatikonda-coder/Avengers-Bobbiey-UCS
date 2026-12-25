@@ -34,6 +34,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 import computeruse_core as core
+import programs
+import win_actions
 
 TIERS = {
     "precise": {"label": "PRECISE", "settle": 0.7, "long_edge": 1280, "batch": 1,
@@ -144,15 +146,23 @@ def parse_one(cmd: str) -> dict | None:
                     "reddit": "https://www.reddit.com/search/?q=", "maps": "https://www.google.com/maps/search/"}[where]
             return {"type": "open_url", "url": base + quote_plus(q)}
         return {"type": "open_url", "url": "https://www.google.com/search?q=" + quote_plus(q)}
-    m = re.match(r"^(?:go to|open|visit|navigate to|launch|start|run) (.+)$", low)
+    m = re.match(r"^(go to|open|visit|navigate to|launch|start|run) (.+)$", low)
     if m:
-        target = m.group(1).strip()
-        u = _url(target)
-        if u:
+        target = m.group(2).strip()
+        items = programs.CURRENT.items if programs.CURRENT and m.group(1) in ("open", "launch", "start", "run") else []
+        what = re.sub(r"^(?:the|my) | (?:app|application|program)$", "", target)
+        u = _url(re.sub(r"^(?:the|my) (?=.+ (?:website|site|page)$)| (?:website|site|page)$", "", target))
+        if u and not programs.first(items, what, low):                # v10.2: an installed Spotify comes before its website, as for spoken commands
             return {"type": "open_url", "url": u}
+        hits = programs.find(items, what, exact=True)
+        if len(hits) == 1 and core.APP_NAME.fullmatch(hits[0]["name"]):
+            return {"type": "open_app", "app": hits[0]["name"]}
         if re.match(r"^[\w .+-]{2,40}$", target) and len(target.split()) <= 4:
             return {"type": "open_app", "app": target}
         return None
+    go = programs.switching(low)                         # v10.2: "switch to Word then type …"; an unknown name ("change to dark mode") is the agent's
+    if go and (go[0] in win_actions.APPS or programs.CURRENT and programs.find(programs.CURRENT.items, go[0], exact=True)) and core.APP_NAME.fullmatch(go[0]):
+        return {"type": "switch_app", "app": go[0]}
     m = re.match(r"^(?:wait|pause for|sleep)(?: for)? (\d+(?:\.\d+)?|\w+) ?(?:s|sec|secs|seconds?)?$", low)
     if m:
         v = m.group(1)
@@ -271,9 +281,11 @@ class Hyperdrive:
             import browser
             r = await asyncio.to_thread(browser.open_url, a["url"], False, False, 6)
             return bool(r.get("opened")), "opened" if r.get("opened") else r.get("error", "failed")
-        if t == "open_app":
+        if t in ("open_app", "switch_app"):
             import computeruse as cu
-            ok, txt, _ = await asyncio.to_thread(cu._open_app, a["app"])
+            ok, txt, _ = await asyncio.to_thread(cu._switch_app if t == "switch_app" else cu._open_app, a["app"])
+            if not ok and t == "switch_app" and txt.startswith("no window"):
+                ok, txt, _ = await asyncio.to_thread(cu._open_app, a["app"])                   # not open yet
             if ok and os.name != "nt":
                 await asyncio.sleep(1.2)       # let the window take focus before typing into it; on Windows it is in front by now
             return ok, txt or "opened"
