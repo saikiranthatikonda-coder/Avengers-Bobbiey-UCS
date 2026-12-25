@@ -1227,7 +1227,7 @@ v8.7.0 below was finished but never published on its own. It ships in this relea
 
 ## 2026-09-28 — Development environment restored
 - Added `CLAUDE.md`, the operating manual for Claude Code on this repository (`0eef8e1`).
-- Verified the repo on the new Windows machine (`C:\Users\Saikiran`, Python 3.11.9 venv).
+- Verified the repo on the new Windows machine (Python 3.11.9 venv).
 
 ## 2026-09-02 — Migration tooling
 - Laptop-migration guide (`MIGRATION.md`), `PROJECT_CONTEXT.md` engineering record, `restore-data.ps1/.sh` (`bbc0bac`).
