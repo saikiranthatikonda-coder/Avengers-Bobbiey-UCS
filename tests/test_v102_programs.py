@@ -808,9 +808,14 @@ class Hyperdrive(unittest.TestCase):
     def test_a_key_ordered_alone(self):
         for text, place, runs in (("press enter", {"app": "WhatsApp", "kind": "field", "name": "Type a message"}, True), ("press enter", {"app": "cmd", "kind": "field", "name": ""}, True),
                                   ("press enter", {"app": "chrome", "kind": "button", "name": "Pay now"}, False), ("press delete", {"app": "explorer", "kind": "item", "name": "Report.docx"}, False),
-                                  ("press y", {"app": "explorer", "kind": "button", "name": "No", "near": "Permanently delete this file?", "answers": {"y": "Yes", "n": "No"}}, False)):
+                                  ("press y", {"app": "explorer", "kind": "button", "name": "No", "near": "Permanently delete this file?", "answers": {"y": "Yes", "n": "No"}}, False),
+                                  ("press enter", {"app": "UserNotificationCenter", "kind": "", "name": "alert", "default": "Allow", "near": "“bash” would like to access your contacts."}, False),
+                                  ("press space", {"app": "CredentialUIBroker", "kind": "button", "name": "OK", "near": "Windows Security"}, False)):
             did, r, _ = self.run_chain(text, {"window": [place]})
             self.assertEqual((len(did), r["ok"], r.get("status")), (1, True, None) if runs else (0, False, "needs supervision"), (text, place))
+        asks = {"app": "UserNotificationCenter", "kind": "", "name": "alert", "default": "Allow", "near": "Allow “bash” to find devices on local networks?"}
+        did, r, _ = self.run_chain("press tab then type hello", {"window": [asks]})
+        self.assertEqual((did, r["error"]), (["key tab"], "Not run instantly: the system itself is asking here: “Allow “bash” to find devices on local networks?”. Answer it yourself first."))
         self.assertEqual(self.run_chain("new tab then scroll down", {"window": [{"app": "chrome", "kind": "button", "name": "Pay now"}]})[1]["ok"], True)          # nobody is asked for harmless keys
 
     def test_a_name_is_never_a_path_or_a_command(self):

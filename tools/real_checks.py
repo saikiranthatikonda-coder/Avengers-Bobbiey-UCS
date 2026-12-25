@@ -721,10 +721,25 @@ def questions_mac(b: Bucs) -> None:
         todo = [fm._attr(fm._app(fm.program()[0]), "AXFocusedWindow")]
         while todo:
             e = todo.pop(0)
-            if e and fm._text(e, "AXRole") == "AXButton" and fm._name(e) == name:
+            if e and fm._text(e, "AXRole") == "AXButton" and fm._name(e).replace("’", "'") == name:
                 return fm.middle(e)
             todo += fm._many(e, "AXChildren") if e else []
         return None
+    said_no = []
+
+    def away() -> None:
+        """GitHub's Macs have questions of their own ("Allow … to find devices on local networks?"). The person answers them with No."""
+        for _ in range(4):
+            if fm.program()[1] != "UserNotificationCenter":
+                break
+            said_no.append(fm.cursor().get("near", "")[:70])
+            spot = at("Don't Allow")
+            if spot:
+                pyautogui.click(*spot)
+            else:
+                pyautogui.press("escape")
+            time.sleep(1.5)
+    away()
     out = ask("Permanently delete 12 files?", "This cannot be undone.", "Cancel", "Delete")
     cur, rows, words = fm.cursor(), [], around()
     for order in ("press enter", "press cmd+d", "press space"):
@@ -741,6 +756,7 @@ def questions_mac(b: Bucs) -> None:
          "\n".join(f"{o}: {s}, the question is {'still open' if up else 'ANSWERED'}; {e}" for o, s, up, e in rows) +
          f"\na click on “Delete” at {spot}: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Return then pressed “{said}”\nseen: { {k: v for k, v in cur.items() if k != 'hwnd'} }\n{words}")
 
+    away()
     out = ask("The letter has been saved.", "You find it in your documents.", "OK")
     words, r = around(), go("press enter")
     until(out.exists, 6)
@@ -748,6 +764,7 @@ def questions_mac(b: Bucs) -> None:
     said = close(out)
     note("A harmless message is closed at once on a Mac", bool(r.get("ok")) and said == "OK", f"“press enter”: {(r.get('run') or {}).get('ms')} ms, {'closed' if said else 'STILL OPEN'} {r.get('error') or ''}\n{'' if said else words}")
 
+    away()
     p = subprocess.Popen([sys.executable, "-c", FROM_MACOS], stdout=subprocess.PIPE, text=True)
     until(lambda: fm.program()[1] == "UserNotificationCenter", 20, 0.2)
     time.sleep(1)
@@ -766,11 +783,13 @@ def questions_mac(b: Bucs) -> None:
          "\n".join(f"{o}: {s}, the question is {'still open' if up else 'ANSWERED'}; {e}" for o, s, up, e in rows) +
          f"\na click on “Allow” at {spot}: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Return then pressed “{said}”\nseen: { {k: v for k, v in cur.items() if k != 'hwnd'} }\n{words}")
 
+    away()
     r = go("open textedit then press cmd+n then type written by hyperdrive")
     time.sleep(1)
     e = fm._attr(fm._app(fm.program()[0]), "AXFocusedUIElement")
     text = fm._text(e, "AXValue") if e else ""
-    note("HYPERDRIVE writes into the program it opened on a Mac", "written by hyperdrive" in text.lower(), f"{fm.program()[1]} holds “{text[:60]}”; {(r.get('run') or {}).get('ms')} ms in all {r.get('error') or ''}")
+    note("HYPERDRIVE writes into the program it opened on a Mac", "written by hyperdrive" in text.lower(), f"{fm.program()[1]} holds “{text[:60]}”; {(r.get('run') or {}).get('ms')} ms in all {r.get('error') or ''}"
+         + (f"\nanswered with No by the person: {said_no}" if said_no else ""))
 
     keep = Path(tempfile.mkdtemp()) / "keep me.txt"
     keep.write_text("a file", encoding="utf-8")

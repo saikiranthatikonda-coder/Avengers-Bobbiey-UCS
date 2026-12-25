@@ -65,10 +65,10 @@ if ($host_ -eq "0.0.0.0") {
     Write-Host "[jarvis] Booting on http://${host_}:$port" -ForegroundColor Cyan
 }
 # Server loop. The dashboard can ask the launcher (via .update\*.flag) to:
-#   restart  - relaunch after an in-app update (updater.py)
+#   restart  - relaunch after an in-app update (updater.py) or for SELF-HEALING (selfheal.py)
 #   shutdown - stop and close the window (exit code 99, see start-jarvis.cmd)
 # If an update was applied but the new version exits before it marks itself
-# healthy (.updateerify.json still present), the previous files are restored.
+# healthy (.update\verify.json still present), the previous files are restored.
 $upd = Join-Path $PSScriptRoot ".update"
 # v9.11: any other exit (crash, out of memory, killed) relaunches BUCS, waiting a little
 # longer after each quick failure (2 s up to 60 s). BUCS only stays stopped when you stop it:
@@ -88,7 +88,7 @@ while ($true) {
     if (Test-Path $restartFlag) {
         Remove-Item $restartFlag -Force
         Remove-Item $shutdownFlag -Force -ErrorAction SilentlyContinue   # a restart wins over a stale stop
-        Write-Host "[BUCS] Restarting into the updated version..." -ForegroundColor Cyan
+        Write-Host "[BUCS] Restarting..." -ForegroundColor Cyan
         $req = $null
         if (Test-Path $verify) { $req = (Get-Content $verify -Raw | ConvertFrom-Json).requirements_changed }
         if ($req) { & .\.venv\Scripts\python.exe -m pip install -q -r requirements.txt }

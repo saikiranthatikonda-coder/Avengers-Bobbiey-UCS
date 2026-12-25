@@ -94,7 +94,7 @@ class Watchdog(unittest.TestCase):
         first, both, log, told = self.run_(go({"BUCS_LAUNCHER": "1"}))
         self.assertEqual((first, both), (["restart"], ["restart"]))  # cooldown: no restart loop
         self.assertTrue(any("already happened" in e["msg"] for e in log))
-        self.assertEqual(told, ["BUCS restarts itself to recover: event_loop"])
+        self.assertEqual(told, ["BUCS restarts itself: it no longer answered in time."])
 
     def checks(self, cpu, mb, passes, apart=30.0, spin=False):
         """`passes` watchdog passes, `apart` seconds from each other, of a BUCS that uses this much. (restarts, log, last checks)"""
@@ -129,12 +129,41 @@ class Watchdog(unittest.TestCase):
         return ends, [e["msg"] for e in sh.log], sh.checks
 
     def test_being_busy_is_no_failure(self):
-        """Up to v10.1 BUCS restarted itself after 90 s above 90% of ONE core: talking to it was enough. It happened 13 times on one computer."""
+        """Up to v10.1 BUCS restarted itself after 90 s above 90% of ONE core, in the middle of the work; writing down speech takes several."""
         ends, log, checks = self.checks(cpu=640, mb=900, passes=8, spin=True)
         self.assertEqual((ends, checks["cpu"]["status"] in ("ok", "warn"), checks["memory"]["status"]), ([], True, "ok"))
-        self.assertIn("(640% of one core)", checks["cpu"]["detail"])
+        self.assertRegex(checks["cpu"]["detail"], r"^\d+% of this computer$")
         self.assertEqual(len(log), 1, log)                          # one line, and it names who works
         self.assertRegex(log[0], r"^BUCS has been busy for \d+ s \(640% of one core\), mostly in test_selfheal\.hard_work$")
+
+    def test_a_busy_library_is_named_by_who_waits_for_it(self):
+        """Whisper works in threads of its own, and Python knows nothing about them."""
+        import itertools
+        import threading
+        import types
+        over, steps = threading.Event(), itertools.count()
+
+        def writes_down_speech():
+            while not over.is_set():
+                time.sleep(0.02)                                     # inside the library: nothing of it is a waiting thread of Python
+
+        def waits_for_work():
+            over.wait()
+        for f in (writes_down_speech, waits_for_work):
+            threading.Thread(target=f, daemon=True).start()
+        sh = selfheal.SelfHeal({})
+        sh._proc = types.SimpleNamespace(threads=lambda: [types.SimpleNamespace(id=1, user_time=float(next(steps)), system_time=0.0)])
+        try:
+            with mock.patch.object(selfheal, "HERE", Path(__file__).resolve().parent):
+                self.assertEqual(sh._busiest(), "test_selfheal.writes_down_speech")
+        finally:
+            over.set()
+
+    def test_the_page_says_so_and_comes_back(self):
+        js = (Path(__file__).resolve().parent.parent / "static" / "app.js").read_text(encoding="utf-8")
+        part = js[js.index('case "system":'):js.index('case "update":\n')]
+        for need in ('msg.event === "restarting" && !window._bucsStopping', "sysOverlay(", "escapeHTML(msg.msg)}<br>", "waitForReturn()"):
+            self.assertIn(need, part)
 
     def test_only_memory_that_keeps_growing_restarts(self):
         self.assertEqual(self.checks(cpu=5, mb=3200, passes=9)[0], [])              # a large speech model on 16 GB

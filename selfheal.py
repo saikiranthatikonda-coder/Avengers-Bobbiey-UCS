@@ -33,7 +33,8 @@ STATE_FILE = HERE / ".update" / "selfheal.json"
 CHECK_EVERY = 30
 RESTART_COOLDOWN = 30 * 60
 AI_COOLDOWN = 15 * 60
-RESTART_FOR = ("event_loop", "memory")
+WAITING = {"threading.py", "queue.py", "thread.py", "windows_events.py", "selectors.py", "socket.py", "ssl.py", "subprocess.py"}      # a thread that is here does nothing
+RESTART_FOR = {"event_loop": "it no longer answered in time", "memory": "its memory kept growing"}
 
 
 class SelfHeal:
@@ -93,20 +94,27 @@ class SelfHeal:
         return max(0.0, (time.perf_counter() - t - 0.05) * 1000)
 
     def _busiest(self) -> str:
-        """The part of BUCS that is at work right now: "dictation.go". Half a second of looking at which thread uses the processor, and where it is."""
+        """The part of BUCS that is at work right now: "voice._transcribe". Half a second of looking at which thread uses the processor, and where it is.
+        Speech and pictures are worked on by threads of a library: then it is the part that waits for that library."""
         used = lambda: {t.id: t.user_time + t.system_time for t in self._proc.threads()}
-        before, seen = used(), {}
+        before, seen, asked = used(), {}, Counter()
         for _ in range(10):
             time.sleep(0.05)
             frames = sys._current_frames()
             for t in threading.enumerate():
                 f = frames.get(t.ident)
+                if f is None or t is threading.current_thread():
+                    continue
+                works = Path(f.f_code.co_filename).name not in WAITING
                 while f is not None and Path(f.f_code.co_filename).parent != HERE:
                     f = f.f_back
-                seen.setdefault(t.native_id, Counter())[f"{Path(f.f_code.co_filename).stem}.{f.f_code.co_name}" if f else t.name.split("-")[0]] += 1
+                part = f"{Path(f.f_code.co_filename).stem}.{f.f_code.co_name}" if f else t.name.split("-")[0]
+                seen.setdefault(t.native_id, Counter())[part] += 1
+                if works and f:
+                    asked[part] += 1
         now = used()
         top = max(now, key=lambda i: now[i] - before.get(i, now[i]), default=None)
-        return seen[top].most_common(1)[0][0] if top in seen else "a library for speech or pictures"
+        return (seen.get(top) or asked or Counter(["a library"])).most_common(1)[0][0]
 
     async def _watch_load(self, cpu: float) -> None:
         now = time.time()
@@ -142,7 +150,7 @@ class SelfHeal:
             rss = self._proc.memory_info().rss / 1048576
             share = cpu / (psutil.cpu_count() or 1)
             most = max(2500, psutil.virtual_memory().total / 1048576 * 0.35)       # a large speech model alone needs 1.5 to 3 GB
-            self._set("cpu", "ok" if share < 50 else "warn", f"{share:.0f}% of this computer ({cpu:.0f}% of one core)", round(cpu))
+            self._set("cpu", "ok" if share < 50 else "warn", f"{share:.0f}% of this computer", round(share, 1))
             self._set("memory", "ok" if rss < most / 2 else "warn" if rss < most else "fail", f"{rss:.0f} MB", round(rss))
             await self._watch_load(cpu)
         except Exception as e:
@@ -272,7 +280,8 @@ class SelfHeal:
         await self._note("restart", f"restarting BUCS to recover ({why})", "error")
         hub = self.state.get("hub")
         if hub:
-            await hub.broadcast({"type": "system", "event": "restarting", "msg": f"BUCS restarts itself to recover: {why}"})
+            plain = " and ".join(text for k, text in RESTART_FOR.items() if k in why) or why
+            await hub.broadcast({"type": "system", "event": "restarting", "msg": f"BUCS restarts itself: {plain}."})
         self.state["exit_soon"]("restart")                    # main._exit_soon: the same way out as "shut down", with its safety net
 
     async def diagnose(self, auto: bool = False) -> dict:
