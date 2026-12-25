@@ -150,7 +150,7 @@ class SelfHeal:
             rss = self._proc.memory_info().rss / 1048576
             share = cpu / (psutil.cpu_count() or 1)
             most = max(2500, psutil.virtual_memory().total / 1048576 * 0.35)       # a large speech model alone needs 1.5 to 3 GB
-            self._set("cpu", "ok" if share < 50 else "warn", f"{share:.0f}% of this computer ({cpu:.0f}% of one core)", round(cpu))
+            self._set("cpu", "ok" if share < 50 else "warn", f"{share:.0f}% of this computer", round(share, 1))
             self._set("memory", "ok" if rss < most / 2 else "warn" if rss < most else "fail", f"{rss:.0f} MB", round(rss))
             await self._watch_load(cpu)
         except Exception as e:

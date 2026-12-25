@@ -77,6 +77,24 @@ def chrome(wake):
     OUT.append(v)
 
 
+def trace():
+    """Which part of the first question takes its time?"""
+    t0 = time.perf_counter()
+
+    def timed(name, f):
+        def g(*a, **k):
+            t = time.perf_counter()
+            try:
+                return f(*a, **k)
+            finally:
+                ms = (time.perf_counter() - t) * 1000
+                if ms > 80:
+                    OUT.append(f"   at {(t - t0) * 1000:.0f} ms: {name}{[x for x in a if isinstance(x, (str, int))]} took {ms:.0f} ms")
+        return g
+    for n in ("program", "allowed", "_load", "_attr", "_menu", "_focus", "_words", "_app"):
+        setattr(fm, n, timed(n, getattr(fm, n)))
+
+
 def safari():
     d = Path(tempfile.mkdtemp())
     p = d / "page.html"
@@ -85,6 +103,7 @@ def safari():
     t = time.time()
     while "Safari" not in fm.program()[1] and time.time() - t < 40:
         time.sleep(0.3)
+    trace()
     for i in range(5):
         say(f"question {i + 1}")
         time.sleep(0.5)

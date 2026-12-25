@@ -465,6 +465,8 @@ def sensitive_combo(keys) -> tuple | None:
     if IS_MAC:
         return MAC_KEYS.get(frozenset("command" if k == "win" else k for k in keys)) or SENSITIVE_KEYS.get(frozenset(keys))
     return SENSITIVE_KEYS.get(frozenset(keys)) or MAC_KEYS.get(frozenset(keys))
+
+
 SYSTEM_APPS = {"settings", "control panel", "task manager", "terminal", "windows terminal", "cmd",
                "powershell", "registry editor", "regedit", "system preferences", "system settings",
                "activity monitor", "disk utility", "keychain access"}

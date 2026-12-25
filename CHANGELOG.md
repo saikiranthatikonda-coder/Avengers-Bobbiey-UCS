@@ -23,9 +23,9 @@ were reconstructed from git history. See `git log` for full detail.
   - Enter in a command window needs your yes when the AI presses it, and so does opening a terminal, the registry or Services under any of their names.
   - @MAC@
 - **BUCS no longer restarts itself because it is busy.** SELF-HEALING took hard work for a failure: 90 seconds above 90% of one processor core, and BUCS restarted in the middle of what you were doing. Writing down speech takes several cores. Now it restarts only when it no longer answers in time or its memory keeps growing. The page says so and comes back by itself, and a long load leaves a line that names the part of BUCS at work.
-- **Closing and restarting take seconds.** One slow website, or a self-test under way, kept a closed BUCS in memory: the window hung, and a restart never came back. Now it ends at the latest 9 seconds after the order, also after Ctrl+C. Restarted by SELF-HEALING, with a part of it stuck, it was back after 6.8 seconds.
+- **Closing and restarting take seconds.** One slow website, or a self-test under way, kept a closed BUCS in memory: the window hung, and a restart never came back. Now it ends at the latest 9 seconds after the order, also after Ctrl+C. Restarted by SELF-HEALING, with a part of it stuck, it was back after 6.8 seconds. This update is still restarted by the old version: if it seems to hang there, close BUCS and start it again.
 - **Fixed on the way:** "open notepad++" opened Notepad. The Tab key was refused in a password field, so a form could not be left there.
-- Tests: `tests/test_v102_programs.py`. `tools/real_checks.py programs` opens twelve programs on a real Windows machine and five on a real Mac, and answers real questions of both.
+- Tests: `tests/test_v102_programs.py`, `tests/test_selfheal.py`. `tools/real_checks.py programs` opens twelve programs on a real Windows machine and five on a real Mac, and answers real questions of both.
 
 ## 2026-12-24 — v10.1.1 · an order that fails says so
 More than 800 of the dashboard's buttons were pressed twice: once with BUCS refusing, once with BUCS not answering.

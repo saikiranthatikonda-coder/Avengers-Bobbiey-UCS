@@ -6,6 +6,7 @@ all: System Settings > Privacy & Security > Accessibility. Without it, or in a p
 """
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import re
 import subprocess
@@ -18,7 +19,7 @@ from ctypes import c_void_p as Ptr
 from gatewords import asks
 
 MAC = sys.platform == "darwin"
-UTF8, TRUSTED_WAIT, NO_ANSWER = 0x08000100, 1.0, -25204
+UTF8, TRUSTED_WAIT, PATIENCE = 0x08000100, 1.0, 2.0
 KIND = {"AXButton": "button", "AXMenuButton": "button", "AXDisclosureTriangle": "button", "AXPopUpButton": "list", "AXCheckBox": "checkbox", "AXRadioButton": "option",
         "AXTextField": "field", "AXTextArea": "field", "AXComboBox": "field", "AXSearchField": "field", "AXLink": "link", "AXMenuItem": "menu", "AXMenuBarItem": "menu",
         "AXCell": "item", "AXRow": "item", "AXOutlineRow": "item", "AXSlider": "slider", "AXIncrementor": "number", "AXWebArea": "page"}
@@ -26,7 +27,7 @@ LISTS = {"AXOutline", "AXTable", "AXList", "AXBrowser", "AXCollection"}
 BROWSER = re.compile(r"\b(?:chrome|chromium|edge|safari|firefox|brave|opera|vivaldi|arc|zen|orion|duckduckgo)\b", re.I)
 MENU_LAYER = 101                                              # where macOS draws every open menu
 _lib = None
-_late = threading.local()                                     # how often the program in question was too busy to answer
+_late = threading.local()
 
 
 def _load():
@@ -77,13 +78,25 @@ def _word(name: str) -> int:
     return _names[name]
 
 
+@contextlib.contextmanager
+def _patience():
+    """A program that is still starting takes up to a second for every single part of the answer. Two seconds, then it is a program that says nothing."""
+    _late.end = time.perf_counter() + PATIENCE
+    try:
+        yield
+    finally:
+        _late.end = None
+
+
+def _over() -> bool:
+    return bool(getattr(_late, "end", None)) and time.perf_counter() >= _late.end
+
+
 def _attr(e: Ref, name: str) -> Ref | None:
-    if getattr(_late, "n", 0) > 1:                            # a program that is still starting would cost a second for each question
+    if _over():
         return None
-    v, t = Ptr(), time.perf_counter()
+    v = Ptr()
     r = _lib[0].AXUIElementCopyAttributeValue(e.p, _word(name), byref(v))
-    if r == NO_ANSWER and time.perf_counter() - t > TRUSTED_WAIT * 0.8:
-        _late.n = getattr(_late, "n", 0) + 1
     return Ref(v.value) if r == 0 and v.value else None
 
 
@@ -226,7 +239,7 @@ def _focus(app: Ref, name: str) -> Ref | None:
         for wait in (0.1, 0.2, 0.4, 0.8):
             time.sleep(wait)
             e = _attr(app, "AXFocusedUIElement")
-            if e is not None or getattr(_late, "n", 0) > 1:
+            if e is not None or _over():
                 break
     return e
 
@@ -275,7 +288,11 @@ def cursor() -> dict:
     app = _app(pid) if allowed() else None
     if app is None:
         return out
-    _late.n = 0
+    with _patience():
+        return _reads(app, pid, name, out)
+
+
+def _reads(app: Ref, pid: int, name: str, out: dict) -> dict:
     win, e, entry = _attr(app, "AXFocusedWindow") or next(iter(_many(app, "AXWindows", 1)), None), _focus(app, name), _menu(app, pid)
     if win:
         out["title"] = _text(win, "AXTitle")[:200]
@@ -294,7 +311,7 @@ def cursor() -> dict:
         out["near"] = _question(push)
     elif out["kind"] in ("button", "link") and asks(out["name"]):
         out["near"] = _question(e)
-    elif not out["kind"] and (_late.n or BROWSER.search(name) or box and _text(box, "AXSubrole") in ("AXDialog", "AXSystemDialog")):
+    elif not out["kind"] and (_over() or BROWSER.search(name) or box and _text(box, "AXSubrole") in ("AXDialog", "AXSystemDialog")):
         out["kind"] = "unknown"                               # a page, a question or a busy program that says nothing about itself may well be a form
         out["near"] = " ".join(_words(box))[:500] if box else ""
     return out
@@ -323,7 +340,11 @@ def under(x: float | None = None, y: float | None = None) -> dict:
         return out
     if x is None or y is None:
         x, y = mouse()
-    _late.n = 0
+    with _patience():
+        return _hits(x, y, out)
+
+
+def _hits(x: float, y: float, out: dict) -> dict:
     pid, name = program()
     app = _app(pid)
     if app and BROWSER.search(name):

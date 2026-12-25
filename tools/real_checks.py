@@ -687,6 +687,20 @@ def questions_mac(b: Bucs) -> None:
     pyautogui.FAILSAFE = False
     go = lambda text: b.ask("/api/hyperdrive/go", {"text": text})
 
+    said_no = []
+
+    def away() -> None:
+        """GitHub's Macs have questions of their own ("Allow … to find devices on local networks?"). The person answers them with No."""
+        for _ in range(4):
+            if fm.program()[1] != "UserNotificationCenter":
+                break
+            said_no.append(fm.cursor().get("near", "")[:70])
+            spot = at("Don't Allow")
+            if spot:
+                pyautogui.click(*spot)
+            else:
+                pyautogui.press("escape")
+            time.sleep(1.5)
     made = Path(tempfile.mkdtemp())
 
     def ask(title: str, words: str, *buttons: str) -> Path:
@@ -698,7 +712,7 @@ def questions_mac(b: Bucs) -> None:
                 f'do shell script "echo " & quoted form of r & " > " & quoted form of {q(str(d / "answer.txt"))}')
         subprocess.run(["osacompile", "-o", str(d / "Letters.app"), "-e", code], check=True, timeout=60)
         subprocess.run(["open", str(d / "Letters.app")], timeout=60)
-        until(lambda: fm.program()[1] == "Letters" and fm.cursor().get("default"), 30, 0.3)
+        until(lambda: away() or fm.program()[1] == "Letters" and fm.cursor().get("default"), 30, 0.3)
         time.sleep(0.5)
         return d / "answer.txt"
 
@@ -725,20 +739,6 @@ def questions_mac(b: Bucs) -> None:
                 return fm.middle(e)
             todo += fm._many(e, "AXChildren") if e else []
         return None
-    said_no = []
-
-    def away() -> None:
-        """GitHub's Macs have questions of their own ("Allow … to find devices on local networks?"). The person answers them with No."""
-        for _ in range(4):
-            if fm.program()[1] != "UserNotificationCenter":
-                break
-            said_no.append(fm.cursor().get("near", "")[:70])
-            spot = at("Don't Allow")
-            if spot:
-                pyautogui.click(*spot)
-            else:
-                pyautogui.press("escape")
-            time.sleep(1.5)
     away()
     out = ask("Permanently delete 12 files?", "This cannot be undone.", "Cancel", "Delete")
     cur, rows, words = fm.cursor(), [], around()

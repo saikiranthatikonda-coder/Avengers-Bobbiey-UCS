@@ -590,13 +590,14 @@ class OnAMac(unittest.TestCase):
         clock = [100.0]
 
         def waits(*a):
-            clock[0] += 1.0
-            return fm.NO_ANSWER
+            clock[0] += 0.9
+            return -25204                                            # "cannot complete": no answer in time
         ax, cf = types.SimpleNamespace(AXUIElementCopyAttributeValue=waits), types.SimpleNamespace(CFStringCreateWithCString=lambda *a: 1)
         timer = types.SimpleNamespace(perf_counter=lambda: clock[0], sleep=lambda s: None)
         with mock.patch.multiple(fm, _lib=(ax, cf), _names={}, allowed=lambda: True, program=lambda: (77, "Safari"), _app=lambda pid: types.SimpleNamespace(p=1), _menu=lambda a, p: None, time=timer):
             cur = fm.cursor()
-        self.assertEqual((cur["kind"], clock[0]), ("unknown", 102.0))
+        self.assertEqual((cur["kind"], round(clock[0], 1)), ("unknown", 102.7))
+        self.assertIsNone(fm._late.end)                                  # the next question starts with new patience
 
     def test_a_click_wakes_the_browser_too(self):
         import frontmac as fm

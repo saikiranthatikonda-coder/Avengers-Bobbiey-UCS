@@ -132,7 +132,7 @@ class Watchdog(unittest.TestCase):
         """Up to v10.1 BUCS restarted itself after 90 s above 90% of ONE core, in the middle of the work; writing down speech takes several."""
         ends, log, checks = self.checks(cpu=640, mb=900, passes=8, spin=True)
         self.assertEqual((ends, checks["cpu"]["status"] in ("ok", "warn"), checks["memory"]["status"]), ([], True, "ok"))
-        self.assertIn("(640% of one core)", checks["cpu"]["detail"])
+        self.assertRegex(checks["cpu"]["detail"], r"^\d+% of this computer$")
         self.assertEqual(len(log), 1, log)                          # one line, and it names who works
         self.assertRegex(log[0], r"^BUCS has been busy for \d+ s \(640% of one core\), mostly in test_selfheal\.hard_work$")
 
