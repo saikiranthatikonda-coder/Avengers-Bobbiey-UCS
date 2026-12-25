@@ -10,19 +10,23 @@ import ctypes
 import re
 import subprocess
 import sys
+import threading
 import time
-from ctypes import POINTER, byref, c_bool, c_char_p, c_double, c_float, c_int32, c_long, c_uint32, c_ulong
+from ctypes import POINTER, byref, c_bool, c_char_p, c_double, c_float, c_int32, c_int64, c_long, c_uint32, c_ulong
 from ctypes import c_void_p as Ptr
 
 from gatewords import asks
 
 MAC = sys.platform == "darwin"
-UTF8, TRUSTED_WAIT = 0x08000100, 1.0
+UTF8, TRUSTED_WAIT, NO_ANSWER = 0x08000100, 1.0, -25204
 KIND = {"AXButton": "button", "AXMenuButton": "button", "AXDisclosureTriangle": "button", "AXPopUpButton": "list", "AXCheckBox": "checkbox", "AXRadioButton": "option",
         "AXTextField": "field", "AXTextArea": "field", "AXComboBox": "field", "AXSearchField": "field", "AXLink": "link", "AXMenuItem": "menu", "AXMenuBarItem": "menu",
         "AXCell": "item", "AXRow": "item", "AXOutlineRow": "item", "AXSlider": "slider", "AXIncrementor": "number", "AXWebArea": "page"}
 LISTS = {"AXOutline", "AXTable", "AXList", "AXBrowser", "AXCollection"}
+BROWSER = re.compile(r"\b(?:chrome|chromium|edge|safari|firefox|brave|opera|vivaldi|arc|zen|orion|duckduckgo)\b", re.I)
+MENU_LAYER = 101                                              # where macOS draws every open menu
 _lib = None
+_late = threading.local()                                     # how often the program in question was too busy to answer
 
 
 def _load():
@@ -38,7 +42,9 @@ def _load():
                 (ax, "AXUIElementSetAttributeValue", c_int32, [Ptr, Ptr, Ptr]), (ax, "AXValueGetValue", c_bool, [Ptr, c_uint32, Ptr]),
                 (cf, "CFStringCreateWithCString", Ptr, [Ptr, c_char_p, c_uint32]), (cf, "CFStringGetCString", c_bool, [Ptr, c_char_p, c_long, c_uint32]),
                 (cf, "CFGetTypeID", c_ulong, [Ptr]), (cf, "CFStringGetTypeID", c_ulong, []), (cf, "CFArrayGetTypeID", c_ulong, []), (cf, "CFArrayGetCount", c_long, [Ptr]),
-                (cf, "CFArrayGetValueAtIndex", Ptr, [Ptr, c_long]), (cf, "CFRetain", Ptr, [Ptr]), (cf, "CFRelease", None, [Ptr])):
+                (cf, "CFArrayGetValueAtIndex", Ptr, [Ptr, c_long]), (cf, "CFRetain", Ptr, [Ptr]), (cf, "CFRelease", None, [Ptr]),
+                (cf, "CFBooleanGetTypeID", c_ulong, []), (cf, "CFBooleanGetValue", c_bool, [Ptr]), (cf, "CFDictionaryGetValue", Ptr, [Ptr, Ptr]), (cf, "CFNumberGetValue", c_bool, [Ptr, c_long, Ptr]),
+                (ax, "CGWindowListCopyWindowInfo", Ptr, [c_uint32, c_uint32]), (ax, "CGRectMakeWithDictionaryRepresentation", c_bool, [Ptr, Ptr])):
             f = getattr(lib, name)
             f.restype, f.argtypes = res, args
         _lib = (ax, cf)
@@ -61,12 +67,30 @@ class Ref:
 _names: dict[str, int] = {}
 
 
-def _attr(e: Ref, name: str) -> Ref | None:
-    ax, cf = _lib
+def _word(name: str) -> int:
+    """The name of a property, as the system wants it."""
     if name not in _names:
-        _names[name] = cf.CFStringCreateWithCString(None, name.encode(), UTF8)
-    v = Ptr()
-    return Ref(v.value) if ax.AXUIElementCopyAttributeValue(e.p, _names[name], byref(v)) == 0 and v.value else None
+        _names[name] = _lib[1].CFStringCreateWithCString(None, name.encode(), UTF8)
+    return _names[name]
+
+
+def _attr(e: Ref, name: str) -> Ref | None:
+    if getattr(_late, "n", 0) > 1:                            # a program that is still starting would cost a second for each question
+        return None
+    v, t = Ptr(), time.perf_counter()
+    r = _lib[0].AXUIElementCopyAttributeValue(e.p, _word(name), byref(v))
+    if r == NO_ANSWER and time.perf_counter() - t > TRUSTED_WAIT * 0.8:
+        _late.n = getattr(_late, "n", 0) + 1
+    return Ref(v.value) if r == 0 and v.value else None
+
+
+def _true(e: Ref, name: str) -> bool:
+    v, cf = _attr(e, name), _lib[1]
+    return v is not None and cf.CFGetTypeID(v.p) == cf.CFBooleanGetTypeID() and cf.CFBooleanGetValue(v.p)
+
+
+def _switch_on(e: Ref, name: str) -> int:
+    return _lib[0].AXUIElementSetAttributeValue(e.p, _word(name), Ptr.in_dll(_lib[1], "kCFBooleanTrue"))
 
 
 def _text(e: Ref, name: str) -> str:
@@ -116,11 +140,19 @@ def mouse() -> tuple[float, float]:
 
 
 def _app(pid: int) -> Ref | None:
-    p = _lib[0].AXUIElementCreateApplication(pid) if pid else None
+    p = _load()[0].AXUIElementCreateApplication(pid) if pid and _load() else None
     if not p:
         return None
     _lib[0].AXUIElementSetMessagingTimeout(p, TRUSTED_WAIT)
     return Ref(p)
+
+
+def _called(pid: int) -> str:
+    """The name of a program by its number."""
+    try:
+        return subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True, timeout=2).stdout.strip().rsplit("/", 1)[-1]
+    except (OSError, subprocess.SubprocessError):
+        return ""
 
 
 def _kind(e: Ref) -> str:
@@ -140,11 +172,63 @@ def _name(e: Ref) -> str:
 
 
 def _row(e: Ref) -> str:
-    """What is selected in a list: its first words."""
+    """What is selected in a list: "report.pdf", "report.pdf and 3 more", or nothing."""
     for a in ("AXSelectedRows", "AXSelectedChildren", "AXSelectedCells"):
-        for r in _many(e, a, 1):
-            return _name(r) or next((w for w in _words(r, 30, 0.1)), "")[:120]
+        got = _many(e, a)
+        if got:
+            return (_first(got[0]) or "what is selected")[:100] + (f" and {len(got) - 1} more" if len(got) > 1 and a != "AXSelectedCells" else "")
     return ""
+
+
+def _first(e: Ref, deep: int = 4) -> str:
+    """The name of a row or a picture: its own, or the first words in it (the Finder writes a file's name into a text field, or on its picture)."""
+    s = _text(e, "AXValue") if _text(e, "AXRole") in ("AXTextField", "AXStaticText", "AXTextArea") else ""
+    s = s or _name(e)
+    for x in _many(e, "AXChildren", 12) if not s and deep else []:
+        s = _first(x, deep - 1)
+        if s:
+            break
+    return s
+
+
+def _menu(app: Ref, pid: int) -> str | None:
+    """An open menu has the keyboard, whatever else says so: the entry that Return would choose ("" = none yet), or None without an open menu."""
+    ax, cf = _lib
+    screen, n, rect = Ref(ax.CGWindowListCopyWindowInfo(1, 0)), c_int64(), (c_double * 4)()
+
+    def number(w, key):
+        v = cf.CFDictionaryGetValue(w, _word(key))
+        return n.value if v and cf.CFNumberGetValue(v, 4, byref(n)) else None
+    opened, chosen = False, None
+    for i in range(cf.CFArrayGetCount(screen.p) if screen.p else 0):
+        w = cf.CFArrayGetValueAtIndex(screen.p, i)
+        if number(w, "kCGWindowLayer") != MENU_LAYER or number(w, "kCGWindowOwnerPID") != pid:
+            continue
+        opened, box, v = True, cf.CFDictionaryGetValue(w, _word("kCGWindowBounds")), Ptr()
+        if chosen or not box or not ax.CGRectMakeWithDictionaryRepresentation(box, rect):
+            continue
+        if ax.AXUIElementCopyElementAtPosition(app.p, rect[0] + rect[2] / 2, rect[1] + min(16, rect[3] / 2), byref(v)) or not v.value:
+            continue
+        e = Ref(v.value)
+        for _ in range(4):
+            if e is None or _text(e, "AXRole") == "AXMenu":
+                break
+            e = _attr(e, "AXParent")
+        chosen = next((_name(x) for x in _many(e, "AXChildren") if _true(x, "AXSelected")), None) if e else None
+    return (chosen or "") if opened else None
+
+
+def _focus(app: Ref, name: str) -> Ref | None:
+    """What has the keyboard. A browser tells it only when it has noticed that somebody asks, and its first answers can be empty."""
+    e = _attr(app, "AXFocusedUIElement")
+    if e is None and BROWSER.search(name):
+        _text(app, "AXRole")
+        for wait in (0.1, 0.2, 0.4, 0.8):
+            time.sleep(wait)
+            e = _attr(app, "AXFocusedUIElement")
+            if e is not None:
+                break
+    return e
 
 
 def _words(e: Ref, most: int = 160, seconds: float = 0.2) -> list[str]:
@@ -191,14 +275,16 @@ def cursor() -> dict:
     app = _app(pid) if allowed() else None
     if app is None:
         return out
-    win = _attr(app, "AXFocusedWindow")
-    e = _attr(app, "AXFocusedUIElement")
+    _late.n = 0
+    win, e, entry = _attr(app, "AXFocusedWindow") or next(iter(_many(app, "AXWindows", 1)), None), _focus(app, name), _menu(app, pid)
     if win:
         out["title"] = _text(win, "AXTitle")[:200]
+    if entry is not None:
+        return {**out, "kind": "menu", "name": entry}
     if e:
         out.update(kind=_kind(e), name=_name(e))
         if _text(e, "AXRole") in LISTS:
-            out["name"] = _row(e) or out["name"]
+            out["name"] = _row(e)                             # the name of the list itself says nothing about what is selected
     box = win
     for part in (_many(win, "AXSheets", 1) or [x for x in _many(win, "AXChildren", 40) if _text(x, "AXRole") == "AXSheet"][:1]) if win else []:
         box = part                                            # a question of the program, attached to its window
@@ -208,7 +294,27 @@ def cursor() -> dict:
         out["near"] = _question(push)
     elif out["kind"] in ("button", "link") and asks(out["name"]):
         out["near"] = _question(e)
+    elif not out["kind"] and (_late.n or BROWSER.search(name) or box and _text(box, "AXSubrole") in ("AXDialog", "AXSystemDialog")):
+        out["kind"] = "unknown"                               # a page, a question or a busy program that says nothing about itself may well be a form
+        out["near"] = " ".join(_words(box))[:500] if box else ""
     return out
+
+
+def _at(x: float, y: float, app: Ref | None) -> Ref | None:
+    """The control at this point. Some programs answer only when they are asked themselves."""
+    ax, v = _lib[0], Ptr()
+    whole = Ref(ax.AXUIElementCreateSystemWide())
+    ax.AXUIElementSetMessagingTimeout(whole.p, TRUSTED_WAIT)
+    if ax.AXUIElementCopyElementAtPosition(whole.p, x, y, byref(v)) or not v.value:
+        if app is None or ax.AXUIElementCopyElementAtPosition(app.p, x, y, byref(v)) or not v.value:
+            return None
+    return Ref(v.value)
+
+
+def _owner(e: Ref) -> int:
+    pid = c_int32()
+    _lib[0].AXUIElementGetPid(e.p, byref(pid))
+    return pid.value
 
 
 def under(x: float | None = None, y: float | None = None) -> dict:
@@ -218,16 +324,16 @@ def under(x: float | None = None, y: float | None = None) -> dict:
         return out
     if x is None or y is None:
         x, y = mouse()
-    ax, v, pid = _lib[0], Ptr(), c_int32()
-    whole = Ref(ax.AXUIElementCreateSystemWide())
-    ax.AXUIElementSetMessagingTimeout(whole.p, TRUSTED_WAIT)
-    if ax.AXUIElementCopyElementAtPosition(whole.p, x, y, byref(v)) or not v.value:
-        app = _app(program()[0])                              # some programs answer only when they are asked themselves
-        if app is None or ax.AXUIElementCopyElementAtPosition(app.p, x, y, byref(v)) or not v.value:
-            return out
-    e = Ref(v.value)
-    ax.AXUIElementGetPid(e.p, byref(pid))
-    out["hwnd"] = pid.value
+    _late.n = 0
+    pid, name = program()
+    app = _app(pid)
+    if app and BROWSER.search(name):
+        _focus(app, name)                                     # wakes it: a browser describes its page only to somebody who has asked before
+    e = _at(x, y, app)
+    if e is None:
+        return out
+    out["hwnd"] = _owner(e)
+    out["app"] = name if out["hwnd"] == pid else _called(out["hwnd"])
     for _ in range(5):                                        # the words and the picture on a button belong to the button
         kind = _kind(e)
         if kind:

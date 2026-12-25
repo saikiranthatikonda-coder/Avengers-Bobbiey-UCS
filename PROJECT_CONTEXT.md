@@ -108,6 +108,8 @@ reflex.py          v10: real Windows controls; reflex_win.py = the helper proces
 webhands.py        v10: BUCS's own browser window (Playwright MCP)
 programs.py        v10.2: every installed program by its name (the allow-list)
 frontwin.py        v10.2: brings a window to the front, and says whether it is there
+frontmac.py        v10.2: what has the keyboard on a Mac, and what a click would press; it only asks
+gatewords.py       v10.2: the words on buttons that need a yes, in every language BUCS listens to
 homelink.py        v10: Home Assistant over its live connection
 addons.py          v10: optional parts, one click each, checked and removable
 liveline.py        v10: every section's data over one WebSocket

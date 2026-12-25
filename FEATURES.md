@@ -223,6 +223,7 @@ FastAPI · main.py (loopback-only by default; auth_gate · origin_guard · licen
    ├─ connection.py · ears.py · eyes*.py · mouth.py · hotline.py · homelink.py   the six senses (v10)
    ├─ computeruse*.py · reflex*.py · webhands.py                    screen, real controls, own browser
    ├─ programs.py · frontwin.py                                     every program by its name, always in front (v10.2)
+   ├─ gatewords.py · frontmac.py                                    what a key or click would really press, before it is pressed (v10.2)
    ├─ addons.py · liveline.py · peripherals.py                      optional parts · one live line · what is plugged in
    ├─ phone.py · devices.py · fleet.py · auth.py · audit.py
    └─ routines.py           scheduler

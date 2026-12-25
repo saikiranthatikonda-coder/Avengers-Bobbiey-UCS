@@ -2153,6 +2153,9 @@ def _end_anyway(reason: str) -> None:
     threading.Thread(target=gone, daemon=True, name="closing").start()
 
 
+state["exit_soon"] = _exit_soon                                # SELF-HEALING restarts BUCS this way (selfheal.py)
+
+
 # ═══ FEATURE MODULES (disaster.py, devices.py, secagent.py) ═══
 # Each module exposes build_router(ctx) -> APIRouter and may expose async start(ctx) for a
 # background loop. ctx gives it the shared state, the audit log and the role checks, so a

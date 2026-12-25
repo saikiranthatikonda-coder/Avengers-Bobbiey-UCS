@@ -489,6 +489,9 @@ SUBMITS = ("field", "number", "password", "checkbox", "option", "list", "slider"
 MAILS = re.compile(r"\b(?:outlook|olk|hxoutlook|thunderbird|mail|gmail)\b", re.I)
 PRESS = ("click", "double_click", "triple_click", "mouse_down")
 FILES = {"explorer", "finder"}
+# What asks on behalf of the system: permissions, passwords, "downloaded from the internet". macOS, then Windows
+ASKERS = {"usernotificationcenter", "securityagent", "coreservicesuiagent", "universalaccessauthwarn", "coreautha", "loginwindow",
+          "consent", "credentialuibroker", "smartscreen", "logonui", "lockapp"}
 
 
 def _letter(keys) -> str:
@@ -557,10 +560,12 @@ def at_cursor(action: dict, cur: dict) -> GateResult | None:
     app, title, near = (cur.get("app") or "").lower(), cur.get("title") or "", cur.get("near") or ""
     keys = set(action.get("keys") or ()) if t in ("key", "hold_key") else set()
     text = str(action.get("text") or "") if t == "type" else ""
-    if t in PRESS:
-        return pressed(name, title, near, "that click", ask_unknown=False) if kind in PRESSED and says(kind, name, app) else None
     if text and kind == "password":
         return GateResult(REFUSE, "secret", "this is a password field; only the operator fills it in")
+    if app in ASKERS and asks_cursor(action):
+        return GateResult(APPROVE, "system", "the system itself is asking here" + (f": “{near[:160]}”" if near else ""))
+    if t in PRESS:
+        return pressed(name, title, near, "that click", ask_unknown=False) if kind in PRESSED and says(kind, name, app) else None
     line = bool(re.search(r"[\r\n]", text))
     here = text.split("\t")[0]                               # a Tab leaves this place: the rest is judged where it lands (by_strokes)
     enter, space = keys == {"enter"} or line, keys == {"space"} or " " in here
@@ -581,7 +586,7 @@ def at_cursor(action: dict, cur: dict) -> GateResult | None:
     if (line or "enter" in keys) and not presses and (app in TERMINALS or _CONSOLE.search(name)):
         return GateResult(APPROVE, "system", "Enter in a command window runs what is written there")
     if keys in ({"delete"}, {"ctrl", "d"}) and app not in CELLS and (kind in ("item", "option") or kind in ("page", "unknown") and MAILS.search(app)):
-        return GateResult(APPROVE, "delete", f"Delete removes “{name}”" if name and kind != "page" else "Delete may remove the mail that is open")
+        return GateResult(APPROVE, "delete", "Delete may remove the mail that is open" if kind in ("page", "unknown") else f"Delete removes “{name}”" if name else "Delete removes what is selected")
     if enter and not SEARCHY.search(name) and not (presses and kind not in SUBMITS):         # an Enter that presses a harmless button sends nothing
         if MESSAGY.search(name) or app not in EDITORS and (kind in SUBMITS or CHATS.search(f"{title} {app}")):
             return GateResult(APPROVE, "send", "Enter here may send or submit what was typed")

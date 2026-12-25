@@ -452,13 +452,24 @@ The senses are separate modules; `connection.py` only collects what they say.
   "open the <Name> app", so every name has to lead back to its own program (tested for each).
 - **What BUCS opens goes through `frontwin.py`.** While a person works in another window, Windows refuses `SetForegroundWindow` (0 of 25 tries
   on GitHub's Windows machine). `bring()` is True only when the window really is in front, and "is open" or "is in front" is said only then; otherwise "Opening …".
-  Somebody in the middle of a word is not interrupted: 350 ms of rest, at most 1.5 s, unless the next step works in that window.
-- **The gate asks where the cursor is at the moment of a key.** Enter, Space, Delete and Alt+letter mean what the control with the cursor makes of them:
-  `computeruse_core.at_cursor` with the live answer of `computeruse._cursor` (`reflex_win.cursor`, `CURSOR` in `webhands.py`). Never judge a key by the
-  list or picture the plan was made with. Programs that can do anything (`SYSTEM_TOOL`: terminals, registry, services) need approval to open, and so does
-  Enter in a terminal. HYPERDRIVE's instant chains ask the same question (`_risk`): what sends (`WAITS`) starts the 4 s countdown, everything else that
-  needs a yes stops the chain. Only a key the operator orders alone acts at once, and it never deletes or pays. A new way to press keys needs this question too.
-- **Text goes where it belongs or nowhere.** The place is compared again right before typing (`at=`), and `aim()` checks that the field has the cursor.
+  Somebody in the middle of a word is not interrupted: 350 ms of rest, at most 1.5 s, unless the next step works in that window. A window that comes
+  later than 10 s after the order is still brought up (`later()`, one minute long), but only at a rest of one second, and only if it carries the name.
+- **The gate asks where a step lands, at that moment.** A key, a typed text or a click does what the control there makes of it:
+  `computeruse_core.at_cursor` with the live answer of `computeruse._cursor` (`cursor`/`under` in `reflex_win.py` and `frontmac.py`, `CURSOR` in
+  `webhands.py`). Never judge by the list or picture the plan was made with. `picks` = what a letter would choose in a menu or a question, `default` = the
+  button Return presses in a Mac's alert. A text with Tabs and a repeated key are judged part by part (`by_strokes`). A place nobody can read counts as a
+  field; only in the picture-based way, made for programs that describe nothing, the AI's words decide there as before. Programs that can do anything
+  (`SYSTEM_TOOL`: terminals, registry, services) need approval to open, and so does Enter in a terminal. HYPERDRIVE's instant chains ask the same question
+  (`_risk`): what sends (`WAITS`) starts the 4 s countdown, everything else that needs a yes stops the chain. Only a key the operator orders alone acts at
+  once, and it never deletes or pays. A new way to press keys, type or click needs this question too.
+- **A step goes where it was meant to go, or nowhere.** The place is compared again right before typing (`at=`), `aim()` checks that the field has the
+  cursor, and after a YES the window comes back first (`_back`, `same_place`): the operator may have answered on the dashboard.
+- **The words on buttons live in `gatewords.py` only.** Whoever reads controls asks `asks(name)` whether the question around it has to come along
+  ("Yes", "OK", "Open"). A language added to `dictation.LANGUAGES` needs its row in `TheGate.BUTTONS` (a test compares them).
+- **BUCS ends when it is told to.** Whatever has to be saved is saved in the lifespan's `finally`; 1.5 s later the process is gone, whatever a thread
+  still waits for (`_end_anyway`, at the latest after 9 s). `.update/closing.log` then names what it did not wait for. Long programs BUCS starts for
+  itself go through `evolution_sandbox.background` (low priority, ended together with BUCS), and the daily self-test runs only when nobody has touched
+  the computer for ten minutes (`Evolution.quiet`).
 - **The page.** `static/programs.js` offers the programs in the fields listed in `FIELDS` and gives COMMAND NEXUS its rows; it only ever sends a sentence to
   `/api/command`. The final `cmd` message carries `acted` = the action's real outcome. `PLACES` in `nexus.js` holds the names of the spoken
   commands for every `DASH_TARGETS` key; a new section needs its names in both (a test compares them).

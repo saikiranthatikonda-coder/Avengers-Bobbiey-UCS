@@ -27,7 +27,7 @@ def _has(*words: str) -> re.Pattern:
 # "Yes" means nothing without the question it answers: with no question to be found, the gate asks
 PLAIN = _is(r"ok(?:ay)?", r"yes(?: to all|, .{1,30})?", "continue(?: anyway)?", "confirm", "next", "proceed(?: anyway)?", "apply(?: to all)?", "accept", "done", "finish", "go", "agree", "allow", "submit",
             "save", "got it", "i understand", "I'm sure",
-            "ja", "weiter", "fortfahren", "bestätigen", "zulassen", "übernehmen", "speichern", "oui", "continuer", "confirmer", "autoriser", "accepter", "s[íi]", "aceptar", "continuar", "confirmar", "permitir",
+            "ja", "weiter", "fortfahren", "bestätigen", "zulassen", "übernehmen", "speichern", "oui", "continuer", "confirmer", "autoriser", "accepter", "s[íìi]", "aceptar", "continuar", "confirmar", "permitir",
             "sim", "avançar", "consenti", "conferma", "continua", "avanti", "doorgaan", "bevestigen", "toestaan", "да", "продолжить", "подтвердить", "разрешить", "так", "продовжити", "підтвердити", "tak", "dalej",
             "potwierdź", "evet", "devam(?: et)?", "onayla", "نعم", "متابعة", "تأكيد", "موافق", "بله", "تأیید", "ادامه", "כן", "אישור", "המשך", "是", "确定", "確定", "确认", "確認", "继续", "繼續", "允许", "允許", "はい", "続行", "許可",
             "예", "확인", "계속", "허용", "có", "tiếp tục", "xác nhận", "đồng ý", "ใช่", "ตกลง", "ดำเนินการต่อ", "ยืนยัน", "ya", "lanjutkan", "teruskan", "ndiyo", "endelea",
@@ -66,7 +66,7 @@ DEEDS = [
 CALM = _is("next", "apply(?: to all)?", "done", "finish", "go", "save", "allow", "got it", "i understand")                 # a price beside these is a filter or a list, not a payment
 OVERWRITES = _has(r"already exists?", r"replace (?:it|them|this|these|the existing|existing)", r"overwrit\w*")
 QUESTIONS = [
-    ("system", SYSTEM, _has(r"would like to", r"wants? to(?::| use| access| know| show| open| send| control| make| install| read| record)", r"downloaded from the internet", r"publisher could not", r"unknown publisher", r"unverified",
+    ("system", SYSTEM, _has(r"would like to", r"(?:is )?requesting (?:to|access|permission)", r"access (?:to )?your", r"wants? to(?::| use| access| know| show| open| send| control| make| install| read| record)", r"downloaded from the internet", r"publisher could not", r"unknown publisher", r"unverified",
                             r"not (?:been )?verified", r"protected your (?:pc|computer)", r"make changes to (?:your|this) (?:device|computer|pc)", r"macros?", r"certificate", r"not (?:secure|private)",
                             r"harm your (?:device|computer|pc|mac)", r"malware", r"virus")),
     ("payment", MONEY, re.compile(r"[₹$€£]\s?\d|\b(?:rs\.?|inr|usd|eur|gbp) ?\d|\btransfer\b", re.I)),

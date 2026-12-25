@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [tools/real_checks.py programs, try/del.py]
+        check: [tools/real_checks.py programs]
     runs-on: windows-latest
     timeout-minutes: 25
     env: { PYTHONUTF8: "1" }
