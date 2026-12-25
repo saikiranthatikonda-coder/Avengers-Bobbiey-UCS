@@ -23,6 +23,12 @@ jobs:
         with: { python-version: "3.11", cache: pip }
       - run: pip install -r requirements.txt numpy==2.2.0
       - if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          git fetch --depth 1 origin refs/tags/v10.1.1
+          git worktree add "$RUNNER_TEMP/old" FETCH_HEAD
+          python try/cursor_rounds.py "$RUNNER_TEMP/old"
+      - if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: python tools/real_checks.py control
       - if: ${{ !cancelled() }}
         run: python tools/real_checks.py programs

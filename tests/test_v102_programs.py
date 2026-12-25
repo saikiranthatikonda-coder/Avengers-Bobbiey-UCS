@@ -2,7 +2,10 @@
 the windows are made up, and whatever could act on this computer raises."""
 
 import asyncio
+import json
 import re
+import shutil
+import subprocess
 import sys
 import time
 import unittest
@@ -15,6 +18,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import computeruse_core as core                              # noqa: E402
 import frontwin                                              # noqa: E402
+import hyperdrive                                            # noqa: E402
 import intents                                               # noqa: E402
 import programs                                              # noqa: E402
 import win_actions                                           # noqa: E402
@@ -332,6 +336,166 @@ class Hands(hands.Base):
         await self.go(eng, "draw something in paint please")
         self.assertEqual([d[0] for d in h.did], ["launch", "arrive"])
         self.assertIn("it could not be brought to the front", self.ai.asked[1])
+
+
+SIGNS = ["C# Interactive", "Movies & TV", "Battle.net", "R x64 4.4.1", "Yahoo! Mail", "Google Drive", "Claude"]
+
+
+class EveryName(unittest.IsolatedAsyncioTestCase):
+    """The page sends "open the … app" for a chosen program: each name of the list has to lead back to its own program, and to no other."""
+
+    async def test_every_name_leads_back_to_its_program(self):
+        items = installed() + [{"name": n, "id": "test." + n} for n in SIGNS]
+        p = programs.Programs(items)
+        with mock.patch.object(frontwin, "windows", lambda: []):
+            for form in ("open the {} app", "switch to the {} app", "bring up the {} app"):
+                wrong = []
+                for it in items:
+                    p.asked = (0.0, [])
+                    a = ((await intents.match({"programs": p}, form.format(it["name"]))) or {}).get("action") or {}
+                    if a.get("name") != "win.open_app" or a["target"].lower() != it["name"].lower():
+                        wrong.append((it["name"], a))
+                self.assertEqual(wrong, [], form)
+
+    async def test_an_unfinished_name(self):
+        f = lambda s: [x["name"] for x in programs.find(installed(), s)]
+        self.assertEqual(f("whats"), ["WhatsApp"])
+        self.assertEqual(f("photosh"), ["Adobe Photoshop 2024"])
+        self.assertEqual(f("wha"), [])                        # too short to be sure
+
+    def test_a_website_of_the_same_name(self):
+        items = installed() + [{"name": n, "id": n} for n in SIGNS]
+        yes = {"spotify": "open spotify", "battle.net": "open battle.net", "maps": "open the maps app", "google drive": "open the google drive app", "github": "open the github app"}
+        no = {"spotify": "open the spotify website", "github": "open github", "maps": "open maps", "google calendar": "open the google calendar app", "whatsapp": "open whatsapp in the browser",
+              "github.com": "open github.com"}
+        for what, low in yes.items():
+            self.assertTrue(programs.first(items, what, low), low)
+        for what, low in no.items():
+            self.assertFalse(programs.first(items, what, low), low)
+
+
+class Hyperdrive(unittest.TestCase):
+    """The instant chains know the same names as the spoken commands."""
+
+    def setUp(self):
+        p = mock.patch.object(programs, "CURRENT", programs.Programs(installed() + [{"name": n, "id": n} for n in SIGNS]))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def one(self, text):
+        a = hyperdrive.validate(hyperdrive.parse(text) or [])
+        return [x.get("app") or x.get("url") or x["type"] for x in a], [x["type"] for x in a]
+
+    def test_what_a_chain_opens(self):
+        for text, want in {"open the word app then type hi": ["Word", "type"], "open spotify": ["Spotify"], "open the spotify website": ["https://open.spotify.com"], "go to spotify": ["https://open.spotify.com"],
+                           "open microsoft teams (work or school)": ["Microsoft Teams (work or school)"], "open the movies & tv app": ["Movies & TV"], "open c# interactive": ["C# Interactive"],
+                           "open battle.net": ["Battle.net"], "go to battle.net": ["https://battle.net"], "open github.com": ["https://github.com"], "launch vs code": ["Visual Studio Code"],
+                           "open notepad then type hello from BUCS": ["Notepad", "type"]}.items():
+            self.assertEqual(self.one(text)[0], want, text)
+
+    def test_going_back_to_a_window(self):
+        self.assertEqual(self.one("switch to word then type and more then press enter")[1], ["switch_app", "type", "key"])
+        self.assertEqual(self.one("go back to notepad")[1], ["switch_app"])
+        for text in ("change to dark mode", "switch to hindi", "switch to the budget"):         # not a program: the agent's
+            self.assertIsNone(hyperdrive.parse(text), text)
+        self.assertEqual(hyperdrive.parse("switch window"), [{"type": "key", "keys": ["alt", "tab"]}])
+        with mock.patch.object(programs, "CURRENT", None):
+            self.assertIsNone(hyperdrive.parse("switch to word"))
+
+    def test_the_step_brings_the_window_or_opens_the_program(self):
+        import computeruse as cu
+        hd = hyperdrive.Hyperdrive({"state": {}, "audit": lambda *a: None})
+        did = []
+        with mock.patch.object(cu, "_platform", return_value="Windows"), mock.patch.object(cu, "_open_app", lambda n: did.append("open " + n) or (True, f"{n} is open.", None)), \
+                mock.patch.object(win_actions, "switch_to", lambda h, n: did.append(f"front {h}") or {"ok": True, "say": f"{n} is in front."}), \
+                mock.patch.object(frontwin, "windows", lambda: [win(3, "Report.docx - Word", "WINWORD")]), mock.patch.object(hyperdrive.os, "name", "nt"):
+            self.assertEqual(asyncio.run(hd._exec({"type": "switch_app", "app": "word"})), (True, "word is in front."))
+            self.assertEqual(asyncio.run(hd._exec({"type": "switch_app", "app": "excel"}))[0], True)
+            self.assertEqual(cu._switch_app("excel"), (False, "no window of excel is open", None))      # the AI is told, and decides itself
+        self.assertEqual(did, ["front 3", "open excel"])
+
+    def test_a_name_is_never_a_path_or_a_command(self):
+        for bad in ("calc & del *", "C:\\x.exe", "a|b", "x; rm", "a`b", "$(x)", 'a"b', "x/y", "", "y" * 61):
+            for t in ("open_app", "switch_app"):
+                with self.assertRaises(core.ActionError):
+                    core.validate_action({"type": t, "app": bad}, 10, 10)
+        self.assertEqual(core.describe(core.validate_action({"type": "switch_app", "app": "Word"}, 10, 10)), "switch to Word")
+
+
+class Outcome(unittest.IsolatedAsyncioTestCase):
+    async def test_the_page_is_told_whether_it_worked(self):
+        import realtime
+        sent = []
+
+        class Hub:
+            async def broadcast(self, m):
+                sent.append(m)
+        for ok in (True, False):
+            e = realtime.Engine.__new__(realtime.Engine)
+            c = realtime.Command("open word")
+            e.totals, e.state = {"fast": 0}, {"hub": Hub()}
+            e._emit = mock.AsyncMock()
+            e._agent_reply = e._audit = e._say = mock.AsyncMock()
+            await e._fast(c, {"do": lambda ok=ok: {"ok": ok, "say": "x"}, "action": {"name": "win.open_app"}}, False)
+            self.assertIs(c.acted, ok)
+        self.assertIsNone(realtime.Command("hello").acted)
+        self.assertIn('{"acted": cmd.acted}', (ROOT / "realtime.py").read_text(encoding="utf-8"))
+
+
+class TestWindow(unittest.TestCase):
+    def test_no_variable_takes_a_parameters_name(self):
+        """PowerShell doesn't tell $notes from $Notes: a switch of that name once took the test window's largest field away, unseen."""
+        ps = (ROOT / "tools" / "real_window.ps1").read_text(encoding="utf-8")
+        params = {x.lower() for x in re.findall(r"\]\$(\w+)", re.search(r"^param\((.*)\)$", ps, re.M)[1])}
+        self.assertEqual(params, {"seconds", "title", "x", "y", "letter"})
+        self.assertEqual(params & {x.lower() for x in re.findall(r"(?m)(?:^|;)\s*\$(\w+)\s*=", ps)}, set())
+        self.assertIn('$ErrorActionPreference = "Stop"', ps)
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class Page(unittest.TestCase):
+    """static/programs.js and COMMAND NEXUS, run in Node."""
+
+    def node(self, code: str):
+        r = subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        return json.loads(r.stdout)
+
+    def test_the_list_while_typing(self):
+        js = (ROOT / "static" / "programs.js").read_text(encoding="utf-8")
+        names = [x["name"] for x in installed()]
+        got = self.node("const sent = [];\nglobalThis.window = globalThis; globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {}; globalThis.document = { getElementById: () => null };\n"
+                        f"globalThis.fetch = async (u, o) => {{ sent.push(o ? JSON.parse(o.body).text : u); return {{ json: async () => o ? {{ ok: false, error: 'locked' }} : {{ names: {json.dumps(names)} }} }}; }};\n" + js +
+                        "\n(async () => { const P = window.BucsPrograms; await P.load(); const r = {}; for (const q of ['wo', 'vsc', 'visual studio', 'notepad', 'xyzxyz', '']) r[q] = P.best(q);"
+                        " const refused = await P.open('Word'); await P.open('Weather App');"
+                        " console.log(JSON.stringify({ r, refused, sent, verb: ['open wo', 'please switch to the wo', 'opening', 'how do I open word', 'open'].map(t => (P.verb.exec(t) || [])[2] || null) })); })();")
+        self.assertEqual(got["r"]["wo"][0], "Word")
+        self.assertEqual(got["r"]["vsc"][0], "Visual Studio Code")
+        self.assertEqual(got["r"]["visual studio"][0], "Visual Studio")
+        self.assertEqual(got["r"]["notepad"][:2], ["Notepad", "Notepad++"])
+        self.assertEqual([got["r"]["xyzxyz"], got["r"][""]], [[], []])
+        self.assertEqual(got["refused"], {"ok": False, "say": "locked"})                       # a refusal is shown as one
+        self.assertEqual(got["sent"], ["/api/programs", "open the Word app", "open the Weather App"])
+        self.assertEqual(got["verb"], ["wo", "wo", None, None, None])
+
+    def test_every_place_has_the_names_of_the_spoken_commands(self):
+        nx, app = ((ROOT / "static" / f).read_text(encoding="utf-8") for f in ("nexus.js", "app.js"))
+        places = self.node("const P = " + re.search(r"const PLACES = (\{.*?\n  \});", nx, re.S)[1] + "; console.log(JSON.stringify(P))")
+        at = dict(re.findall(r'(\w+): "([^"]+)"', re.search(r"const DASH_TARGETS = \{(.*?)\n\};", app, re.S)[1]))
+        self.assertEqual([k for k in places if k not in at], [])
+        self.assertEqual([k for k in at if k not in places and at[k] not in {at[p] for p in places}], ["map"])      # the frame around the global map
+        same = lambda k: [p for p in places if at[p] == at[k]]
+        for phrase, key in {**intents.VOICE_SECTIONS, **intents.ALONE_SECTIONS}.items():
+            if key not in ("top", "bottom"):
+                said = "|".join("|".join(places[p]).lower() for p in same(key)).split("|")
+                self.assertIn(phrase, said, key)
+
+    def test_a_program_goes_through_the_command_and_a_section_comes_first(self):
+        nx = (ROOT / "static" / "nexus.js").read_text(encoding="utf-8")
+        self.assertIn("window.BucsPrograms.open(it.name)", nx)
+        self.assertIn("P.same(n, raw) ? 144 : 90", nx)        # a section of the same name: 100 + 45
+        fn = re.search(r"  function called\(q, words\) \{.*?\n  \}", nx, re.S)[0]
+        self.assertEqual(self.node(fn + "\nconsole.log(JSON.stringify(['weather', 'fore', 'fall', 'cast'].map(q => called(q, 'weather|forecast|rain fall'))))"), [100, 92, 80, 0])
 
 
 if __name__ == "__main__":

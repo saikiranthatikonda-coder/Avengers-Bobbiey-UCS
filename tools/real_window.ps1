@@ -1,10 +1,11 @@
-# A small window for tools/real_checks.py control: ordinary Windows fields and buttons, nothing behind them. -Notes: only one large text field,
-# the window in which the simulated person works.
-param([int]$Seconds = 300, [string]$Title = "BUCS test window", [int]$X = 60, [int]$Y = 60, [switch]$Notes)
+# A small window for tools/real_checks.py control: ordinary Windows fields and buttons, nothing behind them. -Letter: only one large text field,
+# the window in which the simulated person works. PowerShell doesn't tell $notes from $Notes: a parameter must never have a variable's name.
+param([int]$Seconds = 300, [string]$Title = "BUCS test window", [int]$X = 60, [int]$Y = 60, [switch]$Letter)
+$ErrorActionPreference = "Stop"                              # a window with a field missing would look like a fault of BUCS
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $f = New-Object Windows.Forms.Form
 $f.Text = $Title; $f.StartPosition = "Manual"; $f.Location = "$X,$Y"; $f.Size = "640,520"
-if ($Notes) {
+if ($Letter) {
   $f.Size = "440,300"
   $n = New-Object Windows.Forms.TextBox; $n.Multiline = $true; $n.Location = "20,40"; $n.Width = 380; $n.Height = 180; $n.AccessibleName = "Notes"
   $f.Controls.Add($n)

@@ -2761,7 +2761,7 @@ function goSee(el) {
 }
 goSee.hand = 0;                                               // the last time the operator scrolled by hand: never fight it
 for (const ev of ["wheel", "touchstart", "mousedown", "keydown"]) addEventListener(ev, () => { goSee.hand = performance.now(); }, { passive: true, capture: true });
-function execDashCmd(target) {
+function execDashCmd(target, by = "voice") {
   const sel = DASH_TARGETS[target]; if (!sel) return;
   const el = document.querySelector(sel); if (!el) return;
   // v9.8: a collapsed section (sectionshell.js) opens when you go to it by voice or link
@@ -2769,7 +2769,7 @@ function execDashCmd(target) {
   goSee(el);
   el.classList.add("flash-target");
   setTimeout(() => el.classList.remove("flash-target"), 2200);
-  logEvent(`<span class="tag">[voice]</span> dashboard control → ${target}`);
+  logEvent(`<span class="tag">[${by}]</span> dashboard control → ${target}`);
 }
 
 /* ═══ CALENDAR INTELLIGENCE ══════════════════════════ */

@@ -299,7 +299,7 @@ def control() -> None:
     _may()
     if os.name != "nt":
         sys.exit("Windows only")
-    ps = [own_window(), own_window("-Title", "BUCS other window", "-X", "480", "-Y", "160", "-Notes")]
+    ps = [own_window(), own_window("-Title", "BUCS other window", "-X", "480", "-Y", "160", "-Letter")]
     try:
         with Bucs() as b:
             r = b.ask("/api/connection/test", {"sense": "act"})
@@ -359,7 +359,7 @@ class Person:
         self.fw, self.u, self.Input, self.c, self.wt = frontwin, ctypes.WinDLL("user32"), Input, ctypes, wt
         self.u.SetWindowPos.argtypes = [wt.HWND, wt.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wt.UINT]
         self.u.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
-        self.p = own_window("-Title", "Letter to a friend", "-X", "560", "-Y", "40", "-Notes", "-Seconds", "900")
+        self.p = own_window("-Title", "Letter to a friend", "-X", "560", "-Y", "40", "-Letter", "-Seconds", "900")
         self.hwnd = until(lambda: next((w["hwnd"] for w in frontwin.windows() if w["title"] == "Letter to a friend"), None), 40)
 
     def _send(self, *ev) -> None:
@@ -554,6 +554,9 @@ def inside_control() -> None:
         t0 = time.perf_counter()
         v, items, _ = await read()
         ms = (time.perf_counter() - t0) * 1000
+        gone = [n for n in ("First name", "Last name", "Password", "Office", "Newsletter", "Notes", "Save") if n not in items]
+        if gone:                                              # then nothing below would say anything about BUCS
+            return tell("The test window is complete", False, f"{', '.join(gone)} is missing; it has {', '.join(items)}")
         num = lambda name: items.get(name, {}).get("id", -1)
         t0, steps = time.perf_counter(), [("First name", "set", "Asha"), ("Last name", "set", "Rao"), ("Office", "choose", "Chennai"), ("Newsletter", "on", ""), ("Save", "press", "")]
         bad = [(name, r) for name, do, text in steps if not (r := await h.ask("act", n=num(name), do=do, text=text)).get("ok")]

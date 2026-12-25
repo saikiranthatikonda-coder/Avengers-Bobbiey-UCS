@@ -56,19 +56,21 @@ def _core(name: str) -> str:
 
 
 def rank(name: str, said: str) -> int:
-    """How well a program's name fits what was said: 4 the same, 3 the same without maker, version and edition, 2 begins or ends with it,
-    1 sounds nearly the same, 0 no."""
+    """How well a program's name fits what was said: 5 the same, 4 the same without maker, version and edition, 3 begins or ends with it,
+    2 it is the name's beginning ("whats"), 1 sounds nearly the same, 0 no."""
     n, w = words(name), words(said)
     if not n or not w:
         return 0
     if n == w or n.replace(" ", "") == w.replace(" ", ""):
-        return 4
+        return 5
     a, b = _core(name), _core(said) or w
     if a and (a == b or a.replace(" ", "") == b.replace(" ", "")):
-        return 3
+        return 4
     if w not in VAGUE and len(w) > 2 and any(x.startswith(w + " ") or x.endswith(" " + w) for x in (n, a)):
-        return 2
+        return 3
     x, y = a.replace(" ", ""), b.replace(" ", "")
+    if len(y) > 3 and w not in VAGUE and x.startswith(y):     # an unfinished name
+        return 2
     if len(y) > 3 and w not in VAGUE and difflib.SequenceMatcher(None, x, y).ratio() >= (0.85 if len(y) > 6 else 0.88):       # one letter wrong or missing
         return 1
     return 0
@@ -81,7 +83,7 @@ def find(items: list[dict], said: str, exact: bool = False) -> list[dict]:
     best: dict[int, list[dict]] = {}
     for it in items:
         r = max(rank(it["name"], f) for f in forms)
-        if r >= (3 if exact else 1):
+        if r >= (4 if exact else 1):
             best.setdefault(r, []).append(it)
     if not best:
         return []
@@ -105,7 +107,7 @@ def first(items: list[dict], what: str | None, low: str) -> bool:
     app = _APP.search(low)
     if not what or _WEB.search(low) or not (app or what in APP_FIRST or "." in what):
         return False
-    need = 3 if app and not MAKERS & set(what.split()) else 4                # "the Google Calendar app" is not Windows's Calendar
+    need = 4 if app and not MAKERS & set(what.split()) else 5                # "the Google Calendar app" is not Windows's Calendar
     return any(rank(x["name"], what) >= need for x in items)
 
 
