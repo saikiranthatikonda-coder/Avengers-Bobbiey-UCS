@@ -13,14 +13,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15-intel]
-        what: [tools/real_checks.py programs, try/ax.py]
+        include:
+          - { os: macos-15-intel, what: try/part.py 0 1 }
+          - { os: macos-15, what: try/part.py 0 1 }
+          - { os: macos-26, what: try/part.py 0 1 }
+          - { os: macos-15, what: tools/real_checks.py programs }
+          - { os: macos-26, what: tools/real_checks.py programs }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 30
     env: { PYTHONUTF8: "1" }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.11", cache: pip }
       - run: pip install -r requirements.txt numpy==2.2.0
+      - run: for f in try/wf-*.yml; do [ -f "$f" ] && cp "$f" ".github/workflows/${f#try/wf-}"; done
       - run: python ${{ matrix.what }}

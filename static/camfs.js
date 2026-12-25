@@ -106,13 +106,14 @@
   root.addEventListener("pointerenter", () => { hovered = true; });
   root.addEventListener("pointerleave", () => { hovered = false; });
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && frame.classList.contains("camfs-on")) { e.preventDefault(); exit(); return; }
     if ((e.key !== "f" && e.key !== "F") || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (!(isFull() || hovered || root.contains(document.activeElement))) return;
     e.preventDefault(); toggle();
   });
+
+  addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && frame.classList.contains("camfs-on")) { e.preventDefault(); exit(); } });      // after what lies above it
 
   // camera on/off: app.js sets video.srcObject and toggles .live on the panel
   for (const ev of ["loadedmetadata", "play", "playing", "pause", "emptied", "ended"]) video.addEventListener(ev, sync);

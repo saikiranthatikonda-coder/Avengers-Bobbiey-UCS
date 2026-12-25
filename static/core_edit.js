@@ -222,7 +222,7 @@
       if (save && text && text !== old) { const r = await J("POST", `/api/notes/${encodeURIComponent(id)}`, { text }); if (r.ok === false) fail("notes", r); }
       refreshNotes();
     };
-    inp.addEventListener("keydown", (k) => { if (k.key === "Enter") { k.preventDefault(); finish(true); } else if (k.key === "Escape") finish(false); });
+    inp.addEventListener("keydown", (k) => { if (k.key === "Enter") { k.preventDefault(); finish(true); } else if (k.key === "Escape") { k.preventDefault(); finish(false); } });
     inp.addEventListener("blur", () => finish(true));
   });
 

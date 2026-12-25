@@ -21,7 +21,7 @@
       <div class="ft-head">
         <div class="ft-head-txt">
           <div class="ft-kicker">HORIZON · NEXT 24 HOURS · LIVE</div>
-          <div class="bs-title">YOUR DAY, AGAINST THE SKY</div>
+          <div class="bs-title" data-section="HORIZON">YOUR DAY, AGAINST THE SKY</div>
           <div class="bs-sub" id="hz-sub">reading the forecast for where you are…</div>
         </div>
         <div class="ft-actions"><button class="cmd-btn" type="button" data-hz="ai" title="Ask the AI to plan around these facts">✦ PLAN MY DAY</button>
@@ -120,7 +120,7 @@
       <div class="ft-head">
         <div class="ft-head-txt">
           <div class="ft-kicker">TRUTH ENGINE · LIVE DATA ACCURACY</div>
-          <div class="bs-title">CAN YOU TRUST WHAT YOU SEE?</div>
+          <div class="bs-title" data-section="TRUTH ENGINE">CAN YOU TRUST WHAT YOU SEE?</div>
           <div class="bs-sub" id="tr-sub">auditing every live feed…</div>
         </div>
         <div class="ft-actions"><button class="cmd-btn" type="button" data-tr="refresh" title="Audit every feed again now">↻ AUDIT NOW</button></div>
@@ -186,7 +186,7 @@
       <div class="ft-head">
         <div class="ft-head-txt">
           <div class="ft-kicker">MISSION SWARM · AI ORCHESTRATION · LIVE</div>
-          <div class="bs-title">ONE GOAL. THE WHOLE TEAM. ONE ANSWER.</div>
+          <div class="bs-title" data-section="MISSION SWARM">ONE GOAL. THE WHOLE TEAM. ONE ANSWER.</div>
           <div class="bs-sub" id="sw-sub">JARVIS splits your goal across the specialists, each reads its live data, VISION merges the answers with sources.</div>
         </div>
       </div>

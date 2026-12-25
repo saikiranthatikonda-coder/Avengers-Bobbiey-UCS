@@ -1,0 +1,44 @@
+# GitHub sometimes has no free machine, mostly no Mac. After 15 minutes it gives such a job up without having run a
+# single step, and one missing Mac would hold back a whole release. This starts those jobs again, at most five times.
+# A job that ran and failed is a real failure: then nothing is repeated.
+name: Try again when no machine was free
+
+on:
+  workflow_run:
+    workflows: ["Desktop installers", "Tests", "Integrations"]
+    types: [completed]
+
+permissions:
+  actions: write        # to start a run again; nothing else
+
+jobs:
+  again:
+    # only the first attempt starts this; it then watches the later ones itself
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - name: Start the jobs again that never got a machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          field() { gh run view "$RUN" --json "$1" --jq ".$1"; }
+          for n in 1 2 3 4 5; do
+            jobs=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/jobs?filter=latest&per_page=100" \
+              --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.steps | length) steps, \(.conclusion): \(.name)"')
+            echo "$jobs"
+            if [ -z "$jobs" ] || grep -qv '^0 steps' <<< "$jobs"; then
+              echo "::notice::A job ran and failed. That is not a missing machine, so nothing is repeated."
+              exit 0
+            fi
+            echo "::notice::No machine was free. Attempt $((n + 1)) starts in 4 minutes."
+            sleep 240
+            gh run rerun "$RUN" --failed || gh run rerun "$RUN"
+            sleep 60
+            until [ "$(field status)" = completed ]; do sleep 60; done
+            [ "$(field conclusion)" = failure ] || { echo "::notice::Attempt $((n + 1)): $(field conclusion)"; exit 0; }
+          done
+          echo "::warning::Still no machine after five more attempts."
