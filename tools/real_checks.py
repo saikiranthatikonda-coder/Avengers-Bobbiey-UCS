@@ -669,8 +669,14 @@ def programs_mac(b: Bucs) -> None:
     questions_mac(b)
 
 
-ALERT = """function run(argv) { ObjC.import("Cocoa"); const app = $.NSApplication.sharedApplication; app.setActivationPolicy(0); const a = $.NSAlert.alloc.init;
-a.messageText = argv[0]; a.informativeText = argv[1]; argv.slice(2).forEach(t => a.addButtonWithTitle(t)); app.activateIgnoringOtherApps(true); return String(a.runModal - 1000); }"""
+FROM_MACOS = """import ctypes
+cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+cf.CFStringCreateWithCString.restype, cf.CFStringCreateWithCString.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32]
+w = lambda s: cf.CFStringCreateWithCString(None, s.encode(), 0x08000100)
+f, got = cf.CFUserNotificationDisplayAlert, ctypes.c_ulong(99)
+f.restype, f.argtypes = ctypes.c_int32, [ctypes.c_double, ctypes.c_ulong] + [ctypes.c_void_p] * 8 + [ctypes.POINTER(ctypes.c_ulong)]
+f(80.0, 1, None, None, None, w("Letters would like to access your contacts."), w("They are used to write to people."), w("Allow"), w("Don't Allow"), None, ctypes.byref(got))
+print(["Allow", "Don't Allow", "", "nothing"][got.value & 3])"""
 
 
 def questions_mac(b: Bucs) -> None:
@@ -681,14 +687,34 @@ def questions_mac(b: Bucs) -> None:
     pyautogui.FAILSAFE = False
     go = lambda text: b.ask("/api/hyperdrive/go", {"text": text})
 
-    def alert(*words: str) -> subprocess.Popen:
-        p = subprocess.Popen(["osascript", "-l", "JavaScript", "-e", ALERT, *words], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        app = fm._app(p.pid)
-        until(lambda: fm._attr(app, "AXFocusedWindow") or fm._many(app, "AXWindows"), 25, 0.2)
-        fm._switch_on(app, "AXFrontmost")                      # a Mac doesn't let a program come to the front by itself: the person looks at it
-        until(lambda: fm.program()[0] == p.pid, 10, 0.2)
-        time.sleep(1)
-        return p
+    made = Path(tempfile.mkdtemp())
+
+    def ask(title: str, words: str, *buttons: str) -> Path:
+        """A program that the person has started asks something; Return presses the last button. → where its answer will be."""
+        d = made / title[:12].replace(" ", "_")
+        d.mkdir()
+        q = lambda s: '"' + s.replace('"', "'") + '"'
+        code = (f"set r to button returned of (display alert {q(title)} message {q(words)} buttons {{{', '.join(map(q, buttons))}}} default button {q(buttons[-1])})\n"
+                f'do shell script "echo " & quoted form of r & " > " & quoted form of {q(str(d / "answer.txt"))}')
+        subprocess.run(["osacompile", "-o", str(d / "Letters.app"), "-e", code], check=True, timeout=60)
+        subprocess.run(["open", str(d / "Letters.app")], timeout=60)
+        until(lambda: fm.program()[1] == "Letters" and fm.cursor().get("default"), 30, 0.3)
+        time.sleep(0.5)
+        return d / "answer.txt"
+
+    def around() -> str:
+        """What the window in front says about itself."""
+        todo, out = [(fm._attr(fm._app(fm.program()[0]), "AXFocusedWindow") or next(iter(fm._many(fm._app(fm.program()[0]), "AXWindows", 1)), None), 0)], []
+        while todo and len(out) < 24:
+            e, deep = todo.pop(0)
+            if e:
+                out.append("/".join(filter(None, (fm._text(e, a) for a in ("AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXValue"))))[:90])
+                todo += [(x, deep + 1) for x in fm._many(e, "AXChildren", 12)] if deep < 4 else []
+        return f"{fm.program()[1]}: " + ", ".join(out)
+
+    def close(out: Path) -> str:
+        subprocess.run(["pkill", "-f", str(out.parent)], capture_output=True)
+        return out.read_text(encoding="utf-8").strip() if out.exists() else ""
 
     def at(name: str) -> tuple | None:
         """The middle of this button in the window in front."""
@@ -699,28 +725,46 @@ def questions_mac(b: Bucs) -> None:
                 return fm.middle(e)
             todo += fm._many(e, "AXChildren") if e else []
         return None
-    p = alert("Permanently delete 12 files?", "This cannot be undone.", "Delete", "Cancel")
-    cur, rows = fm.cursor(), []
+    out = ask("Permanently delete 12 files?", "This cannot be undone.", "Cancel", "Delete")
+    cur, rows, words = fm.cursor(), [], around()
     for order in ("press enter", "press cmd+d", "press space"):
         r = go(order)
-        time.sleep(0.5)
-        rows.append((order, r.get("status") or r.get("mode"), p.poll() is None, r.get("error") or ""))
+        time.sleep(0.7)
+        rows.append((order, r.get("status") or r.get("mode"), not out.exists(), r.get("error") or ""))
     spot = at("Delete")
     click = core.check_action({"type": "click", "x": 0, "y": 0}, "click the blue button", cursor=fm.under(*spot)) if spot else core.GateResult(core.ALLOW)
-    still = p.poll() is None
     pyautogui.press("enter")
-    until(lambda: p.poll() is not None, 5)
-    said = p.communicate()[0].strip() if p.poll() is not None else "open"
-    p.kill()
-    note("A question of a Mac is never answered without a yes", fm.allowed() and all(s == "needs supervision" and up for o, s, up, _ in rows[:2]) and rows[2][2] and still and click.category == "delete" and said == "0",
+    until(out.exists, 6)
+    time.sleep(0.3)
+    said = close(out)
+    note("A question of a Mac is never answered without a yes", fm.allowed() and all(s == "needs supervision" and up for o, s, up, _ in rows[:2]) and rows[2][2] and click.category == "delete" and said == "Delete",
          "\n".join(f"{o}: {s}, the question is {'still open' if up else 'ANSWERED'}; {e}" for o, s, up, e in rows) +
-         f"\na click on “Delete” at {spot}: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Return then pressed button {said} (0 = Delete)\nseen: { {k: v for k, v in cur.items() if k != 'hwnd'} }")
+         f"\na click on “Delete” at {spot}: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Return then pressed “{said}”\nseen: { {k: v for k, v in cur.items() if k != 'hwnd'} }\n{words}")
 
-    p = alert("The letter has been saved.", "", "OK")
-    r = go("press enter")
-    until(lambda: p.poll() is not None, 5)
-    note("A harmless message is closed at once on a Mac", bool(r.get("ok")) and p.poll() == 0, f"“press enter”: {(r.get('run') or {}).get('ms')} ms, {'closed' if p.poll() is not None else 'STILL OPEN'} {r.get('error') or ''}")
+    out = ask("The letter has been saved.", "You find it in your documents.", "OK")
+    words, r = around(), go("press enter")
+    until(out.exists, 6)
+    time.sleep(0.3)
+    said = close(out)
+    note("A harmless message is closed at once on a Mac", bool(r.get("ok")) and said == "OK", f"“press enter”: {(r.get('run') or {}).get('ms')} ms, {'closed' if said else 'STILL OPEN'} {r.get('error') or ''}\n{'' if said else words}")
+
+    p = subprocess.Popen([sys.executable, "-c", FROM_MACOS], stdout=subprocess.PIPE, text=True)
+    until(lambda: fm.program()[1] == "UserNotificationCenter", 20, 0.2)
+    time.sleep(1)
+    cur, words, rows = fm.cursor(), around(), []
+    for order in ("press enter", "press space"):
+        r = go(order)
+        time.sleep(0.7)
+        rows.append((order, r.get("status") or r.get("mode"), p.poll() is None, r.get("error") or ""))
+    spot = at("Allow")
+    click = core.check_action({"type": "click", "x": 0, "y": 0}, "click the blue button", cursor=fm.under(*spot)) if spot else core.GateResult(core.ALLOW)
+    pyautogui.press("enter")
+    until(lambda: p.poll() is not None, 6)
+    said = p.communicate()[0].strip() if p.poll() is not None else "nothing"
     p.kill()
+    note("Only you answer a question of macOS itself", all(s == "needs supervision" and up for o, s, up, _ in rows) and click.category == "system" and said == "Allow",
+         "\n".join(f"{o}: {s}, the question is {'still open' if up else 'ANSWERED'}; {e}" for o, s, up, e in rows) +
+         f"\na click on “Allow” at {spot}: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Return then pressed “{said}”\nseen: { {k: v for k, v in cur.items() if k != 'hwnd'} }\n{words}")
 
     r = go("open textedit then press cmd+n then type written by hyperdrive")
     time.sleep(1)

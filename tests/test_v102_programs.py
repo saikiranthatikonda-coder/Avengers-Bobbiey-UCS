@@ -567,6 +567,50 @@ class OnAMac(unittest.TestCase):
             cur = self.ask(name, None)
             self.assertEqual((cur["kind"], core.check_action(enter, "", cursor=cur).category), (kind, want), name)
 
+    def test_a_question_of_the_system_is_for_the_operator(self):
+        """macOS asks "“bash” is requesting to record your screen": BUCS must never give itself a permission by pressing Return, whatever the window says about itself."""
+        El, key = self.El, lambda *k: {"type": "key", "keys": list(k)}
+        ask = lambda a, cur: core.check_action(a, "", cursor=cur)
+        words, push = El("AXStaticText", AXValue="“bash” is requesting to record your screen."), El("AXButton", AXTitle="Allow")
+        window = El("AXWindow", words, push, AXSubrole="AXSystemDialog", AXDescription="alert")
+        for win in (window, None):
+            cur = self.ask("UserNotificationCenter", El("AXWindow", AXDescription="alert"), win)
+            self.assertEqual([ask(a, cur).category for a in (key("enter"), key("space"), key("command", "d"), {"type": "type", "text": "y"}, {"type": "click", "x": 1, "y": 1})], ["system"] * 5)
+            self.assertEqual([ask(key(k), cur).category for k in ("escape", "tab", "left")], [""] * 3)
+        self.assertEqual(ask(key("enter"), self.ask("UserNotificationCenter", None, window)).reason, "the system itself is asking here: “““bash” is requesting to record your screen.”".replace("“““", "““"))
+        self.assertEqual(ask({"type": "type", "text": "x"}, {"app": "SecurityAgent", "kind": "password", "name": "Password"}).verdict, core.REFUSE)
+        for near in ("“Letters” would like to access your contacts.", "“bash” is requesting to bypass the system private window picker.", "Let Maps access your precise location?"):
+            self.assertEqual(ask(key("enter"), {"app": "maps", "kind": "button", "name": "Yes", "near": near}).category, "system", near)
+        letter = self.ask("Letters", None, El("AXWindow", El("AXStaticText", AXValue="Delete 12 letters?"), AXSubrole="AXDialog"))
+        self.assertEqual((letter["kind"], letter["near"], ask(key("enter"), letter).category), ("unknown", "Delete 12 letters?", "send"))        # nobody knows which button
+
+    def test_a_busy_program_does_not_hold_bucs_up(self):
+        """Safari needed 7.7 s for the first question while it was starting: every single part of it waited a second."""
+        import frontmac as fm
+        clock = [100.0]
+
+        def waits(*a):
+            clock[0] += 1.0
+            return fm.NO_ANSWER
+        ax, cf = types.SimpleNamespace(AXUIElementCopyAttributeValue=waits), types.SimpleNamespace(CFStringCreateWithCString=lambda *a: 1)
+        timer = types.SimpleNamespace(perf_counter=lambda: clock[0], sleep=lambda s: None)
+        with mock.patch.multiple(fm, _lib=(ax, cf), _names={}, allowed=lambda: True, program=lambda: (77, "Safari"), _app=lambda pid: types.SimpleNamespace(p=1), _menu=lambda a, p: None, time=timer):
+            cur = fm.cursor()
+        self.assertEqual((cur["kind"], clock[0]), ("unknown", 102.0))
+
+    def test_a_click_wakes_the_browser_too(self):
+        import frontmac as fm
+        El, awake = self.El, []
+        send = El("AXButton", AXTitle="Send now")
+        page = El("AXGroup", send)
+        seen = lambda x, y, app: send if awake else page
+        with mock.patch.multiple(fm, allowed=lambda: True, program=lambda: (77, "Google Chrome"), _app=lambda pid: El("AXApplication"), _focus=lambda a, n: awake.append(n), _at=seen, _owner=lambda e: 77,
+                                 _attr=lambda e, n: e.a.get(n), _text=lambda e, n: e.a.get(n) if isinstance(e.a.get(n), str) else ""):
+            self.assertEqual(fm.under(5, 5), {"hwnd": 77, "app": "Google Chrome", "title": "", "kind": "button", "name": "Send now"})
+        with mock.patch.multiple(fm, allowed=lambda: True, program=lambda: (77, "Finder"), _app=lambda pid: None, _at=lambda x, y, app: El("AXWindow"), _owner=lambda e: 5, _called=lambda pid: "SecurityAgent",
+                                 _attr=lambda e, n: e.a.get(n), _text=lambda e, n: e.a.get(n) if isinstance(e.a.get(n), str) else ""):
+            self.assertEqual(core.check_action({"type": "click", "x": 5, "y": 5}, "", cursor=fm.under(5, 5)).category, "system")          # behind the program in front
+
     def test_an_open_menu_has_the_keyboard(self):
         enter, El = {"type": "key", "keys": ["enter"]}, self.El
         for entry, want in (("Move to Trash", "delete"), ("Open", "")):

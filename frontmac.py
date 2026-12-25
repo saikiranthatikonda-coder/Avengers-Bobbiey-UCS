@@ -10,6 +10,7 @@ import ctypes
 import re
 import subprocess
 import sys
+import threading
 import time
 from ctypes import POINTER, byref, c_bool, c_char_p, c_double, c_float, c_int32, c_int64, c_long, c_uint32, c_ulong
 from ctypes import c_void_p as Ptr
@@ -17,7 +18,7 @@ from ctypes import c_void_p as Ptr
 from gatewords import asks
 
 MAC = sys.platform == "darwin"
-UTF8, TRUSTED_WAIT = 0x08000100, 1.0
+UTF8, TRUSTED_WAIT, NO_ANSWER = 0x08000100, 1.0, -25204
 KIND = {"AXButton": "button", "AXMenuButton": "button", "AXDisclosureTriangle": "button", "AXPopUpButton": "list", "AXCheckBox": "checkbox", "AXRadioButton": "option",
         "AXTextField": "field", "AXTextArea": "field", "AXComboBox": "field", "AXSearchField": "field", "AXLink": "link", "AXMenuItem": "menu", "AXMenuBarItem": "menu",
         "AXCell": "item", "AXRow": "item", "AXOutlineRow": "item", "AXSlider": "slider", "AXIncrementor": "number", "AXWebArea": "page"}
@@ -25,6 +26,7 @@ LISTS = {"AXOutline", "AXTable", "AXList", "AXBrowser", "AXCollection"}
 BROWSER = re.compile(r"\b(?:chrome|chromium|edge|safari|firefox|brave|opera|vivaldi|arc|zen|orion|duckduckgo)\b", re.I)
 MENU_LAYER = 101                                              # where macOS draws every open menu
 _lib = None
+_late = threading.local()                                     # how often the program in question was too busy to answer
 
 
 def _load():
@@ -73,8 +75,13 @@ def _word(name: str) -> int:
 
 
 def _attr(e: Ref, name: str) -> Ref | None:
-    v = Ptr()
-    return Ref(v.value) if _lib[0].AXUIElementCopyAttributeValue(e.p, _word(name), byref(v)) == 0 and v.value else None
+    if getattr(_late, "n", 0) > 1:                            # a program that is still starting would cost a second for each question
+        return None
+    v, t = Ptr(), time.perf_counter()
+    r = _lib[0].AXUIElementCopyAttributeValue(e.p, _word(name), byref(v))
+    if r == NO_ANSWER and time.perf_counter() - t > TRUSTED_WAIT * 0.8:
+        _late.n = getattr(_late, "n", 0) + 1
+    return Ref(v.value) if r == 0 and v.value else None
 
 
 def _true(e: Ref, name: str) -> bool:
@@ -138,6 +145,14 @@ def _app(pid: int) -> Ref | None:
         return None
     _lib[0].AXUIElementSetMessagingTimeout(p, TRUSTED_WAIT)
     return Ref(p)
+
+
+def _called(pid: int) -> str:
+    """The name of a program by its number."""
+    try:
+        return subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True, timeout=2).stdout.strip().rsplit("/", 1)[-1]
+    except (OSError, subprocess.SubprocessError):
+        return ""
 
 
 def _kind(e: Ref) -> str:
@@ -260,13 +275,12 @@ def cursor() -> dict:
     app = _app(pid) if allowed() else None
     if app is None:
         return out
-    win, e, entry = _attr(app, "AXFocusedWindow"), _focus(app, name), _menu(app, pid)
+    _late.n = 0
+    win, e, entry = _attr(app, "AXFocusedWindow") or next(iter(_many(app, "AXWindows", 1)), None), _focus(app, name), _menu(app, pid)
     if win:
         out["title"] = _text(win, "AXTitle")[:200]
     if entry is not None:
         return {**out, "kind": "menu", "name": entry}
-    if e is None and BROWSER.search(name):
-        out["kind"] = "unknown"                               # a page that says nothing about itself may well be a form
     if e:
         out.update(kind=_kind(e), name=_name(e))
         if _text(e, "AXRole") in LISTS:
@@ -280,7 +294,27 @@ def cursor() -> dict:
         out["near"] = _question(push)
     elif out["kind"] in ("button", "link") and asks(out["name"]):
         out["near"] = _question(e)
+    elif not out["kind"] and (_late.n or BROWSER.search(name) or box and _text(box, "AXSubrole") in ("AXDialog", "AXSystemDialog")):
+        out["kind"] = "unknown"                               # a page, a question or a busy program that says nothing about itself may well be a form
+        out["near"] = " ".join(_words(box))[:500] if box else ""
     return out
+
+
+def _at(x: float, y: float, app: Ref | None) -> Ref | None:
+    """The control at this point. Some programs answer only when they are asked themselves."""
+    ax, v = _lib[0], Ptr()
+    whole = Ref(ax.AXUIElementCreateSystemWide())
+    ax.AXUIElementSetMessagingTimeout(whole.p, TRUSTED_WAIT)
+    if ax.AXUIElementCopyElementAtPosition(whole.p, x, y, byref(v)) or not v.value:
+        if app is None or ax.AXUIElementCopyElementAtPosition(app.p, x, y, byref(v)) or not v.value:
+            return None
+    return Ref(v.value)
+
+
+def _owner(e: Ref) -> int:
+    pid = c_int32()
+    _lib[0].AXUIElementGetPid(e.p, byref(pid))
+    return pid.value
 
 
 def under(x: float | None = None, y: float | None = None) -> dict:
@@ -290,16 +324,16 @@ def under(x: float | None = None, y: float | None = None) -> dict:
         return out
     if x is None or y is None:
         x, y = mouse()
-    ax, v, pid = _lib[0], Ptr(), c_int32()
-    whole = Ref(ax.AXUIElementCreateSystemWide())
-    ax.AXUIElementSetMessagingTimeout(whole.p, TRUSTED_WAIT)
-    if ax.AXUIElementCopyElementAtPosition(whole.p, x, y, byref(v)) or not v.value:
-        app = _app(program()[0])                              # some programs answer only when they are asked themselves
-        if app is None or ax.AXUIElementCopyElementAtPosition(app.p, x, y, byref(v)) or not v.value:
-            return out
-    e = Ref(v.value)
-    ax.AXUIElementGetPid(e.p, byref(pid))
-    out["hwnd"] = pid.value
+    _late.n = 0
+    pid, name = program()
+    app = _app(pid)
+    if app and BROWSER.search(name):
+        _focus(app, name)                                     # wakes it: a browser describes its page only to somebody who has asked before
+    e = _at(x, y, app)
+    if e is None:
+        return out
+    out["hwnd"] = _owner(e)
+    out["app"] = name if out["hwnd"] == pid else _called(out["hwnd"])
     for _ in range(5):                                        # the words and the picture on a button belong to the button
         kind = _kind(e)
         if kind:

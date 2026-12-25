@@ -82,23 +82,65 @@ class Watchdog(unittest.TestCase):
 
     def test_restart_only_under_the_launcher_and_never_in_a_loop(self):
         async def go(env):
-            sh = selfheal.SelfHeal({"hub": Hub()})
-            with mock.patch.dict(os.environ, env, clear=False), \
-                 mock.patch("signal.raise_signal") as sig, mock.patch("updater.request_exit") as req:
+            ends, hub = [], Hub()
+            sh = selfheal.SelfHeal({"hub": hub, "exit_soon": ends.append})
+            with mock.patch.dict(os.environ, env, clear=False):
                 await sh._restart("event_loop")
-                await asyncio.sleep(1.2)
-                first = (sig.called, req.called)
-                sig.reset_mock(); req.reset_mock()
+                first = list(ends)
                 await sh._restart("event_loop")                     # second time inside the cooldown
-                await asyncio.sleep(1.2)
-                return first, (sig.called, req.called), sh.log
+            return first, ends, sh.log, [m["msg"] for m in hub.msgs if m.get("event") == "restarting"]
         os.environ.pop("BUCS_LAUNCHER", None)
-        first, second, log = self.run_(go({}))
-        self.assertEqual(first, (False, False))                     # nothing to relaunch it → hold
-        first, second, log = self.run_(go({"BUCS_LAUNCHER": "1"}))
-        self.assertEqual(first, (True, True))
-        self.assertEqual(second, (False, False))                    # cooldown: no restart loop
+        self.assertEqual(self.run_(go({}))[:2], ([], []))           # nothing to relaunch it → hold
+        first, both, log, told = self.run_(go({"BUCS_LAUNCHER": "1"}))
+        self.assertEqual((first, both), (["restart"], ["restart"]))  # cooldown: no restart loop
         self.assertTrue(any("already happened" in e["msg"] for e in log))
+        self.assertEqual(told, ["BUCS restarts itself to recover: event_loop"])
+
+    def checks(self, cpu, mb, passes, apart=30.0, spin=False):
+        """`passes` watchdog passes, `apart` seconds from each other, of a BUCS that uses this much. (restarts, log, last checks)"""
+        import threading
+        import types
+
+        import psutil
+        import travel  # noqa: F401
+        ends, clock, over = [], [time.time()], threading.Event()
+
+        def hard_work():
+            while not over.is_set():
+                sum(range(40000))
+                time.sleep(0.001)                                    # the others get their turn
+
+        async def go():
+            sh = selfheal.SelfHeal({"hub": Hub(), "exit_soon": ends.append})
+            sh._ai_ts = clock[0] + 9e9                               # no diagnosis here
+            sh._proc = types.SimpleNamespace(cpu_percent=lambda x: cpu, memory_info=lambda: types.SimpleNamespace(rss=mb * 1048576), threads=psutil.Process().threads)
+            for _ in range(passes):
+                await sh.run_checks(repair=True)
+                clock[0] += apart
+            return sh
+        if spin:
+            threading.Thread(target=hard_work, daemon=True).start()
+        try:
+            with mock.patch.dict(os.environ, {"BUCS_LAUNCHER": "1"}), mock.patch.object(selfheal, "time", mock.Mock(wraps=time, time=lambda: clock[0])), \
+                    mock.patch("psutil.virtual_memory", lambda: types.SimpleNamespace(total=16 * 2 ** 30)), mock.patch.object(selfheal, "HERE", Path(__file__).resolve().parent):
+                sh = self.run_(go())
+        finally:
+            over.set()
+        return ends, [e["msg"] for e in sh.log], sh.checks
+
+    def test_being_busy_is_no_failure(self):
+        """Up to v10.1 BUCS restarted itself after 90 s above 90% of ONE core: talking to it was enough. It happened 13 times on one computer."""
+        ends, log, checks = self.checks(cpu=640, mb=900, passes=8, spin=True)
+        self.assertEqual((ends, checks["cpu"]["status"] in ("ok", "warn"), checks["memory"]["status"]), ([], True, "ok"))
+        self.assertIn("(640% of one core)", checks["cpu"]["detail"])
+        self.assertEqual(len(log), 1, log)                          # one line, and it names who works
+        self.assertRegex(log[0], r"^BUCS has been busy for \d+ s \(640% of one core\), mostly in test_selfheal\.hard_work$")
+
+    def test_only_memory_that_keeps_growing_restarts(self):
+        self.assertEqual(self.checks(cpu=5, mb=3200, passes=9)[0], [])              # a large speech model on 16 GB
+        self.assertEqual(self.checks(cpu=5, mb=6000, passes=2)[0], [])
+        self.assertEqual(self.checks(cpu=5, mb=6000, passes=3)[0], ["restart"])
+        self.assertEqual(self.checks(cpu=5, mb=6000, passes=9, apart=1.0)[0], [])   # impatient clicks on RUN CHECKS
 
     def test_ai_diagnosis_is_grounded_in_measured_checks(self):
         async def go():

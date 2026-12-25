@@ -51,7 +51,14 @@ def chrome(wake):
     time.sleep(6)
     a = app()
     OUT.append("before: " + raw())
-    if wake == "as BUCS asks":
+    if wake == "a click first":
+        for i in range(3):
+            t0 = time.perf_counter()
+            c = fm.under(71, 260)
+            OUT.append(f"click {i + 1}: {(time.perf_counter() - t0) * 1000:.0f} ms {c} → {core.check_action({'type': 'click', 'x': 71, 'y': 260}, '', cursor=c).category or 'free'}")
+            time.sleep(0.7)
+        say("then a key")
+    elif wake == "as BUCS asks":
         for i in range(4):
             say(f"question {i + 1}")
             time.sleep(0.7)
@@ -78,8 +85,7 @@ def safari():
     t = time.time()
     while "Safari" not in fm.program()[1] and time.time() - t < 40:
         time.sleep(0.3)
-    time.sleep(3)
-    for i in range(3):
+    for i in range(5):
         say(f"question {i + 1}")
         time.sleep(0.5)
 
@@ -135,8 +141,7 @@ def menubar():
         pyautogui.press("escape")
 
 
-PARTS = {"chrome as BUCS asks": lambda: chrome("as BUCS asks"), "chrome AXRole": lambda: chrome("AXRole"), "chrome AXEnhancedUserInterface": lambda: chrome("AXEnhancedUserInterface"),
-         "chrome AXManualAccessibility": lambda: chrome("AXManualAccessibility"), "safari": safari, "finder icons": lambda: finder("icnv")}
+PARTS = {"chrome, a click first": lambda: chrome("a click first"), "chrome as BUCS asks": lambda: chrome("as BUCS asks"), "safari": safari, "finder icons": lambda: finder("icnv")}
 if len(sys.argv) > 1:
     faulthandler.dump_traceback_later(80, exit=True)
     try:
