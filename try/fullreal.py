@@ -27,7 +27,7 @@ async def main(base):
     port = 9333
     prof = tempfile.mkdtemp()
     p = subprocess.Popen([chrome, f"--remote-debugging-port={port}", f"--user-data-dir={prof}", "--window-size=1536,860", "--window-position=0,0", "--no-first-run", "--no-default-browser-check", "--mute-audio",
-                          "--disable-search-engine-choice-screen", *([] if WIN else ["--no-sandbox", "--disable-dev-shm-usage"]), "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                          "--disable-search-engine-choice-screen", *([] if WIN else ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]), "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(150):
             try: tab = next(t for t in json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json")) if t["type"] == "page"); break
@@ -76,6 +76,9 @@ async def main(base):
             esc = lambda: key("Escape", "Escape", 27)
             MAP, INDIA = '#globalmap-mount [data-sa="fs"]', '.india-panel [data-ic="fs"]'
             await send("Runtime.enable"); await send("Page.enable"); await send("Page.bringToFront"); await send("Page.navigate", url=base + "/"); await asyncio.sleep(12)
+            if WIN:                                          # Chrome goes full screen only as the active window, as it is for whoever clicks in it
+                import pyautogui
+                pyautogui.click(14, 420); await asyncio.sleep(1)
             await js('goSee(document.getElementById("globalmap-mount"))'); await asyncio.sleep(2.5)
             s = await full(MAP); tell("the map is in the browser's own full screen", s["full"] == "globalmap-mount" and not s["standin"], json.dumps(s))
             before = await shot(); await ctrl_k(); s = await state(1.0); after = await shot()

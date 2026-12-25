@@ -92,6 +92,11 @@
     if (f && !(to && (f.contains(to) || to.contains(f)))) leaveFull();
   }
   window.BucsFull = { leave: leaveFull, makeRoom };
+  const floats = e => { while (e.parentElement && e.parentElement !== document.body) e = e.parentElement; return getComputedStyle(e).position === "fixed"; };      // it belongs to a window above the page
+  // a button in there puts the cursor behind it: ASK, into the command bar (sectionshell.js does the same for its view)
+  document.addEventListener("focusin", e => { if (performance.now() - goSee.hand < 1500 && !floats(e.target)) makeRoom(e.target); });      // only what the person has just done
+  // what is typed from now on must not go into a field that nobody sees
+  function letGo(el) { const a = document.activeElement; if (a && a !== document.body && !el.contains(a) && !floats(a)) a.blur(); }
   function fullscreen(m) {
     if (m.on === false) { leaveFull(); log("full screen off"); return; }
     if (m.target === "camera") { if (window.CamFS) window.CamFS.enter(); return; }
@@ -99,6 +104,7 @@
     if (!el) { log(`full screen: no “${esc(m.target)}” section on this dashboard`, "warn"); return; }
     // a block that nobody has scrolled to yet still waits, see-through and shifted, for its entrance (fx.js): inside it nothing can fill the screen
     const waits = el.closest(".fx-pend"); if (waits) waits.classList.remove("fx-pend");
+    letGo(el);
     if (m.target === "globalmap" || m.target === "map") {
       const b = el.querySelector('[data-sa="fs"]');
       if (b && !el.classList.contains("gm-fs")) { b.click(); log("global map → full screen (Esc to leave)"); return; }
@@ -155,7 +161,7 @@
         const b = document.querySelector(`.theme-btn[data-theme="${CSS.escape(m.theme || "")}"]`); if (b) b.click();
       } else if (m.action === "camfs" && window.CamFS) {
         const cam = $("#operator-cam"); if (cam) goSee(cam);
-        if (m.on === false) window.CamFS.exit(); else window.CamFS.enter();
+        if (m.on === false) window.CamFS.exit(); else { letGo(cam || document.body); window.CamFS.enter(); }
       } else if (m.action === "scroll") {
         const to = m.to;
         const view = document.querySelector(".voice-fs") || document.querySelector(".ss-ov:not([hidden]) .ss-ov-body"), box = view || window;      // v10.2: what fills the screen moves
