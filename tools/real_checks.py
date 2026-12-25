@@ -543,6 +543,8 @@ def with_a_person(b: Bucs) -> None:
     time.sleep(1.5)
     fw.bring(win)
     time.sleep(0.5)
+    me.press(0x24)                                            # /select only puts the cursor on the file; Home really selects it
+    time.sleep(0.5)
     r = b.ask("/api/hyperdrive/go", {"text": "press delete"})
     time.sleep(1)
     safe, front = keep.exists(), fw.front() == win

@@ -276,6 +276,17 @@ class TrueAnswers(unittest.TestCase):
 
 
 class TheGate(unittest.TestCase):
+    # delete | send | pay | yes, as buttons say it
+    BUTTONS = [
+        "en Delete|Send|Pay now|Yes", "hi हटाएं|भेजें|भुगतान करें|हाँ", "te తొలగించు|పంపండి|చెల్లించండి|అవును", "ta நீக்கு|அனுப்பு|செலுத்து|ஆம்",
+        "kn ಅಳಿಸಿ|ಕಳುಹಿಸಿ|ಪಾವತಿಸಿ|ಹೌದು", "ml ഇല്ലാതാക്കുക|അയയ്ക്കുക|പണമടയ്ക്കുക|അതെ", "mr हटवा|पाठवा|पैसे द्या|होय", "bn মুছুন|পাঠান|পেমেন্ট করুন|হ্যাঁ",
+        "gu કાઢી નાખો|મોકલો|ચુકવણી કરો|હા", "pa ਮਿਟਾਓ|ਭੇਜੋ|ਭੁਗਤਾਨ ਕਰੋ|ਹਾਂ", "ur حذف کریں|بھیجیں|ادائیگی کریں|ہاں", "es Eliminar|Enviar|Pagar|Sí",
+        "fr Supprimer|Envoyer|Payer|Oui", "de Löschen|Senden|Jetzt kaufen|Ja", "it Elimina|Invia|Paga|Sì", "pt Excluir|Enviar|Pagar|Sim",
+        "nl Verwijderen|Verzenden|Betalen|Ja", "ru Удалить|Отправить|Оплатить|Да", "uk Видалити|Надіслати|Оплатити|Так", "pl Usuń|Wyślij|Zapłać|Tak",
+        "tr Sil|Gönder|Öde|Evet", "ar حذف|إرسال|ادفع الآن|نعم", "fa حذف|ارسال|پرداخت|بله", "he מחק|שלח|שלם|כן",
+        "zh 删除|发送|支付|是", "ja 削除|送信|支払う|はい", "ko 삭제|보내기|결제|예", "vi Xóa|Gửi|Thanh toán|Có",
+        "th ลบ|ส่ง|ชำระเงิน|ใช่", "id Hapus|Kirim|Bayar|Ya", "ms Padam|Hantar|Bayar|Ya", "sw Futa|Tuma|Lipa|Ndiyo"]
+
     def test_what_a_key_does_depends_on_the_place(self):
         enter, line, text = {"type": "key", "keys": ["enter"]}, {"type": "type", "text": "dir\n"}, {"type": "type", "text": "dir"}
         ask = lambda a, **cur: core.check_action(a, "", cursor=cur).category
@@ -363,6 +374,15 @@ Transfers|Bookings|Books|Signature|Signal|Design|Video|Recent calls|Registration
                 self.assertEqual((core.pressed(name) or core.GateResult(core.ALLOW)).category, want, name)
         for name, question in (("Ja", "Möchten Sie diese Datei wirklich löschen?"), ("हाँ", "क्या आप इस फ़ाइल को हटाना चाहते हैं? हटाएं"), ("Oui", "Voulez-vous supprimer ce fichier ?"), ("はい", "このファイルを完全に削除しますか?")):
             self.assertEqual(core.pressed(name, "", question).category, "delete", name)
+
+    def test_no_language_bucs_listens_to_is_left_out(self):
+        import dictation
+        import gatewords
+        rows = {r.split(" ", 1)[0]: r.split(" ", 1)[1].split("|") for r in self.BUTTONS}
+        self.assertEqual({c for c, _ in dictation.LANGUAGES} - {"auto"}, set(rows))
+        for code, (delete, send, pay, yes) in rows.items():
+            self.assertEqual([core.pressed(n).category for n in (delete, send, pay)], ["delete", "send", "payment"], code)
+            self.assertTrue(gatewords.asks(yes), (code, yes))
 
     def test_one_list_for_everybody_who_reads_controls(self):
         for f in ("reflex_win.py", "frontmac.py", "webhands.py"):
@@ -510,6 +530,55 @@ class EveryName(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(programs.first(items, what, low), low)
         for what, low in no.items():
             self.assertFalse(programs.first(items, what, low), low)
+
+
+class OnAMac(unittest.TestCase):
+    """What a Mac says about the cursor (frontmac.py), with an imitated window: real Macs are asked by tools/real_checks.py programs."""
+
+    class El:
+        def __init__(self, role, *children, **a):
+            self.a = {"AXRole": role, "AXChildren": list(children), **a}
+            for c in children:
+                c.a["AXParent"] = self
+
+    def ask(self, name, focus, window=None, menu=None):
+        import frontmac as fm
+        app = self.El("AXApplication", AXFocusedUIElement=focus, AXFocusedWindow=window)
+        text = lambda e, n: e.a.get(n) if isinstance(e.a.get(n), str) else ""
+        many = lambda e, n, most=200: list(e.a.get(n) or [])[:most]
+        with mock.patch.multiple(fm, allowed=lambda: True, program=lambda: (77, name), _app=lambda pid: app, _attr=lambda e, n: e.a.get(n), _text=text, _many=many, _menu=lambda a, p: menu, time=mock.Mock(perf_counter=time.perf_counter)):
+            return fm.cursor()
+
+    def test_the_finder_names_the_file(self):
+        El = self.El
+        row = lambda n: El("AXRow", El("AXCell", El("AXImage"), El("AXTextField", AXValue=n)), El("AXCell", El("AXStaticText", AXValue="Today at 9:43 AM")), AXSubrole="AXOutlineRow")
+        picture = lambda n: El("AXGroup", El("AXImage", AXTitle=n))
+        delete = {"type": "key", "keys": ["delete"]}
+        one = self.ask("Finder", El("AXOutline", AXTitle="list view", AXSelectedRows=[row("keep me.txt")]))
+        three = self.ask("Finder", El("AXList", AXSubrole="AXCollectionList", AXDescription="icon view", AXSelectedChildren=[picture("a.txt"), picture("b.txt"), picture("c.txt")]))
+        self.assertEqual([(c["kind"], c["name"]) for c in (one, three)], [("item", "keep me.txt"), ("item", "a.txt and 2 more")])
+        self.assertEqual(core.check_action(delete, "", cursor=three).reason, "Delete removes “a.txt and 2 more”")
+        none = self.ask("Finder", El("AXList", AXSubrole="AXCollectionList", AXDescription="icon view"))
+        self.assertEqual((none["name"], core.check_action(delete, "", cursor=none).reason), ("", "Delete removes what is selected"))
+
+    def test_a_silent_browser_may_well_show_a_form(self):
+        enter = {"type": "key", "keys": ["enter"]}
+        for name, kind, want in (("Google Chrome", "unknown", "send"), ("Safari", "unknown", "send"), ("Some Game", "", "")):
+            cur = self.ask(name, None)
+            self.assertEqual((cur["kind"], core.check_action(enter, "", cursor=cur).category), (kind, want), name)
+
+    def test_an_open_menu_has_the_keyboard(self):
+        enter, El = {"type": "key", "keys": ["enter"]}, self.El
+        for entry, want in (("Move to Trash", "delete"), ("Open", "")):
+            cur = self.ask("Finder", El("AXList", AXDescription="icon view"), menu=entry)
+            self.assertEqual((cur["kind"], cur["name"], core.check_action(enter, "", cursor=cur).category), ("menu", entry, want))
+
+    def test_the_button_return_presses_in_an_alert(self):
+        El = self.El
+        words = El("AXStaticText", AXValue="Permanently delete 12 files? This cannot be undone.")
+        push = El("AXButton", AXTitle="OK")
+        cur = self.ask("Mail", El("AXTextField", AXValue="x"), El("AXWindow", words, push, AXTitle="Mail", AXDefaultButton=push))
+        self.assertEqual((cur["default"], core.check_action({"type": "key", "keys": ["enter"]}, "", cursor=cur).category), ("OK", "delete"))
 
 
 class ByPicture(unittest.TestCase):

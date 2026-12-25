@@ -133,7 +133,7 @@ def mouse() -> tuple[float, float]:
 
 
 def _app(pid: int) -> Ref | None:
-    p = _lib[0].AXUIElementCreateApplication(pid) if pid else None
+    p = _load()[0].AXUIElementCreateApplication(pid) if pid and _load() else None
     if not p:
         return None
     _lib[0].AXUIElementSetMessagingTimeout(p, TRUSTED_WAIT)

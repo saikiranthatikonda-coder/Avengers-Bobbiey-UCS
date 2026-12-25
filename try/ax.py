@@ -70,6 +70,20 @@ def chrome(wake):
     OUT.append(v)
 
 
+def safari():
+    d = Path(tempfile.mkdtemp())
+    p = d / "page.html"
+    p.write_text("<title>Shop</title><h1>Your order</h1><p>Do you want to send these 3 letters?</p><button id=b style='font-size:40px'>Yes</button><script>setInterval(()=>document.querySelector('#b').focus(),300)</script>", encoding="utf-8")
+    subprocess.run(["open", "-a", "Safari", str(p)], timeout=60)
+    t = time.time()
+    while "Safari" not in fm.program()[1] and time.time() - t < 40:
+        time.sleep(0.3)
+    time.sleep(3)
+    for i in range(3):
+        say(f"question {i + 1}")
+        time.sleep(0.5)
+
+
 def finder(view):
     if view != "icnv":
         subprocess.run(["defaults", "write", "com.apple.finder", "FXPreferredViewStyle", view])
@@ -82,8 +96,8 @@ def finder(view):
     time.sleep(6)
     delete = {"type": "key", "keys": ["delete"]}
     say(f"Finder {view}, a file is selected", delete)
-    pyautogui.hotkey("command", "a")
-    time.sleep(0.6)
+    pyautogui.hotkey("command", "a", interval=0.08)
+    time.sleep(0.8)
     say("all three", delete)
     e = fm._attr(app(), "AXFocusedUIElement")
     got = next((x for a in ("AXSelectedRows", "AXSelectedChildren") for x in [fm._many(e, a, 3)] if x), [])
@@ -122,7 +136,7 @@ def menubar():
 
 
 PARTS = {"chrome as BUCS asks": lambda: chrome("as BUCS asks"), "chrome AXRole": lambda: chrome("AXRole"), "chrome AXEnhancedUserInterface": lambda: chrome("AXEnhancedUserInterface"),
-         "chrome AXManualAccessibility": lambda: chrome("AXManualAccessibility"), "menu bar": menubar, "finder icons": lambda: finder("icnv"), "finder list": lambda: finder("Nlsv")}
+         "chrome AXManualAccessibility": lambda: chrome("AXManualAccessibility"), "safari": safari, "finder icons": lambda: finder("icnv")}
 if len(sys.argv) > 1:
     faulthandler.dump_traceback_later(80, exit=True)
     try:
