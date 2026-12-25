@@ -1,0 +1,27 @@
+# An experiment on a work branch; not part of the product and never on main.
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  front:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env: { PYTHONUTF8: "1" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt numpy==2.2.0
+      - run: python try/try_front.py env
+      - run: python try/try_front.py ways
+        if: ${{ !cancelled() }}
+      - run: python try/try_front.py start
+        if: ${{ !cancelled() }}
+      - run: python try/try_front.py again
+        if: ${{ !cancelled() }}
