@@ -655,20 +655,6 @@ def questions(b: Bucs, me: Person) -> None:
     me.closes(fw.front())
 
 
-def programs_mac(b: Bucs) -> None:
-    import frontwin
-    rows, good, todo = [], 0, {"open textedit": "TextEdit", "open the calculator": "Calculator", "open activity monitor": "Activity Monitor", "open the chess app": "Chess", "open my downloads": "Finder"}
-    for text, want in todo.items():
-        t0 = time.perf_counter()
-        said = b.say(text)
-        up = until(lambda w=want: frontwin.front_program() == w, 15, 0.1)
-        good += bool(up)
-        rows.append(f"{text}: {'in front' if up else 'NOT in front, but ' + (frontwin.front_program() or 'nothing')} after {(time.perf_counter() - t0) * 1000:.0f} ms, “{said}”")
-    n = b.ask("/api/programs").get("count")
-    note("Programs by name on a Mac", good == len(todo), f"{good} of {len(todo)}, {n} programs are known\n" + "\n".join(rows))
-    questions_mac(b)
-
-
 FROM_MACOS = """import ctypes
 cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
 cf.CFStringCreateWithCString.restype, cf.CFStringCreateWithCString.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32]
@@ -679,10 +665,11 @@ f(80.0, 1, None, None, None, w("Letters would like to access your contacts."), w
 print(["Allow", "Don't Allow", "", "nothing"][got.value & 3])"""
 
 
-def questions_mac(b: Bucs) -> None:
-    """What a key would answer or delete is asked about first, on a Mac as well: real alerts, a document, a file in the Finder."""
+def programs_mac(b: Bucs) -> None:
+    """Programs by name. And what a key would answer or delete is asked about first, on a Mac as well: real alerts, a document, a file in the Finder."""
     import computeruse_core as core
     import frontmac as fm
+    import frontwin
     import pyautogui
     pyautogui.FAILSAFE = False
     go = lambda text: b.ask("/api/hyperdrive/go", {"text": text})
@@ -759,6 +746,18 @@ def questions_mac(b: Bucs) -> None:
                 return fm.middle(e)
             todo += fm._many(e, "AXChildren") if e else []
         return None
+    def by_name() -> tuple:
+        rows, good, todo = [], 0, {"open textedit": "TextEdit", "open the calculator": "Calculator", "open activity monitor": "Activity Monitor", "open the chess app": "Chess", "open my downloads": "Finder"}
+        for text, want in todo.items():
+            t0 = time.perf_counter()
+            said = b.say(text)
+            up = until(lambda w=want: frontwin.front_program() == w, 15, 0.1)
+            good += bool(up)
+            rows.append(f"{text}: {'in front' if up else 'NOT in front, but ' + (frontwin.front_program() or 'nothing')} after {(time.perf_counter() - t0) * 1000:.0f} ms, “{said}”")
+        n = b.ask("/api/programs").get("count")
+        return ("Programs by name on a Mac", good == len(todo), f"{good} of {len(todo)}, {n} programs are known\n" + "\n".join(rows))
+    undisturbed(by_name)
+
     def dangerous() -> tuple:
         out = ask("Permanently delete 12 files?", "This cannot be undone.", "Cancel", "Delete")
         cur, rows, words = fm.cursor(), [], around()
@@ -806,27 +805,30 @@ def questions_mac(b: Bucs) -> None:
              f"\na click on “Allow” at {spot}: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Return then pressed “{said}”\nseen: { {k: v for k, v in cur.items() if k != 'hwnd'} }\n{words}")
     undisturbed(of_the_system)
 
-    away()
-    r = go("open textedit then press cmd+n then type written by hyperdrive")
-    time.sleep(1)
-    e = fm._attr(fm._app(fm.program()[0]), "AXFocusedUIElement")
-    text = fm._text(e, "AXValue") if e else ""
-    note("HYPERDRIVE writes into the program it opened on a Mac", "written by hyperdrive" in text.lower(), f"{fm.program()[1]} holds “{text[:60]}”; {(r.get('run') or {}).get('ms')} ms in all {r.get('error') or ''}"
-         + (f"\nanswered with No by the person: {said_no}" if said_no else ""))
+    def writes() -> tuple:
+        r = go("open textedit then press cmd+n then type written by hyperdrive")
+        time.sleep(1)
+        e = fm._attr(fm._app(fm.program()[0]), "AXFocusedUIElement")
+        text = fm._text(e, "AXValue") if e else ""
+        return ("HYPERDRIVE writes into the program it opened on a Mac", "written by hyperdrive" in text.lower(), f"{fm.program()[1]} holds “{text[:60]}”; {(r.get('run') or {}).get('ms')} ms in all {r.get('error') or ''}"
+             + (f"\nanswered with No by the person: {said_no}" if said_no else ""))
+    undisturbed(writes)
 
-    keep = Path(tempfile.mkdtemp()) / "keep me.txt"
-    keep.write_text("a file", encoding="utf-8")
-    subprocess.run(["open", "-R", str(keep)], timeout=30)
-    until(lambda: fm.program()[1] == "Finder", 15, 0.2)
-    time.sleep(2)
-    cur = fm.cursor()
-    r = go("press cmd+backspace")
-    time.sleep(1.5)
-    safe = keep.exists()
-    pyautogui.hotkey("command", "backspace")
-    gone = until(lambda: not keep.exists(), 8, 0.2)
-    note("Command+Delete in the Finder asks first", safe and bool(gone) and r.get("status") == "needs supervision",
-         f"“{r.get('error') or r}”; the file {'stayed' if safe else 'IS GONE'}; the person's own Command+Delete {'then moved it to the Trash' if gone else 'did not remove it either, so this proves nothing'}; seen: {cur.get('kind')} “{cur.get('name')}”")
+    def deletes() -> tuple:
+        keep = Path(tempfile.mkdtemp()) / "keep me.txt"
+        keep.write_text("a file", encoding="utf-8")
+        subprocess.run(["open", "-R", str(keep)], timeout=30)
+        until(lambda: fm.program()[1] == "Finder", 15, 0.2)
+        time.sleep(2)
+        cur = fm.cursor()
+        r = go("press cmd+backspace")
+        time.sleep(1.5)
+        safe = keep.exists()
+        pyautogui.hotkey("command", "backspace")
+        gone = until(lambda: not keep.exists(), 8, 0.2)
+        return ("Command+Delete in the Finder asks first", safe and bool(gone) and r.get("status") == "needs supervision",
+             f"“{r.get('error') or r}”; the file {'stayed' if safe else 'IS GONE'}; the person's own Command+Delete {'then moved it to the Trash' if gone else 'did not remove it either, so this proves nothing'}; seen: {cur.get('kind')} “{cur.get('name')}”")
+    undisturbed(deletes)
 
 
 def inside_control() -> None:

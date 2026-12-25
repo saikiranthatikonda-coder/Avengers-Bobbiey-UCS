@@ -241,7 +241,7 @@
       else fakeFs(true);
     }
     document.addEventListener("fullscreenchange", () => setTimeout(() => M && M.resize(), 80));
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && fsHome) fakeFs(false); });
+    addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && fsHome) { e.preventDefault(); fakeFs(false); } });      // after what lies above it
 
     host.addEventListener("click", e => {
       const mb = e.target.closest("[data-im]");

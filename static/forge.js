@@ -50,8 +50,8 @@
     async function explain(id) {
       const x = info(id);
       if (!x.sec) return false;
+      if (!x.sec.closest(".ss-ov")) goSee(x.sec);                 // app.js: "explain the radar" brings it into the FOCUS view when that is open
       const inOv = !!x.sec.closest(".ss-ov");
-      if (!inOv) x.sec.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       closePop();
       cur = x.id;
       const host = inOv ? document.querySelector(".ss-ov-body") : (x.shell || x.sec.parentElement);

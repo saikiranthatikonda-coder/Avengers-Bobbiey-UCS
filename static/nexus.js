@@ -274,6 +274,8 @@
     if (!root) build();
     if (open) { inp.focus(); return; }
     prevFocus = document.activeElement; open = true; root.hidden = false; out.hidden = true;
+    const full = document.fullscreenElement;                  // the browser's full screen shows one element and nothing else, except what joins its top layer
+    if (full && !full.contains(root)) { try { root.popover = "manual"; root.showPopover(); } catch (e) { document.exitFullscreen().catch(() => {}); } }
     inp.value = prefill || ""; sel = 0; render(); pulse();
     if (window.BucsPrograms) window.BucsPrograms.load().then(() => { if (open && inp.value.trim()) render(); });
     inp.focus({ preventScroll: true });                       // at once: on a busy computer the first letters went elsewhere
@@ -281,7 +283,7 @@
   }
   function close() {
     if (!open) return;
-    open = false; root.classList.remove("in"); root.hidden = true;
+    open = false; root.classList.remove("in"); root.hidden = true; root.removeAttribute("popover");
     try { if (prevFocus && prevFocus.isConnected) prevFocus.focus({ preventScroll: true }); } catch (e) {}
   }
 

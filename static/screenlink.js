@@ -143,7 +143,7 @@
       this.el.remove(); this.el = null; this.h = null;
     },
   };
-  window.addEventListener("keydown", e => { if (e.key === "Escape" && Pad.el && document.pointerLockElement !== Pad.el) Pad.close(); });
+  window.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && Pad.el && document.pointerLockElement !== Pad.el) { e.preventDefault(); Pad.close(); } });
   const say = (t, cls) => { const r = $("#sl-result"); r.className = "sl-result " + (cls || ""); r.textContent = t || ""; };
 
   function viewOptions(cur, remote) {

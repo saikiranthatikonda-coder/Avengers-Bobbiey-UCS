@@ -363,6 +363,7 @@
     const opening = ov.hidden;
     if (opening) ovPrevFocus = document.activeElement;
     if (ovCur === s && !opening) return true;
+    if (window.BucsFull) window.BucsFull.makeRoom();                   // a map in full screen would cover this view
     returnCurrent();
     const ph = document.createElement("div");
     ph.className = "ss-ph";

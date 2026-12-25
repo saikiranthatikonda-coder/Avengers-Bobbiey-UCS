@@ -988,6 +988,20 @@ class OverTheFocusView(unittest.TestCase):
         away = shell[shell.index('document.addEventListener("focusin"'):]
         self.assertLess(away.index('position === "fixed") return'), away.index("close();"))           # a window above it is no reason to close
 
+    def test_every_jump_names_a_place(self):
+        """The location chip said "Click to use a different place" and did nothing: it passed {target: "travel"} instead of the name."""
+        app = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+        places = set(re.findall(r'([\w-]+|"[\w-]+"):\s*"[#.]', app[app.index("const DASH_TARGETS"):app.index("function goSee(el) {")]))
+        places = {p.strip('"') for p in places}
+        seen = 0
+        for f in (ROOT / "static").glob("*.js"):
+            for what in re.findall(r"(?<!function )execDashCmd\(([^,)]+)", f.read_text(encoding="utf-8")):
+                self.assertNotIn("{", what, f.name)
+                if what.startswith('"'):
+                    seen += 1
+                    self.assertIn(what.strip('"'), places, f.name)
+        self.assertGreater(seen, 3)
+
     def test_esc_closes_one_layer(self):
         read = lambda n: (ROOT / "static" / f"{n}.js").read_text(encoding="utf-8")
         shell = read("sectionshell")
@@ -1000,6 +1014,22 @@ class OverTheFocusView(unittest.TestCase):
             self.assertRegex(read(name), r'd\.addEventListener\("keydown", e => \{ if \(e\.key === "Escape"\) \{ e\.preventDefault\(\); close(Drawer)?\(\); \} \}\);', name)
         self.assertIn('if (open && k === "escape") { e.preventDefault(); close(); return; }', read("nexus"))
         self.assertIn('id="cx-modal" hidden tabindex="-1"', read("connections"))
+
+    def test_who_closes_on_esc_says_so(self):
+        """Two layers closed at once when the upper one kept quiet about it: every handler of the Esc key marks the event, or asks whether somebody else has."""
+        free = ("CommandConsole.cancel(null)",          # cancels running orders, closes no window
+                "PowerCtl.close(true)",                 # a menu in the page's header, below everything
+                "lastEsc",                              # HYPERDRIVE only counts: Esc twice stops everything, wherever the cursor is
+                'key: "Escape"')                        # sent to the other computer
+        seen = 0
+        for f in sorted((ROOT / "static").glob("*.js")):
+            lines = f.read_text(encoding="utf-8").splitlines()
+            for n, line in enumerate(lines):
+                if '"Escape"' not in line and '=== "escape"' not in line or f.name == "display.js" or any(x in line for x in free):
+                    continue
+                seen += 1
+                self.assertRegex("\n".join(lines[n:n + 5]), r"preventDefault|stopPropagation|defaultPrevented", f"{f.name}:{n + 1}")
+        self.assertGreater(seen, 15)
 
     def test_the_first_letter_counts(self):
         nexus = (ROOT / "static" / "nexus.js").read_text(encoding="utf-8")
@@ -1071,6 +1101,68 @@ class Page(unittest.TestCase):
         self.assertIn("P.same(n, raw) ? 144 : 90", nx)        # a section of the same name: 100 + 45
         fn = re.search(r"  function called\(q, words\) \{.*?\n  \}", nx, re.S)[0]
         self.assertEqual(self.node(fn + "\nconsole.log(JSON.stringify(['weather', 'fore', 'fall', 'cast'].map(q => called(q, 'weather|forecast|rain fall'))))"), [100, 92, 80, 0])
+
+
+class OverAFullScreen(unittest.TestCase):
+    """A map in full screen, the camera, "full screen the news": Ctrl+K opened behind them too, and "show me the weather" moved the page underneath."""
+    FULL = {"globalmap.css": "#globalmap-mount.gm-fs", "immersivemap.css": ".im-fs", "style.css": ".voice-fs", "camfs.css": "#cam-frame.camfs-on"}
+
+    @staticmethod
+    def read(name):
+        return (ROOT / "static" / name).read_text(encoding="utf-8")
+
+    def z(self, name, sel):
+        return int(re.search(re.escape(sel) + r"[^{}]*\{[^}]*z-index:\s*(\d+)", self.read(name))[1])
+
+    def test_the_layers(self):
+        full = [self.z(n, s) for n, s in self.FULL.items()] + [self.z("camfs.css", ".camfs-host"), self.z("style.css", ".fs-host")]
+        nexus, stopped, note = self.z("nexus.css", "#nexus"), self.z("style.css", ".sys-overlay"), self.z("style.css", "#order-note")
+        self.assertLess(self.z("sectionshell.css", ".ss-ov"), min(full))
+        self.assertLess(max(full), nexus)
+        self.assertLess(nexus, stopped)
+        self.assertLess(stopped, note)
+
+    def test_the_browsers_own_full_screen(self):
+        """It shows one element and nothing else. A popover joins its top layer; a browser without popovers leaves the full screen."""
+        js, css = self.read("nexus.js"), self.read("nexus.css")
+        show = js[js.index("function show(prefill) {"):js.index("function close() {")]
+        self.assertLess(show.index("root.hidden = false"), show.index("root.showPopover()"))
+        self.assertLess(show.index("root.showPopover()"), show.index("inp.focus({ preventScroll: true });"))
+        self.assertIn("catch (e) { document.exitFullscreen()", show)
+        close = js[js.index("function close() {"):]
+        self.assertLess(close.index('root.removeAttribute("popover")'), close.index("prevFocus.focus("))
+        rule = re.search(r"#nexus\[popover\] \{([^}]*)\}", css)[1]                              # nothing the browser gives a popover may stay
+        for prop in ("width", "height", "margin", "border", "padding", "background", "color", "overflow"):
+            self.assertRegex(rule, rf"(^|\s){prop}[\w-]*:", prop)
+
+    def test_going_somewhere_leaves_it(self):
+        link, app, shell, lens = (self.read(n) for n in ("agentlink.js", "app.js", "sectionshell.js", "forge.js"))
+        go = app[app.index("function goSee(el) {"):]
+        self.assertLess(go.index("BucsFull.makeRoom(el)"), go.index("SectionShell.reveal(el)"))
+        focus = shell[shell.index("  function focus(x) {"):]
+        self.assertLess(focus.index("BucsFull.makeRoom()"), focus.index("s.sec.replaceWith(ph)"))
+        stop = app[app.index("function sysOverlay("):]
+        self.assertLess(stop.index("BucsFull.makeRoom()"), stop.index('$("#sys-overlay").hidden = false'))
+        ask = link[link.index("function addAsk() {"):]
+        self.assertLess(ask.index("makeRoom(inp)"), ask.index("inp.focus()"))
+        see = lens[lens.index("async function explain(id) {"):]
+        self.assertLess(see.index("goSee(x.sec)"), see.index("const inOv ="))                     # AI LENS opens where the section is by then
+
+    def test_every_kind_is_left(self):
+        """"Exit full screen" looked for three classes that no page has had for a long time, so the maps of India stayed."""
+        link = self.read("agentlink.js")
+        leave = link[link.index("function leaveFull() {"):link.index("function makeRoom(to) {")]
+        room = link[link.index("function makeRoom(to) {"):link.index("window.BucsFull = ")]
+        for name, sel in self.FULL.items():
+            cls = "." + sel.rsplit(".", 1)[1]
+            self.assertIn(cls, room, name)
+        for cls, button in re.findall(r'\["(\.[\w-]+)", \'(\[[^\']+\])\'\]', leave):
+            made = {".gm-fs": "globalmap.js", ".im-fs": "immersivemap.js"}[cls]
+            self.assertIn(f'"{cls[1:]}"', self.read(made))
+            self.assertIn(button[1:-1], self.read(made))                                          # data-sa="fs", data-ic="fs"
+        self.assertEqual(leave.count("-fs"), 2)
+        for x in ("document.exitFullscreen()", "unfill()", "CamFS.exit()"):
+            self.assertIn(x, leave)
 
 
 if __name__ == "__main__":

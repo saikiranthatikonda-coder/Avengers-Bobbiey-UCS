@@ -9,34 +9,20 @@ concurrency:
   group: try-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  windows:
-    strategy:
-      fail-fast: false
-      matrix:
-        check: [tools/real_checks.py programs]
-    runs-on: windows-latest
-    timeout-minutes: 25
-    env: { PYTHONUTF8: "1" }
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with: { python-version: "3.11", cache: pip }
-      - run: pip install -r requirements.txt numpy==2.2.0
-      - run: python ${{ matrix.check }}
-  suite:
+  full:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
-        part: [0, 1, 2]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 15
     env: { PYTHONUTF8: "1" }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.11", cache: pip }
       - run: pip install -r requirements.txt numpy==2.2.0
-      - run: for f in try/wf-*.yml; do cp "$f" ".github/workflows/${f#try/wf-}"; done
-        shell: bash
-      - run: python try/part.py ${{ matrix.part }} 3
+      - if: runner.os == 'Windows'
+        run: python try/fullreal.py
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a --server-args="-screen 0 1600x900x24" python try/fullreal.py

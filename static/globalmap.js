@@ -957,7 +957,6 @@
   }
   function closeCard() { const was = S.selected; card.hidden = true; stage.style.removeProperty("--card"); S.selected = null; invalidate(); satSel(); planetSel(); if (was && was.kind === "item") renderEvents(); }
   card.addEventListener("click", e => { if (e.target.closest(".gm-x")) closeCard(); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !card.hidden) closeCard(); });
   function nearCount() { return S.op ? items().filter(i => km(S.op.lat, S.op.lon, i.lat, i.lon) <= NEAR_KM).length : 0; }
 
   function showSpaceCard() {
@@ -1866,10 +1865,15 @@
     const b = satv.querySelector('[data-sa="fs"]'); if (b) b.textContent = on ? "✕ EXIT FULLSCREEN" : "⛶ FULLSCREEN";
   }
   document.addEventListener("fullscreenchange", () => { clearTimeout(fsWait); fsLabel(); });
-  // CSS-fallback full screen has no browser Esc handling: exit it here (an open detail card closes first)
-  document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && mount.classList.contains("gm-fs") && card.hidden) { clearTimeout(fsWait); mount.classList.remove("gm-fs"); fsLabel(); scheduleResize(); }
-  }, true);
+  // Esc: an open detail card closes first, then the CSS-fallback full screen (the browser's own one ends by itself). On window, after whatever
+  // lies above the map; and when the FOCUS view shows another section, that Esc is not meant for this map
+  addEventListener("keydown", e => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    const full = mount.classList.contains("gm-fs");
+    if (!full && document.documentElement.classList.contains("ss-lock") && !mount.closest(".ss-ov")) return;
+    if (!card.hidden) { e.preventDefault(); closeCard(); }
+    else if (full) { e.preventDefault(); clearTimeout(fsWait); mount.classList.remove("gm-fs"); fsLabel(); scheduleResize(); }
+  });
   satv.addEventListener("click", e => {
     const m = e.target.closest("[data-sm]");
     if (m) { applySatMode(m.dataset.sm); return; }

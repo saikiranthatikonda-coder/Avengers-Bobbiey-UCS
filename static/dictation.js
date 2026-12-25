@@ -317,7 +317,7 @@
   $("#dict-cancel").addEventListener("click", e => { e.preventDefault(); stop(false); });
   document.addEventListener("keydown", e => {
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "m" || e.key === "M" || e.code === "KeyM")) { e.preventDefault(); S ? stop(true) : start(); return; }
-    if (!S) { if (e.key === "Escape" && !pop.hidden) togglePop(false); return; }
+    if (!S) { if (e.key === "Escape" && !pop.hidden) { e.preventDefault(); togglePop(false); } return; }
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stop(false); }
     else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); stop(true); }
   }, true);

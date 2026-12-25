@@ -374,7 +374,8 @@
     }
   });
   mount.addEventListener("keydown", (ev) => {
-    if (ev.key !== "Escape") return;
+    if (ev.key !== "Escape" || !(editing || testing)) return;
+    ev.preventDefault();                                   // the FOCUS view stays open around it
     if (editing) { closeEditor(); mount.querySelector('[data-act="new"]')?.focus(); }
     else if (testing) { testing = null; $c("ca-test").hidden = true; }
   });

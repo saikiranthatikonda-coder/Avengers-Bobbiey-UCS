@@ -9,7 +9,7 @@ were reconstructed from git history. See `git log` for full detail.
 **If you use COMPUTER USE, please update: in every version since v8.0.0 a key could send, pay or delete without the question you were promised (see "Approvals follow the cursor").**
 - **"Open …" knows every program on the computer.** It knew twelve. Now it is the Start menu (Windows) or the Applications folders (macOS), by the names people say: "open Word", "launch VS Code", "open 7 zip". Several fit: BUCS asks which one. None fits: it says so. The list stays on this computer.
 - **What you open is in front of you, and BUCS says so only when it is.** While you type somewhere else, Windows keeps new windows in the background. Measured with a simulated person writing in another window: v10.1.1 brought 4 of 14 programs, folders and web pages to the front, now it is 16 of 16, after 0.03 to 1.3 s. In the middle of a word BUCS waits for a pause, 1.5 s at most. A program that needs longer than ten seconds to start comes to the front too, as soon as your hands have rested for a second.
-- **"Switch to Excel"** brings an open window back in less than 0.1 s. "Bring up", "go back to" and "the … window" work too.
+- **"Switch to Excel"** brings an open window back in about 0.1 s. "Bring up", "go back to" and "the … window" work too.
 - **HYPERDRIVE works across programs.** "Open notepad then type hello then switch to Word then type hello again": the text goes only into the window that was opened. If it isn't there, the chain stops. Before, the text went into whatever was in front.
 - **The programs appear while you type** "open …" in the command bar, SIDEKICK CORE, HYPERDRIVE or Ctrl+K: ↑ ↓ to choose, Enter to open. The answer on the page is the real outcome, not the order.
 - **Ctrl+K finds every section by the name you'd say.** Weather, news, camera, network and licence were not found at all, and "map" led to the headphones.
@@ -26,7 +26,7 @@ were reconstructed from git history. See `git log` for full detail.
 - **Closing and restarting take seconds.** One slow website, or a self-test under way, kept a closed BUCS in memory: the window hung, and a restart never came back. Now it ends at the latest 9 seconds after the order, also after Ctrl+C. Restarted by SELF-HEALING, with a part of it stuck, it was back after 6.8 seconds. This update is still restarted by the old version: if it seems to hang there, close BUCS and start it again.
 - **Nothing opens behind the FOCUS view any more.** Ctrl+K opened an invisible window there that took the keyboard. "Show me the weather" scrolled the page behind the view, and an ASK button put the cursor where nobody saw it. Now a section comes into the view, and for anything else the view makes room. "Next section" and "scroll down" work in it.
 - **Esc closes one window at a time,** also after a click on its text. Before, it did nothing then, or closed the view underneath as well.
-- **Fixed on the way:** "open notepad++" opened Notepad. The Tab key was refused in a password field, so a form could not be left there.
+- **Fixed on the way:** "open notepad++" opened Notepad. The Tab key was refused in a password field, so a form could not be left there. The location chip below the AGENT ARMY did nothing when clicked; now it leads to TRAVEL MODE.
 - Tests: `tests/test_v102_programs.py`, `tests/test_selfheal.py`. `tools/real_checks.py programs` opens twelve programs on a real Windows machine and five on a real Mac, and answers real questions of both.
 
 ## 2026-12-24 — v10.1.1 · an order that fails says so
