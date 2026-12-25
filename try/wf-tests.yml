@@ -1,0 +1,48 @@
+# Runs the UCS test suite on every push and pull request, on Linux, macOS and Windows
+# (the desktop installers ship to all three). No credentials: tests boot an isolated copy
+# of the app with Claude/LLM/TTS/voice off.
+name: Tests
+
+on:
+  push:
+    branches: [main, "integrations/**"]
+    # website-only / docs-only pushes (every "release vX" commit, README edits) don't touch the app;
+    # the Pages workflow still guards the website with tests.test_site
+    paths-ignore: ["docs/**", "**/*.md"]
+  pull_request:
+    paths-ignore: ["docs/**", "**/*.md"]
+  workflow_dispatch:
+
+# a newer push to the same branch supersedes a running check
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unittest:
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        # numpy: the voice loop's audio path is tested too (the rest of the
+        # optional voice stack — whisper, sounddevice — isn't needed for tests)
+        run: pip install -r requirements.txt numpy==2.2.0
+      - name: Run tests
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -v 2>&1 | tee tests.log
+      - name: What failed
+        if: failure()
+        run: python tools/ci_failed.py tests.log

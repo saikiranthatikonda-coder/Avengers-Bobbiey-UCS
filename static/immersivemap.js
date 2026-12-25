@@ -31,6 +31,14 @@
   function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem("im." + k)); localStorage.setItem("im." + k, JSON.stringify(v)); } catch (e) { return null; } }
   async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }
 
+  // v10.2: without WebGL the library builds a map that never starts, and the page waited 25 s before it said why
+  let gl = false;
+  function hasGL() {
+    if (gl) return true;                                       // only a yes is kept: a graphics driver may come back
+    const at = k => document.createElement("canvas").getContext(k), c = at("webgl2") || at("webgl");
+    if (c) c.getExtension("WEBGL_lose_context")?.loseContext();  // a page may hold only a few of them
+    return (gl = !!c);
+  }
   let mlP = null;
   function loadML() {
     if (window.maplibregl && window.maplibregl.Map) return Promise.resolve(window.maplibregl);
@@ -271,6 +279,7 @@
     async function start() {
       if (started) return; started = true;
       try {
+        if (!hasGL()) throw new Error("WebGL is switched off or missing in this browser");
         const ml = await loadML();
         const b = o.home && o.home.bounds;
         M = new ml.Map({ container: $(".im-map"), style: style(), attributionControl: { compact: true },

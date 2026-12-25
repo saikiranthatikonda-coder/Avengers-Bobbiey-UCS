@@ -88,7 +88,8 @@
       named.add(el);
       if (!own) { out.push({ id: el.id, place: key, title: name, kick: "", words: say }); continue; }
       own.words = say;
-      if (!flat(own.title).includes(flat(name))) { own.kick = own.title; own.title = name; }      // the name is what is looked for, the headline explains it
+      if (own.title.startsWith(name + " · ")) { own.kick = own.title.slice(name.length + 3); own.title = name; }      // the name is what is looked for, the headline explains it
+      else if (!flat(own.title).includes(flat(name))) { own.kick = own.title; own.title = name; }
     }
     return out;
   }
@@ -270,12 +271,21 @@
     list.addEventListener("click", e => { const li = e.target.closest(".nx-it"); if (li) run(items[+li.dataset.i]); });
     root.addEventListener("click", e => { if (e.target.dataset.x) close(); });
   }
+  // The browser's own full screen shows one element, and nothing outside of it reacts any more (a popover is drawn over it and stays dead:
+  // measured). Only a modal window may, so NEXUS moves into one for that time
+  let carrier = null;
+  function over() {
+    const full = document.fullscreenElement; if (!full || full.contains(root)) return;
+    const d = carrier = document.createElement("dialog"); d.id = "nexus-over"; d.append(root); document.body.append(d);
+    d.addEventListener("close", () => { if (carrier === d) close(); });
+    try { d.showModal(); } catch (e) { under(); document.exitFullscreen().catch(() => {}); }
+  }
+  function under() { const d = carrier; carrier = null; if (d) { document.body.append(root); d.remove(); } }
   function show(prefill) {
     if (!root) build();
     if (open) { inp.focus(); return; }
     prevFocus = document.activeElement; open = true; root.hidden = false; out.hidden = true;
-    const full = document.fullscreenElement;                  // the browser's full screen shows one element and nothing else, except what joins its top layer
-    if (full && !full.contains(root)) { try { root.popover = "manual"; root.showPopover(); } catch (e) { document.exitFullscreen().catch(() => {}); } }
+    over();
     inp.value = prefill || ""; sel = 0; render(); pulse();
     if (window.BucsPrograms) window.BucsPrograms.load().then(() => { if (open && inp.value.trim()) render(); });
     inp.focus({ preventScroll: true });                       // at once: on a busy computer the first letters went elsewhere
@@ -283,7 +293,7 @@
   }
   function close() {
     if (!open) return;
-    open = false; root.classList.remove("in"); root.hidden = true; root.removeAttribute("popover");
+    open = false; root.classList.remove("in"); root.hidden = true; under();
     try { if (prevFocus && prevFocus.isConnected) prevFocus.focus({ preventScroll: true }); } catch (e) {}
   }
 

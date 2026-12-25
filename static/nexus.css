@@ -3,8 +3,9 @@
 /* above everything that fills the screen: the FOCUS view 8000, a map or a section 9000, the camera 9050 */
 #nexus { position: fixed; inset: 0; z-index: 9100; display: flex; justify-content: center; align-items: flex-start; padding-top: 11vh; }
 #nexus[hidden] { display: none; }
-/* over the browser's own full screen it is a popover (nexus.js): what the browser gives every popover is taken back */
-#nexus[popover] { width: auto; height: auto; margin: 0; border: 0; padding-inline: 0; padding-bottom: 0; background: none; color: inherit; overflow: visible; }
+/* over the browser's own full screen it lies in a modal window (nexus.js), which only carries it: what the browser gives such a window is taken back */
+#nexus-over { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: 0; background: none; color: inherit; overflow: visible; outline: 0; }
+#nexus-over::backdrop { background: none; }
 #nexus .nx-back { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg-deep, #000206) 72%, transparent); backdrop-filter: blur(6px); }
 #nexus .nx-box { position: relative; width: min(760px, 94vw); max-height: 76vh; display: flex; flex-direction: column; overflow: hidden;
   background: linear-gradient(180deg, color-mix(in srgb, var(--bg-grad-1, #0b2540) 55%, var(--bg)), var(--bg));

@@ -16,7 +16,7 @@
     <div class="ft-head">
       <div class="ft-head-txt">
         <div class="ft-kicker">AGENT MIND · WHAT THE TEAM KNOWS · LIVE</div>
-        <div class="bs-title">SEE WHAT JARVIS KNOWS.</div>
+        <div class="bs-title" data-section="AGENT MIND">SEE WHAT JARVIS KNOWS.</div>
         <div class="bs-sub">Every answer starts from the same live facts: where you are, what's connected, which brain is answering, and every section the team can read. Ask anything and watch which sections it reads, and how fast.</div>
       </div>
       <div class="ft-actions"><span class="mi-stat" id="mi-stat"></span></div>

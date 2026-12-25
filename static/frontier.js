@@ -20,7 +20,7 @@
       <div class="ft-head">
         <div class="ft-head-txt">
           <div class="ft-kicker">HYPERDRIVE · VOICE COMPUTER CONTROL · LIVE</div>
-          <div class="bs-title">TALK. IT CLICKS.</div>
+          <div class="bs-title" data-section="HYPERDRIVE">TALK. IT CLICKS.</div>
           <div class="bs-sub" id="hd-sub">Say or type what to do. Shortcuts and plain commands like “click Save” or “put Asha in Name” run at once on the real buttons and fields, with no AI call. The AI plans the rest, and you approve what matters.</div>
         </div>
         <div class="ft-actions"><button class="cmd-btn hd-stop" type="button" data-hd="stop" title="Stop everything now (Esc twice)">■ STOP</button></div>
@@ -178,7 +178,7 @@
       <div class="ft-head">
         <div class="ft-head-txt">
           <div class="ft-kicker">AI FRONTIER · WHAT CHANGED IN AI · LIVE</div>
-          <div class="bs-title">AI MOVES DAILY. SO DOES YOUR DASHBOARD.</div>
+          <div class="bs-title" data-section="AI FRONTIER">AI MOVES DAILY. SO DOES YOUR DASHBOARD.</div>
           <div class="bs-sub" id="fr-sub">reading GitHub and Hugging Face…</div>
         </div>
         <div class="ft-actions"><button class="cmd-btn" data-fr="brief" title="Summarise this week from these items">✦ WEEKLY BRIEF</button><button class="cmd-btn" data-fr="seen" title="Mark everything as seen">✓ SEEN</button><button class="cmd-btn" data-fr="refresh">↻</button></div>
@@ -239,7 +239,7 @@
     <div class="bs-card ft-card ar-card">
       <div class="ft-head"><div class="ft-head-txt">
         <div class="ft-kicker">MODEL ARENA · YOUR MODELS, YOUR QUESTIONS</div>
-        <div class="bs-title">WHICH AI IS BEST FOR YOU? FIND OUT.</div>
+        <div class="bs-title" data-section="MODEL ARENA">WHICH AI IS BEST FOR YOU? FIND OUT.</div>
         <div class="bs-sub" id="ar-sub">One prompt goes to every model you have connected at the same moment. Times are measured; you pick the winner.</div>
       </div></div>
       <div class="ar-cont" id="ar-cont"></div>

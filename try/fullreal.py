@@ -17,7 +17,7 @@ def tell(name, ok, text=""):
 STATE = """(() => {
   const fe = document.fullscreenElement, nx = document.getElementById("nexus"), ov = document.querySelector(".ss-ov"), e = document.elementFromPoint(innerWidth / 2, innerHeight * 0.25);
   return { full: fe ? (fe.id || fe.className.split(" ")[0]) : "", standin: [".gm-fs", ".im-fs", ".voice-fs", ".camfs-on"].filter(c => document.querySelector(c)).join(" "),
-    nexus: !!nx && !nx.hidden, top: !!nx && nx.matches(":popover-open"), view: ov && !ov.hidden ? ov.querySelector(".ss-ov-title").textContent.trim().slice(0, 40) : "",
+    nexus: !!nx && !nx.hidden, top: !!document.querySelector("dialog#nexus-over[open]"), view: ov && !ov.hidden ? ov.querySelector(".ss-ov-title").textContent.trim().slice(0, 40) : "",
     seen: !e ? "nothing" : e.closest("#nexus") ? "NEXUS" : e.closest("#sys-overlay") ? "message" : e.closest(".ss-ov") ? "view" : e.closest("#globalmap-mount") ? "map" : e.closest(".im-host") ? "region map" : "page",
     keyboard: document.activeElement.id || document.activeElement.tagName, win: [innerWidth, innerHeight] };
 })()"""
@@ -59,7 +59,14 @@ async def main(base):
             async def state(wait=.7):
                 await asyncio.sleep(wait); return await js(STATE)
 
-            async def full(sel):                             # a real click first: only a person may start full screen
+            async def full(sel):                             # some machines refuse the first time; the stand-in the page shows then is another test
+                for _ in range(4):
+                    s = await once(sel)
+                    if s["full"]: break
+                    if s["standin"]: await js(f"document.querySelector({json.dumps(sel)}).click()"); await asyncio.sleep(1)
+                return s
+
+            async def once(sel):                             # a real click first: only a person may start full screen
                 for kind in ("mouseMoved", "mousePressed", "mouseReleased"):
                     await send("Input.dispatchMouseEvent", type=kind, x=4, y=400, button="none" if kind == "mouseMoved" else "left", clickCount=0 if kind == "mouseMoved" else 1)
                 await js(f"document.querySelector({json.dumps(sel)}).click()"); return await state(2)
@@ -84,7 +91,11 @@ async def main(base):
             else:
                 await esc(); s = await state(); tell("Esc closes only the window", s["full"] == "globalmap-mount" and not s["nexus"], json.dumps(s))
             if not (await js(STATE))["full"]: await js('goSee(document.getElementById("globalmap-mount"))'); await asyncio.sleep(1.5); await full(MAP)
-            await ctrl_k(); await asyncio.sleep(.5); await js('document.getElementById("nx-in").select()'); await send("Input.insertText", text="radar"); await asyncio.sleep(.6); await key("Enter", "Enter", 13, 0, "\r")
+            if WIN:                                          # everything with the real keyboard: Ctrl+K, the word, Enter
+                pyautogui.hotkey("ctrl", "k"); await asyncio.sleep(.5); pyautogui.write("radar", interval=.02); await asyncio.sleep(.6); s = await js(STATE); word = await js('document.getElementById("nx-in").value')
+                tell("written with a real keyboard, in full screen", bool(s["full"]) and s["top"] and word == "radar", f"{json.dumps(s)}, the field holds “{word}”"); pyautogui.press("enter")
+            else:
+                await ctrl_k(); await asyncio.sleep(.5); await js('document.getElementById("nx-in").select()'); await send("Input.insertText", text="radar"); await asyncio.sleep(.6); await key("Enter", "Enter", 13, 0, "\r")
             s = await state(2.2); tell("a section chosen there comes into the FOCUS view", not s["full"] and not s["standin"] and "RADAR" in s["view"] and s["seen"] == "view", json.dumps(s))
             await esc(); s = await state(); tell("Esc closes the view", not s["view"], json.dumps(s))
             await js('goSee(document.getElementById("globalmap-mount"))'); await asyncio.sleep(1.5); a = await full(MAP); await js('execDashCmd("news")'); s = await state(2.6)
@@ -94,7 +105,10 @@ async def main(base):
             await js('sysOverlay("X", "TEST", "BUCS is stopping")'); s = await state(1.4); m = await js('!!document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest("#sys-overlay")'); tell("the message that BUCS stops is seen", not s["full"] and m, json.dumps(s))
             await js('document.getElementById("sys-overlay").hidden = true; window._bucsStopping = false')
             await js('goSee(document.querySelector(".india-panel"))'); await asyncio.sleep(4); a = await full(INDIA); await ctrl_k(); s = await state(1.0); tell("the same over a region map", bool(a["full"]) and s["full"] == a["full"] and s["top"] and s["seen"] == "NEXUS", json.dumps([a, s]))
-            await esc(); await asyncio.sleep(.4); await js('AgentLink.run({ action: "fullscreen", on: false })'); s = await state(1.2); tell("“exit full screen” ends it", not s["full"] and not s["standin"] and not s["nexus"], json.dumps(s))
+            r = await js('(() => { const r = document.querySelector("#nexus .nx-back").getBoundingClientRect(); return [r.x + 30, r.bottom - 60]; })()')
+            for kind in ("mousePressed", "mouseReleased"): await send("Input.dispatchMouseEvent", type=kind, x=r[0], y=r[1], button="left", clickCount=1)
+            s = await state(.6); tell("a click beside it closes it, the map stays in full screen", s["full"] == a["full"] and not s["nexus"] and not s["top"], json.dumps(s))
+            await js('AgentLink.run({ action: "fullscreen", on: false })'); s = await state(1.2); tell("“exit full screen” ends it", not s["full"] and not s["standin"] and not s["nexus"], json.dumps(s))
             tell("no error in the page", not errs, str(errs[:3]) if errs else "")
             t.cancel()
     finally:

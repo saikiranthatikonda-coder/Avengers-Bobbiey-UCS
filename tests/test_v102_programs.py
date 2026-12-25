@@ -1002,6 +1002,18 @@ class OverTheFocusView(unittest.TestCase):
                     self.assertIn(what.strip('"'), places, f.name)
         self.assertGreater(seen, 3)
 
+    def test_every_section_says_its_name(self):
+        """The view and its list showed only the headline: "TALK. IT CLICKS." Nobody finds HYPERDRIVE there."""
+        js = {f.stem: f.read_text(encoding="utf-8") for f in (ROOT / "static").glob("*.js")}
+        table = js["nexus"][js["nexus"].index("const PLACES = {"):js["nexus"].index("function score")]
+        names = dict(re.findall(r'data-section="([^"]+)">([^<]*)<', "".join(js.values())))
+        self.assertEqual(len(names), 11)
+        for name, headline in names.items():
+            self.assertIn(f'["{name}"', table)                                                       # the same name as in Ctrl+K
+            self.assertNotIn(name, headline)
+        self.assertIn('[e.dataset.section, clean(e.textContent)].filter(Boolean).join(" · ")', js["sectionshell"])
+        self.assertIn('own.title.startsWith(name + " · ")', js["nexus"])
+
     def test_esc_closes_one_layer(self):
         read = lambda n: (ROOT / "static" / f"{n}.js").read_text(encoding="utf-8")
         shell = read("sectionshell")
@@ -1123,17 +1135,20 @@ class OverAFullScreen(unittest.TestCase):
         self.assertLess(stopped, note)
 
     def test_the_browsers_own_full_screen(self):
-        """It shows one element and nothing else. A popover joins its top layer; a browser without popovers leaves the full screen."""
+        """It shows one element, and nothing outside of it reacts any more, except a modal window. Measured in a visible Chrome: a popover is drawn, but dead."""
         js, css = self.read("nexus.js"), self.read("nexus.css")
+        over = js[js.index("function over() {"):js.index("function show(prefill) {")]
+        self.assertIn('document.createElement("dialog")', over)
+        self.assertIn("d.showModal()", over)
+        self.assertIn("catch (e) { under(); document.exitFullscreen()", over)                      # no such window: then without full screen
+        self.assertIn('d.addEventListener("close", () => { if (carrier === d) close(); });', over)  # a phone's back button closes it too
         show = js[js.index("function show(prefill) {"):js.index("function close() {")]
-        self.assertLess(show.index("root.hidden = false"), show.index("root.showPopover()"))
-        self.assertLess(show.index("root.showPopover()"), show.index("inp.focus({ preventScroll: true });"))
-        self.assertIn("catch (e) { document.exitFullscreen()", show)
+        self.assertLess(show.index("over();"), show.index("inp.focus({ preventScroll: true });"))  # moving it would take the cursor away again
         close = js[js.index("function close() {"):]
-        self.assertLess(close.index('root.removeAttribute("popover")'), close.index("prevFocus.focus("))
-        rule = re.search(r"#nexus\[popover\] \{([^}]*)\}", css)[1]                              # nothing the browser gives a popover may stay
-        for prop in ("width", "height", "margin", "border", "padding", "background", "color", "overflow"):
-            self.assertRegex(rule, rf"(^|\s){prop}[\w-]*:", prop)
+        self.assertLess(close.index("under();"), close.index("prevFocus.focus("))
+        rule = re.search(r"#nexus-over \{([^}]*)\}", css)[1]                                       # nothing the browser gives such a window may stay
+        for prop in ("inset", "width", "height", "max-width", "max-height", "margin", "border", "padding", "background", "color", "overflow"):
+            self.assertRegex(rule, rf"(^|\s){prop}:", prop)
 
     def test_going_somewhere_leaves_it(self):
         link, app, shell, lens = (self.read(n) for n in ("agentlink.js", "app.js", "sectionshell.js", "forge.js"))

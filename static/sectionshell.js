@@ -63,8 +63,9 @@
     return id;
   }
 
+  // v10.2: eleven sections have a headline that doesn't say what they are called ("TALK. IT CLICKS."): data-section holds the name
   function titleOf(s) {
-    const t = [...s.sec.querySelectorAll(".bs-title, .panel-title")].map(e => clean(e.textContent)).filter(Boolean);
+    const t = [...s.sec.querySelectorAll(".bs-title, .panel-title")].map(e => [e.dataset.section, clean(e.textContent)].filter(Boolean).join(" · ")).filter(Boolean);
     if (!t.length) return s.id.replace(/-(mount|row)$/, "").replace(/-/g, " ").toUpperCase();
     return t.length > 2 ? `${t[0]} · ${t[1]} +${t.length - 2}` : t.join(" · ");
   }

@@ -26,7 +26,7 @@
     <div class="ft-head">
       <div class="ft-head-txt">
         <div class="ft-kicker">TRAVEL MODE · SURROUNDINGS · LIVE</div>
-        <div class="bs-title" id="tv-title">WHERE ARE YOU WORKING FROM?</div>
+        <div class="bs-title" id="tv-title" data-section="TRAVEL MODE">WHERE ARE YOU WORKING FROM?</div>
         <div class="bs-sub" id="tv-sub">reading location…</div>
       </div>
       <div class="ft-actions"><button class="cmd-btn" type="button" data-tv="refresh" title="Fetch everything again now">↻ REFRESH</button></div>

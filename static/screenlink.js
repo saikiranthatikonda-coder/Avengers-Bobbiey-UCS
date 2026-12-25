@@ -31,7 +31,7 @@
     <div class="ft-head">
       <div class="ft-head-txt">
         <div class="ft-kicker">SCREEN LINK · DIGITAL DISPLAYS · LIVE CONTENT</div>
-        <div class="bs-title">CONNECT A SCREEN</div>
+        <div class="bs-title" data-section="SCREEN LINK">CONNECT A SCREEN</div>
         <div class="bs-sub" id="sl-sub">reading screens…</div>
       </div>
       <div class="ft-actions"><label class="sl-viewpick">SHOW <select id="sl-view" aria-label="What a newly connected screen shows"></select></label></div>

@@ -154,7 +154,7 @@
       <div class="ft-head">
         <div class="ft-head-txt">
           <div class="ft-kicker">ROUTINE FORGE · AI ON A SCHEDULE · LIVE</div>
-          <div class="bs-title">SAY IT ONCE. IT KEEPS RUNNING.</div>
+          <div class="bs-title" data-section="ROUTINE FORGE">SAY IT ONCE. IT KEEPS RUNNING.</div>
           <div class="bs-sub">Write a schedule the way you'd say it. BUCS shows how it understood you, then briefs you, asks an agent or runs a Mission Swarm on time, with every fact sourced.</div>
         </div>
         <div class="ft-actions"><span class="fg-stat" id="fg-stat"></span></div>
