@@ -863,9 +863,12 @@ class SelfTest(unittest.TestCase):
         child = "import subprocess, sys, time; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); print(p.pid, flush=True); time.sleep(60)"
         p = sbx.background([sys.executable, "-c", child], stdout=subprocess.PIPE, creationflags=sbx.NO_WINDOW)
         try:
-            both = [psutil.Process(p.pid), psutil.Process(int(p.stdout.readline()))]
+            both, own = [psutil.Process(p.pid), psutil.Process(int(p.stdout.readline()))], psutil.Process().nice()
             for x in both:
-                self.assertTrue(x.nice() == psutil.BELOW_NORMAL_PRIORITY_CLASS if sys.platform == "win32" else x.nice() >= 10)
+                if sys.platform == "win32":
+                    self.assertEqual(x.nice(), psutil.BELOW_NORMAL_PRIORITY_CLASS)
+                else:
+                    self.assertGreaterEqual(x.nice(), min(own + 10, 19), f"this test itself has {own}")        # what counts is the distance: GitHub's Macs start everything at -10
             sbx.stop_all()
             self.assertIsNotNone(p.poll())
             self.assertEqual(psutil.wait_procs(both, timeout=5)[1], [])
@@ -1160,6 +1163,9 @@ class OverAFullScreen(unittest.TestCase):
         self.assertLess(stop.index("BucsFull.makeRoom()"), stop.index('$("#sys-overlay").hidden = false'))
         ask = link[link.index("function addAsk() {"):]
         self.assertLess(ask.index("makeRoom(inp)"), ask.index("inp.focus()"))
+        self.assertIn('document.addEventListener("focusin", e => { if (performance.now() - goSee.hand < 1500 && !floats(e.target)) makeRoom(e.target); });', link)
+        fill = link[link.index("  function fullscreen(m) {"):]
+        self.assertLess(fill.index("letGo(el);"), fill.index("fill(el);"))                        # nothing is typed into a field behind it
         see = lens[lens.index("async function explain(id) {"):]
         self.assertLess(see.index("goSee(x.sec)"), see.index("const inOv ="))                     # AI LENS opens where the section is by then
 
