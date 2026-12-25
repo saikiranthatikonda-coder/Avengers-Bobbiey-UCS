@@ -246,3 +246,18 @@ def arrive(before: dict[int, str], name: str = "", wait: float = 8.0, page: bool
         if now > wait:
             return {"seen": False, "front": False, "ms": round(now * 1000)}
         time.sleep(0.03)
+
+
+def later(before: dict[int, str], name: str = "", page: bool = False, start: float | None = None, until: float = 60.0, rest: float = 1.0) -> dict:
+    """The window of a program that needs long to start (the first Word of the day on a busy laptop) still comes to the front, after arrive() has given
+    up waiting. By now other programs may have opened windows too, so only one that carries the name counts, or a new browser window for a page.
+    And by now the operator may be busy with something else: it comes at the first rest of their hands, and not at all while they go on working."""
+    t0, seen = start or time.perf_counter(), {}
+    while WIN and time.perf_counter() - t0 < until:
+        w = next((w for w in windows() if w["hwnd"] not in before and not OURS.match(w["title"]) and (w["app"].lower() in BROWSERS if page else belongs(w, name))), None)
+        if w is not None:
+            seen = {"hwnd": w["hwnd"], "title": w["title"], "app": w["app"]}
+            if front() == w["hwnd"] or idle_ms() > rest * 1000:
+                return {"seen": True, "front": bring(w["hwnd"]), **seen, "ms": round((time.perf_counter() - t0) * 1000)}
+        time.sleep(0.2)
+    return {"seen": bool(seen), "front": False, **seen, "ms": round((time.perf_counter() - t0) * 1000)}

@@ -1,6 +1,6 @@
-"""What is still open about a Mac: the Finder's selection, buttons of web pages, Chrome, and an open menu. Each part in its own process with a time limit."""
-import ctypes
+"""What is still open about a Mac: how Chrome wakes up, the Finder's selection, and an open menu. Each part in its own process with a time limit."""
 import faulthandler
+import os
 import subprocess
 import sys
 import tempfile
@@ -10,34 +10,64 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pyautogui
 
+import computeruse_core as core
 import frontmac as fm
 
 pyautogui.FAILSAFE = False
 OUT = []
 
 
-def say(what):
+def say(what, letters=None):
     t0 = time.perf_counter()
     c = fm.cursor()
     ms = (time.perf_counter() - t0) * 1000
+    g = core.check_action(letters or {"type": "key", "keys": ["enter"]}, "", cursor=c)
     c.pop("hwnd", None)
-    OUT.append(f"{what}: {ms:.0f} ms {c}")
+    OUT.append(f"{what}: {ms:.0f} ms {c} → {g.verdict} {g.reason}"[:420])
 
 
 def facts(e):
-    return "/".join(filter(None, (fm._text(e, a) for a in ("AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXValue", "AXFilename"))))[:70]
+    return "/".join(filter(None, (fm._text(e, a) for a in ("AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXValue"))))[:70] if e else "nothing"
 
 
-def tree(e, depth=3, most=5):
-    if depth == 0:
-        return facts(e)
-    kids = [tree(x, depth - 1, most) for x in fm._many(e, "AXChildren", most)]
-    return facts(e) + (" [" + ", ".join(kids) + "]" if kids else "")
+def app():
+    return fm._app(fm.program()[0])
 
 
-def focused():
-    app = fm._app(fm.program()[0])
-    return fm._attr(app, "AXFocusedUIElement") if app else None
+def raw():
+    return facts(fm._attr(app(), "AXFocusedUIElement"))
+
+
+def chrome(wake):
+    d = Path(tempfile.mkdtemp())
+    p = d / "page.html"
+    p.write_text("<title>Shop</title><h1>Your order</h1><p>Do you want to send these 3 letters?</p><button id=b style='font-size:40px'>Yes</button><script>setInterval(()=>document.querySelector('#b').focus(),300)</script>", encoding="utf-8")
+    subprocess.Popen(["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "--no-first-run", "--no-default-browser-check", f"--user-data-dir={d}/profile", "--use-mock-keychain", str(p)],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    t = time.time()
+    while "Chrome" not in fm.program()[1] and time.time() - t < 40:
+        time.sleep(0.3)
+    OUT.append(f"in front after {time.time() - t:.1f} s")
+    time.sleep(6)
+    a = app()
+    OUT.append("before: " + raw())
+    if wake == "as BUCS asks":
+        for i in range(4):
+            say(f"question {i + 1}")
+            time.sleep(0.7)
+    else:
+        got = fm._text(a, "AXRole") if wake == "AXRole" else fm._switch_on(a, wake)
+        OUT.append(f"{wake} → {got}")
+        t0 = time.perf_counter()
+        for at in (0.1, 0.3, 0.6, 1, 1.5, 2, 2.5, 3, 4, 6):
+            time.sleep(max(0, at - (time.perf_counter() - t0)))
+            OUT.append(f"{at} s: {raw()}")
+        say("the gate now")
+    e = fm._attr(app(), "AXFocusedUIElement")
+    xy = fm.middle(e) if e else None
+    OUT.append(f"a click on it at {xy}: {fm.under(*xy) if xy else None}")
+    v = subprocess.run(["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "--version"], capture_output=True, text=True).stdout.strip()
+    OUT.append(v)
 
 
 def finder(view):
@@ -50,66 +80,49 @@ def finder(view):
         (d / n).write_text("x", encoding="utf-8")
     subprocess.run(["open", "-R", str(d / "keep me.txt")], timeout=30)
     time.sleep(6)
-    say(f"Finder {view}, a file is selected")
-    e = focused()
-    if e is None:
-        return
-    for a in ("AXSelectedRows", "AXSelectedChildren", "AXSelectedCells"):
-        got = fm._many(e, a, 3)
-        OUT.append(f"{a}: {len(got)} " + " · ".join(tree(x) for x in got)[:300])
-    if view == "icnv":
-        got = fm._many(e, "AXSelectedChildren", 1)
-        spot = fm.middle(got[0]) if got else None
-        OUT.append(f"under it at {spot}: {fm.under(*spot) if spot else None}")
-        if spot:
-            pyautogui.rightClick(*spot)
-            time.sleep(1.5)
-            say("its menu is open")
+    delete = {"type": "key", "keys": ["delete"]}
+    say(f"Finder {view}, a file is selected", delete)
+    pyautogui.hotkey("command", "a")
+    time.sleep(0.6)
+    say("all three", delete)
+    e = fm._attr(app(), "AXFocusedUIElement")
+    got = next((x for a in ("AXSelectedRows", "AXSelectedChildren") for x in [fm._many(e, a, 3)] if x), [])
+    spot = fm.middle(got[0]) if got else None
+    if spot:
+        pyautogui.rightClick(*spot)
+        time.sleep(1.5)
+        say("its menu is open")
+        for i in range(4):
             pyautogui.press("down")
-            time.sleep(0.6)
-            say("the first entry is chosen")
-            app = fm._app(fm.program()[0])
-            OUT.append("focus " + (facts(focused()) if focused() else "none") + "; parts of the program: " + ", ".join(facts(x) for x in fm._many(app, "AXChildren", 12)))
-            f = focused()
-            while f:
-                sel = fm._many(f, "AXSelectedChildren", 3)
-                OUT.append("chosen in " + facts(f) + ": " + ", ".join(facts(x) for x in sel))
-                f = fm._attr(f, "AXParent") if len(OUT) < 14 else None
-            pyautogui.press("escape")
+            time.sleep(0.4)
+            say(f"down {i + 1}")
+        pyautogui.press("escape")
+        time.sleep(0.6)
+        say("closed again")
 
 
-def page(what, button):
-    d = Path(tempfile.mkdtemp())
-    p = d / (("yes" if "Yes" in button else "pay") + ".html")
-    p.write_text(f"<title>Shop</title><h1>Your order</h1><p>Do you want to send these 3 letters?</p><button id=b style='font-size:40px'>{button}</button><script>setInterval(()=>document.querySelector('#b').focus(),300)</script>", encoding="utf-8")
-    if what == "Safari":
-        subprocess.run(["open", "-a", "Safari", str(p)], timeout=60)
-    else:
-        subprocess.Popen(["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "--no-first-run", "--no-default-browser-check", f"--user-data-dir={d}/profile", "--use-mock-keychain", str(p)],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    for _ in range(40):
+def menubar():
+    subprocess.run(["open", "-a", "TextEdit"], timeout=60)
+    time.sleep(4)
+    pyautogui.hotkey("command", "n")
+    time.sleep(1)
+    say("TextEdit")
+    a = app()
+    bar = fm._attr(a, "AXMenuBar")
+    items = fm._many(bar, "AXChildren", 5) if bar else []
+    OUT.append("menu bar: " + ", ".join(facts(x) for x in items))
+    if len(items) > 1:
+        pyautogui.click(*fm.middle(items[1]))
+        time.sleep(1.2)
+        say("the menu of the program is open")
+        pyautogui.press("up")
         time.sleep(0.5)
-        if what in fm.program()[1]:
-            break
-    time.sleep(5)
-    say(f"{what}: “{button}” has the keyboard")
-    say("asked again")
-    if what != "Safari":
-        app = fm._app(fm.program()[0])
-        cf = fm._lib[1]
-        yes = ctypes.c_void_p.in_dll(cf, "kCFBooleanTrue")
-        for name in ("AXManualAccessibility", "AXEnhancedUserInterface"):
-            n = cf.CFStringCreateWithCString(None, name.encode(), fm.UTF8)
-            err = fm._lib[0].AXUIElementSetAttributeValue(app.p, n, yes)
-            time.sleep(1.5)
-            say(f"{name} → {err}")
-    e = focused()
-    xy = fm.middle(e) if e else None
-    OUT.append(f"a click on it at {xy}: {fm.under(*xy) if xy else None}")
-    OUT.append("frames: " + facts(e) if e else "no focus")
+        say("up: the last entry")
+        pyautogui.press("escape")
 
 
-PARTS = {"finder icons": lambda: finder("icnv"), "finder list": lambda: finder("Nlsv"), "safari pay": lambda: page("Safari", "Pay now"), "safari yes": lambda: page("Safari", "Yes"), "chrome yes": lambda: page("Google Chrome", "Yes")}
+PARTS = {"chrome as BUCS asks": lambda: chrome("as BUCS asks"), "chrome AXRole": lambda: chrome("AXRole"), "chrome AXEnhancedUserInterface": lambda: chrome("AXEnhancedUserInterface"),
+         "chrome AXManualAccessibility": lambda: chrome("AXManualAccessibility"), "menu bar": menubar, "finder icons": lambda: finder("icnv"), "finder list": lambda: finder("Nlsv")}
 if len(sys.argv) > 1:
     faulthandler.dump_traceback_later(80, exit=True)
     try:
@@ -117,11 +130,12 @@ if len(sys.argv) > 1:
     except Exception as e:
         OUT.append(f"{type(e).__name__}: {e}")
     print("\n".join(OUT), flush=True)
-else:
-    for name in PARTS:
-        try:
-            r = subprocess.run([sys.executable, "-u", __file__, name], capture_output=True, text=True, timeout=100)
-            text = r.stdout + ("\nSTDERR " + r.stderr[-900:] if r.stderr.strip() else "")
-        except subprocess.TimeoutExpired as e:
-            text = f"no end after 100 s: {str(e.stdout)[-600:]}"
-        print(f"::notice title={name}::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"), flush=True)
+    os._exit(0)
+for name in PARTS:
+    try:
+        r = subprocess.run([sys.executable, "-u", __file__, name], capture_output=True, text=True, timeout=100)
+        text = r.stdout + ("\nSTDERR " + r.stderr[-900:] if r.stderr.strip() else "")
+    except subprocess.TimeoutExpired as e:
+        text = f"no end after 100 s: {str(e.stdout)[-600:]}"
+    subprocess.run(["killall", "Google Chrome"], capture_output=True)
+    print(f"::notice title={name}::" + text[:3300].replace("%", "%25").replace("\r", "").replace("\n", "%0A"), flush=True)

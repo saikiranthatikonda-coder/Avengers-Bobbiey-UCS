@@ -3,11 +3,14 @@ the windows are made up, and whatever could act on this computer raises."""
 
 import asyncio
 import json
+import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -210,6 +213,24 @@ class InFront(unittest.TestCase):
     def test_off_windows_it_does_not_know(self):
         with mock.patch.object(frontwin, "WIN", False):
             self.assertIsNone(frontwin.arrive({}, "Word", 5)["seen"])
+            self.assertEqual(frontwin.later({}, "Word", until=5)["seen"], False)
+
+    def test_a_slow_program_still_comes_to_the_front(self):
+        self.ws += [win(2, "Reply to Asha", "mailer"), win(3, "Document1 - Word", "WINWORD")]           # by now other windows come and go too
+        r = frontwin.later(self.before, "Word", until=2)
+        self.assertEqual((r["seen"], r["front"], r["hwnd"], self.fronted), (True, True, 3, [3]))
+        self.ws += [win(4, "Song", "player"), win(5, "Page - Google Chrome", "chrome")]
+        self.assertEqual(frontwin.later(self.before, page=True, until=2)["hwnd"], 5)
+        self.assertEqual(frontwin.later(self.before, "Excel", until=0.5)["seen"], False)
+
+    def test_a_late_window_waits_for_a_rest_and_leaves_a_busy_person_alone(self):
+        self.idle = 300                                                                               # a pause between two words is no rest
+        self.ws.append(win(2, "Document1 - Word", "WINWORD"))
+        r = frontwin.later(self.before, "Word", until=0.6)
+        self.assertEqual((r["seen"], r["front"], self.fronted), (True, False, []))
+        threading.Timer(0.4, lambda: setattr(self, "idle", 1200)).start()
+        self.assertTrue(frontwin.later(self.before, "Word", until=5)["front"])
+        self.assertEqual(self.fronted, [2])
 
 
 class TrueAnswers(unittest.TestCase):
@@ -230,6 +251,20 @@ class TrueAnswers(unittest.TestCase):
         def broken():
             raise OSError("the file is missing")
         self.assertEqual(self.shown({}, start=broken), {"ok": False, "say": "Couldn't open Word: the file is missing"})
+
+    def test_the_answer_does_not_wait_for_a_slow_program(self):
+        late, end = [], threading.Event()
+        with mock.patch.object(frontwin, "later", lambda *a, **k: (late.append(a[1]), end.wait(5))):
+            t0 = time.perf_counter()
+            r = self.shown({"seen": False, "front": False, "ms": 8000}, patience=3)
+            self.assertLess(time.perf_counter() - t0, 1.5)
+            self.assertIn("no window of it has appeared yet", r["say"])
+            until = time.time() + 2
+            while not late and time.time() < until:
+                time.sleep(0.01)
+            self.shown({"seen": True, "front": True, "ms": 90}, patience=3)
+        end.set()
+        self.assertEqual(late, ["Word"])
 
     def test_only_the_computers_own_list_can_be_started(self):
         with mock.patch.object(win_actions, "IS_WIN", True), mock.patch.object(win_actions, "IS_MAC", False), mock.patch.object(win_actions, "open_program", side_effect=lambda n, i, p: (n, i)), \
@@ -719,16 +754,45 @@ class SelfTest(unittest.TestCase):
             p.stdout.close()
             sbx.kill_tree(p)
 
-    def test_closing_bucs_ends_it_at_once(self):
-        """v10.1 stayed in the computer's memory until the last test was over: the window hung, and a restart did not come back."""
+    @staticmethod
+    def with_a_slow_website():
+        """A real isolated BUCS with a thread that waits 90 s for an answer."""
         import urllib.request
 
-        from harness import IsolatedServer
-        s = IsolatedServer(owner=True)
-        try:
+        import harness
+        real, popen = harness.copy_app, subprocess.Popen
+
+        def copy(dst):
+            real(dst)
+            with open(dst / "main.py", "a", encoding="utf-8") as f:
+                f.write("\n\ndef a_slow_website():\n    time.sleep(90)\n\n\n@app.get('/api/slow')\nasync def _slow():\n    asyncio.create_task(asyncio.to_thread(a_slow_website))\n    return {}\n")
+        group = {}
+        if os.name == "nt":
+            import ctypes
+            ctypes.WinDLL("kernel32").SetConsoleCtrlHandler(None, False)            # some shells start programs with "ignore Ctrl+C", and that is inherited
+            group = {"creationflags": subprocess.CREATE_NO_WINDOW}                  # a console of its own, so that Ctrl+C reaches only this one
+        with mock.patch.object(harness, "copy_app", copy), mock.patch.object(harness.subprocess, "Popen", lambda *a, **k: popen(*a, **{**group, **k})):
+            s = harness.IsolatedServer(owner=True)
             s.start()
+        urllib.request.urlopen(s.base + "/api/slow", timeout=20).close()
+        return s
+
+    def ended(self, s, t0: float) -> str:
+        """It ends by itself, not only as the last resort after 9 s. What it did not wait for."""
+        s.proc.wait(timeout=30)
+        self.assertLess(time.time() - t0, 8.9)
+        why = (s.dir / ".update" / "closing.log").read_text(encoding="utf-8")
+        self.assertIn("a_slow_website", why)
+        return why
+
+    def test_closing_bucs_ends_it_at_once(self):
+        """A self-test under way, or a thread that waits for a slow website, kept v10.1 in the computer's memory: the window hung, and a restart did not come back."""
+        import urllib.request
+        s = self.with_a_slow_website()
+        try:
             (s.dir / "tests").mkdir(exist_ok=True)
-            (s.dir / "tests" / "test_long.py").write_text("import pathlib, time, unittest\nclass T(unittest.TestCase):\n    def test_long(self):\n        pathlib.Path('long.on').write_text('')\n        time.sleep(90)\n", encoding="utf-8")
+            (s.dir / "tests" / "test_long.py").write_text("import pathlib, time, unittest\nclass T(unittest.TestCase):\n    def test_long(self):\n"
+                                                          "        pathlib.Path('long.on').write_text('')\n        time.sleep(90)\n", encoding="utf-8")
 
             def post(path):
                 r = urllib.request.Request(s.base + path, data=b"{}", headers={"content-type": "application/json"})
@@ -741,8 +805,22 @@ class SelfTest(unittest.TestCase):
             self.assertTrue((s.dir / "long.on").exists(), s.log()[-600:])
             t0 = time.time()
             post("/api/system/shutdown")
-            s.proc.wait(timeout=17)                          # the last safety net comes after 20 s: this is the orderly way
-            self.assertLess(time.time() - t0, 17)
+            self.assertNotIn("communicate", self.ended(s, t0))               # the self-test had been ended before
+        finally:
+            s.stop()
+
+    def test_ctrl_c_in_the_window_ends_it_too(self):
+        s = self.with_a_slow_website()
+        try:
+            t0 = time.time()
+            if os.name == "nt":                                      # a real Ctrl+C, pressed in the server's own console
+                press = ("import ctypes, sys, time; k = ctypes.WinDLL('kernel32'); k.FreeConsole(); assert k.AttachConsole(int(sys.argv[1])); "
+                         "k.SetConsoleCtrlHandler(None, True); assert k.GenerateConsoleCtrlEvent(0, 0); time.sleep(0.5)")
+                subprocess.run([sys.executable, "-c", press, str(s.proc.pid)], check=True, timeout=20, creationflags=subprocess.CREATE_NO_WINDOW)
+            else:
+                s.proc.send_signal(signal.SIGINT)
+            self.assertIn(" stop: ", self.ended(s, t0).splitlines()[0])
+            self.assertEqual(s.proc.returncode, 0)                   # 0 = you wanted it: the launcher doesn't start it again
         finally:
             s.stop()
 
@@ -752,7 +830,7 @@ class TestWindow(unittest.TestCase):
         """PowerShell doesn't tell $notes from $Notes: a switch of that name once took the test window's largest field away, unseen."""
         ps = (ROOT / "tools" / "real_window.ps1").read_text(encoding="utf-8")
         params = {x.lower() for x in re.findall(r"\]\$(\w+)", re.search(r"^param\((.*)\)$", ps, re.M)[1])}
-        self.assertEqual(params, {"seconds", "title", "x", "y", "letter", "question", "fine"})
+        self.assertEqual(params, {"seconds", "title", "x", "y", "letter", "question", "fine", "wait"})
         self.assertEqual(params & {x.lower() for x in re.findall(r"(?m)(?:^|;)\s*\$(\w+)\s*=", ps)}, set())
         self.assertIn('$ErrorActionPreference = "Stop"', ps)
 

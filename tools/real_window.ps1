@@ -1,7 +1,8 @@
 # A small window for tools/real_checks.py control: ordinary Windows fields and buttons, nothing behind them. -Letter: only one large text field,
 # the window in which the simulated person works. -Question "…": a real message box with Yes and No (-Fine: only OK); its answer is the exit code. PowerShell doesn't tell $notes from $Notes: a parameter must never have a variable's name.
-param([int]$Seconds = 300, [string]$Title = "BUCS test window", [int]$X = 60, [int]$Y = 60, [switch]$Letter, [string]$Question = "", [switch]$Fine)
+param([int]$Seconds = 300, [string]$Title = "BUCS test window", [int]$X = 60, [int]$Y = 60, [switch]$Letter, [string]$Question = "", [switch]$Fine, [int]$Wait = 0)
 $ErrorActionPreference = "Stop"                              # a window with a field missing would look like a fault of BUCS
+Start-Sleep -Seconds $Wait                                   # -Wait: a program that takes its time
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 if ($Question) {
   if ($Fine) { exit [int][Windows.Forms.MessageBox]::Show($Question, $Title, "OK", "Information") }

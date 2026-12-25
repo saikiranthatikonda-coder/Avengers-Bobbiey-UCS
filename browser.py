@@ -70,7 +70,12 @@ def open_url(url: str, fullscreen: bool = False, app_mode: bool = True, patience
     r = _open(url, fullscreen, app_mode)
     if r.get("opened") and frontwin.WIN:
         box: dict = {}
-        t = threading.Thread(target=lambda: box.update(frontwin.arrive(before, "", max(8.0, patience), page=True, polite=0 if patience else 1.5)), daemon=True, name="page to the front")
+
+        def show():
+            box.update(frontwin.arrive(before, "", max(8.0, patience), page=True, polite=0 if patience else 1.5))
+            if box.get("seen") is False:
+                frontwin.later(before, page=True)              # the first start of a browser can take longer than that
+        t = threading.Thread(target=show, daemon=True, name="page to the front")
         t.start()
         if patience:
             t.join(patience)

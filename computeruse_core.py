@@ -581,7 +581,7 @@ def at_cursor(action: dict, cur: dict) -> GateResult | None:
     if (line or "enter" in keys) and not presses and (app in TERMINALS or _CONSOLE.search(name)):
         return GateResult(APPROVE, "system", "Enter in a command window runs what is written there")
     if keys in ({"delete"}, {"ctrl", "d"}) and app not in CELLS and (kind in ("item", "option") or kind in ("page", "unknown") and MAILS.search(app)):
-        return GateResult(APPROVE, "delete", f"Delete removes “{name}”" if name and kind != "page" else "Delete may remove the mail that is open")
+        return GateResult(APPROVE, "delete", "Delete may remove the mail that is open" if kind in ("page", "unknown") else f"Delete removes “{name}”" if name else "Delete removes what is selected")
     if enter and not SEARCHY.search(name) and not (presses and kind not in SUBMITS):         # an Enter that presses a harmless button sends nothing
         if MESSAGY.search(name) or app not in EDITORS and (kind in SUBMITS or CHATS.search(f"{title} {app}")):
             return GateResult(APPROVE, "send", "Enter here may send or submit what was typed")

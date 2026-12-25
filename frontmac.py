@@ -11,7 +11,7 @@ import re
 import subprocess
 import sys
 import time
-from ctypes import POINTER, byref, c_bool, c_char_p, c_double, c_float, c_int32, c_long, c_uint32, c_ulong
+from ctypes import POINTER, byref, c_bool, c_char_p, c_double, c_float, c_int32, c_int64, c_long, c_uint32, c_ulong
 from ctypes import c_void_p as Ptr
 
 from gatewords import asks
@@ -22,6 +22,8 @@ KIND = {"AXButton": "button", "AXMenuButton": "button", "AXDisclosureTriangle": 
         "AXTextField": "field", "AXTextArea": "field", "AXComboBox": "field", "AXSearchField": "field", "AXLink": "link", "AXMenuItem": "menu", "AXMenuBarItem": "menu",
         "AXCell": "item", "AXRow": "item", "AXOutlineRow": "item", "AXSlider": "slider", "AXIncrementor": "number", "AXWebArea": "page"}
 LISTS = {"AXOutline", "AXTable", "AXList", "AXBrowser", "AXCollection"}
+BROWSER = re.compile(r"\b(?:chrome|chromium|edge|safari|firefox|brave|opera|vivaldi|arc|zen|orion|duckduckgo)\b", re.I)
+MENU_LAYER = 101                                              # where macOS draws every open menu
 _lib = None
 
 
@@ -38,7 +40,9 @@ def _load():
                 (ax, "AXUIElementSetAttributeValue", c_int32, [Ptr, Ptr, Ptr]), (ax, "AXValueGetValue", c_bool, [Ptr, c_uint32, Ptr]),
                 (cf, "CFStringCreateWithCString", Ptr, [Ptr, c_char_p, c_uint32]), (cf, "CFStringGetCString", c_bool, [Ptr, c_char_p, c_long, c_uint32]),
                 (cf, "CFGetTypeID", c_ulong, [Ptr]), (cf, "CFStringGetTypeID", c_ulong, []), (cf, "CFArrayGetTypeID", c_ulong, []), (cf, "CFArrayGetCount", c_long, [Ptr]),
-                (cf, "CFArrayGetValueAtIndex", Ptr, [Ptr, c_long]), (cf, "CFRetain", Ptr, [Ptr]), (cf, "CFRelease", None, [Ptr])):
+                (cf, "CFArrayGetValueAtIndex", Ptr, [Ptr, c_long]), (cf, "CFRetain", Ptr, [Ptr]), (cf, "CFRelease", None, [Ptr]),
+                (cf, "CFBooleanGetTypeID", c_ulong, []), (cf, "CFBooleanGetValue", c_bool, [Ptr]), (cf, "CFDictionaryGetValue", Ptr, [Ptr, Ptr]), (cf, "CFNumberGetValue", c_bool, [Ptr, c_long, Ptr]),
+                (ax, "CGWindowListCopyWindowInfo", Ptr, [c_uint32, c_uint32]), (ax, "CGRectMakeWithDictionaryRepresentation", c_bool, [Ptr, Ptr])):
             f = getattr(lib, name)
             f.restype, f.argtypes = res, args
         _lib = (ax, cf)
@@ -61,12 +65,25 @@ class Ref:
 _names: dict[str, int] = {}
 
 
-def _attr(e: Ref, name: str) -> Ref | None:
-    ax, cf = _lib
+def _word(name: str) -> int:
+    """The name of a property, as the system wants it."""
     if name not in _names:
-        _names[name] = cf.CFStringCreateWithCString(None, name.encode(), UTF8)
+        _names[name] = _lib[1].CFStringCreateWithCString(None, name.encode(), UTF8)
+    return _names[name]
+
+
+def _attr(e: Ref, name: str) -> Ref | None:
     v = Ptr()
-    return Ref(v.value) if ax.AXUIElementCopyAttributeValue(e.p, _names[name], byref(v)) == 0 and v.value else None
+    return Ref(v.value) if _lib[0].AXUIElementCopyAttributeValue(e.p, _word(name), byref(v)) == 0 and v.value else None
+
+
+def _true(e: Ref, name: str) -> bool:
+    v, cf = _attr(e, name), _lib[1]
+    return v is not None and cf.CFGetTypeID(v.p) == cf.CFBooleanGetTypeID() and cf.CFBooleanGetValue(v.p)
+
+
+def _switch_on(e: Ref, name: str) -> int:
+    return _lib[0].AXUIElementSetAttributeValue(e.p, _word(name), Ptr.in_dll(_lib[1], "kCFBooleanTrue"))
 
 
 def _text(e: Ref, name: str) -> str:
@@ -140,11 +157,63 @@ def _name(e: Ref) -> str:
 
 
 def _row(e: Ref) -> str:
-    """What is selected in a list: its first words."""
+    """What is selected in a list: "report.pdf", "report.pdf and 3 more", or nothing."""
     for a in ("AXSelectedRows", "AXSelectedChildren", "AXSelectedCells"):
-        for r in _many(e, a, 1):
-            return _name(r) or next((w for w in _words(r, 30, 0.1)), "")[:120]
+        got = _many(e, a)
+        if got:
+            return (_first(got[0]) or "what is selected")[:100] + (f" and {len(got) - 1} more" if len(got) > 1 and a != "AXSelectedCells" else "")
     return ""
+
+
+def _first(e: Ref, deep: int = 4) -> str:
+    """The name of a row or a picture: its own, or the first words in it (the Finder writes a file's name into a text field, or on its picture)."""
+    s = _text(e, "AXValue") if _text(e, "AXRole") in ("AXTextField", "AXStaticText", "AXTextArea") else ""
+    s = s or _name(e)
+    for x in _many(e, "AXChildren", 12) if not s and deep else []:
+        s = _first(x, deep - 1)
+        if s:
+            break
+    return s
+
+
+def _menu(app: Ref, pid: int) -> str | None:
+    """An open menu has the keyboard, whatever else says so: the entry that Return would choose ("" = none yet), or None without an open menu."""
+    ax, cf = _lib
+    screen, n, rect = Ref(ax.CGWindowListCopyWindowInfo(1, 0)), c_int64(), (c_double * 4)()
+
+    def number(w, key):
+        v = cf.CFDictionaryGetValue(w, _word(key))
+        return n.value if v and cf.CFNumberGetValue(v, 4, byref(n)) else None
+    opened, chosen = False, None
+    for i in range(cf.CFArrayGetCount(screen.p) if screen.p else 0):
+        w = cf.CFArrayGetValueAtIndex(screen.p, i)
+        if number(w, "kCGWindowLayer") != MENU_LAYER or number(w, "kCGWindowOwnerPID") != pid:
+            continue
+        opened, box, v = True, cf.CFDictionaryGetValue(w, _word("kCGWindowBounds")), Ptr()
+        if chosen or not box or not ax.CGRectMakeWithDictionaryRepresentation(box, rect):
+            continue
+        if ax.AXUIElementCopyElementAtPosition(app.p, rect[0] + rect[2] / 2, rect[1] + min(16, rect[3] / 2), byref(v)) or not v.value:
+            continue
+        e = Ref(v.value)
+        for _ in range(4):
+            if e is None or _text(e, "AXRole") == "AXMenu":
+                break
+            e = _attr(e, "AXParent")
+        chosen = next((_name(x) for x in _many(e, "AXChildren") if _true(x, "AXSelected")), None) if e else None
+    return (chosen or "") if opened else None
+
+
+def _focus(app: Ref, name: str) -> Ref | None:
+    """What has the keyboard. A browser tells it only when it has noticed that somebody asks, and its first answers can be empty."""
+    e = _attr(app, "AXFocusedUIElement")
+    if e is None and BROWSER.search(name):
+        _text(app, "AXRole")
+        for wait in (0.1, 0.2, 0.4, 0.8):
+            time.sleep(wait)
+            e = _attr(app, "AXFocusedUIElement")
+            if e is not None:
+                break
+    return e
 
 
 def _words(e: Ref, most: int = 160, seconds: float = 0.2) -> list[str]:
@@ -191,14 +260,17 @@ def cursor() -> dict:
     app = _app(pid) if allowed() else None
     if app is None:
         return out
-    win = _attr(app, "AXFocusedWindow")
-    e = _attr(app, "AXFocusedUIElement")
+    win, e, entry = _attr(app, "AXFocusedWindow"), _focus(app, name), _menu(app, pid)
     if win:
         out["title"] = _text(win, "AXTitle")[:200]
+    if entry is not None:
+        return {**out, "kind": "menu", "name": entry}
+    if e is None and BROWSER.search(name):
+        out["kind"] = "unknown"                               # a page that says nothing about itself may well be a form
     if e:
         out.update(kind=_kind(e), name=_name(e))
         if _text(e, "AXRole") in LISTS:
-            out["name"] = _row(e) or out["name"]
+            out["name"] = _row(e)                             # the name of the list itself says nothing about what is selected
     box = win
     for part in (_many(win, "AXSheets", 1) or [x for x in _many(win, "AXChildren", 40) if _text(x, "AXRole") == "AXSheet"][:1]) if win else []:
         box = part                                            # a question of the program, attached to its window
