@@ -36,6 +36,29 @@ ALWAYS_TESTS = ("test_security",)
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
+RUNNING: set[subprocess.Popen] = set()                      # test runs and test servers under way
+
+
+def background(args: list, **kw) -> subprocess.Popen:
+    """A long job behind the person's back: it gives way to everything they do, and closing BUCS ends it (stop_all)."""
+    if os.name == "nt":
+        kw["creationflags"] = kw.get("creationflags", 0) | 0x4000       # below normal; whatever it starts inherits that
+    else:
+        kw["start_new_session"] = True                                  # a group of its own, so that kill_tree() finds all of it
+        args = ["nice", "-n", "10", *args] if shutil.which("nice") else args
+    RUNNING.difference_update([p for p in RUNNING if p.poll() is not None])
+    p = subprocess.Popen(args, **kw)
+    RUNNING.add(p)
+    return p
+
+
+def stop_all() -> None:
+    """BUCS is closing. A test run that went on would keep the computer busy and the closed program in its memory."""
+    for p in list(RUNNING):
+        kill_tree(p)
+    RUNNING.clear()
+
+
 def sha(b: bytes | None) -> str | None:
     return None if b is None else hashlib.sha256(b).hexdigest()
 
@@ -170,6 +193,8 @@ def kill_tree(proc) -> None:
         if os.name == "nt":
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=15,
                            creationflags=NO_WINDOW)
+        elif os.getpgid(proc.pid) == proc.pid:
+            os.killpg(proc.pid, 9)
         else:
             proc.kill()
         proc.wait(timeout=10)
@@ -197,7 +222,7 @@ def run_tests_sync(box: Path, modules: list[str], python: str, timeout: float = 
     if not modules:
         return {"ok": None, "skipped": "no tests/ in this install (customer build)", "modules": []}
     t0 = time.time()
-    proc = subprocess.Popen([python, "-m", "unittest", *[f"tests.{m}" for m in modules]], cwd=box,
+    proc = background([python, "-m", "unittest", *[f"tests.{m}" for m in modules]], cwd=box,
                             env=scrubbed_env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             creationflags=NO_WINDOW)
     try:
@@ -225,7 +250,7 @@ def boot_check_sync(box: Path, python: str, timeout: float = 90) -> dict:
     log_path = Path(box) / "server.log"
     t0 = time.time()
     with open(log_path, "wb") as log:
-        proc = subprocess.Popen([python, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port)],
+        proc = background([python, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port)],
                                 cwd=box, env=scrubbed_env(), stdout=log, stderr=subprocess.STDOUT,
                                 creationflags=NO_WINDOW)
         try:

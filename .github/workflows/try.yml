@@ -23,3 +23,18 @@ jobs:
         with: { python-version: "3.11", cache: pip }
       - run: pip install -r requirements.txt numpy==2.2.0
       - run: python tools/real_checks.py ${{ matrix.check }}
+  suite:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        part: [0, 1, 2]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env: { PYTHONUTF8: "1" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python try/part.py ${{ matrix.part }} 3

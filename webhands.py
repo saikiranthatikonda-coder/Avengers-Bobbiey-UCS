@@ -131,8 +131,7 @@ def nodes(text: str) -> list[dict]:
 
 def page(text: str, secrets: list[str] | None = None) -> tuple[list[dict], list[str]]:
     """(controls with their Playwright refs, the words on the page)."""
-    from computeruse_core import PLAIN
-    from reflex import norm
+    from gatewords import asks
     ns, items, words, order = nodes(text), [], [], []
     hide = [s for s in secrets or [] if s]
 
@@ -176,7 +175,7 @@ def page(text: str, secrets: list[str] | None = None) -> tuple[list[dict], list[
                 it["on"] = True
             if a.get("active"):
                 it["focus"] = True
-            if PLAIN.match(norm(it["name"])):
+            if asks(it["name"]):
                 it["near"] = " ".join(w for w in order[-14:] if len(w.split()) > 2 or w[-1:] in "?!")[:500]
             if it["name"] or it["kind"] in ("field", "list"):
                 items.append(it)
