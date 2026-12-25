@@ -93,7 +93,7 @@ def _shown(label: str, start, patience: float) -> dict:
     """Start something and see to it that its window is in front. Waits `patience` seconds for the answer; a program that needs longer is
     still brought to the front when its window appears. With more than two seconds of patience somebody waits to work in it: then it does not
     wait for a rest of the operator's hands, and the answer is certain. {"ok", "say", "front": True / False / None = not known yet}"""
-    before, t0, box = frontwin.known(), time.perf_counter(), {}
+    before, t0, box, known = frontwin.known(), time.perf_counter(), {}, threading.Event()
     work = patience > 2
 
     def run():
@@ -101,11 +101,14 @@ def _shown(label: str, start, patience: float) -> dict:
             start()
         except Exception as e:
             box["error"] = str(e)
+            known.set()
             return
         box.update(frontwin.arrive(before, label, patience if work else 10.0, start=t0, polite=0 if work else 1.5))
-    t = threading.Thread(target=run, daemon=True, name="open " + label[:24])
-    t.start()
-    t.join(patience + 2 if work else patience)
+        known.set()
+        if box.get("seen") is False:
+            frontwin.later(before, label, start=t0)            # it takes its time: the answer is given, the window still comes to the front
+    threading.Thread(target=run, daemon=True, name="open " + label[:24]).start()
+    known.wait(patience + 2 if work else patience)
     if "error" in box:
         return {"ok": False, "say": f"Couldn't open {label}: {box['error']}"}
     if box.get("seen") and not box["front"]:

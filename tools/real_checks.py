@@ -394,13 +394,15 @@ class Person:
         time.sleep(0.05)
         return bool(ok)
 
-    def goes_on(self, seconds: float = 1.0) -> None:
+    def goes_on(self, seconds: float = 1.0) -> threading.Thread:
         """Writes on while BUCS works."""
         def run():
             for _ in range(int(seconds / 0.08)):
                 self.write("x")
                 time.sleep(0.08)
-        threading.Thread(target=run, daemon=True).start()
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        return t
 
     def closes(self, hwnd: int) -> None:
         pid = self.fw.program(hwnd)[1]
@@ -443,7 +445,7 @@ def with_a_person(b: Bucs) -> None:
             me.goes_on()
         said = b.say(text)
         true = not said.endswith(" is open.") or fw.front() in new()
-        until(lambda: came, 12)
+        until(lambda: came, 45)                               # the first start of a browser on a new machine takes more than ten seconds
         time.sleep(1.5)
         stop.set()
         hs, at = new(), fw.front()
@@ -513,6 +515,24 @@ def with_a_person(b: Bucs) -> None:
     mine = asyncio.run(text_in(me.hwnd))
     steps = (r.get("run") or {}).get("steps") or []
     note("An unknown program stops the chain", "must not appear" not in mine and not r.get("ok") and len(steps) == 1, "; ".join(f"{s['action']}: {s['result']}" for s in steps) or str(r)[:160])
+
+    # A program that takes its time. Its window appears while the person is writing: it waits for their first rest, then it comes to the front
+    import win_actions
+    me.works()
+    t0 = time.perf_counter()
+    pen = me.goes_on(18)
+    said = win_actions._shown("Slow Program", lambda: own_window("-Title", "Slow Program", "-Letter", "-Wait", "12", "-Seconds", "90"), 0.9)
+    answered = time.perf_counter() - t0
+    win = until(lambda: next((w["hwnd"] for w in fw.windows() if w["title"] == "Slow Program"), None), 40, 0.05) or 0
+    shown = time.perf_counter() - t0
+    pen.join()
+    wrote, left_alone = time.perf_counter() - t0, bool(win) and fw.front() == me.hwnd
+    came = until(lambda: fw.front() == win, 30, 0.02)
+    front = time.perf_counter() - t0
+    note("A slow program still comes to the front, at the first rest", bool(win and 10 < shown < wrote and left_alone and came and answered < 1.5 and said["say"] == "Opening Slow Program."),
+         f"answered after {answered:.1f} s (“{said['say']}”); its window was there after {shown:.1f} s, {'behind the person who was writing' if left_alone else 'NOT behind the person who was writing'}; "
+         f"the person wrote for {wrote:.1f} s; {f'{front - wrote:.1f} s later it was in front' if came else 'it never came to the front'}")
+    me.closes(win)
 
     # Delete on a selected file asks first. The person's own Delete key then removes it: so the file really was in reach
     folder = Path(tempfile.mkdtemp(prefix="bucs-check-"))

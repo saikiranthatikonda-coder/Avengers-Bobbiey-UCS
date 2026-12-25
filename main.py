@@ -368,6 +368,10 @@ async def lifespan(app: FastAPI):
         tts.stop()
         if "evolution_sandbox" in sys.modules:
             sys.modules["evolution_sandbox"].stop_all()        # v10.2: a self-test under way ends with BUCS
+        state["closed_at"] = time.time()                       # everything is saved and switched off: _end_anyway counts from here
+        program = getattr(sys.modules.get("__main__"), "__spec__", None)
+        if program and program.name.startswith("uvicorn"):     # Ctrl+C ends it too; never when a test or another program holds this app
+            _end_anyway("stop")
 
 
 app = FastAPI(lifespan=lifespan, title="JARVIS")
@@ -2119,9 +2123,32 @@ def _exit_soon(reason: str) -> None:
     import signal
     request_exit(Path(__file__).parent, reason)
     asyncio.get_running_loop().call_later(0.8, signal.raise_signal, signal.SIGINT)
+    _end_anyway(reason)
 
-    def gone():                                                # v10.2: a thread that still waits for a slow answer must not keep the closed BUCS (or its restart) hanging
-        time.sleep(20)
+
+def _end_anyway(reason: str) -> None:
+    """v10.2: a thread that waited for a slow answer kept the closed BUCS in memory and its restart from coming back. Now BUCS ends 1.5 s after
+    everything is saved and switched off, at the latest after 9 s, and writes down what it did not wait for: names of functions, no contents."""
+    if state.get("ending"):
+        return
+    state["ending"], loop = reason, asyncio.get_running_loop()
+
+    def gone():
+        end = time.time() + 9
+        while time.time() < end and time.time() - state.get("closed_at", end) < 1.5:
+            time.sleep(0.1)
+        try:
+            import faulthandler
+            with open(Path(__file__).parent / ".update" / "closing.log", "w", encoding="utf-8") as f:
+                f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {reason}: ended without waiting for these\n")
+                for t in asyncio.all_tasks(loop):
+                    f.write(f"task {getattr(t.get_coro(), '__qualname__', '?')}: " + " < ".join(f"{Path(s.f_code.co_filename).name}:{s.f_lineno}" for s in t.get_stack(limit=3)) + "\n")
+                f.flush()
+                faulthandler.dump_traceback(file=f, all_threads=True)
+        except Exception:
+            pass
+        if "evolution_sandbox" in sys.modules:
+            sys.modules["evolution_sandbox"].stop_all()
         os._exit(0)
     threading.Thread(target=gone, daemon=True, name="closing").start()
 
