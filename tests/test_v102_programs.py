@@ -868,7 +868,7 @@ class SelfTest(unittest.TestCase):
                 if sys.platform == "win32":
                     self.assertEqual(x.nice(), psutil.BELOW_NORMAL_PRIORITY_CLASS)
                 else:
-                    self.assertGreaterEqual(x.nice(), min(own + 10, 19), f"this test itself has {own}")        # what counts is the distance: GitHub's Macs don't start at 0
+                    self.assertGreaterEqual(x.nice(), min(own + 10, 19), f"this test itself has {own}")        # what counts is the distance: GitHub's Macs start everything at -10
             sbx.stop_all()
             self.assertIsNotNone(p.poll())
             self.assertEqual(psutil.wait_procs(both, timeout=5)[1], [])

@@ -1,4 +1,4 @@
-# An experiment on a work branch; not part of the product and never on main.
+# Work branch at rest: this only ends older experiments that still wait for a machine.
 name: Try
 on:
   push:
@@ -9,17 +9,7 @@ concurrency:
   group: try-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  nice:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15-intel, macos-15, macos-26, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    env: { PYTHONUTF8: "1" }
+  rest:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with: { python-version: "3.11", cache: pip }
-      - run: pip install -r requirements.txt numpy==2.2.0
-      - run: python try/numbers.py
+      - run: echo "nothing to try at the moment"
