@@ -438,10 +438,14 @@ The senses are separate modules; `connection.py` only collects what they say.
 - **In the page** `userLat`/`userLon` is the place shown; only `userFix` says that it is this device's own GPS. Send it to the server as
   the browser's position only then. `placeFrom(source)` names a source in words.
 - **Words:** `plain.why(error)`, `plain.many(3, "alert")`, in the page `many(3, "alert")`. No Python error texts, no "(s)": BUCS reads its texts aloud.
-- **Nothing opens behind the FOCUS view (v10.2).** It covers the page at z-index 8000. A window that floats over the page has a higher one or a
-  `.ss-lock` rule in `sectionshell.css` (a test reads every `position: fixed` in `static/`). Go to a place with `goSee(el)`, never with
-  `scrollIntoView`: the view goes along or makes room. What closes with Esc listens where the cursor can be, and calls `preventDefault()`:
-  one Esc closes one layer.
+- **Nothing opens behind what fills the screen (v10.2).** The FOCUS view covers the page at z-index 8000, a map or a section in full screen at
+  9000, the camera at 9050; Ctrl+K lies above them at 9100. A window that floats over the page has a higher number than 8000 or a `.ss-lock`
+  rule in `sectionshell.css` (a test reads every `position: fixed` in `static/`). Go to a place with `goSee(el)`, never with `scrollIntoView`:
+  the view goes along or makes room, and a full screen ends (`BucsFull.makeRoom`). What closes with Esc calls `preventDefault()`; what lies
+  lower listens on `window` and asks `defaultPrevented`: one Esc closes one layer.
+- **The browser's own full screen** shows one element, and nothing outside of it reacts any more. A popover is drawn over it and stays dead;
+  only a modal `<dialog>` works (`nexus.js`). Chrome without a window refuses full screen ("not granted"): test it in a visible one, on CI.
+- **A section's name** stands in its headline, or in `data-section` on it ("TALK. IT CLICKS." is HYPERDRIVE), the same as in `PLACES` (`nexus.js`).
 - **The page rests.** `sectionshell.js` gives every block off the screen `.is-away`, which stops its animations. Drawings use
   `frameLoop(canvas, draw)` or `onBeat(fn)` (one shared beat, 30 a second), never an endless `requestAnimationFrame` of their own.
   60 frames only while something is touched or really moves. The reason: every page frame makes the browser restyle *all* running

@@ -31,7 +31,7 @@
     <div class="ft-head">
       <div class="ft-head-txt">
         <div class="ft-kicker">SCREEN LINK · DIGITAL DISPLAYS · LIVE CONTENT</div>
-        <div class="bs-title">CONNECT A SCREEN</div>
+        <div class="bs-title" data-section="SCREEN LINK">CONNECT A SCREEN</div>
         <div class="bs-sub" id="sl-sub">reading screens…</div>
       </div>
       <div class="ft-actions"><label class="sl-viewpick">SHOW <select id="sl-view" aria-label="What a newly connected screen shows"></select></label></div>
@@ -143,7 +143,7 @@
       this.el.remove(); this.el = null; this.h = null;
     },
   };
-  window.addEventListener("keydown", e => { if (e.key === "Escape" && Pad.el && document.pointerLockElement !== Pad.el) Pad.close(); });
+  window.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && Pad.el && document.pointerLockElement !== Pad.el) { e.preventDefault(); Pad.close(); } });
   const say = (t, cls) => { const r = $("#sl-result"); r.className = "sl-result " + (cls || ""); r.textContent = t || ""; };
 
   function viewOptions(cur, remote) {

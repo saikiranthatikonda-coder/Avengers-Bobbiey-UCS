@@ -18,7 +18,7 @@
     <div class="ft-head">
       <div class="ft-head-txt">
         <div class="ft-kicker">AUDIO LINK · TALK TO THE DASHBOARD · BLUETOOTH</div>
-        <div class="bs-title">BLUETOOTH MIC &amp; HEADPHONES</div>
+        <div class="bs-title" data-section="AUDIO LINK">BLUETOOTH MIC &amp; HEADPHONES</div>
         <div class="bs-sub" id="al-sub">reading audio devices…</div>
       </div>
       <div class="ft-actions">

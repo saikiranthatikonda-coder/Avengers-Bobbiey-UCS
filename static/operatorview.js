@@ -99,7 +99,7 @@
   }
 
   addEventListener("keydown", e => {
-    if (e.key === "Escape" && active && !document.fullscreenElement && !document.querySelector(".gm-fs, .voice-fs, .camfs-on")) off();
+    if (e.key === "Escape" && !e.defaultPrevented && active && !document.fullscreenElement && !document.documentElement.classList.contains("ss-lock")) off();      // the lowest layer: last
   });
   addEventListener("resize", () => { if (active) { const z = narrow() ? "1" : String(+(1 - frac).toFixed(3));
     if (document.body.style.getPropertyValue("--op-zoom") !== z) apply(); } });

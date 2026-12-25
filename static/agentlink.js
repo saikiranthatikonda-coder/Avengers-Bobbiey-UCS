@@ -78,23 +78,33 @@
     el.classList.add("voice-fs"); el.scrollTop = 0;
   }
   const unfill = () => document.querySelectorAll(".voice-fs, .fs-host").forEach(e => e.classList.remove("voice-fs", "fs-host"));
+  // v10.2: out of any full screen: the browser's own, a map's or the camera's stand-in for it, "full screen the news" by voice
+  function leaveFull() {
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    unfill();
+    for (const [full, button] of [[".gm-fs", '[data-sa="fs"]'], [".im-fs", '[data-ic="fs"]']]) document.querySelectorAll(full).forEach(e => e.querySelector(button)?.click());
+    if (window.CamFS && window.CamFS.active) window.CamFS.exit();
+    dispatchEvent(new Event("resize"));
+  }
+  // somebody goes to another place on the page: it would lie behind what fills the screen (goSee in app.js, the FOCUS view)
+  function makeRoom(to) {
+    const f = document.fullscreenElement || document.querySelector(".camfs-on, .gm-fs, .im-fs, .voice-fs");
+    if (f && !(to && (f.contains(to) || to.contains(f)))) leaveFull();
+  }
+  window.BucsFull = { leave: leaveFull, makeRoom };
+  const floats = e => { while (e.parentElement && e.parentElement !== document.body) e = e.parentElement; return getComputedStyle(e).position === "fixed"; };      // it belongs to a window above the page
+  // a button in there puts the cursor behind it: ASK, into the command bar (sectionshell.js does the same for its view)
+  document.addEventListener("focusin", e => { if (performance.now() - goSee.hand < 1500 && !floats(e.target)) makeRoom(e.target); });      // only what the person has just done
+  // what is typed from now on must not go into a field that nobody sees
+  function letGo(el) { const a = document.activeElement; if (a && a !== document.body && !el.contains(a) && !floats(a)) a.blur(); }
   function fullscreen(m) {
-    if (m.on === false) {
-      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
-      unfill();
-      const gm = $("#globalmap-mount");
-      if (gm && gm.classList.contains("gm-fs")) { const b = gm.querySelector('[data-sa="fs"]'); if (b) b.click(); else gm.classList.remove("gm-fs"); }
-      if (window.CamFS && window.CamFS.active) window.CamFS.exit();
-      document.querySelectorAll(".imm-fakefs, .rm-fs, .dm-fs").forEach(e => { const b = e.querySelector('[data-fs], .fs-btn'); if (b) b.click(); });
-      dispatchEvent(new Event("resize"));
-      log("full screen off");
-      return;
-    }
+    if (m.on === false) { leaveFull(); log("full screen off"); return; }
     if (m.target === "camera") { if (window.CamFS) window.CamFS.enter(); return; }
     const el = $(SECTION_SEL[m.target] || "");
     if (!el) { log(`full screen: no “${esc(m.target)}” section on this dashboard`, "warn"); return; }
     // a block that nobody has scrolled to yet still waits, see-through and shifted, for its entrance (fx.js): inside it nothing can fill the screen
     const waits = el.closest(".fx-pend"); if (waits) waits.classList.remove("fx-pend");
+    letGo(el);
     if (m.target === "globalmap" || m.target === "map") {
       const b = el.querySelector('[data-sa="fs"]');
       if (b && !el.classList.contains("gm-fs")) { b.click(); log("global map → full screen (Esc to leave)"); return; }
@@ -104,8 +114,8 @@
     log(`${esc(m.target)} → full screen · say “exit full screen” or press Esc`);
   }
   addEventListener("keydown", e => {
-    if (e.key === "Escape" && document.querySelector(".voice-fs")) {
-      unfill(); dispatchEvent(new Event("resize"));
+    if (e.key === "Escape" && !e.defaultPrevented && document.querySelector(".voice-fs")) {      // what lies above it closes first, the FOCUS view below stays
+      e.preventDefault(); unfill(); dispatchEvent(new Event("resize"));
     }
   });
   // "next section" / "previous section": the dashboard's top-level blocks, in page order
@@ -151,10 +161,10 @@
         const b = document.querySelector(`.theme-btn[data-theme="${CSS.escape(m.theme || "")}"]`); if (b) b.click();
       } else if (m.action === "camfs" && window.CamFS) {
         const cam = $("#operator-cam"); if (cam) goSee(cam);
-        if (m.on === false) window.CamFS.exit(); else window.CamFS.enter();
+        if (m.on === false) window.CamFS.exit(); else { letGo(cam || document.body); window.CamFS.enter(); }
       } else if (m.action === "scroll") {
         const to = m.to;
-        const view = document.querySelector(".ss-ov:not([hidden]) .ss-ov-body"), box = view || window;      // v10.2: in the FOCUS view its section moves
+        const view = document.querySelector(".voice-fs") || document.querySelector(".ss-ov:not([hidden]) .ss-ov-body"), box = view || window;      // v10.2: what fills the screen moves
         if (to === "top") box.scrollTo({ top: 0, behavior: "smooth" });
         else if (to === "bottom") box.scrollTo({ top: (view || document.body).scrollHeight, behavior: "smooth" });
         else box.scrollBy({ top: (to === "up" ? -1 : 1) * innerHeight * (+m.amount || 0.8), behavior: "smooth" });
@@ -166,7 +176,7 @@
         fullscreen(m);
       } else if (m.action === "section") {
         const SS = window.SectionShell;
-        if (SS && SS.list().some(s => s.focused)) m.dir > 0 ? SS.next() : SS.prev(); else stepSection(m.dir > 0 ? 1 : -1);
+        if (SS && SS.list().some(s => s.focused)) m.dir > 0 ? SS.next() : SS.prev(); else { makeRoom(); stepSection(m.dir > 0 ? 1 : -1); }
       } else if (m.action === "lens") {                  // v9.17: "explain the truth engine" → AI LENS on that section
         const sel = (typeof DASH_TARGETS !== "undefined" && DASH_TARGETS[m.target]) || ("#" + m.target + "-mount");   // eslint-disable-line no-undef
         const el = document.querySelector(sel), sh = el && el.closest(".ss-shell");
@@ -190,7 +200,7 @@
         const inp = $("#ask-input"); if (!inp) return;
         inp.value = `About the ${title} panel: `;
         inp.dispatchEvent(new Event("input", { bubbles: true }));
-        $("#ask-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        makeRoom(inp); $("#ask-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
         inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (x) { /* textarea */ }
         report(true);
       });
