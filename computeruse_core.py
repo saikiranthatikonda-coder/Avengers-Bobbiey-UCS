@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import math
 import re
+import sys
 import time
 from dataclasses import dataclass, field
 
@@ -439,13 +440,29 @@ CATEGORIES: list[tuple[str, str, re.Pattern]] = [
 SENSITIVE_KEYS = {
     frozenset({"shift", "delete"}): ("delete", "Shift+Delete deletes permanently"),
     frozenset({"ctrl", "enter"}): ("send", "Ctrl+Enter usually sends / submits"),
+    frozenset({"ctrl", "shift", "enter"}): ("send", "Ctrl+Shift+Enter usually sends, or starts a program as administrator"),
     frozenset({"alt", "s"}): ("send", "Alt+S sends the mail in Outlook"),
     frozenset({"win", "r"}): ("system", "opens the Run dialog (command execution)"),
     frozenset({"win", "x"}): ("system", "opens the system power-user menu"),
     frozenset({"win", "i"}): ("system", "opens system Settings"),
     frozenset({"alt", "f4"}): ("irreversible", "closes the window (unsaved work may be lost)"),
-    frozenset({"win", "command", "q"}): ("irreversible", "quits the application"),
 }
+MAC_KEYS = {                                                 # on a Mac "win" is the Command key (computeruse_screen)
+    frozenset({"command", "enter"}): ("send", "Command+Enter usually sends / submits"),
+    frozenset({"command", "shift", "d"}): ("send", "Command+Shift+D sends the mail in Mail"),
+    frozenset({"command", "backspace"}): ("delete", "Command+Delete moves files to the Trash"),
+    frozenset({"command", "delete"}): ("delete", "Command+Delete moves files to the Trash"),
+    frozenset({"command", "option", "backspace"}): ("delete", "Option+Command+Delete deletes files at once"),
+    frozenset({"command", "shift", "backspace"}): ("delete", "Shift+Command+Delete empties the Trash"),
+    frozenset({"command", "q"}): ("irreversible", "quits the program (unsaved work may be lost)"),
+}
+IS_MAC = sys.platform == "darwin"
+
+
+def sensitive_combo(keys) -> tuple | None:
+    if IS_MAC:
+        return MAC_KEYS.get(frozenset("command" if k == "win" else k for k in keys)) or SENSITIVE_KEYS.get(frozenset(keys))
+    return SENSITIVE_KEYS.get(frozenset(keys)) or MAC_KEYS.get(frozenset(keys))
 SYSTEM_APPS = {"settings", "control panel", "task manager", "terminal", "windows terminal", "cmd",
                "powershell", "registry editor", "regedit", "system preferences", "system settings",
                "activity monitor", "disk utility", "keychain access"}
@@ -467,39 +484,114 @@ SEARCHY = re.compile(r"\b(search|find|filter|address (?:and|bar)|enter address|u
 MESSAGY = re.compile(r"\b(chat|message|reply|comment|post|tweet|prompt)\b", re.I)
 PLAIN = re.compile(r"^(?:ok(?:ay)?|yes(?: to all)?|continue|confirm|next|proceed|apply|accept|done|finish|go|agree|allow|submit|save|got it)$", re.I)
 PRESSED = ("button", "link", "tab", "menu", "checkbox", "option", "item", "column")
+SUBMITS = ("field", "number", "password", "checkbox", "option", "list", "slider", "unknown")     # Enter here sends a web form or presses the button a dialog has chosen
+MAILS = re.compile(r"\b(?:outlook|olk|hxoutlook|thunderbird|mail|gmail)\b", re.I)
+PRESS = ("click", "double_click", "triple_click", "mouse_down")
+FILES = {"explorer", "finder"}
+
+
+def _letter(keys) -> str:
+    """The letter of "y" or Alt+Y: in a question or a menu it presses the button that has it underlined."""
+    rest = set(keys) - {"alt"}
+    return min(rest).lower() if len(rest) == 1 and len(min(rest)) == 1 and min(rest).isalnum() else ""
 
 
 def asks_cursor(action: dict) -> bool:
-    """A key whose meaning depends on where the cursor is (at_cursor). For all others nobody has to look."""
+    """An action whose meaning depends on where it lands (at_cursor): a text, a click, and the keys that press, send, answer or delete.
+    For all others nobody has to look."""
     keys = set(action.get("keys") or ())
-    return "enter" in keys or keys in ({"space"}, {"delete"}, {"ctrl", "d"}) or action.get("type") == "type" and bool(re.search(r"[\r\n]", action.get("text") or ""))
+    return action.get("type") in ("type",) + PRESS or "enter" in keys or keys in ({"space"}, {"delete"}, {"ctrl", "d"}) or bool(keys and _letter(keys))
+
+
+def letters(action: dict) -> str:
+    """What could answer a question or pick from a menu instead of being written (`picks` in at_cursor)."""
+    if action.get("type") == "type":
+        return "".join(sorted({c for c in action.get("text", "").split("\t")[0].lower() if c.isalnum()}))
+    return _letter(action.get("keys") or ())
+
+
+def pressed(name: str, title: str = "", near: str = "", how: str = "that key", ask_unknown: bool = True) -> GateResult | None:
+    """What it means to press this control. "Yes" means nothing without the question it answers."""
+    plain = PLAIN.match(name)
+    for cat, label, rx in CATEGORIES:
+        m = rx.search(f"{name} {title} {near}" if plain else name)
+        if m:
+            return GateResult(APPROVE, cat, f"{label}: {how} presses “{name}”" + (f" next to “{m.group(0).strip()}”" if plain else ""))
+    if plain and not near and ask_unknown:
+        return GateResult(APPROVE, "unsure", f"{how} presses “{name}”, and what it confirms is not known")
+    return None
+
+
+def _label(kind: str, name: str, app: str) -> bool:
+    """Do these words say what the control does? A row of a list, a headline or a file says what it contains: "Invoice: payment due" only opens a mail."""
+    return kind in ("button", "menu", "checkbox") or len(name.split()) <= 6 and not (kind in ("item", "option") and app in FILES)
 
 
 def at_cursor(action: dict, cur: dict) -> GateResult | None:
-    """v10.2: what a key does depends on where the cursor is. In a chat Enter sends, on a button it presses, in a command window it runs; Delete in a
-    list of files deletes. `cur` is that place at this moment, never as it was when the window was read: {"app", "title", "kind", "name", "near"};
-    kind "unknown" counts as a field."""
+    """v10.2: what a key, a text or a click does depends on where it lands. In a chat Enter sends, on a button it presses, in a command window it runs;
+    Delete in a list of files deletes; a space or a line break inside a text is that key as well; "y" answers a question.
+    `cur` is that place at this moment, never as it was when the window was read: {"app", "title", "kind", "name", "near", "picks"}. kind "unknown"
+    counts as a field. `picks` = the buttons and menu entries which the letters() of this action would press there."""
     t, kind, name = action.get("type"), cur.get("kind") or "", (cur.get("name") or "").strip()
-    app, title = (cur.get("app") or "").lower(), cur.get("title") or ""
+    app, title, near = (cur.get("app") or "").lower(), cur.get("title") or "", cur.get("near") or ""
     keys = set(action.get("keys") or ()) if t in ("key", "hold_key") else set()
-    line = t == "type" and bool(re.search(r"[\r\n]", action.get("text") or ""))          # a line break in a text is an Enter as well
+    text = str(action.get("text") or "") if t == "type" else ""
+    if t in PRESS:
+        return pressed(name, title, near, "that click", ask_unknown=False) if kind in PRESSED and _label(kind, name, app) else None
+    if text and kind == "password":
+        return GateResult(REFUSE, "secret", "this is a password field; only the operator fills it in")
+    line = bool(re.search(r"[\r\n]", text))
     if (line or "enter" in keys) and (app in TERMINALS or _CONSOLE.search(name)):
         return GateResult(APPROVE, "system", "Enter in a command window runs what is written there")
-    if keys in ({"enter"}, {"space"}) and kind in PRESSED:
-        plain = PLAIN.match(name)
-        for cat, label, rx in CATEGORIES:
-            m = rx.search(f'{name} {title} {cur.get("near") or ""}' if plain else name)
-            if m:
-                return GateResult(APPROVE, cat, f"{label}: that key presses “{name}”" + (f" next to “{m.group(0).strip()}”" if plain else ""))
-        if plain and not cur.get("near"):
-            return GateResult(APPROVE, "unsure", f"that key presses “{name}”, and what it confirms is not known")
-        return None
-    if keys in ({"delete"}, {"ctrl", "d"}) and kind in ("item", "option") and app not in CELLS:
-        return GateResult(APPROVE, "delete", f"Delete removes “{name}”")
-    if (line or keys == {"enter"}) and not SEARCHY.search(name):
-        if MESSAGY.search(name) or app not in EDITORS and (kind in ("field", "number", "unknown") or CHATS.search(f"{title} {app}")):
+    here = text.split("\t")[0]                               # a Tab leaves this place: the rest is judged where it lands (by_strokes)
+    enter, space = keys == {"enter"} or line, keys == {"space"} or " " in here
+    how = "that text" if text else "that key"
+    presses = kind in PRESSED and (space or enter and (not text or bool(re.search(r"[\r\n]", here))))
+    hit = pressed(name, title, near, how) if presses and _label(kind, name, app) else None
+    if hit:
+        return hit
+    for pick in cur.get("picks") or []:
+        hit = pressed(pick, title, near, how)
+        if hit:
+            return hit
+    if keys in ({"delete"}, {"ctrl", "d"}) and app not in CELLS and (kind in ("item", "option") or kind in ("page", "unknown") and MAILS.search(app)):
+        return GateResult(APPROVE, "delete", f"Delete removes “{name}”" if name and kind != "page" else "Delete may remove the mail that is open")
+    if enter and not SEARCHY.search(name) and not (presses and kind not in SUBMITS):         # an Enter that presses a harmless button sends nothing
+        if MESSAGY.search(name) or app not in EDITORS and (kind in SUBMITS or CHATS.search(f"{title} {app}")):
             return GateResult(APPROVE, "send", "Enter here may send or submit what was typed")
     return None
+
+
+def strokes(action: dict, cur: dict | None = None) -> list[dict]:
+    """The single parts of a text with Tabs or of a key that is pressed several times: each one can land somewhere else. In a document a Tab is a letter."""
+    writes = bool(cur) and (cur.get("kind") == "page" or (cur.get("app") or "").lower() in EDITORS)
+    if action.get("type") == "type" and "\t" in action["text"].rstrip("\t") and not writes:
+        return [{**action, "text": x} for x in re.findall(r"[^\t]+\t*|\t+", action["text"])]
+    if action.get("type") == "key" and action.get("repeat", 1) > 1 and asks_cursor(action):
+        return [{**action, "repeat": 1}] * action["repeat"]
+    return [action]
+
+
+async def by_strokes(action: dict, where, do, allowed: str = "", cur: dict | None = None) -> tuple:
+    """Carry out an action part by part. The first part has been judged by the gate, at `cur`; every further one is judged where it lands by then.
+    `where(part)` tells the place, `do(part)` acts and returns (ok, text, …), `allowed` is the category the operator has said yes to."""
+    parts = strokes(action, cur)
+    for i, part in enumerate(parts):
+        if i:
+            cur = await where(part)
+            risk = at_cursor(part, cur) if cur else None
+            if risk and risk.category != allowed:
+                return False, f"stopped after part {i} of {len(parts)}: {risk.reason}. Do the rest as a step of its own", None
+        got = await do(part)
+        if not got[0]:
+            return got
+    return got
+
+
+def same_place(a: dict | None, b: dict | None) -> bool:
+    """Nothing has moved the cursor in between (or nobody can tell)."""
+    return not a or not b or all((a.get(k) or "") == (b.get(k) or "") for k in ("hwnd", "app", "kind", "name"))
+
 
 _SECRET_NOUN = re.compile(r"(?<![\w])(?:password\w*|passcode|passphrase|pin|cvv|cvc|otp|2fa|mfa|"
                           r"one[-\s]time|verification\s+code|security\s+code|secret|api\s+key|token|"
@@ -602,7 +694,7 @@ def check_action(action: dict, reasoning: str = "", sensitive: bool = False, sen
         if action["app"].lower() in SYSTEM_APPS or SYSTEM_TOOL.search(action["app"]):
             return GateResult(APPROVE, "system", f"opening {action['app']} (system tools)")
     elif t in ("key", "hold_key"):
-        hit = SENSITIVE_KEYS.get(frozenset(action["keys"]))
+        hit = sensitive_combo(action["keys"])
         if hit:
             return GateResult(APPROVE, hit[0], hit[1])
     if sensitive:

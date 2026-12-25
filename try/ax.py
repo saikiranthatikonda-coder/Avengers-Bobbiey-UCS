@@ -1,164 +1,146 @@
-"""Can a program ask macOS which control has the keyboard, and what is under a point? Reads only."""
+"""What frontmac.py answers on a real Mac. ax.py = all parts one after the other, each in its own process with a time limit."""
 import ctypes
+import faulthandler
 import subprocess
+import sys
 import tempfile
 import time
-import traceback
-from ctypes import POINTER, byref, c_bool, c_char_p, c_double, c_float, c_int32, c_long, c_uint32, c_ulong
+from ctypes import c_bool, c_double, c_int32, c_uint16, c_uint32, c_uint64
 from ctypes import c_void_p as P
 from pathlib import Path
 
-AX = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
-CF = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
-for lib, name, res, args in (
-        (AX, "AXIsProcessTrusted", c_bool, []), (AX, "AXUIElementCreateSystemWide", P, []), (AX, "AXUIElementCreateApplication", P, [c_int32]),
-        (AX, "AXUIElementCopyAttributeValue", c_int32, [P, P, POINTER(P)]), (AX, "AXUIElementCopyElementAtPosition", c_int32, [P, c_float, c_float, POINTER(P)]),
-        (AX, "AXUIElementSetMessagingTimeout", c_int32, [P, c_float]), (AX, "AXUIElementGetPid", c_int32, [P, POINTER(c_int32)]),
-        (AX, "AXValueGetValue", c_bool, [P, c_uint32, P]), (AX, "AXUIElementSetAttributeValue", c_int32, [P, P, P]),
-        (CF, "CFStringCreateWithCString", P, [P, c_char_p, c_uint32]), (CF, "CFStringGetCString", c_bool, [P, c_char_p, c_long, c_uint32]),
-        (CF, "CFGetTypeID", c_ulong, [P]), (CF, "CFStringGetTypeID", c_ulong, []), (CF, "CFArrayGetTypeID", c_ulong, []),
-        (CF, "CFArrayGetCount", c_long, [P]), (CF, "CFArrayGetValueAtIndex", P, [P, c_long]), (CF, "CFRelease", None, [P])):
-    f = getattr(lib, name)
-    f.restype, f.argtypes = res, args
-UTF8 = 0x08000100
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import frontmac as fm
+
+CG = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+CG.CGEventCreateKeyboardEvent.restype, CG.CGEventCreateKeyboardEvent.argtypes = P, [P, c_uint16, c_bool]
+CG.CGEventSetFlags.argtypes, CG.CGEventPost.argtypes = [P, c_uint64], [c_uint32, P]
+OUT = []
 
 
-def note(title, text, level="notice"):
-    print(f"::{level} title={title}::" + str(text).replace("%", "%25").replace("\r", "").replace("\n", "%0A"), flush=True)
+def key(code, flags=0):
+    for down in (True, False):
+        e = CG.CGEventCreateKeyboardEvent(None, code, down)
+        CG.CGEventSetFlags(e, flags)
+        CG.CGEventPost(0, e)
+        time.sleep(0.03)
+    time.sleep(0.6)
 
 
-def cf(s):
-    return CF.CFStringCreateWithCString(None, s.encode(), UTF8)
+CMD = 0x100000
 
 
-def attr(el, name):
-    v = P()
-    err = AX.AXUIElementCopyAttributeValue(el, cf(name), byref(v))
-    return (v.value, err)
-
-
-def text(v):
-    if not v or CF.CFGetTypeID(v) != CF.CFStringGetTypeID():
-        return None
-    buf = ctypes.create_string_buffer(4000)
-    return buf.value.decode("utf-8", "replace") if CF.CFStringGetCString(v, buf, 4000, UTF8) else ""
-
-
-def facts(el):
-    out = {k: text(attr(el, "AX" + k)[0]) for k in ("Role", "Subrole", "Title", "Description", "PlaceholderValue", "Help", "Identifier")}
-    v = text(attr(el, "AXValue")[0])
-    pid = c_int32()
-    AX.AXUIElementGetPid(el, byref(pid))
-    pos, size = (c_double * 2)(), (c_double * 2)()
-    p, _ = attr(el, "AXPosition")
-    s, _ = attr(el, "AXSize")
-    if p:
-        AX.AXValueGetValue(p, 1, pos)
-    if s:
-        AX.AXValueGetValue(s, 2, size)
-    return {**{k: v for k, v in out.items() if v}, **({"value": v[:60]} if v else {}), "pid": pid.value, "rect": [round(x) for x in (*pos, *size)]}
-
-
-def kids(el, name="AXChildren"):
-    v, _ = attr(el, name)
-    if not v or CF.CFGetTypeID(v) != CF.CFArrayGetTypeID():
-        return []
-    return [CF.CFArrayGetValueAtIndex(v, i) for i in range(CF.CFArrayGetCount(v))]
-
-
-def focused():
+def say(what):
     t0 = time.perf_counter()
-    top = AX.AXUIElementCreateSystemWide()
-    AX.AXUIElementSetMessagingTimeout(top, 1.5)
-    el, err = attr(top, "AXFocusedUIElement")
+    c = fm.cursor()
     ms = (time.perf_counter() - t0) * 1000
-    chain, e = [], el
-    for _ in range(6):
-        if not e:
+    c.pop("hwnd", None)
+    OUT.append(f"{what}: {ms:.0f} ms {c}")
+    return c
+
+
+def raw(what="raw"):
+    app = fm._app(fm.program()[0])
+    e = fm._attr(app, "AXFocusedUIElement") if app else None
+    row = []
+    for _ in range(7):
+        if e is None:
             break
-        chain.append(facts(e))
-        e, _ = attr(e, "AXParent")
-    return el, err, ms, chain
+        row.append("/".join(filter(None, (fm._text(e, a) for a in ("AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXIdentifier"))))[:90])
+        e = fm._attr(e, "AXParent")
+    OUT.append(f"{what}: " + " < ".join(row))
 
 
-def tell(title):
-    el, err, ms, chain = focused()
-    note(title, f"error {err}, {ms:.1f} ms\n" + "\n".join("  " * i + str(c) for i, c in enumerate(chain)))
-    return el, chain
+def spot(e):
+    p, s = (c_double * 2)(), (c_double * 2)()
+    a, b = fm._attr(e, "AXPosition"), fm._attr(e, "AXSize")
+    if a is None or b is None:
+        return None
+    fm._lib[0].AXValueGetValue(a.p, 1, p)
+    fm._lib[0].AXValueGetValue(b.p, 2, s)
+    return p[0] + s[0] / 2, p[1] + s[1] / 2
 
 
-def windows_of_front():
-    top = AX.AXUIElementCreateSystemWide()
-    app, err = attr(top, "AXFocusedApplication")
-    if not app:
-        return f"no focused program, error {err}"
-    win, err = attr(app, "AXFocusedWindow")
-    out = [f"program {facts(app)}", f"window {facts(win) if win else err}"]
-    if win:
-        for k in kids(win)[:12]:
-            out.append("   " + str(facts(k)))
-            for kk in kids(k)[:8]:
-                out.append("      " + str(facts(kk)))
-    return "\n".join(out)
-
-
-def at(x, y):
+def click_at(what, e):
+    xy = spot(e) if e else None
+    if not xy:
+        OUT.append(f"{what}: no position")
+        return
     t0 = time.perf_counter()
-    top, el = AX.AXUIElementCreateSystemWide(), P()
-    err = AX.AXUIElementCopyElementAtPosition(top, x, y, byref(el))
-    return f"at {x},{y}: error {err}, {(time.perf_counter() - t0) * 1000:.1f} ms, {facts(el.value) if el.value else None}"
-
-
-def step(name, fn):
-    try:
-        fn()
-    except Exception:
-        note(name, traceback.format_exc()[-900:], "error")
+    u = fm.under(*xy)
+    OUT.append(f"{what} at {xy}: {(time.perf_counter() - t0) * 1000:.0f} ms {u}")
 
 
 def textedit():
-    f = Path(tempfile.mkdtemp()) / "letter.txt"
-    f.write_text("a letter", encoding="utf-8")
-    subprocess.run(["open", "-a", "TextEdit", str(f)])
-    time.sleep(6)
-    tell("TextEdit")
-
-
-def dialog():
-    p = subprocess.Popen(["osascript", "-e", 'tell current application to activate', "-e", 'display dialog "Do you want to delete all 12 files?" buttons {"No", "Yes"} default button "Yes" with title "Files"'])
-    time.sleep(4)
-    _, chain = tell("A question with two buttons")
-    note("The window of the question", windows_of_front())
-    r = next((c["rect"] for c in chain if c.get("Role") == "AXButton"), None)
-    if r:
-        note("Under a point", at(r[0] + r[2] / 2, r[1] + r[3] / 2))
-    p.kill()
+    subprocess.run(["open", "-a", "TextEdit"], timeout=20)
+    time.sleep(5)
+    key(53)
+    key(45, CMD)                                              # a new document
+    say("new document")
+    for c in (4, 14, 37, 37, 31):                             # hello
+        key(c)
+    key(13, CMD)                                              # close it
+    time.sleep(2)
+    say("the question about keeping it")
+    raw()
+    app = fm._app(fm.program()[0])
+    win = fm._attr(app, "AXFocusedWindow")
+    OUT.append("window: " + str([(fm._text(x, "AXRole"), fm._name(x)) for x in fm._many(win, "AXChildren", 12)]) + " default " + str(bool(fm._attr(win, "AXDefaultButton"))))
+    for sheet in [x for x in fm._many(win, "AXChildren", 40) if fm._text(x, "AXRole") == "AXSheet"][:1]:
+        kids = fm._many(sheet, "AXChildren", 20)
+        OUT.append("sheet: " + str([(fm._text(x, "AXRole"), fm._name(x)) for x in kids]) + " default " + str(bool(fm._attr(sheet, "AXDefaultButton"))))
+        for x in kids:
+            if fm._text(x, "AXRole") == "AXButton":
+                click_at("a click on " + fm._name(x), x)
+    key(53)
 
 
 def finder():
     d = Path(tempfile.mkdtemp())
     (d / "keep me.txt").write_text("x", encoding="utf-8")
-    subprocess.run(["open", "-R", str(d / "keep me.txt")])
+    subprocess.run(["open", "-R", str(d / "keep me.txt")], timeout=20)
     time.sleep(5)
-    tell("A file selected in Finder")
+    say("a file selected in the Finder")
+    raw()
 
 
 def page(app):
+    if not Path(f"/Applications/{app}.app").exists():
+        OUT.append(f"{app} is not installed")
+        return
     d = Path(tempfile.mkdtemp())
-    (d / "p.html").write_text('<title>Shop</title><h1>Your order</h1><form><label>Name <input id=a></label><button type=submit autofocus style="font-size:40px">Pay now</button></form>'
-                              '<script>setTimeout(()=>document.querySelector("button").focus(),1500)</script>', encoding="utf-8")
-    subprocess.run(["open", "-a", app, str(d / "p.html")])
-    time.sleep(12)
-    tell(f"{app}: the cursor on a button of a web page")
-    time.sleep(2)
-    _, chain = tell(f"{app}: asked again")
-    r = next((c["rect"] for c in chain if c.get("Role") == "AXButton"), None)
-    note(f"{app}: under a point", at(r[0] + r[2] / 2, r[1] + r[3] / 2) if r else at(400, 400) + "\n" + at(100, 300))
+    (d / "p.html").write_text('<title>Shop</title><h1>Your order</h1><form><label>Name <input id=a></label> <button type=button style="font-size:40px">Pay now</button></form>'
+                              '<p>Do you want to send these 3 letters?</p><button id=y>Yes</button>'
+                              '<script>const f=q=>document.querySelector(q).focus();setTimeout(()=>f("#a"),500);setTimeout(()=>f("button"),14000);setTimeout(()=>f("#y"),22000)</script>', encoding="utf-8")
+    t0 = time.time()
+    subprocess.run(["open", "-a", app, str(d / "p.html")], timeout=20)
+    time.sleep(9)
+    say(f"{app}, a field")
+    raw()
+    time.sleep(max(0, 17 - (time.time() - t0)))
+    say("“Pay now” has the keyboard")
+    raw()
+    a = fm._app(fm.program()[0])
+    e = fm._attr(a, "AXFocusedUIElement")
+    click_at("a click on it", e)
+    time.sleep(max(0, 25 - (time.time() - t0)))
+    say("“Yes” has the keyboard")
 
 
-note("Allowed", f"AXIsProcessTrusted: {AX.AXIsProcessTrusted()}, macOS {subprocess.run(['sw_vers', '-productVersion'], capture_output=True, text=True).stdout.strip()}")
-step("dialog", dialog)
-step("textedit", textedit)
-step("finder", finder)
-step("safari", lambda: page("Safari"))
-step("chrome", lambda: page("Google Chrome"))
+PARTS = {"textedit": textedit, "finder": finder, "safari": lambda: page("Safari"), "chrome": lambda: page("Google Chrome")}
+if len(sys.argv) > 1:
+    faulthandler.dump_traceback_later(50, exit=True)
+    try:
+        PARTS[sys.argv[1]]()
+    except Exception as e:
+        OUT.append(f"{type(e).__name__}: {e}")
+    print("\n".join(OUT), flush=True)
+else:
+    print(f"::notice title=Allowed::{fm.allowed()} {fm.program()}", flush=True)
+    for name in PARTS:
+        try:
+            r = subprocess.run([sys.executable, "-u", __file__, name], capture_output=True, text=True, timeout=70)
+            text = (r.stdout + ("\nSTDERR " + r.stderr[-900:] if r.stderr.strip() else ""))
+        except subprocess.TimeoutExpired as e:
+            text = f"no end after 70 s: {str(e.stdout)[-600:]}"
+        print(f"::notice title={name}::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"), flush=True)

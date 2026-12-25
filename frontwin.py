@@ -95,6 +95,24 @@ def front_program() -> str:
     return ""
 
 
+def here():
+    """What is in front now, for back(): a window on Windows, a program on a Mac."""
+    return front() if WIN else front_program()
+
+
+def back(to) -> bool:
+    """In front again what was in front before (an answer of here())."""
+    if not to or here() == to:
+        return True
+    if WIN:
+        return bring(to)
+    try:
+        subprocess.run(["open", "-a", to], capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return _until(lambda: front_program() == to, 2, 0.1)
+
+
 def windows() -> list[dict]:
     """The windows a person would find in the taskbar, in the order they lie on top of each other."""
     if not WIN:

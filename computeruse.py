@@ -187,6 +187,7 @@ class Engine:
         self.titles_fn = None
         self.direct_fn = None              # async (engine, deadline) -> True when the task ended there
         self.cursor_fn = None              # () -> where the cursor is (core.at_cursor)
+        self._yes, self._at = "", None     # for the step under way: the category the operator allowed, and the place the gate has judged
 
     # ── persistence ─────────────────────────────────────────────────────
     def _load(self, name: str, default):
@@ -283,8 +284,9 @@ class Engine:
                 "hotkey": core.EMERGENCY_HOTKEY if os.name == "nt" else "", "failsafe": "mouse into any screen corner"}
 
     # ── task lifecycle ──────────────────────────────────────────────────
-    async def _cursor(self, action: dict) -> dict | None:
-        """Where the keys would go, for the gate (core.at_cursor). Not asked for a click or a harmless key, nor by a test that brings its own screen."""
+    async def _cursor(self, action: dict, frame: core.Frame | None = None) -> dict | None:
+        """Where this action would land, for the gate (core.at_cursor): the control with the keyboard, or the one under the click. Not asked for a harmless
+        key, nor by a test that brings its own screen."""
         if not core.asks_cursor(action):
             return None
         if self.cursor_fn is not None:
@@ -293,11 +295,32 @@ class Engine:
             return None
         import frontwin
         import reflex
-        if reflex.available()[0]:
-            r = await self.state.setdefault("reflex_hands", reflex.Hands()).ask("cursor", 3)
+        hands = self.state.setdefault("reflex_hands", reflex.Hands()) if reflex.available()[0] else None
+        if action["type"] in core.PRESS:
+            if hands is None:
+                return None
+            x, y = frame.to_screen(action["x"], action["y"]) if frame is not None and "x" in action else (None, None)
+            r = await hands.ask("under", 2, x=x, y=y)
+            return r if r.get("kind") else None
+        if hands is not None:
+            r = await hands.ask("cursor", 3, letters=core.letters(action))
             if r.get("kind"):                                 # this way works where programs do not describe themselves: an unknown place is not a field here
                 return {**r, "kind": "" if r["kind"] == "unknown" else r["kind"]}
         return {"app": await asyncio.to_thread(frontwin.front_program)}
+
+    async def _here(self):
+        """What is in front while the operator is asked (None: a test's own screen)."""
+        if self.executor is not None or self.capture_fn is not None:
+            return None
+        import frontwin
+        return await asyncio.to_thread(frontwin.here)
+
+    async def _back(self, action: dict, frame: core.Frame | None, was: dict | None, front) -> bool:
+        """The operator has answered, perhaps in another window (the dashboard): the step goes where it was meant to go, or nowhere."""
+        import frontwin
+        if front and not await asyncio.to_thread(frontwin.back, front):
+            return False
+        return was is None or core.same_place(was, await self._cursor(action, frame))
 
     def direct_ready(self) -> bool:
         """Real controls first? (Windows, switched on, and not a test that brings its own screen)"""
@@ -673,13 +696,15 @@ class Engine:
                         await self._audit("computeruse.reply", t["id"])
                         continue
                     # ── gate ──
+                    self._yes, self._at = "", await self._cursor(action, frame)
                     gate = core.check_action(action, plan.reasoning, bool(item.get("sensitive")),
-                                             item.get("sensitive_reason") or "", s["approve_all"], cursor=await self._cursor(action))
+                                             item.get("sensitive_reason") or "", s["approve_all"], cursor=self._at)
                     if gate.verdict == core.REFUSE:
                         res["text"] = await self._refused(action, desc if a_type != "type" else "type [withheld secret]", gate, plan.reasoning, frame)
                         failed = True
                         continue
                     if gate.verdict == core.APPROVE:
+                        front = await self._here()
                         d = await self._ask_approval(action, gate, plan.reasoning, frame, desc)
                         if d != "approve":
                             denials += 1
@@ -695,6 +720,14 @@ class Engine:
                                 c.pause("approval timed out — task paused")
                             if denials >= 5:
                                 raise _Fail("the operator denied 5 actions")
+                            continue
+                        self._yes = gate.category
+                        if a_type in core.POINTER + ("drag", "type", "key", "hold_key", "mouse_down") and not await self._back(action, frame, self._at, front):
+                            res["text"] = "Approved, but the window changed while the operator decided, so nothing was done. Take a fresh screenshot and do that step again."
+                            failed = True
+                            self._record(action, desc, "not done: the window had changed", False, plan.reasoning, gate.as_dict(), frame)
+                            if not native:
+                                t["notes"].append(res["text"])
                             continue
                     # ── execute ──
                     await c.checkpoint()
@@ -807,8 +840,12 @@ class Engine:
         try:
             wd.agent_busy.set()
             import pyautogui
+
+            async def where(part):
+                await self.ctl.checkpoint()
+                return await self._cursor(part, frame)
             try:
-                return await asyncio.to_thread(_drive, inp, a, frame)
+                return await core.by_strokes(a, where, lambda part: asyncio.to_thread(_drive, inp, part, frame), self._yes, self._at)
             except pyautogui.FailSafeException as e:
                 raise _Emergency(str(e) or "fail-safe corner") from None
         finally:

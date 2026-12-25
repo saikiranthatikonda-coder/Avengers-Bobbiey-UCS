@@ -226,6 +226,7 @@ class Hyperdrive:
         self.busy = False
         self.inp = None
         self.executor = None                   # test seam: async (action) -> (ok, text)
+        self.place: dict | None = None         # where the step under way lands, as the gate has judged it
         self.stats = {"instant": 0, "agent": 0, "actions": 0, "ms_total": 0.0, "cancelled": 0, "refused": 0}
 
     def engine(self):
@@ -337,21 +338,27 @@ class Hyperdrive:
             return await self._run_instant(text, actions, descs)
         return await self._agent(text)
 
-    async def _hold(self, text, actions, descs, why, steps=None) -> dict:
-        """What sends or submits waits COUNTDOWN_S with CANCEL. `steps` = what the chain has done already."""
+    async def _hold(self, text, actions, descs, why, steps=None, at=None, front=None) -> dict:
+        """What sends or submits waits COUNTDOWN_S with CANCEL. `steps` = what the chain has done already, `at` and `front` = the place it goes on."""
         pid = uuid.uuid4().hex[:8]
-        self.pending = {"id": pid, "text": text, "actions": actions, "descs": descs, "reason": why, "steps": steps or [], "deadline": time.time() + COUNTDOWN_S}
+        self.pending = {"id": pid, "text": text, "actions": actions, "descs": descs, "reason": why, "steps": steps or [], "at": at, "front": front,
+                        "deadline": time.time() + COUNTDOWN_S}
         await self._emit(phase="countdown", pending=self._pend_pub())
         asyncio.get_running_loop().create_task(self._countdown(pid))
         return {"ok": True, "mode": "countdown", "pending": self._pend_pub()}
 
     async def _risk(self, a: dict):
-        """v10.2: what this key does where the cursor is at this moment. The words of a chain can't tell, least of all after "switch to …"."""
-        eng = self.engine()
+        """v10.2: what this key or text does where the cursor is at this moment. The words of a chain can't tell, least of all after "switch to …"."""
+        eng, self.place = self.engine(), None
         if not core.asks_cursor(a) or not hasattr(eng, "_cursor") or (self.executor is not None and eng.cursor_fn is None):
             return None
-        cur = await eng._cursor(a)
-        return core.at_cursor(a, cur) if cur else None
+        self.place = await eng._cursor(a)
+        return core.at_cursor(a, self.place) if self.place else None
+
+    async def _parts(self, a: dict, allowed: str) -> tuple[bool, str]:
+        """One step. A key that is pressed several times is judged again each time: the second Enter meets another button."""
+        ok, txt, *_ = await core.by_strokes(a, self.engine()._cursor, self._exec, allowed, self.place) if self.place else await self._exec(a)
+        return ok, txt
 
     async def _countdown(self, pid: str) -> None:
         while self.pending and self.pending["id"] == pid and time.time() < self.pending["deadline"]:
@@ -359,6 +366,10 @@ class Hyperdrive:
         p = self.pending
         if p and p["id"] == pid:
             self.pending = None
+            if p["at"] and not await self.engine()._back(p["actions"][0], None, p["at"], p["front"]):          # NOW was clicked in the dashboard: back to the window it is meant for
+                self._log(p["text"], "failed", p["descs"], "the window changed during the countdown, so nothing was sent", steps=p["steps"])
+                await self._emit(phase="done", run=self.runs[0])
+                return
             await self._run_instant(p["text"], p["actions"], p["descs"], after_countdown=True, steps=p["steps"])
 
     def decide(self, pid: str, now: bool) -> dict:
@@ -378,22 +389,27 @@ class Hyperdrive:
         self.busy = True
         await self._audit("hyperdrive.instant", text[:200])
         t0 = time.perf_counter()
-        steps, ok_all, held = list(steps or []), True, ""
+        steps, ok_all, held, status = list(steps or []), True, "", ""
         alone = len(actions) == 1 and not after_countdown      # "press enter": the person sees the window and names the key
         try:
             await self._emit(phase="working", text=text, actions=descs)
             for i, (a, d) in enumerate(zip(actions, descs)):
                 risk = await self._risk(a)
-                if risk and risk.category in WAITS and not (alone or after_countdown):
-                    return await self._hold(text, actions[i:], descs[i:], risk.reason, steps)
-                if risk and risk.category not in WAITS and not (alone and risk.category == "system"):
-                    held, ok_all = f"Not run instantly: {risk.reason}. " + ("Press it yourself if that is what you want." if steps else "Run it as a COMPUTER USE task so you approve the step."), False
+                writes = a["type"] == "type"                   # a text that would press something is in the wrong place: that is no question of waiting
+                waits = bool(risk) and risk.category in WAITS and not writes
+                if waits and not (alone or after_countdown):
+                    return await self._hold(text, actions[i:], descs[i:], risk.reason, steps, self.place, await self.engine()._here())
+                if risk and not waits and not (alone and risk.category == "system" and not writes):
+                    never, ok_all = risk.verdict == core.REFUSE, False
+                    held = f"Not run instantly: {risk.reason}. " + ("" if never else "Click into a text field first." if writes else "Press it yourself if that is what you want." if steps
+                                                                    else "Run it as a COMPUTER USE task so you approve the step.")
+                    status = "refused" if never else "held" if steps else "needs supervision"          # the last one starts the whole order again as a task that asks (talk.py)
                     await self._audit("hyperdrive.held", f"{text[:120]} · {risk.reason}")
-                    steps.append({"action": d, "ok": False, "ms": 0, "result": held})
+                    steps.append({"action": d, "ok": False, "ms": 0, "result": held.strip()})
                     break
                 s0 = time.perf_counter()
                 try:
-                    ok, txt = await self._exec(a)
+                    ok, txt = await self._parts(a, risk.category if risk else "")
                 except Exception as e:
                     ok, txt = False, f"{type(e).__name__}: {e}"[:160]
                 ms = round((time.perf_counter() - s0) * 1000, 1)
@@ -408,10 +424,9 @@ class Hyperdrive:
             self.busy = False
         total = round((time.perf_counter() - t0) * 1000, 1)
         self.stats["refused" if held else "instant"] += 1
-        run = self._log(text, "done" if ok_all else "needs supervision" if held else "failed", descs, held, steps=steps, ms=total, mode="instant")
+        run = self._log(text, "done" if ok_all else "refused" if status == "refused" else "needs supervision" if held else "failed", descs, held.strip(), steps=steps, ms=total, mode="instant")
         await self._emit(phase="done", run=run)
-        # "needs supervision" starts the whole order again as a task that asks (talk.py): only when nothing of it has been done yet
-        return {"ok": ok_all, "mode": "instant", "run": run, **({"error": held, "status": "held" if len(steps) > 1 else "needs supervision"} if held else {})}
+        return {"ok": ok_all, "mode": "instant", "run": run, **({"error": held.strip(), "status": status} if held else {})}
 
     async def _agent(self, text: str) -> dict:
         eng = self.engine()

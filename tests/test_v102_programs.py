@@ -7,8 +7,9 @@ import re
 import shutil
 import subprocess
 import sys
-import types
+import tempfile
 import time
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -17,12 +18,14 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
+import computeruse as cu                                     # noqa: E402
 import computeruse_core as core                              # noqa: E402
 import frontwin                                              # noqa: E402
 import hyperdrive                                            # noqa: E402
 import intents                                               # noqa: E402
 import programs                                              # noqa: E402
 import win_actions                                           # noqa: E402
+import test_computeruse as cutest                            # noqa: E402
 import test_v10_reflex as hands                              # noqa: E402
 from test_v101_sentences import Exam, never, world           # noqa: E402
 
@@ -263,6 +266,59 @@ class TheGate(unittest.TestCase):
         self.assertEqual(ask("enter", name="OK"), "unsure")                        # nobody has read what it confirms
         self.assertEqual(ask("space", kind="field", name="First name"), "")
 
+    def test_what_else_presses_sends_or_answers(self):
+        """Planted cases: (action, place, category). Before v10.2 none of the first group was asked about."""
+        key, text, click = (lambda *k: {"type": "key", "keys": list(k)}), (lambda t: {"type": "type", "text": t}), {"type": "click", "x": 5, "y": 5}
+        at = lambda kind, name, app="chrome", **k: {"app": app, "kind": kind, "name": name, **k}
+        gone = dict(title="Delete File", near="Are you sure you want to permanently delete this file?")
+        for action, place, category in (
+                (text("\n"), at("button", "Pay now"), "payment"), (text("hello world"), at("button", "Pay now"), "payment"), (text(" "), at("button", "Delete account"), "delete"),
+                (key("enter"), at("password", "CVV"), "send"), (key("enter"), at("checkbox", "Remember me"), "send"), (key("enter"), at("checkbox", "I agree to the terms"), "irreversible"),
+                (key("y"), at("button", "No", "explorer", picks=["Yes"], **gone), "delete"), (text("yes"), at("button", "No", "explorer", picks=["Yes"], **gone), "delete"),
+                (key("alt", "y"), at("field", "Name", "setup", picks=["Yes"]), "unsure"), (key("d"), at("menu", "Open", "explorer", picks=["Delete"]), "delete"),
+                (text("notes"), at("button", "Save", "winword", near="Save your changes?", picks=["Don't Save"]), "irreversible"),
+                (key("delete"), at("page", "Re: lunch", "outlook"), "delete"), (text("x"), at("password", "Password"), "secret"),
+                (click, at("button", "Pay now"), "payment"), (click, at("button", "Yes", **gone), "delete"), ({"type": "mouse_down"}, at("button", "Empty Recycle Bin"), "delete"),
+                (click, at("checkbox", "I agree to the terms and conditions of this website and its partners"), "irreversible"),
+                # and these are ordinary work
+                (key("space"), at("checkbox", "Newsletter"), ""), (text("Asha\tRao"), at("field", "First name"), ""), (text("a\t b\nc"), at("field", "Text editor", "notepad"), ""),
+                (key("enter"), at("button", "Show more"), ""), (key("enter"), at("field", "Search"), ""), (key("d"), at("item", "Documents", "files"), ""),
+                (click, at("button", "OK"), ""), (click, at("button", "Next"), ""), (click, at("item", "Bank Invoice: your payment is due on Friday 14:02"), ""),
+                (click, at("link", "Government removes the tax on small shops from next year"), ""), (key("enter"), at("item", "Payment receipt.pdf", "explorer"), ""),
+                ({"type": "right_click", "x": 5, "y": 5}, at("button", "Pay now"), ""), (key("ctrl", "a"), at("button", "Pay now"), "")):
+            self.assertEqual(core.check_action(action, "", cursor=place).category, category, (core.describe(action) if action["type"] != "mouse_down" else action, place))
+        self.assertEqual(core.check_action(text("x"), "", cursor=at("password", "Password")).verdict, core.REFUSE)
+
+    def test_the_combinations_of_a_mac(self):
+        ask = lambda *k: core.check_action({"type": "key", "keys": list(k)}, "").category
+        self.assertEqual([ask("command", "enter"), ask("command", "backspace"), ask("command", "q"), ask("command", "c")], ["send", "delete", "irreversible", ""])
+        for mac, want in ((True, ["send", "irreversible"]), (False, ["", ""])):                # "cmd" is the "win" key of the schema; on Windows Win+Q is the search
+            with mock.patch.object(core, "IS_MAC", mac):
+                self.assertEqual([ask(*core.parse_keys("cmd+enter")), ask(*core.parse_keys("cmd+q"))], want)
+
+    def test_every_part_of_a_text_with_tabs_is_judged_where_it_lands(self):
+        form = [{"app": "chrome", "kind": "field", "name": "First name"}, {"app": "chrome", "kind": "field", "name": "Last name"}, {"app": "chrome", "kind": "button", "name": "Send request"}]
+
+        def go(text, allowed="", form=form):
+            at, did = [0], []
+
+            async def where(part):
+                return form[at[0]]
+
+            async def do(part):
+                did.append(part["text"])
+                at[0] = min(len(form) - 1, at[0] + part["text"].count("\t"))
+                return True, "OK", None
+            return asyncio.run(core.by_strokes({"type": "type", "text": text}, where, do, allowed, form[0]))[:2], did
+        self.assertEqual(go("Asha\tRao Kumar"), ((True, "OK"), ["Asha\t", "Rao Kumar"]))
+        (ok, why), did = go("Asha\tRao\tplease call me")
+        self.assertEqual((ok, did), (False, ["Asha\t", "Rao\t"]))
+        self.assertIn("that text presses “Send request”", why)
+        self.assertEqual(go("Asha\tRao\n")[1], ["Asha\t"])                                    # a line break sends: only after a yes
+        self.assertEqual(go("Asha\tRao\n", allowed="send")[1], ["Asha\t", "Rao\n"])
+        page = [{"app": "notepad", "kind": "field", "name": "Text editor"}]
+        self.assertEqual(go("if x:\n\treturn\ty", form=page)[1], ["if x:\n\treturn\ty"])         # in an editor a Tab is a letter
+
     def test_delete_in_a_list_is_not_delete_in_a_text(self):
         ask = lambda **cur: core.check_action({"type": "key", "keys": ["delete"]}, "", cursor=cur).category
         self.assertEqual(ask(app="explorer", kind="item", name="invoice.pdf"), "delete")
@@ -375,6 +431,56 @@ class EveryName(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(programs.first(items, what, low), low)
 
 
+class ByPicture(unittest.TestCase):
+    """The way that works from pictures of the screen: judged by the control that is really hit, and an approved step goes where it was meant for."""
+
+    def task(self, replies, places, decide="approve"):
+        """→ (what was done, the category that was asked about, the task). `places` = the control at each question."""
+        did, asked, left = [], [], list(places)
+
+        async def go():
+            with tempfile.TemporaryDirectory() as tmp:
+                eng, _ = cutest.make_engine(tmp, replies + ['{"action":{"type":"done","summary":"end"}}'], did)
+                eng.cursor_fn = lambda: left.pop(0) if len(left) > 1 else left[0]
+                self.assertTrue((await eng.start_task("test"))["ok"])
+                for _ in range(400):
+                    await asyncio.sleep(0.01)
+                    if eng.ctl.pending and (not asked or asked[-1] is not eng.ctl.pending):
+                        asked.append(eng.ctl.pending)
+                        eng.decide(decide)
+                    if eng.runner.done():
+                        break
+                return eng.task
+        with mock.patch.object(cu, "SETTLE", 0.0), mock.patch.object(cu, "LAUNCH_SETTLE", 0.0):
+            t = asyncio.run(go())
+        return [core.describe(a) for a in did], [x["category"] for x in asked], t
+
+    CHAT, PAY = {"hwnd": 1, "app": "WhatsApp", "kind": "field", "name": "Type a message"}, {"hwnd": 2, "app": "chrome", "kind": "button", "name": "Pay now"}
+    ENTER, CLICK = '{"reasoning":"go on","action":{"type":"key","keys":["enter"]}}', '{"reasoning":"click the blue one","action":{"type":"click","x":10,"y":10}}'
+
+    def test_the_words_of_the_ai_are_not_needed(self):
+        self.assertEqual(self.task([self.ENTER], [self.CHAT])[:2], (["key enter"], ["send"]))
+        self.assertEqual(self.task([self.CLICK], [self.PAY])[:2], (["click at (10,10)"], ["payment"]))
+        self.assertEqual(self.task([self.CLICK], [self.PAY], "deny")[:2], ([], ["payment"]))
+        self.assertEqual(self.task([self.CLICK], [{**self.PAY, "name": "Show details"}])[:2], (["click at (10,10)"], []))
+        self.assertEqual(self.task([self.CLICK], [None])[:2], (["click at (10,10)"], []))                          # a program that says nothing about itself: as before
+
+    def test_an_approved_key_goes_where_it_was_meant_for_or_nowhere(self):
+        did, asked, t = self.task([self.ENTER], [self.CHAT, self.PAY])                                           # the operator clicked YES in another window
+        self.assertEqual((did, asked), ([], ["send"]))
+        self.assertIn("the window had changed", str(t["steps"]))
+
+    def test_back_in_front_or_not(self):
+        """frontwin.back on both systems, with imitations of the windows."""
+        with mock.patch.object(frontwin, "WIN", True), mock.patch.object(frontwin, "front", lambda: 7), mock.patch.object(frontwin, "bring", lambda h: h == 9):
+            self.assertEqual([frontwin.back(x) for x in (None, 7, 9, 8)], [True, True, True, False])
+        now, ran = ["Safari"], []
+        with mock.patch.object(frontwin, "WIN", False), mock.patch.object(frontwin, "front_program", lambda: now[0]), \
+                mock.patch.object(frontwin.subprocess, "run", lambda a, **k: ran.append(a) or now.__setitem__(0, a[-1] if a[-1] != "Gone" else now[0])), mock.patch.object(frontwin.time, "sleep", lambda s: None):
+            self.assertEqual([frontwin.back("Safari"), frontwin.back("WhatsApp")], [True, True])
+            self.assertEqual(ran, [["open", "-a", "WhatsApp"]])
+
+
 class Hyperdrive(unittest.TestCase):
     """The instant chains know the same names as the spoken commands."""
 
@@ -415,55 +521,103 @@ class Hyperdrive(unittest.TestCase):
             self.assertEqual(cu._switch_app("excel"), (False, "no window of excel is open", None))      # the AI is told, and decides itself
         self.assertEqual(did, ["front 3", "open excel"])
 
-    def run_chain(self, text, *places, answer=None):
-        """Run a sentence. `places` = where the cursor is, for each key that asks; None = no question is expected. → (what was done, the answer, the log)"""
-        did, left = [], list(places)
+    def run_chain(self, text, desk, answer=None, meanwhile=None):
+        """Run a sentence on a small imitation of a screen. `desk` = {window: its controls}, the first window is in front and its first control has the cursor;
+        Tab moves on, "then" of a control is the window that comes when it is pressed. `meanwhile` changes the screen while the countdown runs.
+        → (what was done, the answer, the log)"""
+        did, screen = [], {"front": next(iter(desk)), **{w: list(c) for w, c in desk.items()}}
 
-        async def cursor(action):
-            return left.pop(0)
+        async def cursor(action, frame=None):
+            c = screen[screen["front"]][0]
+            picks = [n for k, n in c.get("answers", {}).items() if k in core.letters(action)]
+            return {"hwnd": screen["front"], "title": screen["front"], **{k: v for k, v in c.items() if k not in ("then", "answers")}, **({"picks": picks} if picks else {})}
 
         async def hand(a):
             did.append(core.describe(a))
+            here = screen[screen["front"]]
+            if a["type"] in ("open_app", "switch_app"):
+                screen["front"] = a["app"].lower()
+            elif a.get("keys") == ["tab"]:
+                here.append(here.pop(0))
+            elif a.get("keys") in (["enter"], ["space"]) and here[0].get("then"):
+                screen["front"] = here[0]["then"]
             return True, "ok"
 
+        async def back(action, frame, was, front):
+            screen["front"] = front
+            return core.same_place(was, await cursor(action))
+
+        async def here():
+            return screen["front"]
+
         async def go():
-            eng = types.SimpleNamespace(cursor_fn=True, _cursor=cursor, status=lambda: "idle", history=[])
+            eng = types.SimpleNamespace(cursor_fn=True, _cursor=cursor, _here=here, _back=back, status=lambda: "idle", history=[])
             h = hyperdrive.Hyperdrive({"state": {"computeruse": eng}, "audit": lambda *a: None})
             h.executor = hand
             r = await h.go(text)
             if r.get("mode") == "countdown" and answer is not None:
                 self.assertFalse(h.busy)
+                if meanwhile:
+                    meanwhile(screen)
                 h.decide(r["pending"]["id"], now=answer)
                 await asyncio.sleep(0.3)
             return r, h
         r, h = asyncio.run(go())
-        self.assertEqual(left, [], "each key that matters asks once: " + text)
-        return did, r, h.runs[0]
+        return did, r, h.runs[0] if h.runs else None
+
+    CHAT = {"whatsapp": [{"app": "WhatsApp", "kind": "field", "name": "Type a message"}]}
 
     def test_a_key_in_a_chain_is_judged_where_the_cursor_is_then(self):
-        file, chat = {"app": "explorer", "kind": "item", "name": "Report.docx"}, {"app": "WhatsApp", "title": "WhatsApp", "kind": "field", "name": "Type a message"}
-        shell, page = {"app": "WindowsTerminal", "kind": "field", "name": "PowerShell"}, {"app": "WINWORD", "title": "Report - Word", "kind": "page", "name": "Page 1 content"}
-        did, r, log = self.run_chain("switch to file explorer then select all then press delete", file)
+        dash = {"dashboard": [{"app": "chrome", "kind": "field", "name": "Search"}]}
+        files, word = {"file explorer": [{"app": "explorer", "kind": "item", "name": "Report.docx"}]}, {"word": [{"app": "WINWORD", "kind": "page", "name": "Page 1 content"}]}
+        did, r, log = self.run_chain("switch to file explorer then select all then press delete", {**dash, **files})
         self.assertEqual((len(did), r["ok"], r["status"]), (2, False, "held"))                # nothing is deleted, and nobody starts it all over again
         self.assertIn("Report.docx", r["error"])
         self.assertEqual((log["status"], len(log["steps"])), ("needs supervision", 3))
-        did, r, _ = self.run_chain("switch to terminal then type dir then press enter", shell, answer=True)
+        did, r, _ = self.run_chain("switch to terminal then type dir then press enter", {**dash, "terminal": [{"app": "WindowsTerminal", "kind": "field", "name": "PowerShell"}]}, answer=True)
         self.assertEqual(len(did), 2)                                                        # the 4 seconds were over, the command still isn't run
-        did, r, log = self.run_chain("switch to whatsapp then press enter", chat, answer=False)
+        did, r, log = self.run_chain("switch to whatsapp then press enter", {**dash, **self.CHAT}, answer=False)
         self.assertEqual((did, r["mode"], log["status"], len(log["steps"])), (["switch to whatsapp"], "countdown", "cancelled", 1))
-        did, r, log = self.run_chain("switch to whatsapp then press enter", chat, chat, answer=True)                 # asked again after the 4 seconds
+        did, r, log = self.run_chain("switch to whatsapp then press enter", {**dash, **self.CHAT}, answer=True)                 # asked again after the 4 seconds
         self.assertEqual((did, log["status"], len(log["steps"])), (["switch to whatsapp", "key enter"], "done", 2))
-        did, r, log = self.run_chain("switch to whatsapp then press enter", chat, {"app": "chrome", "kind": "button", "name": "Pay now"}, answer=True)
-        self.assertEqual((did, log["status"]), (["switch to whatsapp"], "needs supervision"))                        # the cursor has moved in the meantime
-        did, r, _ = self.run_chain("switch to word then select all then press delete", page)
+        did, r, _ = self.run_chain("switch to word then select all then press delete", {**dash, **word})
         self.assertEqual((len(did), r["ok"]), (3, True))                                     # in a text it is an ordinary key
+
+    def test_it_goes_on_in_the_window_it_was_meant_for(self):
+        """NOW is clicked in the dashboard, so the browser is in front by then."""
+        desk = {"dashboard": [{"app": "chrome", "kind": "button", "name": "NOW"}], **self.CHAT}
+        did, _, log = self.run_chain("switch to whatsapp then press enter", desk, answer=True, meanwhile=lambda s: s.update(front="dashboard"))
+        self.assertEqual((did, log["status"]), (["switch to whatsapp", "key enter"], "done"))
+        elsewhere = lambda s: s.update(whatsapp=[{"app": "WhatsApp", "kind": "button", "name": "Delete chat"}])
+        did, _, log = self.run_chain("switch to whatsapp then press enter", desk, answer=True, meanwhile=elsewhere)
+        self.assertEqual((did, log["status"]), (["switch to whatsapp"], "failed"))            # the cursor is somewhere else by now
+        self.assertIn("nothing was sent", log["note"])
+
+    def test_tab_and_a_key_that_is_pressed_several_times(self):
+        shop = {"shop": [{"app": "shop", "kind": "field", "name": "Search"}, {"app": "shop", "kind": "button", "name": "Pay now"}]}
+        for key in ("space", "enter"):
+            did, r, _ = self.run_chain(f"press tab then press {key}", shop)
+            self.assertEqual((did, r["status"]), (["key tab"], "held"))
+        setup = {"welcome": [{"app": "setup", "kind": "button", "name": "Next", "then": "ready"}], "ready": [{"app": "setup", "kind": "button", "name": "Install"}]}
+        did, r, log = self.run_chain("press enter 3 times", setup)
+        self.assertEqual((did, r["ok"]), (["key enter"], False))                              # the second Enter would have installed it
+        self.assertIn("stopped after part 1 of 3", log["steps"][0]["result"])
+
+    def test_a_text_is_written_into_a_field_or_not_at_all(self):
+        for desk, status in (({"chat": [{"app": "teams", "kind": "button", "name": "Send"}]}, "needs supervision"), ({"login": [{"app": "chrome", "kind": "password", "name": "Password"}]}, "refused"),
+                             ({"question": [{"app": "winword", "kind": "button", "name": "Save", "near": "Save your changes to Report.docx?", "answers": {"s": "Save", "n": "Don't Save"}}]}, "needs supervision")):
+            did, r, log = self.run_chain("type nice to meet you", desk)
+            self.assertEqual((did, r["status"]), ([], status), desk)
+        for desk in (self.CHAT, {"calculator": [{"app": "CalculatorApp", "kind": "button", "name": "Equals"}]}, {"game": [{"app": "game", "kind": "", "name": ""}]}):
+            self.assertEqual(self.run_chain("type 12*12", desk)[0], ['type "12*12"'], desk)        # numbers typed on the calculator's keys are no mistake
 
     def test_a_key_ordered_alone(self):
         for text, place, runs in (("press enter", {"app": "WhatsApp", "kind": "field", "name": "Type a message"}, True), ("press enter", {"app": "cmd", "kind": "field", "name": ""}, True),
-                                  ("press enter", {"app": "chrome", "kind": "button", "name": "Pay now"}, False), ("press delete", {"app": "explorer", "kind": "item", "name": "Report.docx"}, False)):
-            did, r, _ = self.run_chain(text, place)
+                                  ("press enter", {"app": "chrome", "kind": "button", "name": "Pay now"}, False), ("press delete", {"app": "explorer", "kind": "item", "name": "Report.docx"}, False),
+                                  ("press y", {"app": "explorer", "kind": "button", "name": "No", "near": "Permanently delete this file?", "answers": {"y": "Yes", "n": "No"}}, False)):
+            did, r, _ = self.run_chain(text, {"window": [place]})
             self.assertEqual((len(did), r["ok"], r.get("status")), (1, True, None) if runs else (0, False, "needs supervision"), (text, place))
-        self.assertEqual(self.run_chain("new tab then scroll down")[1]["ok"], True)          # and nobody is asked for harmless keys
+        self.assertEqual(self.run_chain("new tab then scroll down", {"window": [{"app": "chrome", "kind": "button", "name": "Pay now"}]})[1]["ok"], True)          # nobody is asked for harmless keys
 
     def test_a_name_is_never_a_path_or_a_command(self):
         for bad in ("calc & del *", "C:\\x.exe", "a|b", "x; rm", "a`b", "$(x)", 'a"b', "x/y", "", "y" * 61):
