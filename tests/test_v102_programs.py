@@ -863,9 +863,12 @@ class SelfTest(unittest.TestCase):
         child = "import subprocess, sys, time; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); print(p.pid, flush=True); time.sleep(60)"
         p = sbx.background([sys.executable, "-c", child], stdout=subprocess.PIPE, creationflags=sbx.NO_WINDOW)
         try:
-            both = [psutil.Process(p.pid), psutil.Process(int(p.stdout.readline()))]
+            both, own = [psutil.Process(p.pid), psutil.Process(int(p.stdout.readline()))], psutil.Process().nice()
             for x in both:
-                self.assertTrue(x.nice() == psutil.BELOW_NORMAL_PRIORITY_CLASS if sys.platform == "win32" else x.nice() >= 10)
+                if sys.platform == "win32":
+                    self.assertEqual(x.nice(), psutil.BELOW_NORMAL_PRIORITY_CLASS)
+                else:
+                    self.assertGreaterEqual(x.nice(), min(own + 10, 19), f"this test itself has {own}")        # what counts is the distance: GitHub's Macs start everything at -10
             sbx.stop_all()
             self.assertIsNotNone(p.poll())
             self.assertEqual(psutil.wait_procs(both, timeout=5)[1], [])
