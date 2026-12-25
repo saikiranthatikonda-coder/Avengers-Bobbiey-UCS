@@ -322,6 +322,9 @@ X isn't working, fix it", or the ENGINEERING panel's input). Contract, never wea
   only via engineering mode with commander approval; self-restart only under the launcher,
   max once per 30 min. Background tasks live in `state["runtime_tasks"]` with factories in
   `state["runtime_factories"]` so they can be revived.
+- **Being busy is no failure (v10.2).** Until then 90 s above 90% of one core restarted BUCS, and writing down speech takes several cores. Only
+  `RESTART_FOR` (no answer in time, memory that keeps growing) may restart, always through `state["exit_soon"]`; the page says why and reloads by itself.
+  A load of more than 75 s gets one log line with the part of BUCS at work (`_busiest`): read that before you change a limit.
 - Project Trillion / agent commerce was REMOVED in v7.9.0 at the owner's request (git history
   keeps it). Do not reintroduce payment/commerce features without an explicit owner request.
   The old ledger files `commerce_*.db` stay on disk untouched (PROTECTED data, gitignored).
@@ -462,6 +465,8 @@ The senses are separate modules; `connection.py` only collects what they say.
   (`SYSTEM_TOOL`: terminals, registry, services) need approval to open, and so does Enter in a terminal. HYPERDRIVE's instant chains ask the same question
   (`_risk`): what sends (`WAITS`) starts the 4 s countdown, everything else that needs a yes stops the chain. Only a key the operator orders alone acts at
   once, and it never deletes or pays. A new way to press keys, type or click needs this question too.
+- **A question of the system belongs to the operator.** Permission, password and "unknown publisher" windows (`ASKERS`) need a yes for every key, text and
+  click, whatever they say and in every language, also for a key the operator orders alone (`from_system`). BUCS can never give itself a permission.
 - **A step goes where it was meant to go, or nowhere.** The place is compared again right before typing (`at=`), `aim()` checks that the field has the
   cursor, and after a YES the window comes back first (`_back`, `same_place`): the operator may have answered on the dashboard.
 - **The words on buttons live in `gatewords.py` only.** Whoever reads controls asks `asks(name)` whether the question around it has to come along

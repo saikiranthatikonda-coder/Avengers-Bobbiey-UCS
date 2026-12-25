@@ -47,6 +47,9 @@ def _load():
                 (ax, "CGWindowListCopyWindowInfo", Ptr, [c_uint32, c_uint32]), (ax, "CGRectMakeWithDictionaryRepresentation", c_bool, [Ptr, Ptr])):
             f = getattr(lib, name)
             f.restype, f.argtypes = res, args
+        whole = ax.AXUIElementCreateSystemWide()
+        ax.AXUIElementSetMessagingTimeout(whole, TRUSTED_WAIT)   # for every question of this process: otherwise a window waits up to 6 s
+        cf.CFRelease(whole)
         _lib = (ax, cf)
     return _lib
 
@@ -141,10 +144,7 @@ def mouse() -> tuple[float, float]:
 
 def _app(pid: int) -> Ref | None:
     p = _load()[0].AXUIElementCreateApplication(pid) if pid and _load() else None
-    if not p:
-        return None
-    _lib[0].AXUIElementSetMessagingTimeout(p, TRUSTED_WAIT)
-    return Ref(p)
+    return Ref(p) if p else None
 
 
 def _called(pid: int) -> str:
@@ -226,7 +226,7 @@ def _focus(app: Ref, name: str) -> Ref | None:
         for wait in (0.1, 0.2, 0.4, 0.8):
             time.sleep(wait)
             e = _attr(app, "AXFocusedUIElement")
-            if e is not None:
+            if e is not None or getattr(_late, "n", 0) > 1:
                 break
     return e
 
@@ -304,7 +304,6 @@ def _at(x: float, y: float, app: Ref | None) -> Ref | None:
     """The control at this point. Some programs answer only when they are asked themselves."""
     ax, v = _lib[0], Ptr()
     whole = Ref(ax.AXUIElementCreateSystemWide())
-    ax.AXUIElementSetMessagingTimeout(whole.p, TRUSTED_WAIT)
     if ax.AXUIElementCopyElementAtPosition(whole.p, x, y, byref(v)) or not v.value:
         if app is None or ax.AXUIElementCopyElementAtPosition(app.p, x, y, byref(v)) or not v.value:
             return None

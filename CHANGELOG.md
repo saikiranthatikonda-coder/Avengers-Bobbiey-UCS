@@ -15,13 +15,15 @@ were reconstructed from git history. See `git log` for full detail.
 - **Ctrl+K finds every section by the name you'd say.** Weather, news, camera, network and licence were not found at all, and "map" led to the headphones.
 - **Approvals follow the cursor.** What a key, a text or a click does depends on where it lands at that moment.
   - BUCS knew the name of a button it pressed directly, in Windows programs and in web pages. For keys, typed text and clicks made by looking at the screen it had only the AI's own words: "press Enter to send" was asked about, but an Enter the AI didn't explain went through.
-  - Now BUCS asks the computer right before the step. @CASES@ planted cases in which the AI says nothing: @BAD@ of them would send, pay, delete, run or confirm something, and v10.1.1 let every one of them through. Now all @BAD@ need your yes or are refused, and the @CALM@ harmless ones run without a question.
+  - Now BUCS asks the computer right before the step. 88 planted cases in which the AI says nothing: 50 of them would send, pay, delete, run or confirm something, and v10.1.1 let every one of them through. Now all 50 need your yes or are refused, and the 38 harmless ones run without a question.
   - "Yes" and "OK" are judged by the question they answer. "No" to "Save changes?" asks too, because your changes would be lost. BUCS knows such buttons in all 32 languages it listens to.
+  - A question of the system itself (a permission, a password, an unknown publisher) is always yours to answer. BUCS can't give itself a permission by pressing Return.
   - After your YES the step goes into the window it was meant for, or nowhere.
-  - HYPERDRIVE does the same. In a chain, an Enter that sends waits 4 seconds with CANCEL; deleting, paying or running a command stops there and says why. A key you order alone, such as "press enter", still acts at once on the window you are looking at, unless it would delete or pay.
+  - HYPERDRIVE does the same. In a chain, an Enter that sends waits 4 seconds with CANCEL; deleting, paying or running a command stops there and says why. A key you order alone, such as "press enter", still acts at once on the window you are looking at, unless it would delete, pay or answer a question of the system.
   - Enter in a command window needs your yes when the AI presses it, and so does opening a terminal, the registry or Services under any of their names.
   - @MAC@
-- **Closing and restarting take seconds.** One slow website, or a self-test under way, kept a closed BUCS in memory: the window hung and RESTART never came back. Now it ends at the latest 9 seconds after you asked, also after Ctrl+C.
+- **BUCS no longer restarts itself because it is busy.** SELF-HEALING took hard work for a failure: 90 seconds above 90% of one processor core, and BUCS restarted in the middle of what you were doing. Writing down speech takes several cores. Now it restarts only when it no longer answers in time or its memory keeps growing. The page says so and comes back by itself, and a long load leaves a line that names the part of BUCS at work.
+- **Closing and restarting take seconds.** One slow website, or a self-test under way, kept a closed BUCS in memory: the window hung, and a restart never came back. Now it ends at the latest 9 seconds after the order, also after Ctrl+C. Restarted by SELF-HEALING, with a part of it stuck, it was back after 6.8 seconds.
 - **Fixed on the way:** "open notepad++" opened Notepad. The Tab key was refused in a password field, so a form could not be left there.
 - Tests: `tests/test_v102_programs.py`. `tools/real_checks.py programs` opens twelve programs on a real Windows machine and five on a real Mac, and answers real questions of both.
 

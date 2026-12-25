@@ -550,6 +550,11 @@ def says(kind: str, name: str, app: str) -> bool:
     return kind in ("button", "menu", "checkbox") or (len(name.split()) <= 6 or bool(words.DEED_FIRST.match(name))) and not (kind in ("item", "option") and app.lower() in FILES)
 
 
+def from_system(cur: dict | None) -> bool:
+    """The window in front belongs to the system itself: it asks for a permission or a password."""
+    return ((cur or {}).get("app") or "").lower() in ASKERS
+
+
 def at_cursor(action: dict, cur: dict) -> GateResult | None:
     """v10.2: what a key, a text or a click does depends on where it lands. In a chat Enter sends, on a button it presses, in a command window it runs;
     Delete in a list of files deletes; a space or a line break inside a text is that key as well; "y" answers a question.
@@ -562,7 +567,7 @@ def at_cursor(action: dict, cur: dict) -> GateResult | None:
     text = str(action.get("text") or "") if t == "type" else ""
     if text and kind == "password":
         return GateResult(REFUSE, "secret", "this is a password field; only the operator fills it in")
-    if app in ASKERS and asks_cursor(action):
+    if from_system(cur) and asks_cursor(action):
         return GateResult(APPROVE, "system", "the system itself is asking here" + (f": “{near[:160]}”" if near else ""))
     if t in PRESS:
         return pressed(name, title, near, "that click", ask_unknown=False) if kind in PRESSED and says(kind, name, app) else None

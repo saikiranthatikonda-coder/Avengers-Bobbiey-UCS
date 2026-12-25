@@ -399,9 +399,10 @@ class Hyperdrive:
                 waits = bool(risk) and risk.category in WAITS and not writes
                 if waits and not (alone or after_countdown):
                     return await self._hold(text, actions[i:], descs[i:], risk.reason, steps, self.place, await self.engine()._here())
-                if risk and not waits and not (alone and risk.category == "system" and not writes):
+                asks = core.from_system(self.place)            # a permission is given by a person, never by a key of BUCS
+                if risk and not waits and not (alone and risk.category == "system" and not writes and not asks):
                     never, ok_all = risk.verdict == core.REFUSE, False
-                    held = f"Not run instantly: {risk.reason}. " + ("" if never else "Click into a text field first." if writes else "Press it yourself if that is what you want." if steps
+                    held = f"Not run instantly: {risk.reason}. " + ("" if never else "Answer it yourself first." if asks and steps else "Click into a text field first." if writes and not asks else "Press it yourself if that is what you want." if steps
                                                                     else "Run it as a COMPUTER USE task so you approve the step.")
                     status = "refused" if never else "held" if steps else "needs supervision"          # the last one starts the whole order again as a task that asks (talk.py)
                     await self._audit("hyperdrive.held", f"{text[:120]} · {risk.reason}")
