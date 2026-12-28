@@ -31,6 +31,7 @@
         <ul class="cx-na" id="cx-na"></ul>
       </div>
     </div>
+    <div class="lk" id="lk"></div>
     <div class="cx-modal" id="cx-modal" hidden tabindex="-1" role="dialog" aria-label="Connect an account"></div>
   </div>`;
   const $ = id => document.getElementById(id);
@@ -138,6 +139,7 @@
   mount.addEventListener("click", async e => {
     const t = e.target;
     const op = t.closest("[data-cx-open]"); if (op) { open(op.dataset.cxOpen); return; }
+    if (await apps(t)) return;
     if (t.closest("[data-cx-close]")) { modal.hidden = true; return; }
     const g = t.closest("[data-cx-go]"); if (g) { go(g.dataset.cxGo, g); return; }
     const sy = t.closest("[data-cx-sync]"); if (sy) { sy.disabled = true; await post(`/api/connectors/${sy.dataset.cxSync}/sync`); await load(); return; }
@@ -157,6 +159,47 @@
     inp.dispatchEvent(new Event("input", { bubbles: true }));
     document.getElementById("ask-form")?.scrollIntoView({ behavior: "smooth", block: "center" }); inp.focus();
   });
+  // ── v10.4: apps and services (links.py) ──
+  let lk = null, group = "";
+  const host = $("lk");
+  function services() {
+    if (!lk) { host.innerHTML = ""; return; }
+    const have = new Set(lk.links.map(l => l.key)), show = lk.services.filter(s => !group || s.group === group);
+    const live = lk.links.map(l => `<div class="lo-row ${l.error ? "warn" : "good"}"><span class="wt-dot"></span><div class="lo-body"><b>${esc(l.name)}</b><span>${esc(l.account || "")}</span>${l.code && !l.paired ? `<span>Send <span class="lk-code">${esc(l.code)}</span> to your bot in Telegram to pair it.</span>` : ""}
+        <div class="lk-facts">${Object.entries(l.facts).map(([k, v]) => `<span>${esc(k)}: ${esc(v)}</span>`).join("")}</div><small>${l.error ? esc(l.error) : l.can_read ? "read " + ago(l.last_sync) : "ready to send"}</small></div>
+      <div class="wt-acts">${l.can_send ? `<button type="button" class="lo-b" data-lk="alerts" data-id="${esc(l.id)}" aria-pressed="${l.alerts}" title="Send what the WATCHTOWER finds here">ALERTS</button>` : ""}<button type="button" class="lo-b" data-lk="${l.can_send ? "test" : "sync"}" data-id="${esc(l.id)}">${l.can_send ? "SEND A TEST" : "READ NOW"}</button><button type="button" class="lo-b" data-lk="disconnect" data-id="${esc(l.id)}">DISCONNECT</button></div></div>`).join("");
+    host.innerHTML = `<div class="pv-h">APPS &amp; SERVICES · ${lk.services.length} TO CHOOSE FROM</div>${live ? `<div class="lk-live">${live}</div>` : ""}
+      <div class="lk-tabs" role="group" aria-label="Kind of service">${["", ...lk.groups].map(g => `<button type="button" class="lo-chip" data-lk-group="${esc(g)}" aria-pressed="${g === group}">${esc(g || "ALL")}</button>`).join("")}</div>
+      <div class="lk-grid">${show.map(s => `<button type="button" class="lk-svc ${have.has(s.key) ? "on" : ""}" data-lk-open="${esc(s.key)}"><b>${esc(s.name)}</b><span>${esc(s.reads)}</span></button>`).join("")}</div>`;
+  }
+  async function loadApps() { try { const r = await fetch("/api/links", { cache: "no-store" }); if (r.ok) { lk = await r.json(); services(); } } catch (e) { /* an older server */ } }
+  function openApp(key) {
+    const s = lk.services.find(x => x.key === key); if (!s) return;
+    modal.innerHTML = `<div class="cx-dlg"><div class="cx-dlg-h"><b>${esc(s.name)}</b><button type="button" data-cx-close aria-label="Close">✕</button></div><div class="cx-reads">${esc(s.reads)}</div><p>${esc(s.where)}</p>
+      <form class="lk-form" data-lk-form="${esc(s.key)}">${s.fields.map(f => `<label>${esc(f.label)}<input type="${f.secret ? "password" : "text"}" name="${esc(f.id)}" placeholder="${esc(f.hint)}" autocomplete="off" spellcheck="false"></label>`).join("")}<div class="cx-row-btns"><button class="cmd-btn cx-on" type="submit">CONNECT</button></div></form>
+      <div class="cx-msg" id="cx-msg">BUCS asks the service first. The key stays on this PC and is never shown again.</div></div>`;
+    modal.hidden = false; const f = modal.querySelector("input"); if (f) f.focus();
+  }
+  modal.addEventListener("submit", async e => {
+    const f = e.target.closest("[data-lk-form]"); if (!f) return; e.preventDefault();
+    const b = f.querySelector("button"), s = lk.services.find(x => x.key === f.dataset.lkForm); b.disabled = true; msg(`Asking ${s.name}…`);
+    const r = await post(`/api/links/${s.key}/connect`, Object.fromEntries(new FormData(f))); b.disabled = false;
+    if (!r.ok) return msg(r.error, true);
+    if (r.code) msg(`Connected to ${r.account}. Now open your bot in Telegram and send it ${r.code}. Only that chat is answered.`); else modal.hidden = true;
+    loadApps(); load();
+  });
+  async function apps(t) {
+    const g = t.closest("[data-lk-group]"); if (g) { group = g.dataset.lkGroup; services(); return true; }
+    const o = t.closest("[data-lk-open]"); if (o) { openApp(o.dataset.lkOpen); return true; }
+    const b = t.closest("[data-lk]"); if (!b) return false;
+    const l = lk.links.find(x => x.id === b.dataset.id), k = b.dataset.lk; if (!l) return true;
+    if (k === "disconnect" && !confirm(`Disconnect ${l.name}? BUCS deletes its key on this PC. Nothing is deleted in ${l.name} itself.`)) return true;
+    b.disabled = true; const r = await post(`/api/links/${l.id}/${k}`);
+    logOrder("connections", r, { test: `test sent to ${esc(l.name)}`, sync: `${esc(l.name)} read`, alerts: `${esc(l.name)}: alerts ${r.alerts ? "on" : "off"}`, disconnect: `${esc(l.name)} disconnected` }[k], esc(l.name));      // eslint-disable-line no-undef
+    await loadApps(); return true;
+  }
+  setInterval(() => { if (vis && lk && lk.links.length && !document.hidden && modal.hidden) loadApps(); }, 30000);
+  loadApps();
   window.addEventListener("bucs:agenda-change", () => load());
   window.addEventListener("focus", () => load());            // back from a provider's sign-in tab
   let vis = true;

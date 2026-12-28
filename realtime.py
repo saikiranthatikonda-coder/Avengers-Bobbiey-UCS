@@ -365,6 +365,14 @@ class Engine:
         if cmd.source in ("voice", "clap") or (self.conversation_mode() and cmd.source != "api"):
             prompt = SPOKEN_STYLE + prompt
         prompt = talk.history(self.context) + prompt
+        try:
+            import skills                                      # v10.4: "use the meeting notes skill: …"
+            how = skills.get(self.state).note(cmd.text)
+            if how:
+                prompt = how + prompt
+                await self._emit(cmd, "grounding", sources="skill")
+        except Exception:
+            pass
         outside = False                              # did text from outside BUCS reach this prompt?
         # real date/time/location always; live news/Wikipedia/prices for time-sensitive questions
         try:

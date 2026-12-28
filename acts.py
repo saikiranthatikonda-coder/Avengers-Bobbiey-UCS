@@ -29,6 +29,7 @@ _REFRESH = re.compile(rf"(?:refresh|reload|update) (?P<what>.+?){_TAIL}")
 _ONLY_YOU = re.compile(r"\b(?:approve|allow|authori[sz]e|grant|accept|agree|sign)\b")
 _WEIGHTY = re.compile(r"\b(?:delete|remove|erase|clear|reset|wipe|send|pay|buy|purchase|publish|post|ship|deploy|install|uninstall|restart|reboot|shut ?down|log ?out|sign ?out|"
                       r"disconnect|revoke|unlink|call|dial|emergency|transfer|rotate)\b")
+_MONEY = re.compile(r"\b(?:pay|buy|purchase|transfer|call|dial|emergency)\b")
 YES = re.compile(r"(?:yes|yeah|yep|yes please|sure|do it|go ahead|ok(?:ay)?|confirm)(?: (?:close|do) it)?")
 NO = re.compile(r"(?:no|nope|don'?t|leave it|no thanks|not now)(?: .{0,20})?")
 _THANKS = re.compile(r"(?:thanks|thank you|great|perfect|nice|good job|well done)(?: (?:so much|a lot|very much|jarvis|bucs|sir|for that))*")
@@ -99,8 +100,15 @@ def _program(ctx: dict, name: str, small: bool, mine: bool) -> dict:
     do = lambda: _close_program(name, small)
     if small or mine:
         return _r(None, action=act, do=do)
+    if _free(ctx, "irreversible", f"close {name}"):
+        return _r(None, action=act, do=do)
     ctx["acts_ask"] = {"t": time.time(), "res": _r(None, action=act, do=do)}
     return _r(f"Shall I close {name}?")
+
+
+def _free(ctx: dict, category: str, what: str) -> bool:
+    import autopilot                                          # the operator has said beforehand: don't ask me
+    return autopilot.skips(ctx, category, what, "voice")
 
 
 def _section(target: str, name: str) -> dict:
@@ -200,11 +208,16 @@ def understand(ctx: dict, low: str) -> dict | None:
         label = m["label"] if where or not m["where"] else re.sub(r"^(?:press|click|tap|push|hit)(?: on)?(?: the)? ", "", s)
         if not plain and len(label.split()) > 3:              # "hit songs of the nineties": no button is meant
             return None
+        import dashhands
+        if not dashhands.allowed():                          # the page would press it with the rights of the person at the PC
+            return _r("Buttons of the dashboard can be pressed from its own computer, or from a phone with full control.")
         if _ONLY_YOU.search(label):
             return _r("An approval needs your own click, so I don't press that one.")
         res = _r(f"Pressing {label}.", ui=_ui("press", label=label, target=where or ""), action={"name": "native.press", "target": label[:60]})
         if _WEIGHTY.search(label):
             res["ui"][0]["sure"] = True                       # only this path may press such a button, and only after a yes
+            if _free(ctx, "payment" if _MONEY.search(label) else "button", f"press {label}"):
+                return res
             ctx["acts_ask"] = {"t": time.time(), "res": res}
             return _r(f"Shall I press {label}?")
         return res

@@ -82,7 +82,7 @@ def person(app, b):
     pyautogui.moveTo(x, y)
     pyautogui.click(button="right")
     note("the other mouse button opens the menu", bool(until(lambda: s["page"] == "ASK", 2)), s["page"])
-    ok = [press(f"page:{p}") and s["page"] == p for p in ("DO", "ARMY", "NOW", "PLAY", "ASK")]
+    ok = [press(f"page:{p}") and s["page"] == p for p in ("DO", "GO", "ARMY", "NOW", "AUTO", "PLAY", "ASK")]
     note("every page opens with a click", all(ok), ok)
     press("page:NOW")
     now = until(lambda: app.view.get("now"), 6) or {}
@@ -112,9 +112,7 @@ def person(app, b):
     note("DANCE dances", s["mood"] == "dance", s["mood"])
     press("tile:PLAY.0")
     note("FOLLOW ME is on", "follow" in s["flags"], s["flags"])
-    pyautogui.moveTo(*mid())
-    pyautogui.click(button="right")                          # the menu folds
-    time.sleep(0.3)
+    note("and folds the menu by itself", not until(lambda: False, 0.4) and not s["page"], s["page"] or "folded")
     w, h = pyautogui.size()
     for i in range(20):
         pyautogui.moveTo(int(w * (0.7 - i * 0.02)), int(h * 0.5))
@@ -122,6 +120,35 @@ def person(app, b):
     time.sleep(2.2)
     far = math.hypot(app.at[0] - w * 0.32, app.at[1] - h * 0.5)
     note("it follows the pointer and stays beside it", far < app.paint.p(150), f"{far:.0f} px away, {app.paint.p(120)} wanted")
+    got = []                                                 # v10.4: it follows, and still every option can be pressed
+    for name in [x[0] for x in sk.ICONS if x[0] not in ("close", "stop")]:
+        for i in range(12):
+            pyautogui.moveTo(int(w * 0.3) + i * 3, int(h * 0.42))
+            time.sleep(0.02)
+        time.sleep(1.6)
+        for i in range(1, 13):                               # a hand on its way to the orb, which may still be moving
+            a, o = pyautogui.position(), mid()
+            pyautogui.moveTo(int(a[0] + (o[0] - a[0]) * i / 12), int(a[1] + (o[1] - a[1]) * i / 12))
+            time.sleep(0.02)
+        at = until(lambda: spot(name), 3)
+        if at:
+            a = pyautogui.position()
+            for i in range(1, 13):
+                pyautogui.moveTo(int(a[0] + (at[0] - a[0]) * i / 12), int(a[1] + (at[1] - a[1]) * i / 12))
+                time.sleep(0.015)
+            time.sleep(0.12)
+        got.append((name, s["hover"] == name))
+    note("while it follows, the pointer reaches every option", all(ok for _n, ok in got), [n for n, ok in got if not ok] or f"{len(got)} of {len(got)}")
+    press("menu")
+    note("and a click opens the menu while it follows", bool(until(lambda: s["page"], 2)) and "follow" in s["flags"], s["page"])
+    press("page:AUTO")
+    press("tile:AUTO.0")
+    on = until(lambda: (app.view.get("auto") or {}).get("mode") == "task", 4)
+    press("tile:AUTO.2")
+    note("AUTOPILOT goes on and off with a click", bool(on) and bool(until(lambda: (app.view.get("auto") or {}).get("mode") == "off", 4)), app.view.get("auto"))
+    pyautogui.moveTo(*mid())
+    pyautogui.click(button="right")
+    time.sleep(0.3)
     app.flag("follow", False)
     pyautogui.moveTo(*mid())
     time.sleep(0.2)
@@ -177,7 +204,7 @@ def main():
                 note("the check itself", False, traceback.format_exc()[-600:])
             done()
         threading.Thread(target=go, daemon=True).start()
-        threading.Timer(150, done).start()
+        threading.Timer(210, done).start()
         try:
             app.root.mainloop()
         except Exception as e:

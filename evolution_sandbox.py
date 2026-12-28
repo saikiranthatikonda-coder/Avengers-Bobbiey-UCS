@@ -83,7 +83,7 @@ def source_files(root: Path, protected: list[str]) -> list[str]:
     if files is None:                                   # no git: the app's own code only
         files = [p.name for p in root.glob("*.py")] + [n for n in ("VERSION", "CLAUDE.md", "requirements.txt")
                                                        if (root / n).exists()]
-        for d in ("static", "web3mod", "tests"):
+        for d in ("static", "web3mod", "skills", "tests"):
             if (root / d).is_dir():
                 files += [str(p.relative_to(root)).replace("\\", "/") for p in (root / d).rglob("*") if p.is_file()]
     prot = {p.lower() for p in protected}

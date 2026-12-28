@@ -361,3 +361,20 @@ dashboard/ui|open the weather
 AI|what did the weather do yesterday?
 AI|how was the weather yesterday?
 AI|compare the weather in Goa and Delhi
+watch|tell me when example.com changes
+watch|what are you watching?
+watch|alert me if example.com goes down
+AI|watch a movie with me
+AI|tell me when the war started
+scout|scout solar panels for the last week
+scout|what's new about rust in the last month?
+AI|what's new about rust?
+AI|scout this
+windows|show the desktop
+windows|take a screenshot
+autopilot|is autopilot on?
+AI|is the tesla autopilot safe?
+AI|show me my notes about the meeting
+AI|add milk to todoist
+AI|use the meeting notes skill: we met today
+section_near|go to mission swam

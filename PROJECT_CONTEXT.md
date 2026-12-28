@@ -219,6 +219,13 @@ These each cost significant time. They are not obvious.
 - **FastAPI walks through every value of an answer.** Big ones held the whole program up for 100 ms and
   more; `nethttp.quick_json` doesn't.
 
+### Approvals, follow mode and outside services (v10.4)
+- FOLLOW ME ran away from the hand because it only knew the distance to the orb, while its buttons reach 300 px to the side. Play such things frame by frame
+  (`Follow` in `tests/test_v104.py`) with several speeds of the hand.
+- `intents.match` is called by tests with an empty state: a handler that already acts while it understands writes into the operator's real files. Act in `do`/`run`.
+- `DASH_TARGETS.weather` pointed at the processor forecast for months; a name table needs a look at the page, not only at the names.
+- Python 3.11: no same quotes inside an f-string's braces.
+
 ### Orders and their answers (v10.1.1)
 `window.fetch` is wrapped once, at the top of `static/app.js`. Reads (GET) may travel over the live line; orders (POST, PUT, DELETE) always come
 back with an answer: when BUCS does not reply, the caller gets status 503 with `{ok: false, error, lost: true}`. The wrapper remembers the last
@@ -287,7 +294,8 @@ thing pressed; if the order fails and that button's section (or the open dialog,
 `notes.json` · `operator_memory.json` · `productivity.json` · `team_memory.json` ·
 `audit.log` · `operators.json` · `decisions.json` · `billing.json` ·
 `web3_config.json` · `governance.json` · `treasury.json` · `marketplace.json` ·
-`web3_analytics.json` · `waitlist.jsonl`
+`web3_analytics.json` · `waitlist.jsonl` ·
+`.update/` (among others `links.json`, `watch.json`, `scout.json`, `skills/`)
 
 They are excluded from git deliberately (secrets + personal data). **Back them up
 separately** — see `MIGRATION.md`.

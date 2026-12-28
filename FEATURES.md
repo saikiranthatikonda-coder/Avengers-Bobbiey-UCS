@@ -31,6 +31,30 @@ One command centre around SIDEKICK's face: six senses, the conversation, running
 - **Live line:** the data of every section arrives over one open connection and is pushed when it changes.
 - **Tested with the real programs** on Windows, macOS and Linux: [the latest run](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml) lists every result with its measured time.
 
+### 🚀 Fewer questions, more hands, more connections (new in v10.4)
+| Feature | What it does | Source |
+|---|---|---|
+| **AUTOPILOT** | One click, and ONE TASK or 30 MINUTES run without approvals. Payments and unlocking need PAY & UNLOCK too. Passwords, one-time codes and the system's own permission windows always stay yours. STOP ends it | `autopilot.py`; every skipped question is in the audit log |
+| **Hands in every section** | "Go to the watchtower, press a page, type example.com and press enter": presses, types, chooses and switches inside any section and reports what happened | `dashhands.py`, `static/dashhands.js` |
+| **More to click** | A row of actions under every section, and a menu on any figure: explain, ask, what's new, web search, say it, copy | `static/sectiontools.js` |
+| **WATCHTOWER** | Watches a page, a price, a site and its certificate, GitHub releases, a feed, a topic or this PC. The first look only learns; a site is "down" after two failed looks | `watchtower.py`, the addresses you give |
+| **SIGNAL SCOUT** | Any topic in the last 1, 7 or 30 days. Interest, freshness and the number of places make the score | Hacker News, GitHub, Google News, arXiv, dev.to, Lobsters, Mastodon, Stack Overflow, Hugging Face (`scout.py`) |
+| **SKILL DECK** | Twelve skills and your own SKILL.md files | `skills/`, the open Agent Skills format (`skills.py`) |
+| **48 apps and services** | Messages, automations, work, home and media, servers, reading, MCP | `links.py`; keys stay on this PC |
+
+<details><summary>All 48 apps and services</summary>
+
+**Messages:** Telegram (both ways), ntfy, Discord, Slack, Microsoft Teams, Google Chat, Mattermost, Rocket.Chat, Matrix, Gotify, Pushover, Zulip, e-mail to yourself.
+**Automations:** n8n, Zapier, Make, IFTTT, Node-RED, any webhook.
+**Work:** Todoist, Notion, Trello, Linear, Asana, ClickUp, Vikunja, Jira, GitLab, GitHub with a token, any IMAP mailbox.
+**Home and media:** Jellyfin, Plex, Immich, Paperless-ngx, Nextcloud, Frigate, OctoPrint.
+**Servers:** AdGuard Home, Pi-hole 6, Uptime Kuma, Grafana, Healthchecks.
+**Reading:** Miniflux, Raindrop.io, any feed, Last.fm, WakaTime.
+**Agents:** any MCP server over HTTP.
+
+Tested with the real service: ntfy, feeds, MCP. The others were tested against stand-ins built from their documentation.
+</details>
+
 ### 📱 On your phone, by a word, with any model (new in v10.3)
 | Feature | What it does | Data / engine |
 |---|---|---|

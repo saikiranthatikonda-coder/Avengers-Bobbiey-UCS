@@ -24,7 +24,7 @@
                  "openintel-mount": 480, "orch-row": 460, "evolution-mount": 460 };
   // related sections laid out two-up on wide screens [first stays in place, second joins it]
   const PAIRS = [["phone-mount", "audio-mount"], ["agentos-mount", "customagents-mount"],
-                 ["brief-mount", "connections-mount"], ["mesh-mount", "devices-mount"],
+                 ["mesh-mount", "devices-mount"],
                  ["secagent-mount", "timemachine-mount"], ["privacy-mount", "sentinel-mount"],
                  ["heal-row", "fleet-row"], ["computeruse-mount", "screens-mount"],
                  ["osint-mount", "incidents-mount"]];

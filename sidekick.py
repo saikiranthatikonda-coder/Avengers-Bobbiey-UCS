@@ -22,6 +22,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+import autopilot
 import talk
 
 ROOT = Path(__file__).parent
@@ -122,7 +123,8 @@ def view(state) -> dict:
         s["agent"] = ""                                  # nobody is live any more: back to JARVIS
     return {**{k: s[k] for k in ("voice", "heard", "reply", "agent", "level", "doing", "live", "dodge", "close")},
             "pending": pending(state), "computer": talk.cu_status(state), "asleep": bool(getattr(v, "hf_asleep", False)),
-            "mic": str(getattr(v, "status", "off")), "muted": bool(getattr(state.get("tts"), "muted", False)), "now": numbers(state)}
+            "mic": str(getattr(v, "status", "off")), "muted": bool(getattr(state.get("tts"), "muted", False)), "now": numbers(state),
+            "auto": autopilot.public(state)}
 
 
 def numbers(state) -> dict:
@@ -146,6 +148,12 @@ class Beat(BaseModel):
 
 class Say(BaseModel):
     text: str
+    look: bool = False                                   # bring the dashboard in front of the other windows: the answer is there
+
+
+class Auto(BaseModel):
+    mode: str = "off"
+    pay: bool | None = None
 
 
 class Decide(BaseModel):
@@ -178,6 +186,17 @@ def launch(state, port: str) -> dict:
 
 def close(state) -> None:
     get(state).update(live=False, close=True)
+    autopilot.off(state)
+
+
+def show_dashboard(port: str) -> bool:
+    """The dashboard's own window to the front; opened in the browser when there is none."""
+    import frontwin
+    w = next((x for x in frontwin.windows() if frontwin.OURS.match(x["title"]) and "SIDEKICK" not in x["title"]), None)
+    if w:
+        return frontwin.bring(w["hwnd"])
+    import webbrowser
+    return webbrowser.open(f"http://127.0.0.1:{int(port)}/")
 
 
 def build_router(ctx) -> APIRouter:
@@ -243,8 +262,34 @@ def build_router(ctx) -> APIRouter:
         text = s.text.strip()[:600]
         if not text:
             return {"ok": False, "error": "empty"}
+        if s.look and not talk.cu_active(st):
+            try:
+                await asyncio.to_thread(show_dashboard, st.get("talk_port") or str(request.url.port or 8765))
+            except Exception:
+                pass                                     # the section opens on the page either way
         c = await st["engine"].submit(text, source="text", host=True, speak=True)
         return {"ok": True, "id": c.id}
+
+    @r.post("/api/sidekick/auto")
+    async def sk_auto(a: Auto, request: Request):
+        """AUTOPILOT from the operator's own click in the window. Only while the window is open, which no agent can press."""
+        g = guard(request)
+        if g:
+            return g
+        if not is_open(st) and a.mode != "off":
+            return JSONResponse({"ok": False, "error": "the SIDEKICK window is not open"}, status_code=409)
+        res = autopilot.switch(st, a.mode, a.pay)
+        if res["ok"]:
+            get(st)["reply"] = autopilot.says(st)
+            await ctx["audit"]("autopilot." + a.mode, "payments and unlocking too" if res["pay"] else "")
+            await autopilot.tell(st, autopilot.says(st))
+        return res
+
+    @r.post("/api/sidekick/pause")
+    async def sk_pause(request: Request):
+        g = guard(request)
+        e = talk.cu(st)
+        return g or (e.control("pause", "SIDEKICK") if e else {"ok": False})
 
     @r.post("/api/sidekick/decide")
     async def sk_decide(d: Decide, request: Request):
@@ -272,7 +317,8 @@ def build_router(ctx) -> APIRouter:
 
     @r.post("/api/sidekick/stop")
     async def sk_stop(request: Request):                     # stopping is always allowed
-        hit = talk.stop_all(st)
+        hit = autopilot.off(st)
+        hit = talk.stop_all(st) or hit
         n = await st["engine"].cancel(reason="SIDEKICK stop") if st.get("engine") else 0
         return {"ok": True, "stopped": bool(hit or n)}
 

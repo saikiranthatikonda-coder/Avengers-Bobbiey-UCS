@@ -6,7 +6,7 @@
 
 **BUCS is a command center for one person: ten AI agents behind one face, your whole world on one live dashboard.<br>You talk. It listens, sees, thinks, speaks and acts, with your approval, on your own computer.**
 
-[![Release](https://img.shields.io/badge/release-v10.3.0-00d9ff?style=for-the-badge&labelColor=06121d)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v10.4.0-00d9ff?style=for-the-badge&labelColor=06121d)](CHANGELOG.md)
 [![Tests](https://img.shields.io/github/actions/workflow/status/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/tests.yml?branch=main&style=for-the-badge&label=tests&labelColor=06121d)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 [![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-3b82f6?style=for-the-badge&labelColor=06121d)](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/#get)
 [![Local-first](https://img.shields.io/badge/privacy-local--first-a78bfa?style=for-the-badge&labelColor=06121d)](#-private-by-design)
@@ -123,6 +123,20 @@ Claude, OpenAI, Gemini or Ollama. The MODEL LIBRARY has 29 free models for your 
 
 </td>
 </tr>
+<tr>
+<td valign="top">
+
+### 🔭 Keeps watch while you live
+WATCHTOWER looks at pages, prices, sites and releases around the clock and tells you only what changed. SIGNAL SCOUT finds what people said about any topic in the last 30 days.
+
+</td>
+<td valign="top">
+
+### 🔌 Joins the apps you use
+Telegram, Slack, Teams, Todoist, Notion, Jira, n8n, Zapier, Jellyfin, Pi-hole: 48 apps and services, plus Google and Microsoft. Any MCP server lends its tools to your agents.
+
+</td>
+</tr>
 </table>
 
 ## 💙 A face you'll like having around
@@ -135,11 +149,16 @@ SIDEKICK is a small window on top of your desktop. Its eyes follow your pointer,
 |:---:|:---:|:---:|:---:|:---:|:---:|
 | Stroke it | Tickle it | Throw it | Task finished | Let it dance | Leave it alone |
 
+
+<img src="docs/assets/readme/sidekick-pages.webp" width="940" alt="Three pages of SIDEKICK's menu: GO opens sections, AUTO switches the approvals off for one task, PLAY has FOLLOW ME">
+
+It asks before it sends, deletes or buys. In a hurry? AUTOPILOT lets one task run without questions. It follows your pointer, and waits when you reach for it.
+
 </div>
 
 ## 📏 Measured, not promised
 
-Eight open-source projects are wired into BUCS. Each was tested with the real program, and [every result is public](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml). More than 1,400 automated tests run on Windows, macOS and Linux.
+Eight open-source projects are wired into BUCS. Each was tested with the real program, and [every result is public](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml). More than 1,500 automated tests run on Windows, macOS and Linux.
 
 | Project | What it does in BUCS | Measured |
 |---|---|---|
@@ -170,6 +189,10 @@ Eight open-source projects are wired into BUCS. Each was tested with the real pr
 <tr>
 <td><img src="docs/assets/readme/disaster.jpg" alt="Disaster tracking map"><br><sub><b>🌪️ DISASTER TRACKING</b>: quakes, storms and official alerts</sub></td>
 <td><img src="docs/assets/readme/osint.jpg" alt="OSINT theatre"><br><sub><b>🔎 OSINT THEATRE</b>: military air, cables, news pulse</sub></td>
+</tr>
+<tr>
+<td><img src="docs/assets/readme/watch.jpg" alt="WATCHTOWER with six watches and what changed"><br><sub><b>🔭 WATCHTOWER</b>: pages, prices, sites and releases, day and night</sub></td>
+<td><img src="docs/assets/readme/scout.jpg" alt="SIGNAL SCOUT with ranked signals about solar panels"><br><sub><b>📡 SIGNAL SCOUT</b>: any topic, 30 days, nine open sources</sub></td>
 </tr>
 <tr>
 <td><img src="docs/assets/readme/truth.jpg" alt="Truth Engine"><br><sub><b>✅ TRUTH ENGINE</b>: every live feed graded, the clock checked</sub></td>

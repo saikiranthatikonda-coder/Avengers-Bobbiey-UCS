@@ -552,6 +552,7 @@ class Run:
         if do in ("type", "keys"):
             self.cursor = await self._where({"type": "type", "text": s["text"]} if do == "type" else {"type": "key", "keys": s["parsed"]})
         action, desc, g, why = self.judge(s)
+        g.system = g.system or core.from_system(self.view) or core.from_system(getattr(self, "cursor", None) if do in ("type", "keys") else None)
         if g.verdict == core.REFUSE:
             await eng._refused(action, desc if do != "type" else "type [withheld]", g, "", self.frame)
             await c.checkpoint()                              # the human does this part and hands back
@@ -611,7 +612,7 @@ class Run:
                 r = await (h.ask("type", 30, text=part["text"], hwnd=self.hwnd, at=at) if do == "type" else
                            h.ask("keys", keys=part["keys"], repeat=part["repeat"], hwnd=self.hwnd, at=at))
                 return bool(r.get("ok")), r.get("error", "")
-            ok, res, *_ = await core.by_strokes(whole, where, put, s.get("allowed", ""), self.cursor)
+            ok, res, *_ = await core.by_strokes(whole, where, put, self.eng._may(s.get("allowed", "")), self.cursor)
             if do == "keys" and {"alt", "win"} & set(s["parsed"]):
                 self.hwnd = 0                                 # that may have gone to another window
             return ok, res

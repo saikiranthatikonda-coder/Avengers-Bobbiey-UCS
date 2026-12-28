@@ -333,6 +333,8 @@ class Hyperdrive:
                 why = next((g["reason"] for g in gates if g["verdict"] == core.REFUSE), "refused by the safety gate")
                 await self._audit("hyperdrive.refused", f"{text[:120]} · {why}")
                 return self._fail(text, "refused", descs, why)
+            if verdict in ("agent", "countdown") and self._free([g for g in gates if g["verdict"] == core.APPROVE], text):
+                verdict = "run"                                        # AUTOPILOT: neither a countdown nor a supervised task
             if verdict == "agent":
                 why = next((g["reason"] for g in gates if g["verdict"] == core.APPROVE), "sensitive")
                 return self._fail(text, "needs supervision", descs,
@@ -341,6 +343,11 @@ class Hyperdrive:
                 return await self._hold(text, actions, descs, next((g["reason"] for g in gates if g["verdict"] == core.APPROVE), "") or "this sends or submits something")
             return await self._run_instant(text, actions, descs)
         return await self._agent(text)
+
+    def _free(self, gates: list, text: str) -> bool:
+        """AUTOPILOT (autopilot.py): may all of these approvals be left out?"""
+        import autopilot
+        return autopilot.on(self.st) and all(autopilot.skips(self.st, g["category"], g["reason"], "hyperdrive") for g in gates or [{"category": "send", "reason": text}])
 
     async def _hold(self, text, actions, descs, why, steps=None, at=None, front=None) -> dict:
         """What sends or submits waits COUNTDOWN_S with CANCEL. `steps` = what the chain has done already, `at` and `front` = the place it goes on."""
@@ -359,12 +366,16 @@ class Hyperdrive:
         self.place = await eng._cursor(a)
         return core.at_cursor(a, self.place) if self.place else None
 
+    def _may(self, allowed: str):
+        import autopilot
+        return lambda r: r.category == allowed or r.verdict == core.APPROVE and autopilot.skips(self.st, r.category, r.reason, "hyperdrive", r.system)
+
     async def _parts(self, a: dict, allowed: str) -> tuple[bool, str]:
         """One step. A key that is pressed several times is judged again each time: the second Enter meets another button."""
         async def where(part):
             self.place = await self.engine()._cursor(part)
             return self.place
-        ok, txt, *_ = await core.by_strokes(a, where, self._exec, allowed, self.place) if self.place else await self._exec(a)
+        ok, txt, *_ = await core.by_strokes(a, where, self._exec, self._may(allowed), self.place) if self.place else await self._exec(a)
         return ok, txt
 
     def stop(self) -> bool:
@@ -423,7 +434,13 @@ class Hyperdrive:
         try:
             await self._emit(phase="working", text=text, actions=descs)
             for i, (a, d) in enumerate(zip(actions, descs)):
-                risk = await self._or_stop(self._risk(a))
+                risk, free = await self._or_stop(self._risk(a)), False
+                if risk and risk.verdict == core.APPROVE and not risk.system:
+                    import autopilot
+                    free = autopilot.skips(self.st, risk.category, risk.reason, "hyperdrive")
+                    if free:
+                        await self._audit("hyperdrive.autopilot", f"{d} · {risk.reason}")
+                may, risk = risk, None if free else risk
                 writes = a["type"] == "type"                   # a text that would press something is in the wrong place: that is no question of waiting
                 waits = bool(risk) and risk.category in WAITS and not writes
                 if waits and not (alone or after_countdown):
@@ -439,7 +456,7 @@ class Hyperdrive:
                     break
                 s0 = time.perf_counter()
                 try:
-                    ok, txt = await self._or_stop(self._parts(a, risk.category if risk else ""))
+                    ok, txt = await self._or_stop(self._parts(a, may.category if may else ""))
                 except core.Halted as h:
                     n = len(a.get("text") or "")
                     ok, txt = False, f"stopped by you{f' after {h.done} of {n} letters' if n else ''}"

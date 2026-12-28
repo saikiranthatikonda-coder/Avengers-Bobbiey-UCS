@@ -805,8 +805,20 @@ class Engine:
         await self._event(reason, "warn", log=True)
         self.task["notes"].append("A private window was on screen and the operator handled it. Re-check the screen.")
 
+    def _free(self, risk: core.GateResult) -> bool:
+        """AUTOPILOT: the operator has said beforehand that this needs no question (autopilot.py)."""
+        import autopilot
+        return risk.verdict == core.APPROVE and autopilot.skips(self.state, risk.category, risk.reason, (self.task or {}).get("source", ""), risk.system)
+
+    def _may(self, allowed: str):
+        return lambda risk: risk.category == allowed or self._free(risk)
+
     async def _ask_approval(self, action: dict, gate: core.GateResult, reasoning: str, frame: core.Frame, desc: str) -> str:
         t = self.task
+        if self._free(gate):
+            await self._audit("computeruse.approval.autopilot", f"{t['id']} {gate.category}: {desc[:160]}")
+            await self._event(f"AUTOPILOT, not asked ({gate.category}): {desc}", "warn", log=True)
+            return "approve"
         payload = {"action": desc, "type": action.get("type"), "category": gate.category, "reason": gate.reason,
                    "reasoning": reasoning[:600], "frame": frame.step, "fw": frame.img_w, "fh": frame.img_h,
                    **{k: action[k] for k in ("x", "y", "x2", "y2") if k in action}}
@@ -875,7 +887,7 @@ class Engine:
                 self._at = await self._cursor(part, frame)
                 return self._at
             try:
-                return await core.by_strokes(a, where, lambda part: asyncio.to_thread(_drive, inp, part, frame, scr.Place(self._at, lambda: self.ctl.held)), self._yes, self._at)
+                return await core.by_strokes(a, where, lambda part: asyncio.to_thread(_drive, inp, part, frame, scr.Place(self._at, lambda: self.ctl.held)), self._may(self._yes), self._at)
             except pyautogui.FailSafeException as e:
                 raise _Emergency(str(e) or "fail-safe corner") from None
         finally:

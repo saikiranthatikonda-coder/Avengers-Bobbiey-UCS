@@ -5,6 +5,30 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-28 — v10.4.0 · no more questions when you say so · hands in every section · 48 apps
+- **FOLLOW ME can be clicked.** SIDEKICK kept walking while you reached for its buttons, because it only looked at the distance to its face. Now it stands still as soon as your pointer is on it, and comes along again when you leave. Played frame by frame with hands of different speed, the old version lost 110 of 270 tries, the new one none of 324.
+- **AUTOPILOT: skip the approvals.** One click for ONE TASK or for 30 MINUTES, in SIDEKICK's menu (page AUTO) or in SIDEKICK CORE. BUCS then carries a task through without asking: sending, deleting, installing, settings, closing windows, HYPERDRIVE's countdown.
+  - Payments and unlocking your home still ask, unless you also press PAY & UNLOCK.
+  - Never skipped, because these are not approvals: BUCS types no passwords, card numbers or one-time codes, and a permission window of Windows or macOS is answered by a person.
+  - Only your own click switches it on; no agent can press it. STOP, closing SIDEKICK or the end of the task switches it off. Every step that was not asked about is in the event stream and the audit log. While it is on, SIDEKICK is orange.
+- **SIDEKICK has seven pages with 72 buttons.** New: GO brings twelve sections of the dashboard to the front, AUTO holds your switches, and ASK, DO and PLAY have four more buttons each.
+- **Go to a section and do something there, in one sentence.** "Go to the watchtower, press a page, type example.com and press enter." "In the signal scout section choose 7 days." "Turn on the tour in the global map." The page reports what it really did; when a button does not exist, BUCS names the ones that do.
+  - The agents have the same two tools: read the controls of a section, and use them. Approvals are never pressed, and a button that deletes, sends or restarts asks first.
+  - Names may be a little off: "mission swam", "conections hub", "skill desk".
+  - "Open the weather" opened the forecast of the processor. It opens the weather now.
+- **More to click in every section.** Each has a row of actions that belong to it, plus ASK, SAY IT and COPY. A click on any figure or line opens a small menu: explain, ask, what's new, web search, say it, copy.
+- **48 more apps and services in the CONNECTIONS HUB.** Telegram (both ways: ask BUCS from your phone), Discord, Slack, Teams, ntfy, Matrix, e-mail; n8n, Zapier, Make, IFTTT, Node-RED; Todoist, Notion, Trello, Linear, Asana, ClickUp, Jira, GitLab; any mailbox; Jellyfin, Plex, Immich, Nextcloud, Frigate; Pi-hole, AdGuard, Uptime Kuma, Grafana; feeds, and any MCP server, whose tools your agents can then use.
+  - Each service is asked whether the key works before it is saved. Keys stay on the PC and are never shown again. No message leaves without your word, your click, or ALERTS on.
+  - "Send dinner is ready to Telegram", "add oat milk to Todoist", "run my n8n flow".
+- **WATCHTOWER** watches a page, a price, a site, GitHub releases, a feed, a topic or this PC around the clock, also with the browser closed, and tells you only what changed: on the page, aloud, or in your apps. "Tell me when example.com changes."
+- **SIGNAL SCOUT** collects what people said and built about any topic in the last day, week or month, from nine open sources without a key, ranked, each line with its link. SUMMARY is written by your own AI from those lines only.
+- **SKILL DECK**: twelve ready-made skills in the open Agent Skills format (minutes, mail replies, decisions, project plans, fact checks, code review …), and your own SKILL.md files. A skill is know-how; it gives no rights.
+- "Show the desktop" and "take a screenshot" work by voice.
+- The line under DOOM in the AGENT ARMY is gone.
+- Ideas came from projects that trend on GitHub (chat bridges, 30-day research, agent skills, page monitors). No code of theirs is inside.
+- Tested with the real service: ntfy, GitHub and YouTube feeds, a public MCP server, and that Todoist, Notion, Linear and Telegram refuse a wrong key. All other services were tested only against stand-ins that answer like their documentation says, not with real accounts.
+- Tests: `tests/test_v104.py`; `tools/real_sidekick.py` now reaches for every option while SIDEKICK follows the pointer.
+
 ## 2026-12-28 — v10.3.0 · small orders at once · the army on your phone · 29 free models
 **If you use COMPUTER USE or HYPERDRIVE to type, please update: letters could end up in the wrong window (see "Typing stays where it belongs").**
 - **Small orders work, at once and without an AI.** "Open calendar", "okay, close it", "open it again", "go back", "full screen", "camera off", "refresh the news", "press SCAN in the network section". On the test PC they reached the page in 0.02 to 0.16 s.

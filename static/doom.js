@@ -1,30 +1,9 @@
-/* DOOMSDAY PROTOCOL · v8.4 — the DOOM agent's card badge (countdown to Dec 18, 2026, local time)
-   and a handful of harmless Easter eggs. Nothing here talks to the server or changes settings,
+/* DOOMSDAY PROTOCOL · a handful of harmless Easter eggs. Nothing here talks to the server or changes settings,
    except the "doom" theme flash, which is restored afterwards. Keystrokes typed into inputs,
    textareas, selects or editable fields are ignored. */
 (function () {
   "use strict";
-  const PREMIERE = new Date(2026, 11, 18, 0, 0, 0);            // Dec 18, 2026 · visitor's local midnight
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-  function eta() {
-    const ms = PREMIERE - Date.now();
-    if (ms <= 0) return "DOOMSDAY HAS ARRIVED";
-    const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
-    return `DOOMSDAY · T-${d}D ${String(h).padStart(2, "0")}H ${String(m).padStart(2, "0")}M`;
-  }
-
-  // ── DOOM card badge (cards are rebuilt on every snapshot, so re-attach) ──
-  function badge() {
-    const card = document.querySelector('.agent-card[data-agent="doom"] .agent-meta');
-    if (!card) return;
-    let b = card.querySelector(".doom-eta");
-    if (!b) { b = document.createElement("span"); b.className = "doom-eta"; b.title = "Avengers: Doomsday · theatrical release Dec 18, 2026"; card.appendChild(b); }
-    b.textContent = eta();
-  }
-  const list = document.getElementById("avengers-list");
-  if (list) new MutationObserver(badge).observe(list, { childList: true });
-  setInterval(badge, 30000); setTimeout(badge, 1500);
 
   // ── toast ──
   let toastT = 0;
@@ -99,5 +78,5 @@
       "color:#2bd46f;font:700 14px monospace", "color:#9fb3a6;font:12px monospace");
   } catch (e) {}
 
-  window.DoomProtocol = { eta, toast, flashDoom };
+  window.DoomProtocol = { toast, flashDoom };
 })();

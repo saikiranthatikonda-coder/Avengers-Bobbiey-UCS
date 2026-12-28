@@ -281,6 +281,36 @@ def media_key(name: str, presses: int = 1) -> dict:
         return {"ok": False, "say": f"Media key failed: {e}"}
 
 
+KEYS = {"desktop": (0x5B, 0x44), "snapshot": (0x5B, 0x2C)}             # Win+D, Win+PrintScreen (Windows saves the picture itself)
+
+
+def shortcut(name: str) -> dict:
+    """"Show the desktop" and "take a screenshot": the system's own shortcuts, nothing else."""
+    says = {"desktop": "Here's the desktop.", "snapshot": "Saved in Pictures, Screenshots."}
+    if name not in KEYS:
+        return {"ok": False, "say": "Unknown shortcut."}
+    if IS_MAC:
+        if name == "desktop":
+            ok, err = _mac_run(["open", "-a", "Mission Control", "--args", "1"])
+        else:
+            import time
+            from pathlib import Path
+            to = Path.home() / "Desktop" / time.strftime("BUCS %Y-%m-%d %H.%M.%S.png")
+            ok, err = _mac_run(["screencapture", "-x", str(to)], 10)
+            ok = ok and to.exists()
+        return {"ok": ok, "say": (says[name] if name == "desktop" else "Saved on your desktop.") if ok else f"macOS refused: {err or 'no picture was made'}"}
+    if not IS_WIN:
+        return _unsupported("That shortcut")
+    try:
+        for code in KEYS[name]:
+            ctypes.windll.user32.keybd_event(code, 0, 0, 0)          # type: ignore[attr-defined]
+        for code in reversed(KEYS[name]):
+            ctypes.windll.user32.keybd_event(code, 0, 2, 0)          # type: ignore[attr-defined]
+        return {"ok": True, "say": says[name]}
+    except Exception as e:
+        return {"ok": False, "say": f"That didn't work: {e}"}
+
+
 def lock_screen() -> dict:
     if not IS_WIN:
         return _unsupported("Locking the screen")

@@ -519,6 +519,25 @@ The senses are separate modules; `connection.py` only collects what they say.
   about waiting keys. New ways of sending letters must use it.
 - The tagline is **HOMOSAPIEN × SUPER INTELLIGENCE**; the old name still works as a spoken order only.
 
+### 6o. v10.4 — AUTOPILOT, hands in sections, links, lookouts — rules that must hold
+- **`autopilot.skips()` is the only place that may leave out an approval**, and every engine asks it after its own gate. It never covers REFUSE (secrets), a window
+  of the system (`GateResult.system`), another device, or AI CORE's own agents and schedules (`MINE`). Payments and home need PAY & UNLOCK, also when only the words
+  say so (`PAYS`). Every skipped question is audited. Only a click switches it on: `/api/sidekick/auto` while the popup is open, or `/api/autopilot` while no task
+  runs. Speech and tools may only switch it off. A new kind of approval must pass through it and get a test in `tests/test_v104.py`.
+- **FOLLOW ME stands still while the pointer is on the window** (`App.hold`, `clear`, `near_hand`). Never move the popup under a hand; `tools/real_sidekick.py`
+  reaches for every option while it follows.
+- **`dashhands.py`**: the page does it and reports it; nothing is said that the page did not answer. One page claims one order. `data-own` marks what only the
+  operator may press; new approval buttons need it. `WEIGHTY` is in both files and must stay the same. `parse()` must leave ordinary questions alone (test list).
+- **`section_guess` only where nothing but a section can be meant.** "Show me my notes" is a question for the agents.
+- **A new section** also needs a line in `MORE` (static/sectiontools.js) and a reader in `dashboard_context`.
+- **`links.py` is a table.** A new service = one `S(...)` with `check`/`read`/`send` written from its documentation, plus a stand-in test. No redirects, fixed hosts
+  for cloud services, keys only in `.update/links.json`, never in a route's answer or an error. Nothing is sent without a click, a yes, or ALERTS on. Telegram's
+  chat has no rights on this PC (`host=False`). Tools of MCP servers are never "read": at best "action", otherwise "destructive". Say which services were
+  tried with a real account and which were not.
+- **WATCHTOWER**: understanding a sentence changes nothing, only running it does (tests call `intents.match` without a state). Agents may watch public addresses only.
+- **SKILL DECK**: text only. A skill gives no rights and never replaces the rules above it; a pasted one is shown before it is kept.
+- Reddit and Wikimedia refuse keyless programs: don't list them as sources again without testing.
+
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 
 - `VERSION` is the product version (semver). Every customer-facing change ships as a release:

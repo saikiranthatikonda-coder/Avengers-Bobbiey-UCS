@@ -384,8 +384,11 @@ async def intent(state: dict, text: str, low: str) -> dict | None:
     calls = u["calls"]
     why = next((r for e, s, _ in calls if (r := risky(e, s, home.states.get(e, {}).get("a")))), None)
     if why:
+        import autopilot
         import secrets
         d = describe(home, calls)
+        if autopilot.skips(state, "home", d, "voice"):       # AUTOPILOT with PAY & UNLOCK
+            return {"say": await do(home, calls)}
         state["talk_pending"] = {"id": secrets.token_hex(4), "name": "home_control", "args": {"calls": [list(c) for c in calls]}, "desc": d, "why": why,
                                  "ts": time.time(), "agent": "jarvis", "host": True, "source": "voice", "plain": True}
         if state.get("hub"):

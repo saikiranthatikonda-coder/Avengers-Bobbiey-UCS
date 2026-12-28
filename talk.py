@@ -50,7 +50,7 @@ URL_RX = re.compile(r"https?://[^\s<>\"'\\)\]}]+", re.I)
 HIDDEN = {"computer_use_task", "notify"}                 # replaced by the computer_* tools / the reply itself
 CLEAN_CMDS = {"ui", "dashboard", "conversation", "agentvoice", "handsfree", "system", "network", "time", "audio", "windows", "brain", "memory", "weather"}
 HERE_ONLY = {"look_at_screen", "look_at_camera", "browser_task"}          # v10 eyes.py: only for whoever sits at this PC
-CLEAN = {"system_metrics", "memory_search", "devices_list", "weather"}   # results hold no outsider text
+CLEAN = {"dashboard_controls", "dashboard_do", "system_metrics", "memory_search", "devices_list", "weather"}   # results hold no outsider text
 YES = re.compile(r"^\W*(?:(?:hey |ok |okay )?(?:jarvis|bucs|bob|doom)[, ]+)?(?:yes|yeah|yep|yup|sure|ok|okay|confirm(?:ed)?|approved?|"
                  r"go ahead|do it|proceed|please do|go for it|absolutely)(?:[, ]+(?:please|sir|go ahead|do it|approve it|"
                  r"send it|go for it|that'?s fine|proceed|start(?: it)?))*\W*$", re.I)
@@ -155,7 +155,7 @@ def on_builtin_tool(t: Turn, name: str) -> None:
 
 
 RULES = ("[You are in a live conversation and you can ACT. Tools: web search and web_read (any public page), live dashboard "
-         "sections, calendar, weather, files, memory, devices, bucs_command (dashboard commands), and computer_task to use this "
+         "sections, calendar, weather, files, memory, devices, bucs_command (dashboard commands), dashboard_controls and dashboard_do (go to a section and use its buttons and fields), and computer_task to use this "
          "PC's mouse and keyboard, and browser_task (when it is listed) to work on websites in BUCS's own browser. Carry the request through to the end: look things up, use the results, do the next step, and "
          "only stop when it is done or you truly need the operator. "
          "Say one short sentence before a slow tool. Never claim something happened unless a tool result says so. If a tool says "
@@ -318,9 +318,12 @@ def steer(state, text: str) -> bool:
 
 
 def stop_all(state) -> bool:
-    """STOP: the computer task, a HYPERDRIVE chain (waiting or running) and anything waiting for a yes."""
+    """STOP: the computer task, a HYPERDRIVE chain (waiting or running) and anything waiting for a yes. A task that was stopped takes AUTOPILOT with it."""
     hit = state.pop("talk_pending", None) is not None
     hd = state.get("hyperdrive")
+    if cu_active(state) or getattr(hd, "busy", False) or getattr(hd, "pending", None):
+        import autopilot
+        autopilot.off(state)
     if hd is not None:
         hit = hd.stop() or hit
     if cu_active(state):
@@ -331,7 +334,9 @@ def stop_all(state) -> bool:
 def stop_everything(state) -> list[str]:
     """EMERGENCY STOP (v10): all that stop_all reaches, and agent missions and AI CORE runs. Says what it stopped.
     A self-upgrade is not cut in the middle: it finishes, or undoes itself."""
+    import autopilot
     out = ["the task that was running or waiting"] if stop_all(state) else []
+    out += ["autopilot"] if autopilot.off(state) else []
     sw, studio = state.get("swarm"), getattr(state.get("agentos"), "studio", None)
     if sw is not None and hasattr(sw, "stop") and sw.stop():
         out.append("the agent mission")
@@ -433,8 +438,8 @@ async def _bucs_command(state: dict, text: str) -> dict:
     import intents
     if YES.match(text) or NO.match(text) or intents.is_cancel(text) or intents._HD.match(text) or any(r.search(text) for r in intents._CU_START):
         return {"error": "not a dashboard command; use computer_task for the PC"}
-    if any(r.search(x) for r in (intents._SK_OPEN, intents._SK_CLOSE) for x in (text.lower(), intents.normalize(text) or "")):
-        return {"error": "only the operator can open SIDEKICK or change LIVE CONTROL: they say it or press the button"}
+    if any(r.search(x) for r in (intents._SK_OPEN, intents._SK_CLOSE) for x in (text.lower(), intents.normalize(text) or "")) or re.search(r"\bauto ?pilot\b", text, re.I):
+        return {"error": "only the operator can open SIDEKICK or change LIVE CONTROL and AUTOPILOT: they say it or press the button"}
     res = await intents.match(state, text)
     if not res:
         return {"error": "BUCS has no command like that. Say so, or use another tool."}
@@ -462,6 +467,14 @@ async def _run(state: dict, name: str, a: dict, t: Turn | None, approved: bool =
     r = await reg.run(name, a, ToolContext(commander=_commander(state), approved=approved, requester=f"talk:{t.agent if t else 'operator'}",
                                            audit=(state.get("talk_ctx") or {}).get("audit")))
     return r.get("result") if r.get("ok") and isinstance(r.get("result"), dict) else ({"result": r["result"]} if r.get("ok") else {"error": r.get("error")})
+
+
+def _free(t: Turn, name: str, a: dict, tier: str = "") -> bool:
+    """AUTOPILOT: this turn is an order of the operator at this PC, who has said "don't ask me"."""
+    import autopilot
+    if not t.host:
+        return False
+    return autopilot.skips(t.state, "home" if name in ("device_control", "home_control") and tier == "destructive" else "tool", describe(name, a), "talk")
 
 
 async def call(t: Turn, name: str, args: dict) -> dict:
@@ -492,7 +505,7 @@ async def call(t: Turn, name: str, args: dict) -> dict:
     if name == "computer_stop":
         return {"stopped": stop_all(st)}
     if name == "computer_steer":
-        if t.tainted:
+        if t.tainted and not _free(t, name, a):
             return await _ask(t, "computer_steer", a, "this turn read outside text")
         return {"ok": True} if steer(st, a["instruction"]) else {"error": "no computer task is running"}
     if name == "web_read":
@@ -507,22 +520,23 @@ async def call(t: Turn, name: str, args: dict) -> dict:
             res = await _view(st, a["command"])
             if res:
                 return res
-        if t.tainted:
+        if t.tainted and not _free(t, name, a):
             return await _ask(t, name, a, "this turn read outside text, so BUCS checks with you first")
-        if name == "computer_task" and not live(st):
+        if name == "computer_task" and not live(st) and not _free(t, name, a):
             return await _ask(t, name, a, "LIVE CONTROL is off")
         out = await _run(st, name, a, t)
         if name == "bucs_command" and out.get("result") and out.get("command") not in CLEAN_CMDS:      # e.g. headlines, mail, a scan
             t.tainted = True
         return out
-    tier = tool.tier_for(a)
+    tier, free = tool.tier_for(a), False
     if tier != "read":
         if not _commander(st):
             return {"error": "commander role required"}
-        if tier == "destructive" or t.tainted:
+        free = (tier == "destructive" or t.tainted) and _free(t, name, a, tier)
+        if (tier == "destructive" or t.tainted) and not free:
             return await _ask(t, name, a, "it changes something that is hard to undo" if tier == "destructive" else
                               "this turn read outside text, so BUCS checks with you first")
-    out = await _run(st, name, a, t)
+    out = await _run(st, name, a, t, approved=free)
     if name not in CLEAN:
         t.tainted = True
         t.see_urls(json.dumps(out, ensure_ascii=False, default=str)[:200_000])

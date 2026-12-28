@@ -13,7 +13,7 @@
 (() => {
   const nativeFetch = window.fetch.bind(window), inflight = new Map();
   const LOST = "BUCS did not answer, so this may not have been done.";
-  const OWN = /\/api\/(dashboard\/screen|livefacts|presence|alert|geo\/device|eyes\/camera|dictate)\b/;      // the page sends these by itself: nobody waits for them
+  const OWN = /\/api\/(dashboard\/screen|livefacts|presence|alert|geo\/device|eyes\/camera|dictate|dash\/(?:claim|answer))\b/;      // the page sends these by itself: nobody waits for them
   let press = null;                                                                 // the last thing pressed, with its words from before the press
   const seen = e => {
     const b = e.target && e.target.closest && e.target.closest("button, select, summary, a, form, input, [role=button], [role=switch], [role=tab]"); if (!b) return;
@@ -2743,10 +2743,11 @@ const DASH_TARGETS = {
   insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", audio: "#audio-mount", screens: "#screens-mount", travel: "#travel-mount",
   roster: "#avengers-panel", readiness: "#intel-readiness",
   core: "#core-mount", connection: "#core-mount", computeruse: "#computeruse-mount", hyperdrive: "#hyperdrive-mount", forge: "#forge-mount", mind: "#mind-mount", frontier: "#frontier-mount", arena: "#arena-mount", swarm: "#swarm-mount", models: "#models-mount", mobile: "#mobile-mount", horizon: "#horizon-mount", truth: "#truth-mount", phone: "#phone-mount", disaster: "#disaster-mount",
+  watch: "#watch-mount", scout: "#scout-mount", skills: "#skills-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",
   agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", osint: "#osint-mount", mesh: "#mesh-mount", incidents: "#incidents-mount", zones: "#incidents-mount", timemachine: "#timemachine-mount", brief: "#brief-mount", trips: "#brief-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount",
   system: ".bs-resource", hardware: "#hw-card", network: "#avengers-panel", decisions: "#dec-card", missions: "#orch-card", productivity: "#focus-card",
-  weather: "#forecast-text", fleet: "#fleet-card", selfheal: "#heal-card", enterprise: "#ent-card", licence: "#license-card", brain: "#lai-card", openintel: "#openintel-mount",
+  weather: "#weather-card", predict: "#forecast-text", fleet: "#fleet-card", selfheal: "#heal-card", enterprise: "#ent-card", licence: "#license-card", brain: "#lai-card", openintel: "#openintel-mount",
   india: ".india-panel", telangana: ".telangana-panel",
 };
 /* v10: go to a place on the page. Far away: jump near it, then glide the last bit, so it is there at once and nothing between has to be drawn.

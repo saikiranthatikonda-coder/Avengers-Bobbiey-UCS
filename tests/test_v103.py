@@ -490,7 +490,7 @@ class SidekickMoods(unittest.TestCase):
                 im, box, hits, _c = p.frame({"voice": "idle", "now": {"cpu": 12}}, {**base, "up": up, "page": page, "flags": ("sounds",)})
                 self.assertTrue(0 <= box[0] and 0 <= box[1] and box[2] <= im.width and box[3] <= im.height, box)
                 n = sum(1 for h in hits if h[4].startswith(("tile:", "army:")))
-                self.assertEqual(n, {"ARMY": 10, "NOW": 6}.get(page, 8))
+                self.assertEqual(n, len(a.AGENTS) if page == "ARMY" else len(a.PAGES[page]))
                 self.assertTrue(all(0 <= h[0] < h[2] <= im.width and 0 <= h[1] < h[3] <= im.height for h in hits))
         ask = {"id": "1", "kind": "approval", "text": "Send it?"}
         names = [h[4] for h in p.frame({"voice": "idle", "pending": ask}, {**base, "page": "PLAY"})[2]]
@@ -503,7 +503,7 @@ class SidekickMoods(unittest.TestCase):
         said, w = [], a.App.__new__(a.App)
         w.view, w.menu_t, w.mood, w.ui = {}, 0.0, self.mood, {"page": "DO", "to": "", "flags": ()}
         w.post = lambda path, body=None: said.append((path, (body or {}).get("text")))
-        for page in ("ASK", "DO", "NOW"):
+        for page in ("ASK", "DO", "GO", "NOW"):
             for i in range(len(a.PAGES[page])):
                 w.act(f"tile:{page}.{i}")
         self.assertEqual({p for p, _ in said}, {"say"})
@@ -523,6 +523,7 @@ class SidekickMoods(unittest.TestCase):
         w.paint, w.mood, w.press, w.fly, w.focused, w.typed, w.at = a.Painter(1.0), self.mood, None, None, False, 0.0, (100.0, 100.0)
         w.ui = {"flags": ("follow",), "page": "", "shift": (0, 0), "mood": "", "mt": 0, "blush": 0, "turn": 0, "pull": (0, 0)}
         w.settle = lambda rest=True: None
+        w.hold, w.drift, w.pin, w.rect = 0.0, False, False, None
         w.chirps = type("Quiet", (), {"play": lambda *_a: None})()
         w.view = {"voice": "idle", "computer": {"status": "acting"}}
         for i in range(30):

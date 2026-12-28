@@ -392,6 +392,7 @@ class GateResult:
     verdict: str
     category: str = ""
     reason: str = ""
+    system: bool = False                                     # a window of the system itself asks: only a person answers (never AUTOPILOT)
 
     def as_dict(self) -> dict:
         return {"verdict": self.verdict, "category": self.category, "reason": self.reason}
@@ -571,7 +572,7 @@ def at_cursor(action: dict, cur: dict) -> GateResult | None:
     if text and kind == "password":
         return GateResult(REFUSE, "secret", "this is a password field; only the operator fills it in")
     if from_system(cur) and asks_cursor(action):
-        return GateResult(APPROVE, "system", "the system itself is asking here" + (f": “{near[:160]}”" if near else ""))
+        return GateResult(APPROVE, "system", "the system itself is asking here" + (f": “{near[:160]}”" if near else ""), system=True)
     if t in PRESS:
         return pressed(name, title, near, "that click", ask_unknown=False) if kind in PRESSED and says(kind, name, app) else None
     line = bool(re.search(r"[\r\n]", text))
@@ -655,12 +656,14 @@ def same_program(a: dict | None, b: dict | None) -> bool:
     return bool(x) and (x == y or {x.lower(), y.lower()} <= START)
 
 
-async def by_strokes(action: dict, where, do, allowed: str = "", cur: dict | None = None) -> tuple:
+async def by_strokes(action: dict, where, do, allowed="", cur: dict | None = None) -> tuple:
     """Carry out an action part by part. The first part has been judged by the gate, at `cur`; every further one is judged where it lands by then.
-    `where(part)` tells the place, `do(part)` acts and returns (ok, text, …), `allowed` is the category the operator has said yes to.
+    `where(part)` tells the place, `do(part)` acts and returns (ok, text, …), `allowed` is the category the operator has said yes to,
+    or a function that says whether this risk may be taken (AUTOPILOT).
     v10.2.1: when another window comes to the front in the middle (`Moved`), the rest is judged again there if it belongs to the same program, and
     is left alone if it doesn't."""
     whole = str(action.get("text") or "") if action.get("type") == "type" else ""
+    fine = allowed if callable(allowed) else lambda risk: risk.category == allowed
     parts, begun, written, moves, was = strokes(action, cur), 0, 0, 0, None
     total, verb = len(parts), "typed" if whole else "pressed"
     while parts:
@@ -670,7 +673,7 @@ async def by_strokes(action: dict, where, do, allowed: str = "", cur: dict | Non
             if was and not same_program(was, cur):
                 return False, f"another window came to the front, so nothing more was {verb}{so_far}", None
             risk = at_cursor(part, cur) if cur else None
-            if risk and risk.category != allowed:
+            if risk and not fine(risk):
                 return False, (f"stopped{so_far}" if was else f"stopped after part {begun} of {total}") + f": {risk.reason}. Do the rest as a step of its own", None
         try:
             got = await do(part)

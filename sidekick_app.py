@@ -5,8 +5,9 @@ said, the live voice wave and what BUCS is doing now; it folds back to the orb w
 It draws 60 frames a second while anything moves (24 when nothing does): the eyes follow the pointer over the
 whole screen, react to a click anywhere and read along as you type; drag the orb, or throw it and it glides.
 v10.3: it has moods and small sounds (sidekick_mood.py): stroke it, tickle it, throw it, leave it alone. The middle button of
-the row opens a menu with five even pages: ASK, DO, ARMY, NOW and PLAY. A tile says an ordinary sentence to BUCS, so it can do
-no more than your own words can, and everything that asks first still asks first.
+the row opens a menu. A tile says an ordinary sentence to BUCS, so it can do no more than your own words can, and everything that asks
+first still asks first, unless you switch on AUTOPILOT yourself (page AUTO, autopilot.py).
+v10.4: seven pages (GO brings a section of the dashboard to you), and FOLLOW ME stands still as soon as you reach for it: see `Follow`.
 `Painter` draws every frame (no window needed, so tests and the website use it too); `App` shows it.
 """
 
@@ -25,7 +26,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from sidekick_mood import Chirps, Mood
 
 BG, PANEL, LINE, CYAN, ORANGE, GREEN, RED, TXT, DIM = "#02060d", "#071422", "#0b2540", "#00d9ff", "#ff6b00", "#2bd46f", "#ff4d5e", "#c8e6ff", "#6b94b4"
-W, H = 396, 356                      # the drawing area; only what is painted is visible or clickable
+W, H = 396, 378                      # the drawing area; only what is painted is visible or clickable
 ORB, CW, CH, TRAY = 38, 274, 92, 38  # orb half-size, card width and height, icon row height
 ROOM = 54                            # half the square the orb draws in: space for its ripple and sparks
 STATE = {"idle": ("READY", CYAN), "listening": ("LISTENING", GREEN), "waiting": ("GO ON…", GREEN), "processing": ("UNDERSTANDING", CYAN)}
@@ -33,20 +34,28 @@ AGENTS = {"jarvis": CYAN, "captain": "#3b82f6", "stark": ORANGE, "widow": "#c745
           "vision": "#e879f9", "doom": GREEN, "bob": "#f2c14e"}       # the same colours as static/orb.js
 BUSY = ("starting", "thinking", "acting", "awaiting_approval", "awaiting_input", "paused", "taken_over")
 ICONS = [("stop", "Stop everything"), ("live", "Live control: may use this PC"), ("mic", "Microphone"), ("type", "Type instead"),
-         ("menu", "More: ask, do, army, now, play"), ("agenda", "What's on my agenda today?"), ("weather", "What's the weather like?"), ("news", "What are the top headlines?"),
+         ("menu", "More: ask, do, go, army, now, auto, play"), ("agenda", "What's on my agenda today?"), ("weather", "What's the weather like?"), ("news", "What are the top headlines?"),
          ("close", "Close SIDEKICK")]
 ASKS = {k: t for k, t in ICONS if k in ("agenda", "weather", "news")}
 # the menu: (icon, name, the sentence it says to BUCS). ARMY, NOW and PLAY are filled by the window itself.
 PAGES = {
     "ASK": [("brief", "BRIEF", "brief me"), ("scan", "SCAN", "scan everything"), ("agenda", "MEETING", "when is my next meeting?"), ("rain", "RAIN", "do I need an umbrella today?"),
-            ("quake", "QUAKES", "any earthquakes near me?"), ("pc", "THIS PC", "how is my computer doing?"), ("screen", "SCREEN", "what's on my screen?"), ("senses", "SENSES", "what can you do right now?")],
+            ("quake", "QUAKES", "any earthquakes near me?"), ("pc", "THIS PC", "how is my computer doing?"), ("screen", "SCREEN", "what's on my screen?"), ("senses", "SENSES", "what can you do right now?"),
+            ("weather", "WEATHER", "what's the weather like?"), ("news", "NEWS", "what are the top headlines?"), ("sun", "SUN", "when is sunset?"), ("air", "AIR", "how is the air quality?")],
     "DO": [("quieter", "QUIETER", "volume down"), ("play", "PLAY", "play music"), ("next", "NEXT", "next song"), ("louder", "LOUDER", "volume up"),
-           ("mute", "MUTE", "mute"), ("folder", "DOWNLOADS", "open my downloads"), ("calc", "CALCULATOR", "open calculator"), ("snip", "SNIP", "open snipping tool")],
+           ("mute", "MUTE", "mute"), ("folder", "DOWNLOADS", "open my downloads"), ("calc", "CALCULATOR", "open calculator"), ("snip", "SNIP", "open snipping tool"),
+           ("folder", "DOCUMENTS", "open my documents"), ("type", "NOTEPAD", "open notepad"), ("pc", "DESKTOP", "show the desktop"), ("lock", "LOCK", "lock the computer")],
+    "GO": [("globe", "MAP", "open the global map"), ("agenda", "AGENDA", "open the agenda"), ("shield", "THREATS", "open the threats section"), ("dizzy", "RADAR", "open the radar"),
+           ("army", "SWARM", "open mission swarm"), ("link", "CONNECT", "open the connections hub"), ("screen", "WATCH", "open the watchtower"), ("brief", "SKILLS", "open the skill deck"),
+           ("scan", "SCOUT", "open the signal scout"), ("mem", "MODELS", "open the model library"), ("snip", "CONTROL", "open computer use"), ("menu", "HOME", "open sidekick core")],
     "ARMY": [],
     "NOW": [("cpu", "CPU", "how is my cpu?"), ("mem", "MEMORY", "memory usage"), ("bat", "BATTERY", "is my battery charging?"),
             ("disk", "DISK", "how much disk space is left?"), ("net_down", "DOWN", "how is my network?"), ("net_up", "UP", "how is my network?")],
+    # the page AUTO: how much BUCS asks, and what the running task does. These are your own switches: no agent can press this window
+    "AUTO": [("task", "ONE TASK", ""), ("time", "30 MIN", ""), ("ask", "ASK ME", ""), ("pay", "PAY + OPEN", ""), ("live", "CONTROL", ""), ("pause", "PAUSE", ""), ("resume", "GO ON", ""), ("stop", "STOP ALL", "")],
     "PLAY": [("follow", "FOLLOW ME", ""), ("dance", "DANCE", ""), ("hug", "HUG", ""), ("dizzy", "SPIN", ""),
-             ("sounds", "SOUNDS", ""), ("size", "SIZE", ""), ("corner", "MOVE", ""), ("nap", "NAP", "")],
+             ("sounds", "SOUNDS", ""), ("size", "SIZE", ""), ("corner", "MOVE", ""), ("nap", "NAP", ""),
+             ("fetch", "FETCH", ""), ("cheer", "CHEER", ""), ("wink", "WINK", ""), ("faces", "FACES", "")],
 }
 SIZES = (1.0, 1.25, 0.85)
 FONTS = {"ui": ("segoeui.ttf", "DejaVuSans.ttf", "Arial.ttf"), "bold": ("seguisb.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf"),
@@ -84,6 +93,8 @@ def status(v):
         return " · ".join(x for x in (who, str(v["doing"])[:22]) if x).upper(), mine
     if voice == "idle" and who:
         return who.upper(), mine                                     # its answer is still on the card
+    if voice == "idle" and (v.get("auto") or {}).get("mode", "off") != "off":
+        return "AUTOPILOT · I DON'T ASK", ORANGE
     if voice == "idle" and v.get("asleep"):
         return "MIC PAUSED", DIM
     return STATE.get(voice, STATE["idle"])
@@ -216,7 +227,9 @@ FACES = {"love": f_love, "proud": f_proud, "happy": f_happy, "dance": f_happy, "
          "curious": f_curious, "sleepy": f_sleepy, "yawn": f_yawn, "asleep": f_asleep, "nap": f_asleep}
 BITS = {"love": ("heart", RED, 3), "proud": ("star", "#facc15", 3), "dance": ("note", None, 3), "dizzy": ("star", "#facc15", 4), "asleep": ("z", CYAN, 3), "nap": ("z", CYAN, 3)}
 TIPS = {"follow": "I follow your pointer", "dance": "Dance with me", "hug": "Give me a hug", "dizzy": "Spin me round", "sounds": "My little sounds", "size": "Smaller or bigger",
-        "corner": "Go to the next corner", "nap": "Take a nap"}
+        "corner": "Go to the next corner", "nap": "Take a nap", "fetch": "Come to my pointer", "cheer": "Cheer me up", "wink": "Wink at me", "faces": "Show me your next face",
+        "task": "The next task: no approvals", "time": "30 minutes: no approvals", "ask": "Ask me before risky steps", "pay": "Payments and doors too", "live": "May use mouse and keyboard",
+        "pause": "Pause the running task", "resume": "Let the task go on", "stop": "Stop everything"}
 # (kind, unit coordinates): l line · p polygon · o ring · f disc · r frame · b bar · a arc (box, from, to)
 STROKES = {
     "menu": [("b", .16, .16, .43, .43), ("b", .57, .16, .84, .43), ("b", .16, .57, .43, .84), ("b", .57, .57, .84, .84)],
@@ -242,6 +255,23 @@ STROKES = {
     "size": [("l", .16, .42, .16, .16, .42, .16), ("l", .16, .16, .44, .44), ("l", .84, .58, .84, .84, .58, .84), ("l", .84, .84, .56, .56)],
     "corner": [("r", .1, .16, .9, .84), ("b", .56, .52, .8, .74)],
     "nap": [("a", .14, .14, .82, .82, 20, 270), ("a", .36, .04, .92, .6, 95, 200)],
+    "sun": [("o", .32, .32, .68, .68), ("l", .5, .06, .5, .2), ("l", .5, .8, .5, .94), ("l", .06, .5, .2, .5), ("l", .8, .5, .94, .5), ("l", .19, .19, .28, .28), ("l", .72, .72, .81, .81), ("l", .81, .19, .72, .28), ("l", .28, .72, .19, .81)],
+    "air": [("a", .42, .14, .74, .46, 180, 430), ("l", .1, .46, .6, .46), ("a", .56, .3, .9, .64, 250, 450), ("l", .1, .64, .74, .64), ("l", .1, .82, .5, .82)],
+    "lock": [("b", .2, .46, .8, .88), ("a", .3, .12, .7, .7, 180, 360)],
+    "globe": [("o", .1, .1, .9, .9), ("a", .32, .1, .68, .9, 0, 360), ("l", .1, .5, .9, .5)],
+    "shield": [("l", .5, .08, .86, .22, .82, .58, .5, .92, .18, .58, .14, .22, .5, .08), ("l", .34, .48, .46, .6, .66, .36)],
+    "army": [("f", .4, .1, .6, .3), ("f", .1, .6, .3, .8), ("f", .7, .6, .9, .8), ("l", .5, .3, .2, .62), ("l", .5, .3, .8, .62), ("l", .3, .7, .7, .7)],
+    "link": [("a", .06, .3, .5, .7, 60, 300), ("a", .5, .3, .94, .7, 240, 480), ("l", .32, .5, .68, .5)],
+    "mem": [("r", .22, .22, .78, .78), ("b", .38, .38, .62, .62), ("l", .36, .06, .36, .22), ("l", .64, .06, .64, .22), ("l", .36, .78, .36, .94), ("l", .64, .78, .64, .94), ("l", .06, .36, .22, .36), ("l", .06, .64, .22, .64), ("l", .78, .36, .94, .36), ("l", .78, .64, .94, .64)],
+    "task": [("a", .1, .1, .9, .9, -60, 240), ("l", .32, .5, .46, .64, .72, .34)],
+    "time": [("o", .1, .1, .9, .9), ("l", .5, .26, .5, .5, .68, .62)],
+    "ask": [("a", .28, .12, .72, .54, 180, 450), ("l", .5, .54, .5, .68), ("f", .44, .78, .56, .9)],
+    "pay": [("r", .08, .2, .92, .8), ("b", .08, .34, .92, .46), ("l", .2, .64, .44, .64)],
+    "pause": [("b", .24, .18, .42, .82), ("b", .58, .18, .76, .82)],
+    "fetch": [("l", .12, .5, .62, .5), ("l", .44, .3, .64, .5, .44, .7), ("o", .68, .38, .92, .62)],
+    "cheer": [("l", .5, .08, .62, .38, .94, .4, .68, .6, .78, .92, .5, .72, .22, .92, .32, .6, .06, .4, .38, .38, .5, .08)],
+    "wink": [("f", .2, .34, .38, .6), ("a", .56, .36, .86, .62, 200, 340), ("a", .28, .46, .72, .86, 25, 155)],
+    "faces": [("o", .1, .1, .9, .9), ("f", .3, .34, .42, .5), ("f", .58, .34, .7, .5), ("a", .3, .36, .7, .74, 25, 155)],
 }
 
 
@@ -455,13 +485,14 @@ class Painter:
         if drawn and mood in BITS:
             im.alpha_composite(self.bits(n, mood, mt, col))
         if v.get("live"):                                            # always visible: this PC may be driven
-            if "dot" not in self.cache:
+            dot = ORANGE if (v.get("auto") or {}).get("mode", "off") != "off" else GREEN       # orange: and it won't ask first
+            if "dot" + dot not in self.cache:
                 q = p(6)
                 d = Image.new("RGBA", (q * 8, q * 8), rgb(BG, 0))
                 ImageDraw.Draw(d).ellipse((0, 0, q * 8 - 1, q * 8 - 1), fill=rgb(BG))
-                ImageDraw.Draw(d).ellipse((q, q, q * 7 - 1, q * 7 - 1), fill=rgb(GREEN))
-                self.keep("dot", d.resize((q * 2, q * 2), Image.LANCZOS))
-            im.alpha_composite(self.cache["dot"], (n // 2 + p(22) - p(6),) * 2)
+                ImageDraw.Draw(d).ellipse((q, q, q * 7 - 1, q * 7 - 1), fill=rgb(dot))
+                self.keep("dot" + dot, d.resize((q * 2, q * 2), Image.LANCZOS))
+            im.alpha_composite(self.cache["dot" + dot], (n // 2 + p(22) - p(6),) * 2)
         return im
 
     def bits(self, n, mood, mt, col):
@@ -560,7 +591,7 @@ class Painter:
 
     def still(self, v, u, is_open, tray):
         """A finished card without the orb and the wave; drawn once, then kept until its words or buttons change."""
-        key = json.dumps([v.get(x) for x in ("voice", "heard", "reply", "agent", "doing", "live", "asleep", "pending", "computer", "lost")]
+        key = json.dumps([v.get(x) for x in ("voice", "heard", "reply", "agent", "doing", "live", "asleep", "pending", "computer", "lost", "auto")]
                          + [is_open, tray] + [u.get(x) for x in ("hover", "down", "right", "up", "page", "to", "flags")] + [v.get("now") if u.get("page") == "NOW" else None], sort_keys=True, default=str)
         if key not in self.kept:
             if len(self.kept) > 9:
@@ -613,8 +644,13 @@ class Painter:
             return TIPS.get(PAGES[page][int(i)][0]) or PAGES[page][int(i)][2].capitalize()
         return ""
 
+    @staticmethod
+    def rows(page):
+        n, cols = (len(AGENTS), 5) if page == "ARMY" else (len(PAGES[page]), 3 if page == "NOW" else 4)
+        return -(-n // cols)
+
     def menu(self, im, hits, x0, y0, w, h, v, u, col):
-        """Five pages of even tiles. Everything here says a sentence to BUCS, or plays."""
+        """Pages of even tiles. Everything here says a sentence to BUCS, plays, or is one of your own switches (AUTO)."""
         p, page = self.p, u["page"]
         bg, m = self.panel(w, h, p(16), LINE)
         im.alpha_composite(bg, (x0 - m, y0 - m))
@@ -623,7 +659,7 @@ class Painter:
             x, on = x0 + p(8) + i * tw, name == page
             if on or u["hover"] == f"page:{name}":
                 d.rounded_rectangle((x + 1, y0 + p(7), x + tw - 1, y0 + p(25)), p(9), fill=rgb(mix(BG, CYAN, 0.3) if on else LINE))
-            d.text((x + tw / 2, y0 + p(16)), name, font=self.font("bold", 9), fill=rgb(TXT if on else DIM), anchor="mm")
+            d.text((x + tw / 2, y0 + p(16)), name, font=self.font("bold", 8.5), fill=rgb(TXT if on else DIM), anchor="mm")
             hits.append((x, y0 + p(4), x + tw, y0 + p(28), f"page:{name}"))
         army = page == "ARMY"
         tiles = [(k, k.upper(), "") for k in AGENTS] if army else PAGES[page]
@@ -652,7 +688,7 @@ class Painter:
                     e = p(7)
                     d.ellipse((mid - e, y + p(18) - e, mid + e, y + p(18) + e), fill=rgb(mix(BG, tint, 0.55 if on or hot else 0.3)), outline=rgb(tint), width=max(1, p(1.4)))
                 else:
-                    g = self.icon(ic, p(18), TXT if hot or on else CYAN, off=ic == "sounds" and "sounds" not in flags)
+                    g = self.icon(ic, p(18), TXT if hot or on else RED if (page, ic) == ("AUTO", "stop") else CYAN, off=ic == "sounds" and "sounds" not in flags)
                     im.alpha_composite(g, (int(mid - g.width / 2), int(y + p(18) - g.height / 2)))
                 d.text((mid, y + p(37)), label, font=self.font("bold", 7.5), fill=rgb(TXT if hot or on else DIM), anchor="mm")
             hits.append((x, y, x + bw, y + bh, name))
@@ -722,7 +758,7 @@ class Painter:
                 hits.append((bx, ty, bx + int(step), ty + th, "resume" if ic == "resume" else name))
             box = [box[0], min(box[1], ty), box[2], max(box[3], ty + th)]
             if u.get("page") and not q:                              # a question of BUCS always comes first
-                mh = p(136)
+                mh = p(36 + 50 * self.rows(u["page"]))
                 my = ty - gap - mh if UP else ty + th + gap
                 self.menu(im, hits, x0, my, w, mh, v, u, col)
                 box = [box[0], min(box[1], my), box[2], max(box[3], my + mh)]
@@ -798,6 +834,7 @@ class App:
             ctypes.windll.winmm.timeBeginPeriod(1)       # Windows wakes a timer only every 15.6 ms otherwise: too coarse for 60 frames a second
             ctypes.windll.user32.GetForegroundWindow.restype = ctypes.c_void_p
             before = ctypes.windll.user32.GetForegroundWindow()
+        self.hold, self.drift, self.face = 0.0, False, 0             # FOLLOW ME: until when it stands still; is it on its way
         self.root = r = tk.Tk()
         self.k = max(1.0, r.winfo_fpixels("1i") / 96)
         self.paint = Painter(self.k * SIZES[int(self.prefs["size"]) % len(SIZES)])
@@ -880,6 +917,9 @@ class App:
         if name == "follow":
             self.flag("follow", "follow" not in self.ui["flags"])
             m.make("happy", now, "chirp")
+            if "follow" in self.ui["flags"]:                 # off it goes: folded, so that it covers nothing on its way
+                self.open_menu("")
+                self.pin, self.awake_until, self.hold = False, 0, 0.0
         elif name == "dance":
             m.make("dance", now, "tada")
         elif name == "hug":
@@ -896,6 +936,21 @@ class App:
         elif name == "corner":
             self.corner(self.n + 1)
             m.sound("whoosh")
+        elif name == "fetch":
+            px, py = self.root.winfo_pointerxy()
+            x, y = px - self.at[0], py - self.at[1]
+            far = math.hypot(x, y) or 1
+            self.open_menu("")
+            self.fly = (x / far * min(far, self.paint.p(1400)) * 3.4, y / far * min(far, self.paint.p(1400)) * 3.4)
+            m.make("happy", now, "whoosh")
+        elif name == "cheer":
+            m.make("proud", now, "tada")
+        elif name == "wink":
+            m.make("wink", now, "chirp")
+        elif name == "faces":
+            show = [f for f in FACES if f not in ("asleep", "nap", "yawn", "sleepy")]
+            m.make(show[self.face % len(show)], now, "pop", last=2.4)
+            self.face += 1
         elif name == "nap":
             self.open_menu("")
             self.pin = False
@@ -926,6 +981,14 @@ class App:
         self.at = [(r - m, b - m), (r - m, t + m), (l + m, b - m), (l + m, t + m)][self.n]
         self.settle()
 
+    def side(self, x, l, r):
+        """True: the card opens to the left. Towards the middle of the screen; while it follows you, away from your pointer if there is room."""
+        if "follow" in self.ui["flags"] and getattr(self, "ptr_t", 0):
+            right = self.ptr[0] > x
+            if (x - l if right else r - x) > self.paint.p(CW + 60):
+                return right
+        return x > (l + r) / 2
+
     def settle(self, rest=True):
         """The orb stays where it is; the card opens towards the middle of the screen. rest=False: still moving."""
         l, t, r, b = self.area()
@@ -933,7 +996,7 @@ class App:
         m = p(ORB + 4)
         x, y = min(max(self.at[0], l + m), r - m), min(max(self.at[1], t + p(CH / 2 + 6)), b - p(CH / 2 + 6))
         self.at = (x, y)
-        self.ui["right"], self.ui["up"] = x > (l + r) / 2, y > (t + b) / 2
+        self.ui["right"], self.ui["up"] = self.side(x, l, r), y > (t + b) / 2
         cx = p(W - ROOM) if self.ui["right"] else p(ROOM)
         cy = p(H - CH / 2 - 10) if self.ui["up"] else p(CH / 2 + 10)
         self.org = (int(x - cx), int(y - cy))
@@ -1103,9 +1166,11 @@ class App:
             page, i = name[5:].split(".")
             ic, _label, say = PAGES[page][int(i)]
             self.menu_t = time.time()
+            if page == "AUTO":
+                return self.switch(ic)
             if say:
                 self.mood.sound("chirp")
-                self.post("say", {"text": say})
+                self.post("say", {"text": say, "look": page == "GO"})
             else:
                 self.fun(ic)
         elif name == "orb":
@@ -1117,6 +1182,20 @@ class App:
             self.chirps.play("bye", self.view)
             self._quiet("close")
             self.end()
+
+    def switch(self, name):
+        """The page AUTO: your own switches. BUCS checks again that it was this window (sidekick.py)."""
+        self.mood.sound("chirp")
+        auto = self.view.get("auto") or {}
+        if name in ("task", "time", "ask"):
+            mode = "off" if name == "ask" or auto.get("mode") == name else name
+            self.post("auto", {"mode": mode, "pay": bool(auto.get("pay")) and mode != "off"})
+        elif name == "pay":
+            self.post("auto", {"mode": auto.get("mode") if auto.get("mode", "off") != "off" else "task", "pay": not auto.get("pay")})
+        elif name == "pause":
+            self.post("pause")
+        else:
+            self.act(name)
 
     def end(self):
         self.chirps.end()
@@ -1278,16 +1357,27 @@ class App:
         for sound in m.heard:
             self.chirps.play(sound, v)
         m.heard.clear()
-        if "follow" in s["flags"] and not self.press and not self.fly and not self.focused and not busy(v) and not v.get("pending") and not s["page"]:
-            gap = p(120)                                             # it comes along, but stays out of your way and never under an acting agent
-            if far > gap:
+        # FOLLOW ME: it comes along, but stays out of your way, never goes under an acting agent, and waits as soon as you reach for it
+        if "follow" in s["flags"] and now > self.hold and not (self.press or self.fly or self.focused or self.pin or busy(v) or v.get("pending") or s["page"]):
+            gap = p(120)
+            if far > gap and self.clear(px, py) > p(34):
                 k = (1 - math.exp(-dt * 3.2)) * (far - gap) / far
                 self.at = (self.at[0] + x * k, self.at[1] + y * k)
                 self.settle(rest=False)
                 self.drift = True
-            elif getattr(self, "drift", False):
+            elif self.drift:
                 self.drift = False
                 self.settle()
+        elif self.drift:                                             # caught on its way: it stands where it is, and its window with it
+            self.drift = False
+            self.settle()
+
+    def clear(self, px, py):
+        """How far the pointer is from what is painted now (0: on it)."""
+        if not self.rect:
+            return 1e9
+        x, y, w, h = self.rect
+        return math.hypot(max(x - px, 0, px - x - w), max(y - py, 0, py - y - h))
 
     def draw(self):
         v, s, now, p = self.view, self.ui, time.time(), self.paint.p
@@ -1312,6 +1402,8 @@ class App:
         if self.fly:
             self.glide(dt)
         px, py = self.look(now, dt)
+        if self.clear(px, py) < p(12) and not self.drift or self.near_hand(px, py):
+            self.hold = now + 1.2                                    # the hand is here: every option stays where it is until it has left
         self.feel(now, dt, px, py)
         vel = ((self.at[0] - old[0]) / dt, (self.at[1] - old[1]) / dt) if self.fly else (0, 0)
         if self.press and self.moved and len(self.trail) > 1:
@@ -1323,6 +1415,7 @@ class App:
         key = (v.get("heard"), v.get("reply"), v.get("doing"), v.get("live"), v.get("asleep"))
         if key != self.seen:
             self.seen, self.awake_until = key, max(self.awake_until, now + 8)
+        self.flags(v)
         active = bool(v.get("pending") or v.get("doing") or v.get("lost") or busy(v) or voice != "idle" or self.focused)
         self.brisk = active                              # while something happens it asks BUCS for news 20 times a second
         want = 1.0 if active or inside or self.pin or now < self.awake_until else 0.0
@@ -1342,8 +1435,22 @@ class App:
         self.card = (ox + box[0] + (0 if s["right"] else p(26)), oy + c[1] - p(CH / 2), ox + box[2] - (p(26) if s["right"] else 0), oy + c[1] + p(CH / 2))
         self.rect = [ox + box[0], oy + box[1], box[2] - box[0], box[3] - box[1]]
         return bool(active or want != s["open"] or s["fade"] not in (0.0, 1.0) or inside or self.press or self.fly
-                    or s["mood"] not in ("", "sleepy", "asleep", "nap") or s["blush"] > 0.03 or getattr(self, "drift", False)
+                    or s["mood"] not in ("", "sleepy", "asleep", "nap") or s["blush"] > 0.03 or self.drift
                     or now - self.ptr_t < 0.6 or min(s["poke"], s["tap"], s["jump"]) < 1.2)
+
+
+    def near_hand(self, px, py):
+        """The pointer is on the orb itself, also while that is still moving: you want something from it."""
+        return math.hypot(px - self.at[0], py - self.at[1]) < self.paint.p(ORB + 6)
+
+    def flags(self, v):
+        """Which switches of the page AUTO are on: as BUCS says, not as they were pressed."""
+        auto, mode = v.get("auto") or {}, (v.get("computer") or {}).get("status")
+        now = {"task": auto.get("mode") == "task", "time": auto.get("mode") == "time", "ask": auto.get("mode", "off") == "off", "pay": bool(auto.get("pay")), "live": bool(v.get("live")),
+               "pause": mode in ("paused", "taken_over")}
+        for name, on in now.items():
+            if on != (name in self.ui["flags"]):
+                self.flag(name, on)
 
 
 if __name__ == "__main__":

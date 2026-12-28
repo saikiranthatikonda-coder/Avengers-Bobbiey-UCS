@@ -251,6 +251,11 @@ async def i_computeruse(ctx, text, low):
     if pending and _CU_DECLINE.match(low):
         ctx.pop("computeruse_chat_pending", None)
         return _r("Understood, I won't touch the computer.", action={"name": "computeruse.request.declined"})
+    goal = next((m.group(1).strip() for rx in _CU_START if (m := rx.search(re.sub(r"\s+", " ", text).strip()))), None)      # keep the operator's casing
+    if goal and not _CU_STOP.search(low):
+        import autopilot
+        if _cu_gate(ctx) is None and autopilot.skips(ctx, "start", goal, "chat"):
+            pending, low = {"text": goal[:600]}, "confirm"     # AUTOPILOT: the order itself is the yes
     if pending and _CU_CONFIRM.match(low):
         ctx.pop("computeruse_chat_pending", None)
         why = _cu_gate(ctx)
@@ -283,12 +288,6 @@ async def i_computeruse(ctx, text, low):
             return _r(dashboard_context.computeruse_status_line(ctx))
         except Exception:
             return None
-    goal = None
-    for rx in _CU_START:
-        m = rx.search(re.sub(r"\s+", " ", text).strip())          # keep the operator's casing
-        if m:
-            goal = m.group(1).strip()
-            break
     if not goal:
         return None
     if eng is None:
@@ -575,8 +574,11 @@ VOICE_SECTIONS = {
     "sidekick core": "core", "core": "core", "homosapien x super intelligence": "core", "homo sapien x super intelligence": "core", "homosapien super intelligence": "core", "super intelligence": "core", "human x ai connection": "core", "human ai connection": "core", "human by ai connection": "core", "ai connection": "core",
     "connection center": "core", "connection centre": "core", "command center": "core", "command centre": "core", "senses": "core", "hyperdrive": "hyperdrive", "hyper drive": "hyperdrive", "routine forge": "forge", "routines": "forge", "forge": "forge",
     "ai frontier": "frontier", "frontier": "frontier", "model arena": "arena", "arena": "arena",
-    "mobile command": "mobile", "mobile app": "mobile", "phone app": "mobile", "my phone": "mobile", "model library": "models", "ai models": "models", "models": "models", "mission swarm": "swarm", "swarm": "swarm", "horizon": "horizon", "next 24 hours": "horizon",
+    "mobile command": "mobile", "mobile app": "mobile", "phone app": "mobile", "my phone": "mobile", "model library": "models", "ai models": "models", "models": "models", "mission swarm": "swarm", "swarm": "swarm", "predictive analytics": "predict", "trend forecast": "predict", "threat analytics": "threats", "watchtower": "watch", "watch tower": "watch", "watches": "watch", "skill deck": "skills", "skills": "skills", "signal scout": "scout", "scout": "scout", "last 30 days": "scout", "horizon": "horizon", "next 24 hours": "horizon",
     "truth engine": "truth", "truth": "truth", "agent mind": "mind", "mind": "mind",
+    "world feed": "news", "watch zones and incidents": "incidents", "watch zones incidents": "incidents", "surroundings radar": "radar", "phone agent": "phone", "doom sentinel": "sentinel",
+    "cyber analyst": "secagent", "threat monitor": "threats", "autonomous evolution": "evolution", "jarvis insights": "insights", "resource monitor": "system", "external hardware": "hardware",
+    "command fleet": "fleet", "decision support": "decisions", "operator productivity": "productivity", "enterprise command": "enterprise", "india national grid": "india",
     "top": "top", "bottom": "bottom", "end": "bottom",
 }
 
@@ -602,6 +604,35 @@ def section_named(phrase: str) -> str | None:
         if q in VOICE_SECTIONS or q in ALONE_SECTIONS:
             return VOICE_SECTIONS.get(q) or ALONE_SECTIONS[q]
     return None
+
+
+def _sound(s: str) -> str:
+    """How a name sounds, roughly: "wotch tower" and "watchtower" are the same."""
+    s = re.sub(r"[^a-z0-9]", "", s.lower())
+    for a, b in (("ph", "f"), ("ck", "k"), ("sch", "sk"), ("tch", "c"), ("ch", "c"), ("sh", "c"), ("x", "ks"), ("q", "k"), ("z", "s"), ("w", "v"), ("y", "i"), ("dg", "j")):
+        s = s.replace(a, b)
+    s = re.sub(r"c(?=[eiy])", "s", s)
+    return re.sub(r"(.)\1+", r"\1", s[:1] + re.sub(r"[aeiouh]", "", s[1:]))
+
+
+def section_guess(phrase: str, sure: float = 0.8) -> str | None:
+    """v10.4: the section a slightly misheard or loosely said name means ("mission forum", "threat analytic", "conections hub"). Only one that is clearly nearer than
+    every other section; used where nothing but a section can be meant."""
+    import difflib
+    p = _SEC_PRE.sub("", _SEC_POST.sub("", re.sub(r"[^\w\s]", " ", (phrase or "").lower()).strip())).strip()
+    exact = section_named(p)
+    if exact or len(p) < 4:
+        return exact if exact not in ("top", "bottom") else None
+    best: dict[str, float] = {}
+    for name, key in {**VOICE_SECTIONS, **ALONE_SECTIONS}.items():
+        if key in ("top", "bottom") or len(name) < 4:
+            continue
+        near = difflib.SequenceMatcher(None, p.replace(" ", ""), name.replace(" ", "")).ratio()
+        a, b = _sound(p), _sound(name)
+        near = max(near, 0.97 * difflib.SequenceMatcher(None, a, b).ratio() if min(len(a), len(b)) > 2 else 0)
+        best[key] = max(best.get(key, 0), near)
+    first, second = sorted(best.items(), key=lambda x: -x[1])[:2]
+    return first[0] if first[1] >= sure and first[1] - second[1] >= 0.04 else None
 
 
 def section_in(low: str) -> str | None:
@@ -1146,6 +1177,10 @@ def _opening(low: str) -> str | None:
 async def i_windows(ctx, text, low):
     if _only(r"\block (my |the )?(computer|pc|screen|workstation|laptop)\b", low):
         return _r(None, action={"name": "win.lock"}, do=win_actions.lock_screen)
+    if _only(r"\b(?:show|go to|clear) (?:me )?(?:the |my )?desktop\b|\bminimi[sz]e (?:everything|all(?: (?:the )?windows)?)\b", low):
+        return _r(None, action={"name": "win.desktop"}, do=lambda: win_actions.shortcut("desktop"))
+    if _only(r"\b(?:take|make|grab|save) (?:a |the )?(?:screen ?shot|screen ?grab|snapshot of (?:the|my) screen)\b", low):
+        return _r(None, action={"name": "win.screenshot"}, do=lambda: win_actions.shortcut("snapshot"))
     m = _only(r"\b(?:turn |crank |put )?(?:the |your )?(volume|sound) (up|down)(?: by (\d+))?(?: percent|%)?(?: a (?:bit|little|lot))?|\b(turn|crank) (?:up|down) the (?:volume|sound)\b", low)
     if m:
         direction = m.group(2) or re.search(r"\b(up|down)\b", m.group(0)).group(1)
@@ -1272,8 +1307,53 @@ async def i_native(ctx, text, low):
     return acts.understand(ctx, low)
 
 
-HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_home, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_facts, i_intel93, i_osint_mesh,
-            i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_native, i_ui, i_windows, i_browser, i_network, i_privacy, i_memory, i_vision, i_missions, i_dashboard, i_programs]
+async def i_dashdo(ctx, text, low):
+    """v10.4: "go to the model library and press speed test", "in threat analytics choose 2 h" (dashhands.py)."""
+    import dashhands
+    return await dashhands.intent(ctx, text, low)
+
+
+async def i_links(ctx, text, low):
+    """v10.4: "send dinner is ready to telegram", "add milk to todoist" (links.py)."""
+    import links
+    return await links.intent(ctx, text, low)
+
+
+async def i_watch(ctx, text, low):
+    """v10.4: "tell me when example.com changes" (watchtower.py)."""
+    import watchtower
+    return await watchtower.intent(ctx, text, low)
+
+
+async def i_scout(ctx, text, low):
+    """v10.4: "scout solar panels for the last week" (scout.py)."""
+    import scout
+    return await scout.intent(ctx, text, low)
+
+
+async def i_section_near(ctx, text, low):
+    """v10.4, last of all: a section whose name was nearly right. Programs, websites and every other command had their turn."""
+    m = re.match(r"^(?P<v>open|show(?: me)?|go to|take me to|scroll to|jump to|bring up|pull up|navigate to|move to|switch to)\s+(?P<n>.+?)(?P<w>\s+(?:section|panel|page|card|tab))?$", normalize(low))
+    if not m or "." in m["n"] or len(m["n"].split()) > 5 or re.match(r"(?:my|a|an|some|all) ", m["n"]) and not m["w"]:
+        return None
+    if not m["w"] and m["v"].startswith(("show", "switch")):         # "show me my notes" is a question for the agents, not a section
+        return None
+    sec = section_guess(m["n"], 0.8 if m["w"] else 0.87)
+    if sec is None:
+        name = re.sub("^the ", "", m["n"])
+        return _r(f"There is no section called {name}. Press control and K to see them all.", action={"name": "dashboard.open", "ok": False}) if m["w"] and re.search(r"section|panel", m["w"]) else None
+    name = next(n for n, k in {**ALONE_SECTIONS, **VOICE_SECTIONS}.items() if k == sec)
+    return _r(f"Here's the {name}.", ui=[{"type": "dash-cmd", "target": sec}], action={"name": "dashboard.open", "target": sec})
+
+
+async def i_autopilot(ctx, text, low):
+    """v10.4: "autopilot off", "is the autopilot on?", "skip all approvals" (autopilot.py)."""
+    import autopilot
+    return autopilot.understand(ctx, text)
+
+
+HANDLERS = [i_autopilot, i_links, i_watch, i_scout, i_conversation, i_agentvoice, i_handsfree, i_remember, i_home, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_facts, i_intel93, i_osint_mesh,
+            i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_dashdo, i_native, i_ui, i_windows, i_browser, i_network, i_privacy, i_memory, i_vision, i_missions, i_dashboard, i_programs, i_section_near]
 
 
 _HOWTO = re.compile(r"\bhow (?:do|does|did|to|can|could|should|would|come)\b|^\W*why\b|\bshow me how\b")

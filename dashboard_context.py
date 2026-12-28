@@ -858,7 +858,31 @@ async def r_connections(state, q, cmd):
             "social_latest": [{"from": n["source"], "who": n.get("who"), "what": n.get("kind"), "text": (n.get("title") or "")[:120],
                                "at": _ts(n.get("ts")), "unread": n.get("unread")} for n in c["feed"][:8]],
             "agenda_changes": [{"what": x["text"], "from": x["source"], "at": _ts(x["ts"])} for x in c["changes"][:6]],
+            **({"apps_and_services": apps} if (apps := [{"name": x["name"], "account": x["account"], **x["facts"], **({"error": x["error"]} if x["error"] else {})} for x in ln.public()["links"]]
+                                              if (ln := state.get("links")) is not None else []) else {}),
             "unavailable": [x["name"] for x in c["unavailable"]]}
+
+
+async def r_watch(state, q, cmd):
+    import watchtower
+    d = watchtower.get(state).public()
+    if not cmd:
+        return {"source": "WATCHTOWER (/api/watch)", "watches": len(d["watches"]), "down": d["bad"]}
+    return {"source": "WATCHTOWER (/api/watch)", "watches": [{"what": w["name"], "now": w["error"] or w["now"], "on": w["on"], "last_look": _ts(w["last"])} for w in d["watches"][:20]],
+            "changed": [{"watch": x["watch"], "what": x["text"], "at": _ts(x["ts"])} for x in d["log"][:8]]}
+
+
+async def r_scout(state, q, cmd):
+    import scout
+    d = scout.get(state).public()
+    r = d["last"]
+    return {"source": "SIGNAL SCOUT (/api/scout)", "saved_topics": d["topics"] if cmd else len(d["topics"]),
+            **({"topic": r["topic"], "days": r["days"], "signals": r["found"], "as_of": _ts(r["ts"]), "top": [{"title": x["title"], "from": ", ".join(x["places"]), "why": x["why"]} for x in r["items"][:8]]} if r else {"last": "nothing scouted yet"})}
+
+
+async def r_skills(state, q, cmd):
+    import skills
+    return {"source": "SKILL DECK (/api/skills)", "skills": [{"name": s["title"].lower(), "for": s["description"][:140]} for s in skills.get(state).public()["skills"]]}
 
 
 async def r_sentinel(state, q, cmd):
@@ -1143,6 +1167,9 @@ SECTIONS: dict[str, tuple[str, object, str]] = {
     "frontier": ("AI Frontier · what changed in AI", r_frontier,
                  r"\b(ai frontier|frontier|new (ai )?(models?|releases?|repos?)|new in ai|latest (in )?ai|ai news|trending models?)\b"),
     "arena": ("Model Arena", r_arena, r"\b(model arena|arena|scoreboard|which model (is|was) (best|fastest)|compare models?)\b"),
+    "watch": ("Watchtower · what is watched for you", r_watch, r"\b(watch ?tower|watches|watching|monitored|is .{2,40} (up|down)|price alerts?)\b"),
+    "scout": ("Signal Scout · any topic, last 30 days", r_scout, r"\b(signal scout|scouted|scout|last scout)\b"),
+    "skills": ("Skill Deck", r_skills, r"\b(skill deck|(which|what|your|list) .{0,12}skills)\b"),
     "forge": ("Routine Forge · scheduled AI", r_forge, r"\b(routines?|routine forge|forge|scheduled (briefings?|jobs?)|inbox of routines)\b"),
     "openintel": ("Open intelligence (open data)", r_openintel,
                   r"\b(air quality|aqi|pm2\.?5|pollution|launch(es)?|rockets?|spacex|asteroids?|near[- ]earth|neos?|iss|"

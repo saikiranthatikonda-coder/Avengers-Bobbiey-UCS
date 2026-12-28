@@ -1,0 +1,135 @@
+/* v10.4 · DASHBOARD HANDS (dashhands.py): works the controls of a section by their names, for spoken orders and for the agents.
+   One page answers one order: it asks the server first whether the order is its own, a page in the background a moment later. It reports what it did
+   and read back, never what it hoped. Approvals and AUTOPILOT (data-own) are the operator's own click. */
+(() => {
+  "use strict";
+  const KIND = "button, a[href], [role=button], [role=tab], [role=switch], [role=option], summary, input:not([type=hidden]):not([type=file]):not([type=password]), textarea, select, [contenteditable=true]";
+  const words = s => String(s || "").toLowerCase().replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const place = t => (typeof DASH_TARGETS !== "undefined" && DASH_TARGETS[t] && document.querySelector(DASH_TARGETS[t])) || null;      // eslint-disable-line no-undef
+  const boxOf = el => el && (el.closest("#weather-card") || el.closest(".ss-shell") || el.closest("section.panel, [id$='-mount'], .bs-card") || el);
+  const seen = e => !e.disabled && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden" && !e.closest("[aria-hidden=true]");
+  const OWN = /\b(approve|allow|authori[sz]e|grant|autopilot)\b/i, WEIGHTY = /\b(delete|remove|erase|clear|reset|wipe|send|pay|buy|purchase|publish|post|ship|deploy|install|uninstall|restart|reboot|shut ?down|log ?out|sign ?out|disconnect|revoke|unlink|call|dial|emergency|transfer|rotate|forget)\b/i;
+  const labelOf = e => (e.labels && e.labels[0] && e.labels[0].innerText) || "";
+  const shown = e => (e.innerText || "").replace(/\s+/g, " ").trim();
+  function names(e) {
+    const field = e.matches("input, textarea, select, [contenteditable=true]");
+    return (field ? [e.getAttribute("aria-label"), labelOf(e), e.placeholder, e.title, e.name || e.id] : [shown(e), e.getAttribute("aria-label"), e.title]).map(x => String(x || "").replace(/\s+/g, " ").trim()).filter(Boolean);
+  }
+  // how it is called when BUCS speaks about it: the bold word of a card, without signs and explanations
+  const called = e => { const b = !e.matches("input, textarea, select") && e.querySelector("b"), n = (b && shown(b)) || names(e)[0] || ""; return n.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})%?!.]+$/gu, "").replace(/\s*\([^)]*\)$/, "").slice(0, 48); };
+  const kindOf = e => e.matches("select") ? "list" : e.matches("input[type=checkbox], input[type=radio], [role=switch], [aria-pressed], [aria-checked]") ? "switch" : e.matches("input, textarea, [contenteditable=true]") ? "field" : e.matches("a[href]") ? "link" : "button";
+  const isOn = e => e.matches("input[type=checkbox], input[type=radio]") ? e.checked : ["aria-pressed", "aria-checked", "aria-selected"].map(a => e.getAttribute(a)).find(Boolean) === "true";
+  const controls = box => [...box.querySelectorAll(KIND)].filter(e => (seen(e) || (e.matches("input[type=checkbox], input[type=radio]") && e.labels && e.labels[0] && seen(e.labels[0]))) && !e.closest(".ca-menu"));
+
+  // one letter wrong in a long word is the same word
+  function near(a, b) {
+    if (a === b) return 1;
+    if (Math.min(a.length, b.length) > 3 && (b.startsWith(a) || a.startsWith(b)) && Math.min(a.length, b.length) / Math.max(a.length, b.length) >= .55) return .85;
+    if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return 0;
+    let i = 0, j = 0, miss = 0;
+    while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; } else { if (++miss > 1) return 0; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } }
+    return .8;
+  }
+  const FILL = new Set(["the", "a", "an", "to", "of", "for", "my", "me", "now", "button", "and", "on", "it"]);
+  function score(want, name) {
+    const w = words(want), n = words(name); if (!w || !n) return 0;
+    if (w === n) return 1;
+    const a = w.split(" ").filter(x => !FILL.has(x)), b = n.split(" ").filter(x => !FILL.has(x)); if (!a.length || !b.length) return 0;
+    if (a.join("") === b.join("")) return .97;
+    let hit = 0; for (const x of a) hit += Math.max(0, ...b.map(y => near(x, y)));
+    const cover = hit / a.length; if (cover < .74) return 0;
+    return .5 + .3 * cover + .14 * Math.min(1, a.length / b.length) + (n.startsWith(w) ? .03 : 0);
+  }
+  function find(box, want, kinds) {
+    const all = controls(box).filter(e => !kinds || kinds.includes(kindOf(e))).map(e => {
+      const n = names(e); let s = 0; n.forEach((x, i) => { s = Math.max(s, score(want, x.slice(0, 120)) - i * .02); });
+      return { e, s, name: called(e) };
+    }).filter(x => x.s > .62).sort((x, y) => y.s - x.s);
+    if (!all.length) return null;
+    const rival = all.find(x => all[0].s - x.s < .015 && words(x.name) !== words(all[0].name));
+    return rival && all[0].s < .97 ? { ...all[0], rival: rival.name } : all[0];
+  }
+  let last = null;                                                                                // the field written into last
+  const fieldIn = (box, want) => (!want && last && last.e.isConnected && box.contains(last.e) ? last : null) || find(box, want, ["field"]) || (() => {
+    const f = controls(box).filter(e => kindOf(e) === "field" && !/^(checkbox|radio|range|color)$/.test(e.type));
+    const s = f.filter(e => e.type === "search" || /search|find|filter|ask|type|say/i.test(names(e).join(" ")));
+    const e = !want || /^(search|it|box|field|there)$/i.test(want) ? s[0] || f[0] : null;
+    return e ? { e, s: .8, name: called(e) || "the field" } : null;
+  })();
+  function fill(e, text) {
+    e.focus();
+    if (e.isContentEditable) e.textContent = text;
+    else { const p = e.matches("textarea") ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(p, "value").set.call(e, text); }
+    e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function option(e, want) {
+    const o = [...e.options].map(x => ({ x, s: Math.max(score(want, x.text), score(want, x.value)) })).sort((a, b) => b.s - a.s)[0];
+    return o && o.s > .62 ? o.x : null;
+  }
+  const flash = el => { el.classList.add("flash-target"); setTimeout(() => el.classList.remove("flash-target"), 1400); };
+  const there = box => [...new Set(controls(box).filter(e => ["button", "switch", "list"].includes(kindOf(e)) && !e.closest(".ss-bar, .st-row, [data-own]")).map(called).filter(n => n && n.length < 34 && /\p{L}{2}/u.test(n)))].slice(0, 7).join(", ");
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  async function work(m) {
+    const el = place(m.target), box = m.target ? boxOf(el) : document.body;
+    if (!box) return { ok: false, error: "That section isn't on this page." };
+    try { const SS = window.SectionShell, sec = el && (el.closest(".ss-shell > section") || el); if (SS && sec) SS.collapse(sec, false); } catch (e) { /* no frame around it */ }
+    if (m.do === "list") return { ok: true, items: controls(box).filter(e => kindOf(e) !== "link").slice(0, 90).map(e => {
+      const k = kindOf(e), o = { kind: k, name: called(e) };
+      if (k === "switch") o.on = !!isOn(e); if (k === "field") o.value = String(e.value || "").slice(0, 40); if (k === "list") o.options = [...e.options].slice(0, 20).map(x => x.text.slice(0, 30));
+      return o; }).filter(o => o.name) };
+    const pick = d => d === "type" || d === "enter" ? fieldIn(box, d === "type" ? m.name || "it" : m.name) : d === "choose" ? chosen(box, m) : d === "on" || d === "off" ? find(box, m.name, ["switch", "button"]) : d === "open" ? { e: box, s: 1, name: m.target } : find(box, m.name, ["button", "switch", "link"]) || find(box, m.name);
+    if (m.do === "find") { const f = pick(m.text || "press"); return f ? { ok: true, name: f.name } : { ok: false, error: missing(box, m) }; }
+    if (window.goSee) window.goSee(el || box);                                                    // the operator sees where it happens
+    const f = pick(m.do);
+    if (!f) return { ok: false, error: missing(box, m) };
+    if (f.rival) return { ok: false, error: `Which one: ${f.name}, or ${f.rival}?` };
+    const e = f.e;
+    if (m.do === "open") { flash(box); return { ok: true, say: "Here it is." }; }
+    if (e.closest("[data-own]") || OWN.test(f.name)) return { ok: false, error: `“${f.name}” is your own click: I don't press that one.` };
+    if (m.do === "press" && !m.sure && WEIGHTY.test(f.name)) return { ok: false, needs: f.name };
+    await wait(140); if (!e.isConnected) return { ok: false, error: "The section was just redrawn. Say it again." };
+    if (window.goSee && e.getClientRects().length) { const r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) window.goSee(e); }
+    flash(e);
+    if (m.do === "type") { fill(e, m.text); last = f; return { ok: true, name: f.name, say: `Typed it into ${f.name.toLowerCase()}.` }; }
+    if (m.do === "enter") {
+      const form = e.closest("form");
+      if (form && form.requestSubmit) form.requestSubmit(); else for (const t of ["keydown", "keypress", "keyup"]) e.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, bubbles: true, cancelable: true }));
+      return { ok: true, name: f.name, say: "And confirmed." };
+    }
+    if (m.do === "choose" && e.matches("select")) {
+      const o = option(e, m.text); if (!o) return { ok: false, error: `${f.name} has no “${m.text}”. It has ${[...e.options].slice(0, 6).map(x => x.text).join(", ")}.` };
+      e.value = o.value; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true }));
+      return { ok: true, name: f.name, say: `Chose ${o.text.trim()}.` };
+    }
+    if (m.do === "on" || m.do === "off") {
+      if (kindOf(e) === "switch" && isOn(e) === (m.do === "on")) return { ok: true, name: f.name, say: `${f.name} is already ${m.do}.` };
+      if (WEIGHTY.test(f.name) && !m.sure) return { ok: false, needs: f.name };
+      e.click(); await wait(500);
+      const now = e.isConnected ? e : (find(box, f.name) || {}).e;
+      return now && kindOf(now) === "switch" && isOn(now) !== (m.do === "on") ? { ok: false, error: `I pressed ${f.name}, and it is still ${isOn(now) ? "on" : "off"}.` } : { ok: true, name: f.name, say: `${f.name}: ${m.do}.` };
+    }
+    // press: what the page says about it in the next moment belongs to the answer
+    const note = document.getElementById("order-note"), was = note && !note.hidden ? note.innerText : "";
+    e.click(); await wait(420);
+    const n2 = document.getElementById("order-note"), said = n2 && !n2.hidden && n2.innerText !== was ? n2.innerText.replace(/\s+/g, " ").trim() : "";
+    return said ? { ok: false, name: f.name, error: `I pressed ${f.name}, and the page says: ${said}` } : { ok: true, name: f.name, say: `Pressed ${f.name}.` };
+  }
+  function chosen(box, m) {
+    if (m.name) { const f = find(box, m.name, ["list"]); if (f) return f; }
+    for (const e of controls(box)) if (e.matches("select") && option(e, m.text || m.name)) return { e, s: .9, name: called(e) || "the list" };
+    return find(box, m.text || m.name, ["button", "switch"]);
+  }
+  const missing = (box, m) => { const h = there(box); return `There is no “${m.name || m.text}” in that section.${h ? ` It has ${h}.` : ""}`; };
+
+  const post = (u, b) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then(r => r.json()).catch(() => ({}));
+  addEventListener("bucs-msg", async ev => {
+    const m = ev.detail || {}; if (m.type !== "dash-do" || !m.id) return;
+    if (m.ts && Date.now() / 1000 - m.ts > 5) return;                                             // an old one, kept while the line was away
+    if (document.hidden) await wait(260);
+    if (!(await post("/api/dash/claim", { id: m.id })).yours) return;
+    let r; try { r = await work(m); } catch (e) { r = { ok: false, error: "The section did not take it: " + e.message }; }
+    post("/api/dash/answer", { id: m.id, ...r });
+  });
+  window.DashHands = { work, controls, names, score, find };
+})();
