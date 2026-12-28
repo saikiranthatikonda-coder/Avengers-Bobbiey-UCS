@@ -36,7 +36,7 @@ intelligence runs locally.
   **hard-won gotchas**. Read the relevant sections before changing related code.
 - `ARCHITECTURE.md`: architecture diagram, target stack and migration seams.
 - `README.md`: setup and user-facing documentation.
-- Also: `FLEET.md` (multi-node setup), `SAAS_PLAN.md` (commercial plan),
+- Also: `FLEET.md` (multi-node setup), `SAAS_PLAN.md` (commercial plan; only on the owner's PC since 28 Dec 2026, git-ignored: never commit it),
   `MIGRATION.md` (moving machines / restoring private data).
 
 Where docs and code disagree, **the code wins**. Mention the gap to the user.
@@ -128,7 +128,7 @@ Flat Python layout. Everything runs in one process from `main.py`.
 - `docs/`: **the public website** (`index.html`, `screenshots/`), published by GitHub Pages (`.github/workflows/pages.yml`) at https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/. It is the only website: Netlify was removed in v9.0.
 
 **Documentation**: `PROJECT_CONTEXT.md`, `ARCHITECTURE.md`, `FLEET.md`,
-`SAAS_PLAN.md`, `MIGRATION.md`, `README.md`, this `CLAUDE.md`.
+`MIGRATION.md`, `README.md`, this `CLAUDE.md`.
 
 **Launch / ops scripts**
 - `start-jarvis.cmd` → `run.ps1`: Windows server launcher.

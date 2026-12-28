@@ -53,3 +53,6 @@ commerce_test.db*
 commerce_live.db*
 dashboard_store.json
 dashboard_store.json.tmp
+
+# the owner's commercial plan stays on the owner's PC
+SAAS_PLAN.md

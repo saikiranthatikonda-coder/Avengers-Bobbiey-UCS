@@ -5,7 +5,7 @@ non-obvious traps that cost real debugging time. Read this first when picking
 the project up on a new machine, after a break, or in a fresh AI session.
 
 > Companion docs: `MIGRATION.md` (moving machines) · `ARCHITECTURE.md` (module
-> map) · `FLEET.md` (multi-node) · `SAAS_PLAN.md` (commercial) · `README.md`.
+> map) · `FLEET.md` (multi-node) · `README.md`.
 
 ---
 

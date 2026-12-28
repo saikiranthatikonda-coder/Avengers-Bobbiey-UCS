@@ -162,7 +162,7 @@ tracks both.
 | Claude Code operating manual (`CLAUDE.md`) | IMPLEMENTED |
 | Automated tests | IMPLEMENTED (foundation): 32 tests. `test_brain.py` (provider chain) + `test_smoke.py` (isolated real server: startup, WS, agents, orchestrator, decisions, billing, Web3-off, Google/news absent, remote-auth gate, AuthManager). Gaps: voice, vision, fleet ingestion, frontend JS execution |
 | Live dev loop (browser pane + `.claude/launch.json`) | IMPLEMENTED |
-| One-click installer, auto-update | PLANNED (`SAAS_PLAN.md`) |
+| One-click installer, auto-update | PLANNED |
 
 ---
 
@@ -180,4 +180,4 @@ In order. Each needs operator input only where noted.
 8. ~~**Docs/path cleanup**~~ ✅ done 2026-09-28. Netlify config removed in v9.0.
 9. **Visual UX audit** 🔨 done: fake tiles → live, ring overlap, phone width (587→370 px), reduced motion. Open: 60% of text < 9 px (legibility pass), 43 targets < 24 px.
 10. **Next product evolution**: the unified command experience (speak → delegate → approve → act).
-11. **Commercialization**: see `SAAS_PLAN.md` §7. Next build items: one-click installer + Lite defaults, Claude API-backed metered brain, license keys + entitlement seam.
+11. **Commercialization**: next build items: one-click installer + Lite defaults, Claude API-backed metered brain, license keys + entitlement seam.
