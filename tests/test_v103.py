@@ -410,11 +410,11 @@ class SidekickMoods(unittest.TestCase):
         from unittest import mock
         import sidekick_app as sk
 
-        def throw(steps, rest):
+        def throw(steps, rest, pace=0.017):
             """steps: (seconds since the last event, how far to the right). → does it fly?"""
             app, at = sk.App.__new__(sk.App), [100.0]
             app.ui, app.mood, app.focused, app.label = {"down": "", "right": True, "up": True, "poke": 9}, self.mood, False, True
-            app.view, app.at, app.paint = {}, (500, 500), types.SimpleNamespace(p=lambda v: v)
+            app.view, app.at, app.paint, app.pace = {}, (500, 500), types.SimpleNamespace(p=lambda v: v), pace
             app.at_point, app.settle = lambda x, y: "orb", lambda rest=True: None
             ev = lambda x: types.SimpleNamespace(state=0, x_root=x, y_root=300)
             with mock.patch.object(sk.time, "time", lambda: at[0]):
@@ -428,7 +428,9 @@ class SidekickMoods(unittest.TestCase):
             return app.fly is not None
         self.assertTrue(throw([(0.012, 26)] * 8, 0.0))
         self.assertTrue(throw([(0.1, 182)], 0.0))            # the whole movement in one piece
-        self.assertFalse(throw([(0.012, 26)] * 8, 0.3))      # moved quickly, then held still
+        self.assertTrue(throw([(0.1, 182)], 0.12, pace=0.06))         # and the release a picture later
+        self.assertFalse(throw([(0.012, 26)] * 8, 0.12))     # moved quickly, then held still
+        self.assertFalse(throw([(0.012, 26)] * 8, 0.3, pace=0.06))
         self.assertFalse(throw([(0.02, 2)] * 40, 0.0))       # carried slowly
         self.assertFalse(throw([(2.0, 60)], 0.0))            # held for long, then moved a little
 

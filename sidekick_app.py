@@ -787,6 +787,7 @@ class App:
         self.wave_t, self.last, self.lively, self.brisk = 0.0, time.time(), True, False
         self.ptr, self.ptr_t, self.typed, self.was, self.button = (0, 0), 0.0, 0.0, "", False
         self.vel, self.fly, self.trail = (0.0, 0.0), None, []        # how fast it is dragged; the glide after a throw
+        self.pace, self.beat = 0.02, None                            # how long this computer takes from one picture to the next
         self.nudge = threading.Event()                               # ask BUCS for news now instead of at the next beat
         if os.name == "nt":                              # real pixels, the same ones the agent's pointer uses
             import ctypes
@@ -1158,7 +1159,7 @@ class App:
         if pr and self.moved:
             a, still = self.trail[0], time.time() - self.trail[-1][0]
             t = time.time() - a[0]
-            v = ((e.x_root - a[1]) / max(t, 0.02), (e.y_root - a[2]) / max(t, 0.02)) if still < 0.08 and t < 0.3 else (0, 0)
+            v = ((e.x_root - a[1]) / max(t, 0.02), (e.y_root - a[2]) / max(t, 0.02)) if still < 0.05 + 2 * self.pace and t < 0.4 else (0, 0)
             if math.hypot(*v) > self.paint.p(420):       # thrown: it glides on
                 cap = min(1, self.paint.p(3600) / math.hypot(*v))
                 self.fly = (v[0] * cap, v[1] * cap)
@@ -1203,6 +1204,9 @@ class App:
         if self.quit:
             return
         began = time.perf_counter()
+        if self.beat:
+            self.pace += (min(0.15, began - self.beat) - self.pace) * 0.3
+        self.beat = began
         while not self.inbox.empty():
             self.view = self.inbox.get()
         gone = time.time() - self.last_ok

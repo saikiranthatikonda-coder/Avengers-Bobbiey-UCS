@@ -127,6 +127,10 @@ def person(app, b):
     time.sleep(0.2)
     x, y = mid()
     way = 1 if x < w / 2 else -1                             # towards the middle, not into the nearest edge
+    let_go = []
+    app.root.after(0, lambda: app.root.bind("<ButtonRelease-1>", lambda _e: let_go.append(
+        f"{len(app.trail)} points over {1000 * (app.trail[-1][0] - app.trail[0][0]):.0f} ms, let go {1000 * (time.time() - app.trail[-1][0]):.0f} ms later, a picture takes {1000 * app.pace:.0f} ms"), add="+"))
+    time.sleep(0.2)
     pyautogui.mouseDown()
     for i in range(8):
         to = x + i * 26 * way
@@ -140,7 +144,7 @@ def person(app, b):
     flew = until(lambda: app.fly is not None, 0.5)
     until(lambda: app.fly is None, 6)
     l, t, r, bt = app.area()
-    note("thrown, it glides and stays on the screen", bool(flew) and l < app.at[0] < r and t < app.at[1] < bt, f"{x} → {app.at[0]:.0f}")
+    note("thrown, it glides and stays on the screen", bool(flew) and l < app.at[0] < r and t < app.at[1] < bt, f"{x} → {app.at[0]:.0f}; {let_go}")
     note("sounds", True, f"played: {app.sang or 'none'}; refused by this machine: {app.dumb or 'none'}")
     pyautogui.moveTo(*mid())
     time.sleep(0.4)
