@@ -18,6 +18,7 @@ import math
 import re
 import sys
 import time
+import unicodedata
 from dataclasses import dataclass, field
 
 import gatewords as words
@@ -485,15 +486,15 @@ EDITORS = {"notepad", "winword", "code", "cursor", "windsurf", "zed", "wordpad",
 CELLS = {"excel", "et", "soffice", "soffice.bin", "numbers"}
 CHATS = re.compile(r"\b(whatsapp|slack|teams|telegram|discord|signal|messenger|messages|skype|instagram|outlook|gmail|mail|chat)\b", re.I)
 SEARCHY = re.compile(r"\b(search|find|filter|address (?:and|bar)|enter address|url|look ?up|go to|file ?name|rename|where to|what do you want to (?:play|watch|listen))\b", re.I)
+LAUNCHERS = {"searchhost", "searchapp", "searchui", "startmenuexperiencehost", "spotlight", "alfred", "raycast"}        # their field is called "Suchfeld" or "खोज बॉक्स" elsewhere
 MESSAGY = re.compile(r"\b(chat|message|reply|comment|post|tweet|prompt)\b", re.I)
 PRESSED = ("button", "link", "tab", "menu", "checkbox", "option", "item", "column")
 SUBMITS = ("field", "number", "password", "checkbox", "option", "list", "slider", "unknown")     # Enter here sends a web form or presses the button a dialog has chosen
 MAILS = re.compile(r"\b(?:outlook|olk|hxoutlook|thunderbird|mail|gmail)\b", re.I)
 PRESS = ("click", "double_click", "triple_click", "mouse_down")
+KEYS = ("type", "key", "hold_key")
 FILES = {"explorer", "finder"}
-# What asks on behalf of the system: permissions, passwords, "downloaded from the internet". macOS, then Windows
-ASKERS = {"usernotificationcenter", "securityagent", "coreservicesuiagent", "universalaccessauthwarn", "coreautha", "loginwindow",
-          "consent", "credentialuibroker", "smartscreen", "logonui", "lockapp"}
+ASKERS = words.ASKERS
 
 
 def _letter(keys) -> str:
@@ -594,35 +595,96 @@ def at_cursor(action: dict, cur: dict) -> GateResult | None:
         return GateResult(APPROVE, "system", "Enter in a command window runs what is written there")
     if keys in ({"delete"}, {"ctrl", "d"}) and app not in CELLS and (kind in ("item", "option") or kind in ("page", "unknown") and MAILS.search(app)):
         return GateResult(APPROVE, "delete", "Delete may remove the mail that is open" if kind in ("page", "unknown") else f"Delete removes “{name}”" if name else "Delete removes what is selected")
-    if enter and not SEARCHY.search(name) and not (presses and kind not in SUBMITS):         # an Enter that presses a harmless button sends nothing
+    looks_up = SEARCHY.search(name) or app in LAUNCHERS and not MESSAGY.search(name)
+    if enter and not looks_up and not (presses and kind not in SUBMITS):                      # an Enter that presses a harmless button sends nothing
         if MESSAGY.search(name) or app not in EDITORS and (kind in SUBMITS or CHATS.search(f"{title} {app}")):
             return GateResult(APPROVE, "send", "Enter here may send or submit what was typed")
     return None
 
 
 def strokes(action: dict, cur: dict | None = None) -> list[dict]:
-    """The single parts of a text with Tabs or of a key that is pressed several times: each one can land somewhere else. In a document a Tab is a letter."""
-    writes = bool(cur) and (cur.get("kind") == "page" or (cur.get("app") or "").lower() in EDITORS)
-    if action.get("type") == "type" and "\t" in action["text"].rstrip("\t") and not writes:
-        return [{**action, "text": x} for x in re.findall(r"[^\t]+\t*|\t+", action["text"])]
+    """The single parts of a text with Tabs or line breaks, or of a key that is pressed several times: each one can land somewhere else (the line break
+    sends a form, and on the next page the cursor is on a button). In a document both are letters."""
+    writes = bool(cur) and (cur.get("kind") == "page" or cur.get("lines") or (cur.get("app") or "").lower() in EDITORS)
+    if action.get("type") == "type" and re.search(r"[\t\r\n]", action["text"].rstrip("\t")) and not writes:
+        return [{**action, "text": x} for x in re.findall(r"[^\t\r\n]*(?:\t+|\r\n|[\r\n])|[^\t\r\n]+", action["text"])]
     if action.get("type") == "key" and action.get("repeat", 1) > 1 and asks_cursor(action):
         return [{**action, "repeat": 1}] * action["repeat"]
     return [action]
 
 
+def pieces(text: str, most: int = 20) -> list[str]:
+    """A text in small pieces: a line break or a Tab alone, letters in groups of `most` at the most (counted as the systems count them, an emoji is two).
+    What belongs to one letter stays together: accents, the vowel signs of नमस्ते, the parts of 👩‍👩‍👧."""
+    out: list[str] = []
+    for run in re.findall(r"\r\n|[\r\n\t]|[^\r\n\t]+", text):
+        now, size = "", 0
+        for c in run:
+            wide = 2 if ord(c) > 0xFFFF else 1
+            glued = now and (unicodedata.category(c)[0] == "M" or c == "\u200d" or now[-1] == "\u200d" or unicodedata.combining(now[-1]) == 9)
+            if now and size + wide > most and (not glued or size + wide > 20):
+                out.append(now)
+                now, size = "", 0
+            now, size = now + c, size + wide
+        out.append(now)
+    return out
+
+
+class Halted(Exception):
+    """STOP or PAUSE in the middle of an action. `done` = the letters that are written."""
+
+    def __init__(self, done: int = 0) -> None:
+        super().__init__("stopped by the operator")
+        self.done = done
+
+
+class Moved(Exception):
+    """Another window came to the front between the look and the key. `done` = the letters that are written; the next press has not happened."""
+
+    def __init__(self, done: int = 0) -> None:
+        super().__init__("another window came to the front")
+        self.done = done
+
+
+START = {"startmenuexperiencehost", "searchhost", "searchapp", "searchui", "shellexperiencehost"}
+
+
+def same_program(a: dict | None, b: dict | None) -> bool:
+    """Still the program the text is meant for. What is typed into the Start menu goes on in the search window of Windows."""
+    x, y = ((c or {}).get("app") or "" for c in (a, b))
+    return bool(x) and (x == y or {x.lower(), y.lower()} <= START)
+
+
 async def by_strokes(action: dict, where, do, allowed: str = "", cur: dict | None = None) -> tuple:
     """Carry out an action part by part. The first part has been judged by the gate, at `cur`; every further one is judged where it lands by then.
-    `where(part)` tells the place, `do(part)` acts and returns (ok, text, …), `allowed` is the category the operator has said yes to."""
-    parts = strokes(action, cur)
-    for i, part in enumerate(parts):
-        if i:
+    `where(part)` tells the place, `do(part)` acts and returns (ok, text, …), `allowed` is the category the operator has said yes to.
+    v10.2.1: when another window comes to the front in the middle (`Moved`), the rest is judged again there if it belongs to the same program, and
+    is left alone if it doesn't."""
+    whole = str(action.get("text") or "") if action.get("type") == "type" else ""
+    parts, begun, written, moves, was = strokes(action, cur), 0, 0, 0, None
+    total, verb = len(parts), "typed" if whole else "pressed"
+    while parts:
+        part, so_far = parts.pop(0), f" ({written} of {len(whole)} letters are written)" if whole and written else ""
+        if begun or was:
             cur = await where(part)
+            if was and not same_program(was, cur):
+                return False, f"another window came to the front, so nothing more was {verb}{so_far}", None
             risk = at_cursor(part, cur) if cur else None
             if risk and risk.category != allowed:
-                return False, f"stopped after part {i} of {len(parts)}: {risk.reason}. Do the rest as a step of its own", None
-        got = await do(part)
+                return False, (f"stopped{so_far}" if was else f"stopped after part {begun} of {total}") + f": {risk.reason}. Do the rest as a step of its own", None
+        try:
+            got = await do(part)
+        except Halted as h:
+            raise Halted(written + h.done) from None
+        except Moved as m:
+            moves, written, was = 1 if m.done else moves + 1, written + m.done, cur or {"app": ""}
+            if moves > 4:                                     # five looks in a row, and each time another window before the next letter
+                return False, f"the window in front keeps changing, so nothing more was {verb}", None
+            parts.insert(0, {**part, "text": part["text"][m.done:]} if whole else part)
+            continue
         if not got[0]:
             return got
+        begun, was, written = begun + 1, None, written + len(part.get("text") or "")
     return got
 
 
@@ -794,6 +856,12 @@ class TaskControl:
         self._decision: asyncio.Future | None = None
         self.pending: dict | None = None        # approval or question waiting for the operator
         self.before_pause = "thinking"
+        self.holds = 0                          # how often the operator paused or took over: a plan made before that looked at another screen
+
+    @property
+    def held(self) -> bool:
+        """STOP or PAUSE right now, for hands that are in the middle of a text."""
+        return self.stopped or not self._resume.is_set()
 
     def phase(self, status: str) -> None:
         """The loop's own progress (thinking/acting) never overrides an operator hold."""
@@ -806,6 +874,7 @@ class TaskControl:
         if self.status in FINAL or self.stopped or self.status in ("paused", "taken_over"):
             return False
         self.before_pause = self.status
+        self.holds += 1
         self.status, self.paused_reason = "paused", reason
         self._resume.clear()
         return True
@@ -815,6 +884,7 @@ class TaskControl:
             return False
         if self.status != "paused":
             self.before_pause = self.status
+        self.holds += 1
         self.status, self.paused_reason = "taken_over", reason
         self._resume.clear()
         if self.pending and self._decision and not self._decision.done():

@@ -1,4 +1,4 @@
-/* v10 · HUMAN × AI CONNECTION (connection.py): SIDEKICK CORE grown into one command centre.
+/* v10 · HOMOSAPIEN × SUPER INTELLIGENCE (connection.py): SIDEKICK CORE grown into one command centre.
    Six senses around the orb (listen, see, think · speak, act, home), the conversation, running work, what waits for you.
    Everything shown comes from GET /api/connection and real events from the hub. A light runs along a line only when that
    sense really did something. A BUCS from before v10 has no /api/connection: SIDEKICK CORE then stays as it was. */
@@ -35,7 +35,7 @@
   function build() {
     built = true;
     card.classList.add("hc");
-    $(".bs-title").textContent = "HUMAN × AI CONNECTION";
+    $(".bs-title").textContent = "HOMOSAPIEN × SUPER INTELLIGENCE";
     $(".bs-sub").insertAdjacentHTML("afterbegin", "SIDEKICK CORE · ");
     const tile = k => `<div class="hc-t" data-sense="${k}" data-state="off"><button type="button" class="hc-open" aria-expanded="false" aria-controls="hc-panel" aria-label="${NAME[k]}: details"></button>
       <svg class="hc-i" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><div class="hc-h"><b>${NAME[k]}</b><span class="hc-w">…</span><em></em></div><p></p><div class="hc-sws"></div></div>`;

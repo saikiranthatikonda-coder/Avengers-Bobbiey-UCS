@@ -27,13 +27,14 @@ FILE = Path(__file__).parent / "auth.json"
 
 PBKDF2_ITERS = 200_000
 SESSION_TTL = 12 * 3600
+PHONE_TTL = 90 * 86400
 MAX_FAILURES = 5
 LOCKOUT_SEC = 300
 
 
 class AuthManager:
     def __init__(self) -> None:
-        self.data = {"password": None, "secret": None, "tokens": []}
+        self.data = {"password": None, "secret": None, "tokens": [], "phones": []}
         try:
             saved = json.loads(FILE.read_text(encoding="utf-8"))
             if isinstance(saved, dict):
@@ -135,6 +136,41 @@ class AuthManager:
         return [{"sid": sid[:8], "ip": s["ip"], "ua": s["ua"],
                  "age_min": round((now - s["created"]) / 60)}
                 for sid, s in self.sessions.items()]
+
+    # ── phones (mobile.py): allowed at the PC, one by one; only the hash of a phone's pass is kept ──
+    def add_phone(self, name: str, control: bool) -> str:
+        raw, now = "phone_" + secrets.token_hex(24), time.time()
+        self.data.setdefault("phones", []).append({"id": secrets.token_hex(6), "name": name[:32], "control": bool(control),
+                                                   "sha256": hashlib.sha256(raw.encode()).hexdigest(), "created": now, "seen": now})
+        self.data["phones"] = self.data["phones"][-12:]
+        self._save()
+        return raw
+
+    def phone(self, raw: str) -> dict | None:
+        """The phone this pass belongs to; a pass that was not used for 90 days has ended."""
+        if not raw or not raw.startswith("phone_"):
+            return None
+        digest, now = hashlib.sha256(raw.encode()).hexdigest(), time.time()
+        p = next((p for p in self.data.get("phones", []) if hmac.compare_digest(digest, p["sha256"])), None)
+        if p is None or now - p["seen"] > PHONE_TTL:
+            return None
+        if now - p["seen"] > 300:
+            p["seen"] = now
+            self._save()
+        return p
+
+    def drop_phone(self, pid: str) -> bool:
+        before = len(self.data.get("phones", []))
+        self.data["phones"] = [p for p in self.data.get("phones", []) if p["id"] != pid]
+        if len(self.data["phones"]) == before:
+            return False
+        self._save()
+        return True
+
+    def phone_list(self) -> list[dict]:
+        now = time.time()
+        return [{"id": p["id"], "name": p["name"], "control": p["control"], "seen_min": round((now - p["seen"]) / 60)}
+                for p in self.data.get("phones", []) if now - p["seen"] <= PHONE_TTL]
 
     # ── API bearer tokens ─────────────────────────────────────────
     def create_api_token(self, label: str) -> str:

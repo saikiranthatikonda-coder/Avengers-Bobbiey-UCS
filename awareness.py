@@ -21,7 +21,7 @@ import plain
 CACHE_S = 15.0
 _cache: dict = {"t": 0.0, "key": None, "text": ""}
 
-SECTIONS = ("HUMAN × AI CONNECTION with SIDEKICK CORE (listen, see, think, speak, act, home; the conversation, running work, add-ons; scan everything: what needs you)", "HYPERDRIVE (voice computer control)", "ROUTINE FORGE (scheduled AI)", "AI FRONTIER", "MODEL ARENA",
+SECTIONS = ("HOMOSAPIEN × SUPER INTELLIGENCE with SIDEKICK CORE (listen, see, think, speak, act, home; the conversation, running work, add-ons; scan everything: what needs you)", "HYPERDRIVE (voice computer control)", "ROUTINE FORGE (scheduled AI)", "AI FRONTIER", "MODEL ARENA",
             "MISSION SWARM", "HORIZON (next 24 hours)", "TRUTH ENGINE", "Computer Use", "Phone agent", "Evolution",
             "AI Control Center", "Custom agents", "Open intelligence", "Situation brief", "Connections hub",
             "Disaster response", "Audio link", "Screen link", "Travel mode", "Radar / surroundings", "OSINT theatre",
@@ -124,7 +124,7 @@ def _senses(state) -> str:
     """What is really switched on, so that no agent claims to see or do what it can't (or the other way round)."""
     try:
         import connection
-        return "Your senses right now (HUMAN × AI CONNECTION): " + " ".join(connection.lines(state))
+        return "Your senses right now (HOMOSAPIEN × SUPER INTELLIGENCE): " + " ".join(connection.lines(state))
     except Exception:
         return ""
 

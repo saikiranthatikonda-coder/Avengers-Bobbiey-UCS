@@ -958,6 +958,22 @@ async def r_horizon(state, q, cmd):
                             for e in (h.get("events") or [])[:5] if e.get("flags")] if cmd else []}
 
 
+async def r_models(state, q, cmd):
+    import offlineai
+    e = state.get("offlineai") or offlineai.OfflineAI(state)
+    d = await e.status()
+    return {"source": "MODEL LIBRARY (/api/offline-ai)", "as_of": _now_s(), "ollama_running": d["running"], "on_this_pc": [m["name"] for m in d["models"]], "ready_in_memory": d["loaded"],
+            "answers_now": d["selected"] if d["offline_active"] else d["active_brain"], "memory_free_gb": d["free_gb"], "to_choose_from": len(d["catalog"]), "measured_speeds": d["speeds"]}
+
+
+async def r_mobile(state, q, cmd):
+    """Names of phones and addresses stay in the section itself."""
+    auth = (state.get("talk_ctx") or {}).get("auth")
+    phones = auth.phone_list() if auth else []
+    return {"source": "MOBILE COMMAND (/api/mobile)", "as_of": _now_s(), "password_set": bool(auth and auth.password_set), "phones_remembered": len(phones), "with_full_control": sum(1 for p in phones if p["control"]),
+            "how_to_connect": "open the section MOBILE COMMAND: it shows the steps and a QR code"}
+
+
 async def r_swarm(state, q, cmd):
     import swarm
     d = swarm.get(state).public()
@@ -993,7 +1009,7 @@ async def r_core(state, q, cmd):
     import sidekick
     s, last = sidekick.get(state), lens.get(state).last
     import connection
-    out = {"source": "HUMAN × AI CONNECTION (/api/connection, /api/lens/sweep)", "as_of": _now_s(), "live_agent": s["agent"] or "jarvis", "doing": s["doing"],
+    out = {"source": "HOMOSAPIEN × SUPER INTELLIGENCE (/api/connection, /api/lens/sweep)", "as_of": _now_s(), "live_agent": s["agent"] or "jarvis", "doing": s["doing"],
            "floating_window_open": sidekick.is_open(state), "senses": connection.lines(state)}
     if cmd:
         out["running_now"] = [{k: w.get(k) for k in ("kind", "title", "state", "line")} for w in connection.work(state) if w["id"] != getattr(cmd, "id", None)] or "nothing"
@@ -1117,10 +1133,12 @@ SECTIONS: dict[str, tuple[str, object, str]] = {
               r"\b(truth (engine|score)|data (accuracy|freshness)|stale feeds?|can i trust|feeds? (fresh|stale|down))\b"),
     "horizon": ("Horizon · next 24 hours", r_horizon,
                 r"\b(horizon|next 24 hours|tonight|tomorrow morning|umbrella|uv|air quality today|comfort(able)?)\b"),
+    "models": ("Model Library · free AI models", r_models, r"\b(model library|free (ai )?models?|which models (are|do)|models? (on|installed)|installed models?|download a model)\b"),
+    "mobile": ("Mobile Command · BUCS on the phone", r_mobile, r"\b(mobile (command|app)|phone app|on my phone|my phone (connected|app)|bucs on (the|my) phone)\b"),
     "swarm": ("Mission Swarm", r_swarm, r"\b(mission swarm|swarm|last mission|mission (result|answer|status))\b"),
     "hyperdrive": ("HYPERDRIVE · voice computer control", r_hyperdrive,
                    r"\b(hyper ?drive|computer control|how fast (are|were) (you|the actions)|speed tier|last (pc )?action)\b"),
-    "core": ("Human × AI Connection · senses, work, what needs you", r_core,
+    "core": ("Homosapien × Super Intelligence · senses, work, what needs you", r_core,
              r"\b(side ?kick( core)?|last scan|scan results?|needs? (me|my attention)|human (x|by|and|×) ai|(command|connection) cent(er|re)|your senses|microphone|silero|whisper|piper|cosyvoice|paddle ?ocr|yolo|playwright|own browser)\b"),
     "frontier": ("AI Frontier · what changed in AI", r_frontier,
                  r"\b(ai frontier|frontier|new (ai )?(models?|releases?|repos?)|new in ai|latest (in )?ai|ai news|trending models?)\b"),

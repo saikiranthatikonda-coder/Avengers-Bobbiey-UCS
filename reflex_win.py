@@ -108,7 +108,7 @@ def pattern(e, pid, cached=True):
 
 
 def calm(hwnd, ms: int) -> bool:
-    """Wait until the program has worked through what was just sent to it."""
+    """Does the program take a message now? This says nothing about keys that still wait: that is frontwin.taken."""
     r = ctypes.c_size_t()
     return bool(u.SendMessageTimeoutW(wt.HWND(hwnd), 0, 0, 0, 2, ms, ctypes.byref(r)))
 
@@ -349,6 +349,7 @@ def cursor(hwnd=0, letters="", alt=False) -> dict:
     while True:
         h = hwnd if STATE["off_ok"] else u.GetForegroundWindow() or 0
         app, pid = program(h) if h else ("", 0)
+        app = "conhost" if frontwin.console(h) else app       # whatever runs in it: python, ssh, node
         if just and h:
             calm(h, 200)
         kind, name, e, tired = "", "", None, time.perf_counter() - start > 0.3
@@ -487,11 +488,18 @@ def send(events) -> None:
 
 
 def type_text(text, expect) -> None:
-    """Letters in small bundles; before each one the window and the field are checked again."""
-    for i in range(0, len(text), 60):
-        guard_typing(expect)
+    """Letters in small bundles, each one sent only when the program has taken the one before (frontwin.taken), so at most one bundle can go astray when
+    another window comes. The window is checked before every bundle; the field too after a Tab or line break and at least every 64 letters."""
+    since = 64
+    for some in re.findall(r"\r\n|[\r\n\t]|[^\r\n\t]{1,16}", text):
+        if since >= 64:
+            guard_typing(expect)
+            since = 0
+        elif u.GetForegroundWindow() != expect and not STATE["off_ok"]:
+            raise No("another window came to the front, so nothing more was typed")
+        since += len(some) if some[0] not in "\r\n\t" else 64
         ev = []
-        for ch in text[i:i + 60].replace("\r\n", "\n"):
+        for ch in some.replace("\r\n", "\n").replace("\r", "\n"):
             if ch == "\n":
                 ev += [(0x0D, 0, 0), (0x0D, 0, 2)]
             elif ch == "\t":
@@ -500,7 +508,7 @@ def type_text(text, expect) -> None:
                 for unit in memoryview(ch.encode("utf-16-le")).cast("H"):
                     ev += [(0, unit, 4), (0, unit, 6)]
         send(ev)
-        calm(expect, 800)
+        frontwin.taken(expect, len(some))
 
 
 VK = {"enter": 13, "tab": 9, "escape": 27, "esc": 27, "space": 32, "backspace": 8, "delete": 46, "insert": 45, "home": 36, "end": 35, "pageup": 33, "pagedown": 34,

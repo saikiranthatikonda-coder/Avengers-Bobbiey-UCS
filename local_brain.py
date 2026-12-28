@@ -187,6 +187,9 @@ class LocalBrain:
         m = self._m()
         cpu, mem = m.get("cpu", 0), m.get("mem", 0)
         if prompt:
+            llm = getattr((self.state or {}).get("brain"), "local_llm", None)
+            if getattr(llm, "available", False):              # v10.3: there is one, it only did not answer
+                return f"{llm.model} is connected but did not answer this time. Please ask me again."
             return (
                 f"{_greeting()}. No AI model is connected, so I can't answer that one. Commands and your live "
                 "sections still work. Connect a model in the LLM switch and ask me again."

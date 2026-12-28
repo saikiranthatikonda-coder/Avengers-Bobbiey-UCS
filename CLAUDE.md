@@ -17,7 +17,7 @@ A single FastAPI process on the operator's machine streams live telemetry,
 calendar/mail intelligence, threat monitoring, news, weather, vision presence
 and fleet data over WebSockets into a cinematic HUD dashboard. Ten named AI
 agents, the AGENT ARMY, drive it (Jarvis, Captain, Stark, Black Widow, Hawkeye,
-Hulk, Thor, Vision, Doom, Bob). Since v10 its centre is **HUMAN × AI CONNECTION**:
+Hulk, Thor, Vision, Doom, Bob). Since v10 its centre is **HOMOSAPIEN × SUPER INTELLIGENCE**:
 listen, see, think, speak, act and home around one face (§6k).
 It also has an optional commercial layer (editions/credits) and an optional
 Web3 subsystem. The public website is a pitch and waitlist only. The
@@ -111,12 +111,15 @@ Flat Python layout. Everything runs in one process from `main.py`.
 | `pagefiles.py` | Page files carry their own time in their address, so the browser keeps them until they change |
 | `connectivity.py` | Wi-Fi / Bluetooth / ping / active-uplink detection |
 | `peripherals.py` | What is plugged in, asked from the system directly (milliseconds) |
-| `connection.py` | HUMAN × AI CONNECTION: the six senses, the work and the emergency stop in one place (§6k lists the sense modules) |
+| `connection.py` | HOMOSAPIEN × SUPER INTELLIGENCE: the six senses, the work and the emergency stop in one place (§6k lists the sense modules) |
 | `addons.py` | Optional parts the owner adds with one click: OCR, objects, voices, browser hands |
 | `liveline.py` | Every section's data over one WebSocket |
 | `routines.py` | APScheduler jobs: agent ticks, syncs, orchestration, decisions, briefing |
 | `roadmap.py` | Live "Product Evolution" panel. Probes the running system for capabilities |
 | `programs.py` | Every installed program by the name people say; `frontwin.py` brings a window to the front and says whether it is there (§6m) |
+| `acts.py`, `orders.py` | Small spoken orders without a model; loosely spoken ones through a small local model (§6n) |
+| `mobile.py`, `qr.py` | BUCS on the phone: the app, pairing and what a phone may do (§6n) |
+| `offlineai.py` | MODEL LIBRARY: Ollama's models, other local AI programs, today's free cloud models (§6n) |
 | `browser.py` | Opens URLs in a real Chrome/Edge window and parses "open …" browser intents (`/api/browser`) |
 
 **Other directories**
@@ -376,7 +379,7 @@ X isn't working, fix it", or the ENGINEERING panel's input). Contract, never wea
   `importlib.util.find_spec`.
 - No pointer tilt and no hover effect that moves an element in the dashboard: colour and glow only.
 
-### 6k. v10 — HUMAN × AI CONNECTION — rules that must hold
+### 6k. v10 — HOMOSAPIEN × SUPER INTELLIGENCE — rules that must hold
 The senses are separate modules; `connection.py` only collects what they say.
 
 | Sense | Modules | Open-source part |
@@ -491,6 +494,30 @@ The senses are separate modules; `connection.py` only collects what they say.
   commands for every `DASH_TARGETS` key; a new section needs its names in both (a test compares them).
 - **A check must notice its own faults.** `tools/real_window.ps1` once lost a field to a parameter of the same name, which looked like a fault of BUCS:
   `real_checks.py` now stops when its test window is incomplete. PowerShell doesn't tell `$notes` from `$Notes`.
+
+### 6n. v10.3 — small orders, the phone, the models — rules that must hold
+- **`acts.py` takes only a sentence that is an order as a whole.** "Close the deal with Priya" and "press release about the launch" are questions
+  (`tests/test_v103.py`). It runs before the page orders and never calls a model. `acts.note()` is what "it" means: every new way to open something
+  must pass through the engine's `_fast`, or "close it" closes the wrong thing. It never presses an approval; a weighty button, and a window BUCS did not
+  open, need a yes that is at most 25 s old. Windows are closed the polite way (WM_CLOSE), never killed.
+- **`orders.py`: the model chooses from two fixed lists; `sentence()` turns the choice into BUCS's own words** and those go the ordinary way with all their
+  checks. Never let it write a command. A model enters `MEASURED` only with numbers from `.github/workflows/models.yml`; nothing is loaded into memory just
+  to understand an order. Tiny "function" models (FunctionGemma, Gemma 270M, Granite 350M) took 7 to 10 of 10 ordinary questions for orders: don't use them.
+- **No agent speaks unasked.** No timer may make an agent say its status; an alert is said when it is new, not while it lasts.
+- **A phone** (`mobile.py`, `auth.phone`, `main._hands`): signed in = see, ask, stop. Orders to this computer and approvals need FULL CONTROL, given at the PC
+  for that one phone, and https. `ctx["hands"]` is only for: `/api/command`'s host flag, COMPUTER USE task/control/approve/reply, `/api/sidekick/decide`,
+  `/api/connection`. Everything else host-only stays `ctx["host_only"]`: passwords, keys, settings, pictures of the screen, the phones themselves. BUCS never
+  opens the network or changes Tailscale; it shows the command. Only the hash of a phone's pass is stored. `static/sw.js` must never keep an `/api` answer.
+- **MISSION SWARM**: `swarm.SPECIALISTS` holds all ten agents. The owner wants the small, symmetrical circle graph with the log beside it (28 Dec 2026), not a
+  large showpiece: extend it, don't replace it. New sections use even grids; a test keeps the graph a mirror image.
+- **SIDEKICK's popup**: moods and sounds live in `sidekick_mood.py` (no window, testable). A menu tile either says a sentence through `/api/sidekick/say` or only
+  plays; never give it another way into the PC. No sound while somebody speaks, while muted or switched off. FOLLOW ME rests while an agent acts, asks or the
+  menu is open. A question of BUCS always hides the menu. Its likes are in `.update/sidekick_ui.json`. Website faces: `tools/mood_pictures.py`.
+- **MODEL LIBRARY** (`offlineai.CATALOG`): every entry with its maker and its true licence (Qwen2.5 3B is research-only). Free cloud models are read live
+  (`cloud_free`), never shipped as a list, and the page says that questions leave the PC.
+- **Typing on Windows waits for `frontwin.taken`** after every bundle of 16 letters: what still waits when another window comes is lost. `calm` says nothing
+  about waiting keys. New ways of sending letters must use it.
+- The tagline is **HOMOSAPIEN × SUPER INTELLIGENCE**; the old name still works as a spoken order only.
 
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 

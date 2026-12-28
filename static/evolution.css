@@ -4,7 +4,7 @@
 .ev-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 0.6rem; flex-wrap: wrap; }
 .ev-head > div:first-child { min-width: 0; flex: 1 1 18rem; }
 .ev-head-acts { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.ev-grid { display: grid; grid-template-columns: minmax(250px, 0.95fr) minmax(0, 1.6fr) minmax(230px, 1fr); gap: 1rem; }
+.ev-grid { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 1.6fr) minmax(240px, 1fr); gap: 1rem; }
 @media (max-width: 1150px) { .ev-grid { grid-template-columns: minmax(240px, 1fr) minmax(0, 1.6fr); } .ev-right { grid-column: 1 / -1; } }
 @media (max-width: 760px) { .ev-grid { grid-template-columns: 1fr; } }
 .ev-left, .ev-mid, .ev-right { min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }

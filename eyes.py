@@ -202,7 +202,7 @@ class Eyes:
     async def look(self, whole: bool = False, accurate: bool = False) -> dict:
         """Read the screen now. Raises Missing or Private; the picture itself is dropped as soon as it is read."""
         if not self.allow["screen"]:
-            raise Missing("screen reading is switched off (the SCREEN switch in HUMAN × AI CONNECTION)")
+            raise Missing("screen reading is switched off (the SCREEN switch in HOMOSAPIEN × SUPER INTELLIGENCE)")
         reader = await self.reader(accurate)
         async with self._lock:
             w = await asyncio.to_thread(self.front_fn)
@@ -272,7 +272,7 @@ class Eyes:
     # ── the camera and documents ──
     async def camera_frame(self, data: bytes, text: bool = False) -> dict:
         if not self.allow["camera"]:
-            raise Missing("camera awareness is switched off (the CAMERA switch in HUMAN × AI CONNECTION)")
+            raise Missing("camera awareness is switched off (the CAMERA switch in HOMOSAPIEN × SUPER INTELLIGENCE)")
         from PIL import Image
         import eyes_core
         det = await self.detector()

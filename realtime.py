@@ -272,6 +272,10 @@ class Engine:
                 await intents.match(self.state, cmd.text)
             if res and able and talk.missed(cmd.text, res):
                 res = None
+            if res is None and member is None and not cmd.note and not (able and talk.compound(cmd.text)):
+                import orders                                  # v10.3: loosely said orders, by a small model on this computer
+                said = await orders.understand(self.state, cmd.text)
+                res = await intents.match(self.state, said) if said else None
             if res is None and member is None and not cmd.note and cmd.agent in (None, "", "jarvis") and getattr(self.state.get("brain"), "mode", "") in ("local", "offline"):
                 import facts                                   # v10.1: no AI at all: what BUCS can read about it is better than "I can't"
                 res = await facts.nearest(self.state, cmd.text)
@@ -321,6 +325,8 @@ class Engine:
         if res.get("action"):
             await self._audit(f"action.{res['action'].get('name', 'unknown')}",
                               f"{cmd.source}: {cmd.text[:80]} → {'ok' if res['action'].get('ok', True) else 'failed'}")
+        import acts
+        acts.note(self.state, res.get("action"), cmd.text)     # v10.3: from now on "it" is what was just opened
         for msg in res.get("ui") or []:
             await self.hub.broadcast(msg)
         cmd.reply = say or ""

@@ -29,7 +29,7 @@ FILE = Path(__file__).parent / "providers.json"
 PRESETS = {
     "openai":     {"name": "OpenAI",             "base_url": "https://api.openai.com/v1",                               "model": "gpt-4o-mini",               "key": True},
     "anthropic":  {"name": "Anthropic API",      "base_url": "https://api.anthropic.com/v1",                            "model": "claude-haiku-4-5-20251001", "key": True},
-    "gemini":     {"name": "Google Gemini",      "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-2.0-flash",          "key": True},
+    "gemini":     {"name": "Google Gemini",      "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-flash-latest",          "key": True},
     "groq":       {"name": "Groq",               "base_url": "https://api.groq.com/openai/v1",                          "model": "llama-3.3-70b-versatile",   "key": True},
     "openrouter": {"name": "OpenRouter",         "base_url": "https://openrouter.ai/api/v1",                            "model": "openrouter/auto",           "key": True},
     "deepseek":   {"name": "DeepSeek",           "base_url": "https://api.deepseek.com/v1",                             "model": "deepseek-chat",             "key": True},

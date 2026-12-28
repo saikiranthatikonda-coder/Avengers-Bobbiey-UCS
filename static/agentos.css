@@ -9,7 +9,7 @@
 .ao-tab.on { color: var(--accent); border-color: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
 .ao-pane { display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; }
 #agentos-mount [hidden] { display: none !important; }
-.ao-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1rem; }
+.ao-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 @media (max-width: 1000px) { .ao-grid2 { grid-template-columns: minmax(0, 1fr); } }
 .ao-row { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; margin: 0.15rem 0; }
 .ao-opts label, .ao-row label { font-size: 0.64rem; color: var(--text-dim); display: inline-flex; gap: 0.25rem; align-items: center; }

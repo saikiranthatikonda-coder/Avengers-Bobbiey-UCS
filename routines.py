@@ -1,11 +1,12 @@
 """Autonomous routines.
 
-All 8 Avengers speak on a 3-minute round-robin, staggered ~22.5 s apart so the
-user hears one agent talk every ~22 s without overlap. A separate silent
-anomaly-alert job runs every 60 s for Hawkeye so the dashboard still flags
-emergencies between speaking turns.
+v10.3: the agents no longer report in turns. Every three minutes each of them used to say its status, and such a line looked like the answer to
+what the operator had just said. An agent speaks when it is asked, or when something has really changed (the anomaly alert below, reminders,
+threats). BUCS_AGENT_REPORTS=1 in .env brings the round of reports back.
 """
 
+import os
+import time
 from datetime import datetime, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -37,7 +38,7 @@ def schedule_all(team, news, sysmon, hub, agenda=None, tts=None, insights=None,
     now = datetime.now()
 
     # ── round-robin voiced ticks ─────────────────────────────────
-    for key, delay_s in SPEECH_ROTATION:
+    for key, delay_s in SPEECH_ROTATION if os.getenv("BUCS_AGENT_REPORTS") == "1" else ():
         agent = team.get(key)
         if not agent:
             continue
@@ -54,6 +55,8 @@ def schedule_all(team, news, sysmon, hub, agenda=None, tts=None, insights=None,
     async def pull_news():
         await news.fetch_top()
 
+    told: dict = {"which": set(), "t": 0.0}
+
     async def hawkeye_anomaly_alert():
         m = sysmon.latest
         if not m:
@@ -62,7 +65,11 @@ def schedule_all(team, news, sysmon, hub, agenda=None, tts=None, insights=None,
         if m["cpu"] > 90:  flags.append(f"CPU {m['cpu']:.0f}%")
         if m["mem"] > 90:  flags.append(f"MEM {m['mem']:.0f}%")
         if m["disk"] > 95: flags.append(f"DISK {m['disk']:.0f}%")
-        if flags:
+        which = {f.split()[0] for f in flags}
+        news = which - told["which"] or (which and time.time() - told["t"] > 1800)     # once, not every 30 seconds
+        told["which"] = which | (told["which"] if time.time() - told["t"] < 300 else set())     # around the limit it goes up and down
+        if news:
+            told["t"] = time.time()
             msg = "Vitals critical: " + " / ".join(flags)
             await team["hawkeye"]._emit("alert", msg=msg, level="warn")
             await hub.broadcast({"type": "log", "level": "warn", "msg": msg})

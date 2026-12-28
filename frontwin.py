@@ -25,13 +25,16 @@ if WIN:
     import ctypes
     from ctypes import wintypes as wt
     u, k32, dwm = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32"), ctypes.WinDLL("dwmapi")      # own copies: nobody else's declarations change
-    u.GetForegroundWindow.restype = u.GetAncestor.restype = u.GetLastActivePopup.restype = wt.HWND
+    u.GetForegroundWindow.restype = u.GetAncestor.restype = u.GetLastActivePopup.restype = u.WindowFromPoint.restype = wt.HWND
+    u.WindowFromPoint.argtypes = [wt.POINT]
     u.GetAncestor.argtypes = [wt.HWND, wt.UINT]
     for _f in ("SetForegroundWindow", "IsWindowVisible", "IsIconic", "BringWindowToTop", "IsWindow", "IsWindowEnabled", "GetLastActivePopup"):
         getattr(u, _f).argtypes = [wt.HWND]
     u.ShowWindowAsync.argtypes = [wt.HWND, ctypes.c_int]
+    u.InvalidateRect.argtypes = [wt.HWND, ctypes.c_void_p, wt.BOOL]
+    u.GetUpdateRect.argtypes = [wt.HWND, ctypes.c_void_p, wt.BOOL]
     k32.GetTickCount.restype = wt.DWORD
-    u.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+    u.GetWindowTextW.argtypes = u.GetClassNameW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
     u.GetWindowLongW.argtypes = [wt.HWND, ctypes.c_int]
     u.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.c_void_p]
     u.GetGUIThreadInfo.argtypes = [wt.DWORD, ctypes.c_void_p]
@@ -57,6 +60,42 @@ def front() -> int:
     return (u.GetForegroundWindow() or 0) if WIN else 0
 
 
+def at(x: int, y: int) -> int:
+    """The window under this point of the screen."""
+    h = u.WindowFromPoint(wt.POINT(int(x), int(y))) if WIN else 0
+    return (u.GetAncestor(h, 2) or h) if h else 0
+
+
+def calm(hwnd, ms: int = 300) -> bool:
+    """Wait until the program takes the next message, so that a fast text does not run ahead of it. False: it does not answer."""
+    r = ctypes.c_size_t() if WIN else None
+    return bool(WIN and hwnd and u.SendMessageTimeoutW(hwnd, 0, 0, 0, 2, ms, ctypes.byref(r)))
+
+
+def taken(hwnd, letters: int = 1, ms: int = 1500) -> bool:
+    """Wait until the program has really taken the letters that were sent to it. Windows lets a program paint only when no key is waiting any more, so
+    one pixel of its window is marked for painting, and the letters are taken once it has been painted. Measured on Server 2022 and
+    Windows 11: right 9 of 9 times in Chrome, Edge, WordPad and the command window, 8 or 9 in Notepad; `calm` was wrong every time in Chrome and Edge. Letters that still wait when another window comes to
+    the front are lost, so nothing may be sent ahead of this. False: the program does not react at all."""
+    if not WIN or not hwnd:
+        return False
+    one, marked, t0 = wt.RECT(0, 0, 1, 1), False, time.perf_counter()
+    for _ in range(5):
+        u.InvalidateRect(hwnd, ctypes.byref(one), False)          # never without a window: that would repaint the whole desktop
+        if u.GetUpdateRect(hwnd, None, False):
+            marked = True
+            break
+    if not marked:                                                # this window cannot show it: the pace of before v10.3
+        time.sleep(0.008 * letters)
+        return calm(hwnd, ms)
+    while u.GetUpdateRect(hwnd, None, False):
+        t = time.perf_counter() - t0
+        if t > ms / 1000:
+            return calm(hwnd, ms)                                 # busy painting, or it hangs: does it answer at all?
+        time.sleep(0 if t < 0.002 else 0.0005)
+    return True
+
+
 def title(hwnd) -> str:
     if not WIN:
         return ""
@@ -80,10 +119,16 @@ def program(hwnd) -> tuple[str, int]:
     return name, pid.value
 
 
+def console(hwnd) -> bool:
+    """A classic command window. Windows names the program that runs in it (python, ssh, node), and Enter there runs what is written all the same."""
+    b = ctypes.create_unicode_buffer(60) if WIN and hwnd else None
+    return bool(b is not None and u.GetClassNameW(hwnd, b, 60) and b.value == "ConsoleWindowClass")
+
+
 def front_program() -> str:
     """The name of the program in front ("WindowsTerminal", "Terminal" on a Mac), or "" when that cannot be known."""
     if WIN:
-        return program(front())[0]
+        return "conhost" if console(front()) else program(front())[0]
     if platform.system() == "Darwin":
         try:
             who = subprocess.run(["lsappinfo", "front"], capture_output=True, text=True, timeout=2).stdout.strip()

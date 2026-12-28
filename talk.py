@@ -93,7 +93,7 @@ def available(state: dict, agent) -> bool:
 _MORE = re.compile(r"(?:\band then\b|\bthen\b|\band\b|\bafter that\b|,|;)\s+(?:also |please |then )*(?:write|type|send|email|message|search|find|look|read|tell|"
                    r"save|create|make|add|put|copy|paste|open|close|play|compare|summari[sz]e|explain|draft|reply|book|order|download|upload|click|go|"
                    r"check|fill|set|turn|show|give|start|remind|schedule|translate|calculate|share|post|draw|pick|choose|remove|delete|rename|move)\b", re.I)
-_VIEW = re.compile(r"^\s*(?:open|show|go to|scroll|full ?screen|exit full ?screen)\b", re.I)
+_VIEW = re.compile(r"^\s*(?:(?:open|show|go to|scroll|full ?screen|exit full ?screen|refresh|zoom)\b|go back\W*$)", re.I)
 _PANEL = re.compile(r"\b(?:open|show|go to|scroll|kholo|dikhao|bring up)\b", re.I)
 
 
@@ -318,11 +318,11 @@ def steer(state, text: str) -> bool:
 
 
 def stop_all(state) -> bool:
-    """STOP: the computer task, a HYPERDRIVE countdown and anything waiting for a yes."""
+    """STOP: the computer task, a HYPERDRIVE chain (waiting or running) and anything waiting for a yes."""
     hit = state.pop("talk_pending", None) is not None
     hd = state.get("hyperdrive")
-    if hd is not None and getattr(hd, "pending", None):
-        hit = hd.decide(hd.pending["id"], now=False).get("ok", False) or hit
+    if hd is not None:
+        hit = hd.stop() or hit
     if cu_active(state):
         hit = bool(cu(state).control("stop", "operator said stop").get("ok")) or hit
     return hit
@@ -350,7 +350,8 @@ def _obj(props: dict, *req) -> dict:
 OWN = {
     "web_read": ("Read a public web page as text. Use addresses from web search results, from a page you read, or given by the "
                  "operator; a bare site address also works.", _obj({"url": {**_S, "maxLength": 2000}}, "url")),
-    "bucs_command": ("Run one BUCS dashboard command, exactly as the operator would say it: 'open threats', 'scroll to the global map', "
+    "bucs_command": ("Run one BUCS dashboard command at once, exactly as the operator would say it: 'open threats', 'close it', 'go back', 'refresh the news', "
+                     "'press SCAN in the network section' (any button of the dashboard by its name), 'camera off', 'scroll to the global map', "
                      "'full screen the map', 'exit full screen', 'mute the agents', 'open notepad', 'what is my cpu usage'. Use it when "
                      "their words were a command BUCS missed.", _obj({"command": {**_S, "maxLength": 200}}, "command")),
     "computer_task": ("Use this PC's mouse and keyboard to do something in any app or website. Give the full goal in one instruction, with "

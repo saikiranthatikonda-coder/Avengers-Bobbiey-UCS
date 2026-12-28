@@ -64,7 +64,10 @@ DEEDS = [
 ]
 # What the question says next to "Yes", "OK", "Allow", "Open"
 CALM = _is("next", "apply(?: to all)?", "done", "finish", "go", "save", "allow", "got it", "i understand")                 # a price beside these is a filter or a list, not a payment
-OVERWRITES = _has(r"already exists?", r"replace (?:it|them|this|these|the existing|existing)", r"overwrit\w*")
+# What asks on behalf of the system: permissions, passwords, "downloaded from the internet". macOS, then Windows
+ASKERS = {"usernotificationcenter", "securityagent", "coreservicesuiagent", "universalaccessauthwarn", "coreautha", "loginwindow",
+          "consent", "credentialuibroker", "smartscreen", "logonui", "lockapp"}
+OVERWRITES = _has(r"already exists?", r"replace (?:it|them|this|these|the existing|existing)", r"replace [^?!]{1,80}\?", r"overwrit\w*")
 QUESTIONS = [
     ("system", SYSTEM, _has(r"would like to", r"(?:is )?requesting (?:to|access|permission)", r"access (?:to )?your", r"wants? to(?::| use| access| know| show| open| send| control| make| install| read| record)", r"downloaded from the internet", r"publisher could not", r"unknown publisher", r"unverified",
                             r"not (?:been )?verified", r"protected your (?:pc|computer)", r"make changes to (?:your|this) (?:device|computer|pc)", r"macros?", r"certificate", r"not (?:secure|private)",

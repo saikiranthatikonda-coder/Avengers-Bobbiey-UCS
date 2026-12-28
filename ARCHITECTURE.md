@@ -59,6 +59,8 @@ goes through **one pipeline**, `realtime.Engine.submit()`:
 |---|---|---|
 | Engine | `realtime.py` | Lifecycle, events, cancellation, shared context, latency stats (`/api/engine`) |
 | Fast path | `intents.py`, `facts.py` | Deterministic handlers, only for sentences they understand completely (time, telemetry, network, weather, news, agenda, threats, fleet, missions, dashboard, browser, Windows actions, cancel) + `delegate()` routing table |
+| Small orders | `acts.py`, `orders.py` | "Close it", "go back", "press SCAN": before any model, 0.02 to 0.16 s to the page. A miss may ask a small local model that is already in memory for one order out of fixed lists |
+| Phone | `mobile.py`, `auth.py`, `static/mobile.*` | The same engine and the same live line, from the phone's browser. `main._hands`: this PC, or a phone approved here, over https |
 | Actions | `win_actions.py`, `programs.py`, `frontwin.py` | Allow-listed actions: the programs this computer itself lists, folders, media/volume keys, lock. Never a path or a command. What opens is brought to the front, and that is checked. Audited |
 | Approval gate | `computeruse_core.py`, `gatewords.py`, `frontmac.py` | Before a key, a text or a click, BUCS asks the computer what it would hit at that moment (`reflex_win.py` on Windows, `frontmac.py` on a Mac, `webhands.py` in its own browser). What sends, pays, deletes, runs or confirms waits for a YES |
 | Streaming | `brain.py` / `llm_local.py` | `Brain.stream()`: Claude `--output-format stream-json`, stop reading at message end (saves ~2 s), Ollama SSE |
@@ -74,7 +76,7 @@ first token ~1.9 s, first audio ~2.5 s, total ~2.5–3.5 s for short replies (pr
 from a subsystem. Events, timings, cancellation, context, speech and the dashboard
 console come for free.
 
-## HUMAN × AI CONNECTION (v10)
+## HOMOSAPIEN × SUPER INTELLIGENCE (v10)
 
 Six senses, each a module of its own behind the pipeline above. `connection.py` collects their state for the
 command centre, for the agents and for "what can you see?".

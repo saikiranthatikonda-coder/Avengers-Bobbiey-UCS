@@ -1,0 +1,13 @@
+{
+  "name": "BUCS · Unified Command System",
+  "short_name": "BUCS",
+  "description": "The Agent Army and your live dashboard on your phone.",
+  "id": "/m", "start_url": "/m", "scope": "/", "display": "standalone", "orientation": "any",
+  "background_color": "#02060d", "theme_color": "#02060d",
+  "icons": [
+    { "src": "/static/icons/bucs-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/static/icons/bucs-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/static/icons/bucs-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [ { "name": "Open the dashboard", "url": "/" } ]
+}

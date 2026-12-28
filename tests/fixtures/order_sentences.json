@@ -1,0 +1,202 @@
+[
+{
+"say": "okay close it",
+"order": "close",
+"section": "it"
+},
+{
+"say": "shut that thing",
+"order": "close",
+"section": "it"
+},
+{
+"say": "can you hide the map for me",
+"order": "close",
+"section": "map"
+},
+{
+"say": "get rid of the news please",
+"order": "close",
+"section": "news"
+},
+{
+"say": "i don't need the weather anymore",
+"order": "close",
+"section": "weather"
+},
+{
+"say": "pull up my schedule",
+"order": "open",
+"section": "calendar"
+},
+{
+"say": "let me see the headlines",
+"order": "open",
+"section": "news"
+},
+{
+"say": "bring the globe up",
+"order": "open",
+"section": "map"
+},
+{
+"say": "i want to look at my meetings",
+"order": "open",
+"section": "calendar"
+},
+{
+"say": "take me to the security part",
+"order": "open",
+"section": "threats"
+},
+{
+"say": "jump over to the agent army",
+"order": "open",
+"section": "agents"
+},
+{
+"say": "put the map on the whole screen",
+"order": "full screen",
+"section": "map"
+},
+{
+"say": "make that one big",
+"order": "full screen",
+"section": "it"
+},
+{
+"say": "update the news for me",
+"order": "refresh",
+"section": "news"
+},
+{
+"say": "get fresh weather data",
+"order": "refresh",
+"section": "weather"
+},
+{
+"say": "switch my webcam off",
+"order": "camera off",
+"section": null
+},
+{
+"say": "stop filming me",
+"order": "camera off",
+"section": null
+},
+{
+"say": "camera chalu karo",
+"order": "camera on",
+"section": null
+},
+{
+"say": "turn my camera on please",
+"order": "camera on",
+"section": null
+},
+{
+"say": "camera band kar do",
+"order": "camera off",
+"section": null
+},
+{
+"say": "move the page a bit lower",
+"order": "scroll down",
+"section": null
+},
+{
+"say": "go further down",
+"order": "scroll down",
+"section": null
+},
+{
+"say": "go up a little",
+"order": "scroll up",
+"section": null
+},
+{
+"say": "take me to the following section",
+"order": "next section",
+"section": null
+},
+{
+"say": "return to where i was",
+"order": "go back",
+"section": null
+},
+{
+"say": "that is too loud",
+"order": "volume down",
+"section": null
+},
+{
+"say": "i can't hear you make it louder",
+"order": "volume up",
+"section": null
+},
+{
+"say": "silence the sound",
+"order": "mute",
+"section": null
+},
+{
+"say": "calendar kholo",
+"order": "open",
+"section": "calendar"
+},
+{
+"say": "map dikhao",
+"order": "open",
+"section": "map"
+},
+{
+"say": "write a mail to priya about the budget",
+"order": "none",
+"section": null
+},
+{
+"say": "tell me a joke",
+"order": "none",
+"section": null
+},
+{
+"say": "how is the weather today",
+"order": "none",
+"section": null
+},
+{
+"say": "who won the match",
+"order": "none",
+"section": null
+},
+{
+"say": "book a table for two",
+"order": "none",
+"section": null
+},
+{
+"say": "remind me to call mom",
+"order": "none",
+"section": null
+},
+{
+"say": "i think we should hire two people",
+"order": "none",
+"section": null
+},
+{
+"say": "the meeting with the bank went well",
+"order": "none",
+"section": null
+},
+{
+"say": "explain quantum computers",
+"order": "none",
+"section": null
+},
+{
+"say": "summarise my day",
+"order": "none",
+"section": null
+}
+]

@@ -961,10 +961,10 @@ class TestWindow(unittest.TestCase):
 class OverTheFocusView(unittest.TestCase):
     """The FOCUS view covers the page. Ctrl+K opened its window behind it: nobody saw it, and it had the keyboard."""
     # stays behind it on purpose: the page's background, the camera beside the page, two buttons of the page itself; the display page has no FOCUS view
-    BEHIND = (".bg-", "#op-dock", "#nx-launch", ".power-pop", ".dp-")
+    BEHIND = (".bg-", "#op-dock", "#nx-launch", ".power-pop", ".dp-", ".ph-back")
 
     def test_no_window_opens_behind_it(self):
-        css = {f.name: re.sub(r"/\*.*?\*/", "", f.read_text(encoding="utf-8"), flags=re.S) for f in (ROOT / "static").glob("*.css")}
+        css = {f.name: re.sub(r"/\*.*?\*/", "", f.read_text(encoding="utf-8"), flags=re.S) for f in (ROOT / "static").glob("*.css") if f.name != "mobile.css"}      # the phone app is a page of its own
         view = int(re.search(r"\.ss-ov \{[^}]*z-index: (\d+)", css["sectionshell.css"])[1])
         raised = {m[1]: int(m[2]) for m in re.finditer(r"\.ss-lock (\S+) \{ z-index: (\d+)", css["sectionshell.css"])}
         seen = 0

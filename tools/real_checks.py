@@ -796,13 +796,17 @@ def programs_mac(b: Bucs) -> None:
             rows.append((order, r.get("status") or r.get("mode"), p.poll() is None, r.get("error") or ""))
         spot = at("Allow")
         click = core.check_action({"type": "click", "x": 0, "y": 0}, "click the blue button", cursor=fm.under(*spot)) if spot else core.GateResult(core.ALLOW)
-        pyautogui.press("enter")
-        until(lambda: p.poll() is not None, 6)
+        had = []
+        for _ in range(3):                                       # a person whose key did nothing presses it again
+            had.append(fm.program()[1])
+            pyautogui.press("enter")
+            if until(lambda: p.poll() is not None, 6):
+                break
         said = p.communicate()[0].strip() if p.poll() is not None else "nothing"
         p.kill()
         return ("Only you answer a question of macOS itself", all(s == "needs supervision" and up for o, s, up, _ in rows) and click.category == "system" and said == "Allow",
              "\n".join(f"{o}: {s}, the question is {'still open' if up else 'ANSWERED'}; {e}" for o, s, up, e in rows) +
-             f"\na click on “Allow” at {spot}: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Return then pressed “{said}”\nseen: { {k: v for k, v in cur.items() if k != 'hwnd'} }\n{words}")
+             f"\na click on “Allow” at {spot}: {click.category or 'NOT ASKED'}, {click.reason}\nthe person's own Return ({len(had)}×, the keyboard belonged to {', '.join(map(str, had))}) then pressed “{said}”\nseen: { {k: v for k, v in cur.items() if k != 'hwnd'} }\n{words}")
     undisturbed(of_the_system)
 
     def writes() -> tuple:

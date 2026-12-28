@@ -1,6 +1,6 @@
 /* PHONE AGENT · AI VOICE CALLS (phone.js) — same visual language as SELF-HEALING / CYBER ANALYST */
 #phone-mount { padding: 0 1rem 0.8rem; }
-.ph-grid { display: grid; grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.6fr) minmax(230px, 1fr); gap: 1rem; }
+.ph-grid { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 1.6fr) minmax(230px, 1fr); gap: 1rem; }
 @media (max-width: 1100px) { .ph-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); } .ph-right { grid-column: 1 / -1; } }
 @media (max-width: 760px) { .ph-grid { grid-template-columns: minmax(0, 1fr); } }
 .ph-left, .ph-mid, .ph-right { min-width: 0; }

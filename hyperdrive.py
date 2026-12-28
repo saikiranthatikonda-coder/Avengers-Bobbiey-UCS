@@ -224,6 +224,7 @@ class Hyperdrive:
         self.runs: list[dict] = []
         self.pending: dict | None = None
         self.busy = False
+        self.halt = asyncio.Event()            # STOP, for a chain that is running and for hands in the middle of a text
         self.inp = None
         self.executor = None                   # test seam: async (action) -> (ok, text)
         self.place: dict | None = None         # where the step under way lands, as the gate has judged it
@@ -279,8 +280,11 @@ class Hyperdrive:
             return await self.executor(a)
         t = a["type"]
         if t == "wait":
-            await asyncio.sleep(a["seconds"])
-            return True, "OK"
+            try:
+                await asyncio.wait_for(self.halt.wait(), a["seconds"])
+            except asyncio.TimeoutError:
+                return True, "OK"
+            raise core.Halted()
         if t == "open_url":
             import browser
             r = await asyncio.to_thread(browser.open_url, a["url"], False, False, 6)
@@ -293,15 +297,15 @@ class Hyperdrive:
             if ok and os.name != "nt":
                 await asyncio.sleep(1.2)       # let the window take focus before typing into it; on Windows it is in front by now
             return ok, txt or "opened"
+        import computeruse_screen as scr
         if self.inp is None:
-            import computeruse_screen as scr
             self.inp = await asyncio.to_thread(scr.Input)
         import computeruse as cu
         import sidekick
         why = sidekick.blocks(self.st, a, [self.inp.cursor()] if a["type"] == "scroll" else [])
         if why:
             return False, why
-        ok, txt, _ = await asyncio.to_thread(cu._drive, self.inp, a, None)
+        ok, txt, _ = await asyncio.to_thread(cu._drive, self.inp, a, None, scr.Place(self.place, self.halt.is_set))
         return ok, txt
 
     async def go(self, text: str, tier: str | None = None) -> dict:
@@ -357,8 +361,32 @@ class Hyperdrive:
 
     async def _parts(self, a: dict, allowed: str) -> tuple[bool, str]:
         """One step. A key that is pressed several times is judged again each time: the second Enter meets another button."""
-        ok, txt, *_ = await core.by_strokes(a, self.engine()._cursor, self._exec, allowed, self.place) if self.place else await self._exec(a)
+        async def where(part):
+            self.place = await self.engine()._cursor(part)
+            return self.place
+        ok, txt, *_ = await core.by_strokes(a, where, self._exec, allowed, self.place) if self.place else await self._exec(a)
         return ok, txt
+
+    def stop(self) -> bool:
+        """STOP: what waits is cancelled; a chain that is running ends where it is, a text in the middle of a word (v10.2.1). True: there was something."""
+        waiting = bool(self.pending) and self.decide(self.pending["id"], now=False).get("ok", False)
+        if self.busy:
+            self.halt.set()
+        return waiting or self.busy
+
+    async def _or_stop(self, work):
+        """This step, or STOP, whichever comes first. A thread cannot be cut off: its hands ask for STOP before every press, and what it opens stays open."""
+        job, stop = asyncio.ensure_future(work), asyncio.ensure_future(self.halt.wait())
+        try:
+            await asyncio.wait({job, stop}, return_when=asyncio.FIRST_COMPLETED)
+            if not job.done():
+                await asyncio.wait({job}, timeout=0.3)         # how many letters were written?
+            if not job.done():
+                raise core.Halted()
+            return job.result()
+        finally:
+            stop.cancel()
+            job.cancel()
 
     async def _countdown(self, pid: str) -> None:
         while self.pending and self.pending["id"] == pid and time.time() < self.pending["deadline"]:
@@ -387,6 +415,7 @@ class Hyperdrive:
 
     async def _run_instant(self, text, actions, descs, after_countdown=False, steps=None) -> dict:
         self.busy = True
+        self.halt.clear()
         await self._audit("hyperdrive.instant", text[:200])
         t0 = time.perf_counter()
         steps, ok_all, held, status = list(steps or []), True, "", ""
@@ -394,7 +423,7 @@ class Hyperdrive:
         try:
             await self._emit(phase="working", text=text, actions=descs)
             for i, (a, d) in enumerate(zip(actions, descs)):
-                risk = await self._risk(a)
+                risk = await self._or_stop(self._risk(a))
                 writes = a["type"] == "type"                   # a text that would press something is in the wrong place: that is no question of waiting
                 waits = bool(risk) and risk.category in WAITS and not writes
                 if waits and not (alone or after_countdown):
@@ -410,7 +439,10 @@ class Hyperdrive:
                     break
                 s0 = time.perf_counter()
                 try:
-                    ok, txt = await self._parts(a, risk.category if risk else "")
+                    ok, txt = await self._or_stop(self._parts(a, risk.category if risk else ""))
+                except core.Halted as h:
+                    n = len(a.get("text") or "")
+                    ok, txt = False, f"stopped by you{f' after {h.done} of {n} letters' if n else ''}"
                 except Exception as e:
                     ok, txt = False, f"{type(e).__name__}: {e}"[:160]
                 ms = round((time.perf_counter() - s0) * 1000, 1)
@@ -418,16 +450,33 @@ class Hyperdrive:
                 self.stats["actions"] += 1
                 self.stats["ms_total"] += ms
                 await self._emit(phase="step", action=d, ok=ok, ms=ms)
-                if not ok:
-                    ok_all = False
+                if not ok or self.halt.is_set():
+                    ok_all = ok and i == len(actions) - 1      # STOP came when everything was done: then it is done
                     break
+        except core.Halted:
+            ok_all = False
+        except asyncio.CancelledError:                         # the order itself was cancelled ("stop", said while it runs)
+            self.halt.set()
+            asyncio.get_running_loop().create_task(self._emit(phase="done", run=self._stopped(text, descs, steps, t0)))
+            raise
         finally:
             self.busy = False
+        if self.halt.is_set() and not ok_all:
+            run = self._stopped(text, descs, steps, t0)
+            await self._audit("hyperdrive.stopped", text[:200])
+            await self._emit(phase="done", run=run)
+            return {"ok": False, "mode": "instant", "run": run, "error": run["note"], "status": "stopped"}
         total = round((time.perf_counter() - t0) * 1000, 1)
         self.stats["refused" if held else "instant"] += 1
         run = self._log(text, "done" if ok_all else "refused" if status == "refused" else "needs supervision" if held else "failed", descs, held.strip(), steps=steps, ms=total, mode="instant")
         await self._emit(phase="done", run=run)
-        return {"ok": ok_all, "mode": "instant", "run": run, **({"error": held.strip(), "status": status} if held else {})}
+        why = {"error": held.strip(), "status": status} if held else {} if ok_all else {"error": f"{steps[-1]['action']}: {steps[-1]['result']}", "status": "failed"}
+        return {"ok": ok_all, "mode": "instant", "run": run, **why}
+
+    def _stopped(self, text, descs, steps, t0) -> dict:
+        self.stats["cancelled"] += 1
+        done = sum(1 for s in steps if s["ok"])
+        return self._log(text, "stopped", descs, f"You stopped it: {done} of {max(len(descs), len(steps))} steps were done.", steps=steps, ms=round((time.perf_counter() - t0) * 1000, 1))
 
     async def _agent(self, text: str) -> dict:
         eng = self.engine()
@@ -513,10 +562,8 @@ def build_router(ctx) -> APIRouter:
     @r.post("/api/hyperdrive/stop")
     async def hd_stop():
         h = get(ctx)                                  # STOP is always allowed
-        if h.pending:
-            h.decide(h.pending["id"], now=False)
-        eng = h.engine()
+        hit, eng = h.stop(), h.engine()
         res = eng.control("stop", "HYPERDRIVE stop") if eng else {"ok": False}
-        return {"ok": True, "engine": res.get("ok", False)}
+        return {"ok": True, "engine": res.get("ok", False), "stopped": hit or res.get("ok", False)}
 
     return r

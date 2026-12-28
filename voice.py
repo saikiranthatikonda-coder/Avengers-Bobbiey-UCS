@@ -771,7 +771,7 @@ class VoiceLoop:
         elif time.time() < getattr(self, "summon_until", 0.0) and not (agent_key and self._wake_lead(text)):
             agent_key, command = self.follow_agent, text.strip()     # the operator just summoned this agent
             self.summon_until = 0.0                                     # one sentence only
-        elif agent_key and not self._wake_lead(text):
+        elif agent_key and not self._wake_lead(text) and not self._named_order(text):
             entry["outcome"] = "ignored (conversation off — no wake phrase at the start)"
             await self.hub.broadcast({"type": "voice", "event": "unrouted", "text": text,
                                       "hint": "conversation is off: start with \"Hey Jarvis\", \"Hey Doom\"…"})
@@ -1118,6 +1118,14 @@ class VoiceLoop:
         names |= {"jarvis", "jervis", "javis", "jarvas", "travis"}
         names |= {(t[4:] if t.startswith("hey ") else t) for t, _k in CUSTOM_TRIGGERS}
         return any(re.match(cls._WAKE_LEAD + re.escape(n) + r"(?:'s)?(?!\w)", low) for n in names if n)
+
+    @staticmethod
+    def _named_order(text: str) -> bool:
+        """v10.3: "Jarvis, open calendar." starts with a name and is a clear order: heard without a "hey". Until then it was ignored, and nothing said so."""
+        import acts
+        import intents
+        m = re.match(r"\W*[a-z]+(?: [a-z]+)?\s*[,:.!]\s*(\S.*)$", text or "", re.I)
+        return bool(m and intents.addressed(text) and (intents.looks_like_command(m.group(1)) or acts.order(m.group(1))))
 
     @staticmethod
     def _mentions_jarvis(text: str) -> tuple[bool, str]:

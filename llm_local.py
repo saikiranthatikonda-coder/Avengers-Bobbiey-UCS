@@ -178,6 +178,29 @@ class LocalLLM:
             self._ps_down = time.monotonic()
             return []
 
+    async def warm(self, minutes: int = 30) -> dict:
+        """v10.3: load the model before it is needed. Measured on a laptop without a graphics card: the first word came after 9.7 s from a model that
+        was not loaded, and after 0.13 s from one that was. Not when the memory is too full for it: then the whole computer would become slow."""
+        root = self.base_url[:-3] if self.base_url.endswith("/v1") else self.base_url
+        if not self.model or not await nethttp.listening(root):
+            return {"ok": False, "why": "no local model is running"}
+        if any(m["name"] == self.model for m in await self.running()):
+            return {"ok": True, "already": True}
+        size = next((m.get("size_gb") or 0 for m in await self.list_models() if m["name"] == self.model), 0)
+        try:
+            import psutil
+            free = psutil.virtual_memory().available / 1e9
+        except Exception:
+            free = 99.0
+        if free < size + 0.8:
+            return {"ok": False, "why": f"{self.model} needs {size:.1f} GB and only {free:.1f} GB of memory are free"}
+        try:
+            async with httpx.AsyncClient(timeout=90, trust_env=False) as c:
+                r = await c.post(f"{root}/api/generate", json={"model": self.model, "keep_alive": f"{minutes}m"})
+                return {"ok": r.status_code == 200}
+        except Exception as e:
+            return {"ok": False, "why": type(e).__name__}
+
     def perf(self) -> dict:
         """Latest measured performance of this client."""
         return {
@@ -278,8 +301,9 @@ class LocalLLM:
                 content = _re.sub(r"<think>.*?</think>", "", content, flags=_re.DOTALL)
             return content.strip() or None
         except Exception as e:
-            self.last_error = str(e)[:300]
-            self.available = False
+            self.last_error = str(e)[:300] or type(e).__name__
+            if isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout)):
+                self.available = False                        # v10.3: a slow answer does not mean that the model is gone
             if self.hub:
                 await self.hub.broadcast({
                     "type": "log", "level": "warn",

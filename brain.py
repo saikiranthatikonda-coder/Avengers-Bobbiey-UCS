@@ -268,7 +268,7 @@ class Brain:
             if r:
                 return r, f"provider:{self.provider_name}"
         llm = self.local_llm
-        local_ok = bool(llm and llm.available)
+        local_ok = bool(llm and (llm.available or await llm.probe()))        # v10.3: it may have been started in the meantime
         if self.force_local and local_ok:
             r = await llm.chat_stream(prompt, system=system, on_delta=on_delta, timeout=timeout)
             if r:

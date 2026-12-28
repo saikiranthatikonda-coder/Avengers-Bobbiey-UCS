@@ -15,8 +15,7 @@ A **local-first AI operational command platform** — a real-world JARVIS. It ru
 entirely on the operator's own machine: a FastAPI server streaming live
 telemetry over WebSockets into a cinematic HUD dashboard, driven by ten named AI
 agents, with voice, vision, calendar/mail intelligence, threat monitoring, a
-multi-node fleet, and an optional Web3 layer. Since v10 its centre is **HUMAN × AI
-CONNECTION**: the person and the AI listen, see, think, speak, act and run the home together.
+multi-node fleet, and an optional Web3 layer. Since v10 its centre is **HOMOSAPIEN × SUPER INTELLIGENCE**: the person and the AI listen, see, think, speak, act and run the home together.
 
 **Design commitments** (these have shaped every decision):
 - **Local-first & privacy-first** — telemetry, camera frames and voice are
@@ -99,7 +98,7 @@ places.py          v10.1: the one place finder (name → coordinates)
 plain.py           v10.1: errors and counts in plain words
 pagefiles.py       v10.1: page files with their own time in the address
 voice.py / tts.py  faster-whisper STT + wake words / cross-platform TTS
-connection.py      v10: HUMAN × AI CONNECTION, the six senses and the work in one place
+connection.py      v10: HOMOSAPIEN × SUPER INTELLIGENCE, the six senses and the work in one place
 ears.py            v10: Silero VAD, is somebody speaking?
 eyes.py            v10: screen, camera and documents, with permission; eyes_core.py = the engines
 mouth.py           v10: Piper (own process) or a CosyVoice server
@@ -111,6 +110,10 @@ frontwin.py        v10.2: brings a window to the front, and says whether it is t
 frontmac.py        v10.2: what has the keyboard on a Mac, and what a click would press; it only asks
 gatewords.py       v10.2: the words on buttons that need a yes, in every language BUCS listens to
 homelink.py        v10: Home Assistant over its live connection
+acts.py            v10.3: "close it", "go back", "press SCAN": small orders at once, without a model
+orders.py          v10.3: loosely spoken orders through a small local model, from fixed lists only
+sidekick_mood.py   v10.3: SIDEKICK's moods and sounds, without a window
+mobile.py          v10.3: BUCS on the phone; what a phone may do is decided at the PC. qr.py = its QR code
 addons.py          v10: optional parts, one click each, checked and removable
 liveline.py        v10: every section's data over one WebSocket
 peripherals.py     v10: what is plugged in, asked from the system directly

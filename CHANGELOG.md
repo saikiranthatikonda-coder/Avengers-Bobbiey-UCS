@@ -5,6 +5,36 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-28 — v10.3.0 · small orders at once · the army on your phone · 29 free models
+**If you use COMPUTER USE or HYPERDRIVE to type, please update: letters could end up in the wrong window (see "Typing stays where it belongs").**
+- **Small orders work, at once and without an AI.** "Open calendar", "okay, close it", "open it again", "go back", "full screen", "camera off", "refresh the news", "press SCAN in the network section". On the test PC they reached the page in 0.02 to 0.16 s.
+  - Before, "Jarvis, open calendar" could be answered with a status report, and "okay, close it" with "No AI model is connected".
+  - "It" is what you opened last. A window that BUCS did not open is closed only after your yes; so is any button that deletes, sends or pays. An approval is never pressed for you.
+- **Loose words too.** "Get rid of that map thing": a small local model picks one of fifteen fixed orders and can do nothing else. Sixteen free models took the same test of 50 sentences on 4 processors without a graphics card: Qwen2.5 1.5B got 32 of 40 orders right in 0.7 s, Granite 4.2 3B 34 of 40 in 1.7 s. The tiny "function" models failed: they took most ordinary questions for orders. BUCS uses only models that passed.
+- **Nobody talks unasked.** The agents reported their status in turns ("BOB here. 10 agents on the team…", "CPU 49%, memory 90%."). That is gone. They speak when you ask, or once when something really changes.
+- **MOBILE COMMAND: BUCS on your phone.** An app from the phone's own browser. Hold the orb and speak, launch the army, open every section, answer approvals, stop everything.
+  - Your PC does the work. The phone is recognised by a pass that BUCS stores only as a hash.
+  - A phone asks, the same four digits show on both screens, and you decide at the PC: FULL CONTROL, SEE AND ASK ONLY, or REFUSE. REMOVE locks it out at once. Control and microphone need an encrypted connection; the section shows the three steps with the free Tailscale app.
+  - Passwords, keys, settings and pictures of your screen stay on the PC.
+- **MISSION SWARM with the whole army.** The small circle graph with its log, now with all ten agents mirrored around JARVIS. Tap circles to choose a team, or call the WHOLE ARMY; tap an agent to see what it knows right now. STOP, READ ALOUD, COPY, RUN AGAIN. Without an AI the team still brings its facts, each with its source.
+- **MODEL LIBRARY.** 29 free models for your own PC with maker, licence, size and whether they fit the free memory; GET, USE, LOAD, SPEED TEST, REMOVE. LM Studio, Jan, llama.cpp, GPT4All, KoboldCpp and vLLM are found while they run. FREE IN THE CLOUD lists today's free models from OpenRouter, and says that your questions then leave the PC.
+- **The local model is ready when you are.** It stays in memory while you use it: on a laptop without a graphics card the first word came after 0.13 s instead of 9.7 s. Not when memory is short.
+- **Typing stays where it belongs.** Tested on real Windows machines with other windows coming to the front while BUCS writes.
+  - BUCS sent text faster than programs take it. When another window came up, the rest could land there. Now BUCS waits until the window has taken each 16 letters. At most 16 are lost, none arrive elsewhere, and BUCS says how many are written.
+  - STOP now also ends a text or a HYPERDRIVE chain that is under way, within 2 ms while it types and about 30 ms in a chain. Before, they ran on to the end.
+  - In a plan of several steps, the check before a step looked at the screen before the short pause, not after it. A question that came up in between could be answered. Now it is looked at right before the key.
+  - After a pause BUCS went on with its old plan. Now it looks again.
+  - Enter in a command window is asked about in every kind of console. On a Mac, letters were lost or slow and a line break could answer a question of macOS; both are fixed.
+- **SIDEKICK has feelings.** The window on your desktop has 12 new faces and small sounds that BUCS makes itself.
+  - Stroke it with the pointer and its eyes become hearts. Tickle it, throw it, wait beside it, leave it alone until it falls asleep. It leans towards your hand, and FOLLOW ME makes it come along.
+  - A finished task gets stars, a question of BUCS a surprised look. It never makes a sound while you speak or while BUCS is muted, and SOUNDS switches it off.
+  - The middle button, or a right click, opens a menu with five pages: ASK, DO, ARMY, NOW and PLAY. 40 buttons: ask about your day or this PC, music and volume, pick the agent that should answer, measured numbers, and play. While an agent uses the mouse, SIDEKICK stays out of its way.
+- **Even rows.** The rows of the dashboard have equal columns, and both sides of the first screen are equally wide.
+- **HOMOSAPIEN × SUPER INTELLIGENCE** is the new name of the command centre. The old name still works when you say it.
+- The website has a new top, sections about the phone and SIDEKICK's moods, two new powers and a new share picture.
+- Not tested: a real iPhone or Android phone, a real Tailscale network, and the microphone on a phone. The phone app was tested in a phone-sized browser through a stand-in for Tailscale.
+- Tests: `tests/test_v103.py`, `tests/test_v1021_timing.py`; `tools/real_sidekick.py` uses the popup with a real mouse on a real Windows and a real Mac. The model comparison can be repeated with the workflow "order models".
+
 ## 2026-12-25 — v10.2.0 · every program by its name, in front of you · keys that ask first
 **If you use COMPUTER USE, please update: in every version since v8.0.0 a key could send, pay or delete without the question you were promised (see "Approvals follow the cursor").**
 - **"Open …" knows every program on the computer.** It knew twelve. Now it is the Start menu (Windows) or the Applications folders (macOS), by the names people say: "open Word", "launch VS Code", "open 7 zip". Several fit: BUCS asks which one. None fits: it says so. The list stays on this computer.

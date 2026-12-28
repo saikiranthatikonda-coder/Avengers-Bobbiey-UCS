@@ -55,6 +55,7 @@ DEFAULTS = {"adapter": "auto", "monitor": 1, "max_steps": 25, "max_minutes": 10,
             "allow_apps": True, "allow_urls": True, "direct": True, "allowed_dirs": []}
 SECRET_FILE = re.compile(r"(^\.env|\.pem$|\.key$|\.pfx$|\.p12$|id_rsa|id_ed25519|credential|token|secret|"
                          r"password|\.kdbx$|wallet|keychain|cookies)", re.I)
+OLD_PLAN = "Not done: the operator paused you or used the computer in between, so the screen may look different now. Look at it again and go on from there."
 _LOCKED = {"ok": False, "error": "OBSERVER role — command actions are locked. Switch to COMMANDER to proceed."}
 _HOST = {"ok": False, "error": "computer use can only be controlled from the host machine"}
 
@@ -313,7 +314,7 @@ class Engine:
         if core.IS_MAC:
             import frontmac
             return await asyncio.to_thread(frontmac.cursor)
-        return {"app": await asyncio.to_thread(frontwin.front_program)}
+        return {"hwnd": frontwin.front(), "app": await asyncio.to_thread(frontwin.front_program)}
 
     async def _here(self):
         """What is in front while the operator is asked (None: a test's own screen)."""
@@ -604,7 +605,7 @@ class Engine:
                     raise _Fail(f"reached the step limit ({t['max_steps']})")
                 if _now() > deadline:
                     raise _Fail(f"reached the time limit ({t['max_minutes']} min)")
-                shot += 1
+                shot, holds = shot + 1, c.holds
                 try:
                     frame, full = await self._capture(shot)
                 except _Private as e:
@@ -702,6 +703,19 @@ class Engine:
                             t["notes"].append(f"You asked: {action['question'][:200]} — operator replied: {ans.get('text', '')}")
                         await self._audit("computeruse.reply", t["id"])
                         continue
+                    # ── wait ── (v10.2.1) first the pause and the pace, then the look, then the act: a window that comes up while BUCS waits is seen
+                    def leave(tell, says, judged=None):
+                        res["text"] = tell
+                        self._record(action, desc if a_type != "type" else "type a text", says, False, plan.reasoning, judged, frame)
+                        if not native:
+                            t["notes"].append(tell)
+                    await c.checkpoint()
+                    await limiter.wait()
+                    await c.checkpoint()
+                    if c.holds != holds:
+                        failed = True
+                        leave(OLD_PLAN, "not done: you had the computer in between")
+                        continue
                     # ── gate ──
                     self._yes, self._at = "", await self._cursor(action, frame)
                     gate = core.check_action(action, plan.reasoning, bool(item.get("sensitive")),
@@ -729,20 +743,25 @@ class Engine:
                                 raise _Fail("the operator denied 5 actions")
                             continue
                         self._yes = gate.category
-                        if a_type in core.POINTER + ("drag", "type", "key", "hold_key", "mouse_down") and not await self._back(action, frame, self._at, front):
-                            res["text"] = "Approved, but the window changed while the operator decided, so nothing was done. Take a fresh screenshot and do that step again."
+                        await c.checkpoint()
+                        if c.holds != holds and self._at is None:                  # paused while deciding, and nobody can tell whether that place is still the same
                             failed = True
-                            self._record(action, desc, "not done: the window had changed", False, plan.reasoning, gate.as_dict(), frame)
-                            if not native:
-                                t["notes"].append(res["text"])
+                            leave(OLD_PLAN, "not done: you had the computer in between", gate.as_dict())
                             continue
-                    # ── execute ──
-                    await c.checkpoint()
-                    await limiter.wait()
+                        if a_type in core.POINTER + ("drag", "type", "key", "hold_key", "mouse_down") and not await self._back(action, frame, self._at, front):
+                            failed = True
+                            leave("Approved, but the window changed while the operator decided, so nothing was done. Take a fresh screenshot and do that step again.",
+                                  "not done: the window had changed", gate.as_dict())
+                            continue
+                    # ── execute ── at once: nothing that waits for anybody lies between the judgement and the act
                     c.phase("acting")
-                    await self._event(f"step {t['n'] + 1}: {desc}")
+                    said = asyncio.create_task(self._event(f"step {t['n'] + 1}: {desc}"))
                     try:
                         ok, text, image = await self._execute(action, frame, full)
+                    except core.Halted as h:
+                        await c.checkpoint()                  # STOP ends the task here; after a PAUSE the screen is looked at again
+                        n = len(action.get("text") or "")
+                        ok, text, image = False, f"interrupted by the operator{f' after {h.done} of {n} letters' if n else ''}", None
                     except _Emergency as e:
                         self.emergency(str(e))
                         await c.checkpoint()
@@ -751,6 +770,7 @@ class Engine:
                         ok, text, image = False, str(e), None
                     except Exception as e:
                         ok, text, image = False, f"{type(e).__name__}: {str(e)[:200]}", None
+                    await said
                     res.update(ok=ok, text=text, image=image, type=a_type)
                     if not ok:
                         failed = True
@@ -844,15 +864,18 @@ class Engine:
         if inp is None:
             raise core.ActionError("input backend unavailable")
         self._sidekick_guard(a, frame)
+        import computeruse_screen as scr
         try:
-            wd.agent_busy.set()
+            if t not in core.KEYS:                            # while BUCS only types, a hand on the mouse is a hand on the mouse: it takes over
+                wd.agent_busy.set()
             import pyautogui
 
             async def where(part):
                 await self.ctl.checkpoint()
-                return await self._cursor(part, frame)
+                self._at = await self._cursor(part, frame)
+                return self._at
             try:
-                return await core.by_strokes(a, where, lambda part: asyncio.to_thread(_drive, inp, part, frame), self._yes, self._at)
+                return await core.by_strokes(a, where, lambda part: asyncio.to_thread(_drive, inp, part, frame, scr.Place(self._at, lambda: self.ctl.held)), self._yes, self._at)
             except pyautogui.FailSafeException as e:
                 raise _Emergency(str(e) or "fail-safe corner") from None
         finally:
@@ -981,9 +1004,10 @@ def _switch_app(name: str) -> tuple[bool, str, None]:
     return r["ok"], r["say"], None
 
 
-def _drive(inp, a: dict, frame: core.Frame) -> tuple[bool, str, None]:
-    """Blocking input for pointer/keyboard actions (runs in a worker thread)."""
+def _drive(inp, a: dict, frame: core.Frame, place) -> tuple[bool, str, None]:
+    """Blocking input for pointer/keyboard actions (runs in a worker thread). `place` (computeruse_screen.Place) is asked before every press."""
     t = a["type"]
+    place.go_on()
     if t in core.POINTER:
         x, y = frame.to_screen(a["x"], a["y"])
         if t == "move":
@@ -991,7 +1015,7 @@ def _drive(inp, a: dict, frame: core.Frame) -> tuple[bool, str, None]:
         else:
             btn = {"right_click": "right", "middle_click": "middle"}.get(t, "left")
             cnt = {"double_click": 2, "triple_click": 3}.get(t, 1)
-            inp.click(x, y, btn, cnt, a.get("modifiers") or [])
+            inp.click(x, y, btn, cnt, a.get("modifiers") or [], place)
     elif t == "drag":
         x, y = frame.to_screen(a["x"], a["y"])
         x2, y2 = frame.to_screen(a["x2"], a["y2"])
@@ -1003,11 +1027,11 @@ def _drive(inp, a: dict, frame: core.Frame) -> tuple[bool, str, None]:
         else:
             inp.scroll(a["direction"], a["amount"])
     elif t == "type":
-        inp.type_text(a["text"])
+        inp.type_text(a["text"], place)
     elif t == "key":
-        inp.key(a["keys"], a.get("repeat", 1))
+        inp.key(a["keys"], a.get("repeat", 1), place)
     elif t == "hold_key":
-        inp.hold_key(a["keys"], a["seconds"])
+        inp.hold_key(a["keys"], a["seconds"], place)
     elif t in ("mouse_down", "mouse_up"):
         inp.button("left", t == "mouse_down")
     elif t == "cursor_position":
@@ -1052,10 +1076,10 @@ def build_router(ctx) -> APIRouter:
     r = APIRouter()
     eng = _engine(ctx)
 
-    def gate(request: Request, need_host: bool = True):
+    def gate(request: Request, need_host: bool | str = True):     # "hands": also a phone with FULL CONTROL (mobile.py)
         if not ctx["commander"]():
             return _LOCKED
-        if need_host and not ctx["host_only"](request):
+        if need_host and not (ctx.get("hands") if need_host == "hands" and ctx.get("hands") else ctx["host_only"])(request):
             return _HOST
         return None
 
@@ -1093,7 +1117,7 @@ def build_router(ctx) -> APIRouter:
 
     @r.post("/api/computeruse/task")
     async def cu_task(req: TaskReq, request: Request):
-        if (g := gate(request)):
+        if (g := gate(request, "hands")):
             return g
         return await eng.start_task(req.task, req.adapter, req.max_steps, req.max_minutes, hands="web" if req.hands == "web" else None)
 
@@ -1101,7 +1125,7 @@ def build_router(ctx) -> APIRouter:
     async def cu_control(req: ControlReq, request: Request):
         if req.action == "stop":                           # stopping is always allowed
             return eng.control("stop", req.reason[:200])
-        if (g := gate(request)):
+        if (g := gate(request, "hands")):
             return g
         return eng.control(req.action, req.reason[:200])
 
@@ -1109,13 +1133,13 @@ def build_router(ctx) -> APIRouter:
     async def cu_approve(req: DecideReq, request: Request):
         if req.decision == "stop":
             return eng.decide("stop")
-        if (g := gate(request)):
+        if (g := gate(request, "hands")):
             return g
         return eng.decide(req.decision)
 
     @r.post("/api/computeruse/reply")
     async def cu_reply(req: ReplyReq, request: Request):
-        if (g := gate(request)):
+        if (g := gate(request, "hands")):
             return g
         return eng.reply(req.text)
 

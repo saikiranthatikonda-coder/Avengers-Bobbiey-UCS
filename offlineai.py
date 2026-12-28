@@ -13,10 +13,14 @@ At BUCS start it brings Ollama up automatically when the offline brain is select
   GET  /api/offline-ai              status · installed models · recommendation
   POST /api/offline-ai/start        start the local Ollama server (host only)
   POST /api/offline-ai/pull         {"model": "<catalog name>"} download a model (host only)
+  POST /api/offline-ai/model        {"model", "do": "load|unload|remove|speed"} one installed model (host only)
+  GET  /api/offline-ai/engines      other local AI programs that are running (LM Studio, Jan, llama.cpp …)
+  POST /api/offline-ai/connect      {"id"} use one of them as BUCS's brain (host only)
   POST /api/offline-ai/use          make the offline model the active brain (host only)
 """
 import asyncio
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -25,16 +29,44 @@ from pathlib import Path
 
 from fastapi import APIRouter, Request
 
-# Free, openly licensed models that run on a normal PC. RAM is total system memory.
+# Free models that run on a normal PC. RAM is total system memory; sizes and licences were read from Ollama's registry on 2026-12-28.
+def _m(name, size_gb, min_ram_gb, kind, maker, licence, good_for) -> dict:
+    return {"name": name, "size_gb": size_gb, "min_ram_gb": min_ram_gb, "kind": kind, "maker": maker, "licence": licence, "good_for": good_for}
+
+
 CATALOG = [
-    {"name": "llama3.2:1b", "size_gb": 1.3, "min_ram_gb": 4, "good_for": "fast replies on small PCs"},
-    {"name": "qwen2.5:1.5b", "size_gb": 1.0, "min_ram_gb": 4, "good_for": "fast, multilingual"},
-    {"name": "llama3.2:3b", "size_gb": 2.0, "min_ram_gb": 8, "good_for": "best balance for voice commands"},
-    {"name": "qwen2.5:3b", "size_gb": 1.9, "min_ram_gb": 8, "good_for": "strong reasoning for its size"},
-    {"name": "qwen2.5:7b", "size_gb": 4.7, "min_ram_gb": 16, "good_for": "smartest that stays quick on 16 GB+"},
-    {"name": "llama3.1:8b", "size_gb": 4.9, "min_ram_gb": 16, "good_for": "general knowledge"},
+    _m("functiongemma:270m", 0.3, 4, "fast", "Google", "Gemma terms", "tiny, made for calling functions"),
+    _m("qwen3:0.6b", 0.5, 4, "fast", "Alibaba", "Apache 2.0", "very quick, many languages"),
+    _m("gemma3:1b", 0.8, 4, "fast", "Google", "Gemma terms", "quick everyday answers"),
+    _m("lfm3:1.7b", 1.1, 4, "fast", "Liquid AI", "LFM Open", "made for laptops and processors without a graphics card"),
+    _m("llama3.2:1b", 1.3, 4, "fast", "Meta", "Llama 3.2", "fast replies on small PCs"),
+    _m("qwen3.5:0.8b", 1.3, 6, "fast", "Alibaba", "Apache 2.0", "newest small Qwen"),
+    _m("qwen3:1.7b", 1.4, 6, "fast", "Alibaba", "Apache 2.0", "quick, follows instructions well"),
+    _m("qwen2.5:1.5b", 1.0, 4, "fast", "Alibaba", "Apache 2.0", "best for loosely spoken orders: 32 of 40 right in 0.7 s"),
+    _m("llama3.2:3b", 2.0, 8, "smart", "Meta", "Llama 3.2", "good balance for talking"),
+    _m("granite4.2:3b", 2.2, 8, "smart", "IBM", "Apache 2.0", "tools and business texts; 34 of 40 spoken orders right in 1.7 s"),
+    _m("qwen2.5:3b", 1.9, 8, "smart", "Alibaba", "Qwen Research", "strong reasoning for its size"),
+    _m("phi4-mini:3.8b", 2.5, 8, "smart", "Microsoft", "MIT", "logic and maths"),
+    _m("ministral-3:3b", 3.0, 8, "smart", "Mistral", "Apache 2.0", "European languages, also sees pictures"),
+    _m("qwen3.5:4b", 3.3, 10, "smart", "Alibaba", "Apache 2.0", "strong all-rounder"),
+    _m("gemma3:4b", 3.4, 10, "smart", "Google", "Gemma terms", "writes well, also sees pictures"),
+    _m("gemma4:e2b", 4.6, 12, "smart", "Google", "Apache 2.0", "newest Gemma for laptops"),
+    _m("qwen2.5:7b", 4.7, 16, "smart", "Alibaba", "Apache 2.0", "reliable with tools on 16 GB and more"),
+    _m("llama3.1:8b", 4.9, 16, "smart", "Meta", "Llama 3.1", "general knowledge"),
+    _m("qwen3.5:9b", 6.6, 24, "smart", "Alibaba", "Apache 2.0", "the strongest here that fits a home PC"),
+    _m("gpt-oss:20b", 13.8, 32, "smart", "OpenAI", "Apache 2.0", "for PCs with 32 GB and more"),
+    _m("qwen2.5-coder:1.5b", 1.0, 4, "code", "Alibaba", "Apache 2.0", "small code helper"),
+    _m("qwen2.5-coder:7b", 4.7, 16, "code", "Alibaba", "Apache 2.0", "writes and explains code"),
+    _m("deepseek-r1:1.5b", 1.1, 6, "reason", "DeepSeek", "MIT", "thinks step by step, small"),
+    _m("deepseek-r1:8b", 5.2, 16, "reason", "DeepSeek", "MIT", "thinks step by step"),
+    _m("moondream:1.8b", 1.7, 6, "vision", "Moondream", "Apache 2.0", "describes pictures, small"),
+    _m("qwen3-vl:2b", 1.9, 8, "vision", "Alibaba", "Apache 2.0", "reads screens and pictures"),
+    _m("qwen3-vl:4b", 3.3, 12, "vision", "Alibaba", "Apache 2.0", "reads screens better, for COMPUTER USE"),
+    _m("nomic-embed-text", 0.3, 4, "memory", "Nomic", "Apache 2.0", "finds things in BUCS's memory by meaning"),
+    _m("embeddinggemma:300m", 0.6, 4, "memory", "Google", "Gemma terms", "the same in 100 languages"),
 ]
 CATALOG_NAMES = {m["name"] for m in CATALOG}
+ENGINES = [("lmstudio", "LM Studio", 1234), ("jan", "Jan", 1337), ("llamacpp", "llama.cpp", 8080), ("gpt4all", "GPT4All", 4891), ("koboldcpp", "KoboldCpp", 5001), ("vllm", "vLLM", 8000)]
 DOWNLOAD_PAGE = "https://ollama.com/download"
 BASE = "http://127.0.0.1:11434"
 
@@ -45,6 +77,14 @@ def ram_gb() -> float:
         return round(psutil.virtual_memory().total / 1e9, 1)
     except Exception:
         return 8.0
+
+
+def free_gb() -> float | None:
+    try:
+        import psutil
+        return round(psutil.virtual_memory().available / 1e9, 1)
+    except Exception:
+        return None
 
 
 def recommend(ram: float) -> dict:
@@ -82,6 +122,8 @@ class OfflineAI:
         self.pull_state: dict = {}            # model -> {"status", "pct", "error", "t"}
         self._start_lock = asyncio.Lock()
         self.last_start: dict = {}
+        self.speeds: dict = {}                # model -> what the speed test measured on this PC
+        self.cloud: dict = {"t": 0.0, "models": [], "error": ""}
 
     async def _api(self, method: str, path: str, **kw):
         import httpx
@@ -106,12 +148,145 @@ class OfflineAI:
         except Exception:
             return []
 
+    async def loaded(self) -> list[str]:
+        try:
+            return [m.get("name") for m in (await self._api("GET", "/api/ps", timeout=3)).json().get("models") or []]
+        except Exception:
+            return []
+
+    async def model(self, name: str, do: str) -> dict:
+        """One installed model: into memory, out of it, off the disk, or measured."""
+        if name not in {m["name"] for m in await self.models()} and f"{name}:latest" not in {m["name"] for m in await self.models()}:
+            return {"ok": False, "error": f"{name} is not installed"}
+        size = next((m["size_gb"] for m in await self.models() if m["name"] in (name, f"{name}:latest")), 0)
+        if do in ("load", "speed") and name not in await self.loaded() and (free_gb() or 99) < size + 0.5:
+            return {"ok": False, "error": f"{name} needs {size:.1f} GB and only {free_gb():.1f} GB of memory are free. Close something first."}
+        try:
+            if do == "unload":
+                await self._api("POST", "/api/generate", json={"model": name, "keep_alive": 0}, timeout=20)
+            elif do == "load":
+                await self._api("POST", "/api/generate", json={"model": name, "keep_alive": "30m"}, timeout=120)
+            elif do == "remove":
+                r = await self._api("DELETE", "/api/delete", json={"model": name}, timeout=30)
+                if r.status_code != 200:
+                    return {"ok": False, "error": f"Ollama answered {r.status_code}"}
+                llm = self.state.get("local_llm")
+                if llm is not None:
+                    llm.invalidate_models()
+            elif do == "speed":
+                self.speeds[name] = await self.speed(name)
+                return {"ok": True, **self.speeds[name]}
+            else:
+                return {"ok": False, "error": "load, unload, remove or speed"}
+        except Exception as e:
+            return {"ok": False, "error": f"{type(e).__name__}: {str(e)[:120]}"}
+        await self._say(f"offline model {name}: {do}")
+        return {"ok": True}
+
+    async def speed(self, name: str) -> dict:
+        """A real answer, timed: how long until the first word, and how many pieces of words a second."""
+        import httpx
+        import json
+        t0, first, end = time.perf_counter(), None, {}
+        body = {"model": name, "prompt": "In two short sentences: why is the sky blue?", "stream": True, "keep_alive": "10m", "options": {"num_predict": 60, "temperature": 0}}
+        async with httpx.AsyncClient(timeout=120, trust_env=False) as c:
+            async with c.stream("POST", BASE + "/api/generate", json=body) as r:
+                async for line in r.aiter_lines():
+                    d = json.loads(line) if line.strip() else {}
+                    if first is None and (d.get("response") or d.get("thinking")):
+                        first = (time.perf_counter() - t0) * 1000
+                    end = d if d.get("done") else end
+        load = (end.get("load_duration") or 0) / 1e6
+        return {"first_ms": round((first or 0) - load), "load_ms": round(load), "per_s": round((end.get("eval_count") or 0) / max(1e-9, (end.get("eval_duration") or 1) / 1e9), 1), "t": self.now()}
+
+    async def engines(self) -> list[dict]:
+        """Other programs on this PC that offer a model the way OpenAI does."""
+        import httpx
+
+        import nethttp
+
+        async def one(eid, name, port):
+            url = f"http://127.0.0.1:{port}/v1"
+            if not await nethttp.listening(url):
+                return None
+            try:
+                async with httpx.AsyncClient(timeout=2.5, trust_env=False) as c:
+                    ids = [m.get("id") for m in (await c.get(url + "/models")).json().get("data") or [] if m.get("id")]
+            except Exception:
+                return None
+            return {"id": eid, "name": name, "url": url, "models": ids[:20]} if ids else None
+        return [x for x in await asyncio.gather(*(one(*e) for e in ENGINES)) if x]
+
+    async def cloud_free(self) -> dict:
+        """The models that cost nothing at OpenRouter today, from its own public list (no key, nothing about you is sent). It changes every few weeks,
+        so it is read, never shipped. Using one needs the operator's own key, and then every question goes to that model's provider."""
+        c = self.cloud
+        if not c.get("models") or self.now() - c["t"] > 6 * 3600:
+            import httpx
+            try:
+                async with httpx.AsyncClient(timeout=12) as h:
+                    d = (await h.get("https://openrouter.ai/api/v1/models", headers={"User-Agent": "Mozilla/5.0"})).json()["data"]
+                free = [m for m in d if m["id"].endswith(":free") and not m["id"].startswith("~") and "tools" in (m.get("supported_parameters") or [])]
+                free.sort(key=lambda m: -(m.get("created") or 0))
+                c.update(t=self.now(), error="", models=[{"id": m["id"], "name": m["id"].split("/")[-1][:-5], "maker": m["id"].split("/")[0], "context": m.get("context_length"),
+                                                          "sees": "image" in ((m.get("architecture") or {}).get("input_modalities") or [])} for m in free[:16]])
+            except Exception as e:
+                c.update(error=type(e).__name__)
+        prov = self.state.get("providers")
+        mine = next((p for p in getattr(prov, "custom", None) or [] if p.get("id") == "openrouter"), None)
+        return {"models": c.get("models") or [], "as_of": c.get("t"), "error": c.get("error", ""), "key": bool(mine and mine.get("api_key")),
+                "using": mine["model"] if mine and getattr(prov, "active", None) == "openrouter" else None, "source": "openrouter.ai"}
+
+    async def connect(self, eid: str, model: str = "") -> dict:
+        if eid == "openrouter":
+            return await self._connect_free(model)
+        prov, e = self.state.get("providers"), next((x for x in await self.engines() if x["id"] == eid), None)
+        if e is None or prov is None:
+            return {"ok": False, "error": "that program is not running"}
+        r = prov.upsert(e["name"], e["url"], model if model in e["models"] else e["models"][0], pid=eid)
+        r = prov.set_active(r["id"]) if r.get("ok") else r
+        if r.get("ok"):
+            await self._say(f"brain switched → {e['name']}")
+            if self.state.get("hub") is not None:
+                await self.state["hub"].broadcast({"type": "models-updated"})
+        return r
+
+    async def _connect_free(self, model: str) -> dict:
+        prov, d = self.state.get("providers"), await self.cloud_free()
+        if model not in {m["id"] for m in d["models"]}:
+            return {"ok": False, "error": "that model is not on today's free list"}
+        if not d["key"]:
+            return {"ok": False, "error": "add your free OpenRouter key first (openrouter.ai/keys), in LLM PROVIDERS", "need_key": True}
+        r = prov.upsert("OpenRouter", "https://openrouter.ai/api/v1", model, pid="openrouter")       # the key stays with its address
+        r = prov.set_active("openrouter") if r.get("ok") else r
+        if r.get("ok"):
+            await self._say(f"brain switched → OpenRouter · {model}")
+            if self.state.get("hub") is not None:
+                await self.state["hub"].broadcast({"type": "models-updated"})
+        return r
+
+    async def keep_ready(self) -> None:
+        """v10.3: the local model stays in memory while it is the one that answers, or stands in for a cloud brain that does not."""
+        while True:
+            llm, brain, prov = self.state.get("local_llm"), self.state.get("brain"), self.state.get("providers")
+            stands_in = getattr(brain, "mode", "") != "llm" or bool(getattr(brain, "route_counts", {}).get("local-llm"))
+            if llm is not None and (getattr(prov, "active", None) == "ollama" or stands_in):
+                try:
+                    r = await llm.warm()
+                    if not r.get("ok") and r.get("why") != self.state.get("warm_why"):
+                        self.state["warm_why"] = r.get("why")
+                        await self._say(f"local model not kept ready: {r.get('why')}")
+                except Exception:
+                    pass
+            await asyncio.sleep(600)
+
     async def status(self) -> dict:
         exe = find_ollama()
         up = await self.running()
         have = await self.models() if up else []
         ram = ram_gb()
         rec = recommend(ram)
+        loaded = await self.loaded() if up else []
         prov = self.state.get("providers")
         active = getattr(prov, "active", None)
         brain_offline = active == "ollama"
@@ -127,7 +302,7 @@ class OfflineAI:
         else:
             step = {"do": "none", "say": "Offline AI is active: agents answer on this PC with no internet."}
         return {"installed": bool(exe), "running": up, "models": have, "ready": ready, "active_brain": active,
-                "offline_active": brain_offline and ready, "ram_gb": ram, "recommended": rec, "catalog": CATALOG,
+                "offline_active": brain_offline and ready, "ram_gb": ram, "recommended": rec, "catalog": CATALOG, "loaded": loaded, "free_gb": free_gb(), "selected": getattr(self.state.get("local_llm"), "model", None), "speeds": self.speeds,
                 "pulls": self.pull_state, "next_step": step, "download_page": DOWNLOAD_PAGE, "last_start": self.last_start,
                 "privacy": "Offline models run entirely on this PC; prompts never leave it."}
 
@@ -175,8 +350,8 @@ class OfflineAI:
                 pass
 
     async def pull(self, model: str) -> dict:
-        if model not in CATALOG_NAMES:
-            return {"ok": False, "error": "choose a model from the catalog"}
+        if model not in CATALOG_NAMES and not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,60}(?:/[a-z0-9][a-z0-9._-]{0,60})?(?::[a-zA-Z0-9][\w.-]{0,40})?", model):
+            return {"ok": False, "error": "write the name as on ollama.com, e.g. qwen3:1.7b"}
         if (self.pull_state.get(model) or {}).get("status") == "downloading":
             return {"ok": True, "already": True}
         if not await self.running():
@@ -270,10 +445,15 @@ def _engine(ctx) -> OfflineAI:
 
 async def start(ctx) -> None:
     await _engine(ctx).autostart()
+    await _engine(ctx).keep_ready()
 
 
 def build_router(ctx) -> APIRouter:
     r = APIRouter()
+
+    @r.get("/api/offline-ai/cloud")
+    async def oa_cloud():
+        return {"ok": True, **await _engine(ctx).cloud_free()}
 
     @r.get("/api/offline-ai")
     async def oa_status():
@@ -306,6 +486,35 @@ def build_router(ctx) -> APIRouter:
         model = str((body or {}).get("model") or "")
         await ctx["audit"]("offline_ai.pull", model[:40])
         return await _engine(ctx).pull(model)
+
+    async def _json(request: Request) -> dict:
+        try:
+            d = await request.json()
+            return d if isinstance(d, dict) else {}
+        except Exception:
+            return {}
+
+    @r.post("/api/offline-ai/model")
+    async def oa_model(request: Request):
+        g = _gate(request)
+        if g:
+            return g
+        b = await _json(request)
+        await ctx["audit"]("offline_ai.model", f"{str(b.get('do'))[:10]} {str(b.get('model'))[:60]}")
+        return await _engine(ctx).model(str(b.get("model") or ""), str(b.get("do") or ""))
+
+    @r.get("/api/offline-ai/engines")
+    async def oa_engines():
+        return {"ok": True, "engines": await _engine(ctx).engines()}
+
+    @r.post("/api/offline-ai/connect")
+    async def oa_connect(request: Request):
+        g = _gate(request)
+        if g:
+            return g
+        b = await _json(request)
+        await ctx["audit"]("offline_ai.connect", str(b.get("id"))[:30])
+        return await _engine(ctx).connect(str(b.get("id") or ""), str(b.get("model") or ""))
 
     @r.post("/api/offline-ai/use")
     async def oa_use(request: Request):

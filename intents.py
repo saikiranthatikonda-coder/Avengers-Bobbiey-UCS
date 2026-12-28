@@ -20,6 +20,7 @@ import re
 import time
 from datetime import datetime
 
+import acts
 import browser
 import programs
 import win_actions
@@ -207,7 +208,7 @@ async def i_scan(ctx, text, low):
 
 _SENSES = re.compile(r"^(?:(?:hey |ok )?(?:jarvis|bucs|sidekick)[, ]+)?(?:"
                      r"(?P<hear>(?:are you (?:still |even )?listening|(?:can|do) you (?:still )?hear me)(?: now| right now| to me)?)"
-                     r"|(?P<see>(?:can|do|are) you (?:see|seeing|read|reading|watch|watching|look|looking at) (?:my|the|this) (?:screen|window|display|desktop)(?: now| right now)?)"
+                     r"|(?P<see>(?:can|do|are) you (?:see|seeing|read|reading|watch|watching|look|looking at) (?:my|the|this) (?:screen|window|display|desktop)(?: now| right now)?|what(?:'?s| is) on my (?:screen|display)(?: now| right now)?)"
                      r"|(?P<eyes>(?:what (?:can|could) you see|what are you seeing|can you see(?: anything| something)?|are your eyes (?:open|closed|on))(?: now| right now| at the moment)?)"
                      r"|(?P<all>what (?:can|could) you do (?:right now|now|at the moment)|what are your senses|(?:sense|senses|connection) (?:check|status)|which senses (?:are on|do you have)))\W*$", re.I)
 
@@ -227,7 +228,7 @@ async def i_connection(ctx, text, low):
             return None                                       # it may look: the agent does, and answers from what is there
         if s["state"] == "need":
             return _r("Not yet. " + s["line"], ui=[{"type": "dash-cmd", "target": "core"}])
-        return _r("No, my eyes are closed. Switch SCREEN on in HUMAN × AI CONNECTION, and I read the window in front of you. Pictures never leave this computer.",
+        return _r(("My" if low.lstrip().startswith("what") else "No, my") + " eyes are closed. Switch SCREEN on in HOMOSAPIEN × SUPER INTELLIGENCE, and I read the window in front of you. Pictures never leave this computer.",
                   ui=[{"type": "dash-cmd", "target": "core"}])
     if m["eyes"]:
         s = connection.see(ctx)
@@ -236,7 +237,7 @@ async def i_connection(ctx, text, low):
                 return None                                   # the agent looks and says what is there
             open_ = [w for k, w in (("screen", "the window in front of you"), ("camera", "what is in front of the camera")) if s["allow"][k]]
             return _r(f"I can see {' and '.join(open_)}, but no AI is connected to describe it.")
-        return _r("Not yet. " + s["line"] if s["state"] == "need" else "Nothing right now: my eyes are closed. Switch SCREEN or CAMERA on in HUMAN × AI CONNECTION. Pictures never leave this computer.",
+        return _r("Not yet. " + s["line"] if s["state"] == "need" else "Nothing right now: my eyes are closed. Switch SCREEN or CAMERA on in HOMOSAPIEN × SUPER INTELLIGENCE. Pictures never leave this computer.",
                   ui=[{"type": "dash-cmd", "target": "core"}])
     return _r(connection.spoken(ctx), ui=[{"type": "dash-cmd", "target": "core"}])
 
@@ -571,10 +572,10 @@ VOICE_SECTIONS = {
     "radar": "radar", "situational awareness": "radar", "situation awareness": "radar", "surroundings": "radar",
     "security agent": "secagent", "evolution": "evolution", "computer use": "computeruse", "phone": "phone",
     "privacy": "privacy", "sentinel": "sentinel", "ai control center": "agentos", "control center": "agentos",
-    "sidekick core": "core", "core": "core", "human x ai connection": "core", "human ai connection": "core", "human by ai connection": "core", "ai connection": "core",
+    "sidekick core": "core", "core": "core", "homosapien x super intelligence": "core", "homo sapien x super intelligence": "core", "homosapien super intelligence": "core", "super intelligence": "core", "human x ai connection": "core", "human ai connection": "core", "human by ai connection": "core", "ai connection": "core",
     "connection center": "core", "connection centre": "core", "command center": "core", "command centre": "core", "senses": "core", "hyperdrive": "hyperdrive", "hyper drive": "hyperdrive", "routine forge": "forge", "routines": "forge", "forge": "forge",
     "ai frontier": "frontier", "frontier": "frontier", "model arena": "arena", "arena": "arena",
-    "mission swarm": "swarm", "swarm": "swarm", "horizon": "horizon", "next 24 hours": "horizon",
+    "mobile command": "mobile", "mobile app": "mobile", "phone app": "mobile", "my phone": "mobile", "model library": "models", "ai models": "models", "models": "models", "mission swarm": "swarm", "swarm": "swarm", "horizon": "horizon", "next 24 hours": "horizon",
     "truth engine": "truth", "truth": "truth", "agent mind": "mind", "mind": "mind",
     "top": "top", "bottom": "bottom", "end": "bottom",
 }
@@ -1266,8 +1267,13 @@ async def i_home(ctx, text, low):
     return await homelink.intent(ctx, text, low)
 
 
+async def i_native(ctx, text, low):
+    """v10.3: "close it", "go back", "camera off", "refresh the news", "press SCAN" (acts.py)."""
+    return acts.understand(ctx, low)
+
+
 HANDLERS = [i_conversation, i_agentvoice, i_handsfree, i_remember, i_home, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_facts, i_intel93, i_osint_mesh,
-            i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_ui, i_windows, i_browser, i_network, i_privacy, i_memory, i_vision, i_missions, i_dashboard, i_programs]
+            i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_native, i_ui, i_windows, i_browser, i_network, i_privacy, i_memory, i_vision, i_missions, i_dashboard, i_programs]
 
 
 _HOWTO = re.compile(r"\bhow (?:do|does|did|to|can|could|should|would|come)\b|^\W*why\b|\bshow me how\b")

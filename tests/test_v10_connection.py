@@ -1,4 +1,4 @@
-"""v10 HUMAN × AI CONNECTION: every sense says honestly what it is, words stay with the commander, EMERGENCY STOP reaches everything,
+"""v10 HOMOSAPIEN × SUPER INTELLIGENCE: every sense says honestly what it is, words stay with the commander, EMERGENCY STOP reaches everything,
 AI CORE approvals are answered in the same place, and the page works with an older BUCS too."""
 
 import asyncio

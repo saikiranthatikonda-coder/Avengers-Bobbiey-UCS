@@ -65,7 +65,7 @@ CLOUD_FAMILIES = {
                    "models": ["mistral-small-latest", "mistral-large-latest"], "embed": "mistral-embed"},
     "gemini":     {"name": "Google Gemini", "env": "GEMINI_API_KEY", "alt_env": "GOOGLE_API_KEY",
                    "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-                   "models": ["gemini-2.0-flash", "gemini-2.5-pro"]},
+                   "models": ["gemini-flash-latest", "gemini-pro-latest"]},
 }
 
 

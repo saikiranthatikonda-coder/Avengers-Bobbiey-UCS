@@ -2,11 +2,11 @@
 
 <img src="docs/assets/readme/banner.svg" alt="BUCS · Unified Command System" width="100%">
 
-### Human × AI Connection
+### Homosapien × Super Intelligence
 
 **You talk. It listens, sees, thinks, speaks and acts, with your approval. Ten AI agents behind one face, your whole world on one live dashboard, on your own PC, with any model.**
 
-[![Release](https://img.shields.io/badge/release-v10.2.0-00d9ff?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v10.3.0-00d9ff?style=flat-square)](CHANGELOG.md)
 [![Tests](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml/badge.svg)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 ![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-0b2236?style=flat-square)
 ![Local-first](https://img.shields.io/badge/privacy-local--first-2bd46f?style=flat-square)
@@ -18,9 +18,18 @@
 
 </div>
 
-## 🤝 New in v10: Human × AI Connection
+## 📱 New in v10.3: the whole army, now in your pocket
 
-<p align="center"><img src="docs/assets/readme/core.jpg" alt="HUMAN × AI CONNECTION: six senses around SIDEKICK's face, the conversation, running work and a YES or NO that waits for you" width="100%"></p>
+- **Small orders, done at once.** "Open the calendar", "okay, close it", "open it again", "go back", "full screen", "turn the camera off", "press SCAN in the network section": 0.02 to 0.16 s, without any AI. "It" is what you opened last. A button that deletes, sends or pays asks first, and an approval is never pressed for you.
+- **BUCS on your phone.** An app from your phone's own browser: hold the orb and speak, launch the army, open every section, answer approvals, stop everything. Only phones you approve at the PC may control it, and only over an encrypted connection.
+- **MISSION SWARM with all ten agents.** One goal, ten minds, one answer with its sources. Choose your team by tapping, or call the whole army.
+- **SIDEKICK has feelings.** Stroke it, tickle it, throw it: the window on your desktop answers with 12 faces and small sounds. A menu of five pages has your day, music, the agents and live numbers one tap away.
+- **MODEL LIBRARY.** 29 free AI models for your own PC, one press each, with maker, licence, size and whether it fits your memory. Speeds are measured on your computer. LM Studio, Jan, llama.cpp and others are found and connected; today's free cloud models are listed live.
+- **Nobody talks unasked.** The agents no longer report in turns. They speak when you ask, or when something really changed.
+
+## 🤝 v10: Homosapien × Super Intelligence
+
+<p align="center"><img src="docs/assets/readme/core.jpg" alt="HOMOSAPIEN × SUPER INTELLIGENCE: six senses around SIDEKICK's face, the conversation, running work and a YES or NO that waits for you" width="100%"></p>
 
 BUCS now listens, sees, thinks, speaks, acts and runs your home, in one place and with your approval. Eight open-source projects are wired into it. Each one was measured with the real program, on Windows, macOS and Linux (Home Assistant and CosyVoice as servers on Linux), and [every result is public](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml).
 

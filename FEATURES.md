@@ -4,7 +4,7 @@
 
 ## Everything inside BUCS
 
-### 🤝 HUMAN × AI CONNECTION (new in v10)
+### 🤝 HOMOSAPIEN × SUPER INTELLIGENCE (new in v10)
 One command centre around SIDEKICK's face: six senses, the conversation, running work, and what waits for your yes.
 
 | Sense | What it does | Engine |
@@ -31,6 +31,21 @@ One command centre around SIDEKICK's face: six senses, the conversation, running
 - **Live line:** the data of every section arrives over one open connection and is pushed when it changes.
 - **Tested with the real programs** on Windows, macOS and Linux: [the latest run](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml) lists every result with its measured time.
 
+### 📱 On your phone, by a word, with any model (new in v10.3)
+| Feature | What it does | Data / engine |
+|---|---|---|
+| **SMALL ORDERS** | "Close it", "open it again", "go back", "full screen it", "refresh the news", "camera off", "zoom in", "press SCAN in the network section", "close Notepad": carried out at once, without an AI. "It" is what was opened last. A window BUCS didn't open is closed only after your yes; a weighty button too; an approval is never pressed for you | `acts.py`, `static/agentlink.js` |
+| **LOOSE WORDS** | "Get rid of that map thing", "camera band karo": a small local model picks one of fifteen fixed orders, never anything else. Only with a model that is already in memory. Measured: 32 of 40 spoken orders right in 0.7 s (qwen2.5:1.5b), 34 of 40 in 1.7 s (granite4.2:3b) on 4 processors without a graphics card | `orders.py` |
+| **MOBILE COMMAND** | BUCS as an app on your phone: talk by holding the orb, MISSION SWARM, live facts, COMPUTER USE and approvals, every section, STOP. Your PC does the work; the phone keeps no data | `mobile.py`, `static/mobile.*`; the way in is your access password and the free Tailscale app (or your own Wi-Fi, then without microphone and control) |
+| **PHONES** | A phone asks, the same four digits show on both screens, you decide at the PC: FULL CONTROL, SEE AND ASK ONLY, or REFUSE. REMOVE locks it out at once | `mobile.py`, `auth.py` |
+| **MODEL LIBRARY** | 29 free models with maker, licence, size and "fits now"; GET, USE, LOAD, UNLOAD, SPEED TEST, REMOVE; any other name from ollama.com | Ollama on this computer (`offlineai.py`) |
+| **OTHER LOCAL AI** | LM Studio, Jan, llama.cpp, GPT4All, KoboldCpp and vLLM are found while they run and connected with one press | their own local address |
+| **FREE IN THE CLOUD** | The models that cost nothing today, read live. Needs your own free key; what you ask then leaves your PC, and the page says so | openrouter.ai's public list |
+| **READY MODEL** | The local model stays in memory while it is needed, so the first word came after 0.13 s instead of 9.7 s on a laptop without a graphics card; not when memory is short | `llm_local.py` |
+
+| **SIDEKICK'S MOODS** | 12 faces and small sounds of its own: strokes, tickles, throws, waiting, sleep; stars for a finished task, a surprised look when it needs your yes. Silent while you speak or while BUCS is muted | `sidekick_mood.py`, `sidekick_app.py` |
+| **SIDEKICK'S MENU** | ASK · DO · ARMY · NOW · PLAY, 40 buttons. Each says an ordinary sentence to BUCS, so everything that asks first still asks first. FOLLOW ME, three sizes, naps | the same live data and orders as your voice |
+
 ### 🎯 Answers you can rely on (new in v10.1)
 - **A button that could not do its work says so, and why** (v10.1.1). "Stopped", "cancelled", "removed" and "cleared" appear only when it really happened.
 | Feature | What it does | Data / engine |
@@ -44,7 +59,7 @@ One command centre around SIDEKICK's face: six senses, the conversation, running
 ### ⚡ AI at the speed of thought (v9.13 – v9.20)
 | Feature | What it does | Data / engine |
 |---|---|---|
-| **SIDEKICK CORE** | The middle of HUMAN × AI CONNECTION: the Agent Army around one face that takes the colour of the live agent, with what it heard, the reply, the route and STOP. Tap an agent to address it | Real agent, voice and command events over the dashboard's live connection |
+| **SIDEKICK CORE** | The middle of HOMOSAPIEN × SUPER INTELLIGENCE: the Agent Army around one face that takes the colour of the live agent, with what it heard, the reply, the route and STOP. Tap an agent to address it | Real agent, voice and command events over the dashboard's live connection |
 | **SCAN EVERYTHING** | Reads every section and ranks up to six things that need you, each with a command to press; nothing runs until you do. Also by voice: "scan everything". Without an AI it lists warnings about your own systems word for word | Every section's live reader; your selected model (`lens.py`) |
 | **SIDEKICK** | Always-on-top window outside the browser: live conversation, current step, YES / NO, STOP, LIVE CONTROL, mic, and one-tap agenda, weather, news and brief. 60 frames a second while anything moves; the eyes follow your pointer across the whole screen and read along while you type; throw it and it glides and bounces. Hidden from the agent's screenshots; the agent's pointer is refused inside it; takes no keyboard focus | `sidekick.py` + `sidekick_app.py` (Tk, own process), Computer Use gate |
 | **TALK** | Agents act inside the conversation: web search, page reading, live sections, files, memory, devices, dashboard commands, the PC. Up to 14 exchanges of real context | `talk.py`: loopback MCP server with a one-turn token for the Claude CLI |
@@ -60,7 +75,7 @@ One command centre around SIDEKICK's face: six senses, the conversation, running
 | **HYPERDRIVE** | Talk or type, it clicks. Simple commands (scroll, shortcuts, open or switch to a program, open a site, search, type) run instantly with no AI call and are timed, also in a chain: "open notepad then type hello"; it types only into the window it opened; anything else becomes a COMPUTER USE task at PRECISE, FAST or FASTEST speed. Hold the mic orb or Ctrl+Space; say "Hyperdrive, …" anywhere. | COMPUTER USE gate on every action: sends wait 4 s with CANCEL, sensitive steps go to supervised mode, secrets never typed |
 | **AI FRONTIER** | Rising AI repos of the week, latest releases of the projects you watch, trending models; NEW since your last look; each item tagged with the BUCS section it relates to; one-click Ollama pull for GGUF models; weekly brief by BLACK WIDOW | GitHub search + releases APIs, Hugging Face Hub API (keyless) |
 | **MODEL ARENA** | One prompt to every connected model at once; answers side by side with measured time; you vote; personal scoreboard | Claude login, Ollama, every LLM-switch provider |
-| **MISSION SWARM** | One goal → specialists read their live data in parallel → VISION merges one answer citing every fact | BUCS's own live feeds + your AI model |
+| **MISSION SWARM** | One goal → all ten agents, or the team you tap together, read their live data in parallel → VISION merges one answer citing every fact. Tap a name to see what that agent knows right now; STOP, READ ALOUD, COPY, RUN AGAIN | BUCS's own live feeds + your AI model |
 | **HORIZON** | Next 24 hours: agenda over hourly forecast, rain, UV, air quality, gusts; clear windows and clashes flagged | Open-Meteo forecast + CAMS air quality |
 | **TRUTH ENGINE** | Every feed graded fresh / aging / stale / down against its refresh budget; clock drift checked; one score with the arithmetic | BUCS's own API, public time reference |
 

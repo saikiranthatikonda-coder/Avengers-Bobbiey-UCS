@@ -4,11 +4,11 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <script>document.documentElement.classList.add("js-reveal")</script>
-<title>BUCS · Unified Command System · Human × AI Connection</title>
+<title>BUCS · Unified Command System · Homosapien × Super Intelligence</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2714.5%27 fill=%27%2302060d%27 stroke=%27%2300d9ff%27 stroke-width=%272.4%27/%3E%3Crect x=%2710%27 y=%2711%27 width=%274%27 height=%2710%27 rx=%272%27 fill=%27%23fff%27/%3E%3Crect x=%2718%27 y=%2711%27 width=%274%27 height=%2710%27 rx=%272%27 fill=%27%23fff%27/%3E%3C/svg%3E">
-<meta name="description" content="BUCS is the Unified Command System by Stark Industries × Bobbiey: a human × AI connection that listens, sees, thinks, speaks and acts with you. Ten AI agents and 40+ live sections on your own Windows, Mac or Linux PC, with any model."/>
+<meta name="description" content="BUCS is the Unified Command System by Stark Industries × Bobbiey: Homosapien × Super Intelligence, a system that listens, sees, thinks, speaks and acts with you. Ten AI agents and 40+ live sections on your own Windows, Mac or Linux PC, with any model."/>
 <meta property="og:type" content="website"/>
-<meta property="og:title" content="BUCS · Human × AI Connection"/>
+<meta property="og:title" content="BUCS · Homosapien × Super Intelligence"/>
 <meta property="og:description" content="The Unified Command System that listens, sees, thinks, speaks and acts with you: ten AI agents behind one face, on your own PC, with any model."/>
 <meta property="og:url" content="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/"/>
 <meta property="og:image" content="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/assets/og.jpg"/>
@@ -880,6 +880,7 @@ html.js-reveal .mbar.go i{transform:none}
     <span class="cb-pill" aria-hidden="true"></span>
     <a href="#connection"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.500"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Senses</a>
     <a href="#sidekick"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 10v3M15 10v3"/></svg>Sidekick</a>
+    <a href="#pocket"><svg viewBox="0 0 24 24"><rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/></svg>Phone</a>
     <a href="#dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="15" rx="3"/><path d="M3 9h18M9 9v10"/></svg>Dashboard</a>
     <a href="#caps"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 6.3L21 12l-6.800 2.700L12 21l-2.200-6.300L3 12l6.800-2.700z"/></svg>Powers</a>
     <a href="#doom"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.500"/><path d="M10 7V3M14 7V3M10 21v-4M14 21v-4M7 10H3M7 14H3M21 10h-4M21 14h-4"/></svg>DOOM</a>
@@ -895,8 +896,8 @@ html.js-reveal .mbar.go i{transform:none}
 <section class="hx" id="top">
   <div class="wrap">
     <p class="hx-eye"><b>BUCS</b> Unified Command System</p>
-    <h1>Human × AI <span class="grad">Connection</span></h1>
-    <p class="hx-sub">A live command dashboard with 40+ sections that listens, sees, thinks, speaks and acts with you. Ten AI agents behind one face, on your own computer.</p>
+    <h1 class="hx-h1">Homosapien × <span class="grad">Super Intelligence</span></h1>
+    <p class="hx-sub">A live command dashboard with 40+ sections that listens, sees, thinks, speaks and acts with you. Ten AI agents behind one face, on your own computer and now on your phone.</p>
     <div class="hx-cmd glass" aria-hidden="true"><canvas data-orb="hero" width="116" height="116"></canvas><div><b id="hx-type">Jarvis, what's on today?</b><span id="hx-who">JARVIS reads your agenda and answers</span></div></div>
     <div class="cta-row">
       <a class="btn primary" id="hero-dl" href="#get">GET BUCS</a>
@@ -924,6 +925,19 @@ html.js-reveal .mbar.go i{transform:none}
       <p class="sect-sub">It floats over all your apps, waits while you think, stops when you interrupt, and asks before it sends anything.</p>
     </div>
     <div class="sx reveal" id="sx"></div>
+    <div class="mid reveal"><h3 class="md-h">It feels every touch.</h3><p class="sect-sub">Real faces of the window on your desktop. Tap one to hear it.</p></div>
+    <div class="md reveal" id="md"></div>
+  </div>
+</section>
+
+<section id="pocket">
+  <div class="wrap">
+    <div class="mid reveal">
+      <h2 class="sect">The whole army.<br><span class="grad">Now in your pocket.</span></h2>
+      <p class="sect-sub">Speak to it, launch it, answer it and stop it from your phone. Tap a card to see it.</p>
+    </div>
+    <div class="pk reveal" id="pk"></div>
+    <p class="cx-note">The phone shows an example. BUCS keeps running on your PC, and your phone reaches it encrypted, through the free Tailscale app.</p>
   </div>
 </section>
 
@@ -960,15 +974,15 @@ html.js-reveal .mbar.go i{transform:none}
   <div class="wrap"><div class="qx glass">
     <div class="reveal">
       <div class="qx-duo"><canvas class="qx-orb" data-orb="doom" data-color="#2bd46f" width="460" height="460" aria-hidden="true"></canvas>
-      <button type="button" class="qx-chip" id="doom-emblem" aria-label="DOOM's quantum chip: press to entangle two qubits"></button></div>
-      <p class="qx-hint" id="qx-hint" aria-live="polite">Tap the chip to entangle two qubits</p>
+      <button type="button" class="qx-chip" id="doom-emblem" aria-label="DOOM's quantum chip: press to link two of its cells"></button></div>
+      <p class="qx-hint" id="qx-hint" aria-live="polite">Tap the chip to link two of its cells</p>
     </div>
     <div class="reveal">
-      <h2 class="sect">DOOM guards it all.<br><span class="dg">He thinks in qubits too.</span></h2>
+      <h2 class="sect">DOOM <span class="dg">guards it all.</span></h2>
       <p class="sect-sub">The security mind of your Agent Army. DOOM proposes, you approve, and every action is logged.</p>
       <div class="qx-list">
         <p><b>Hunts threats</b>Links odd processes, connections and sign-ins, and explains each finding with its evidence.</p>
-        <p><b>Knows quantum</b>Ask how quantum computers work, which encryption they could break, and what to move to.</p>
+        <p><b>Looks ahead</b>Ask which encryption quantum computers could break, and what to move to in time.</p>
         <p><b>Watches every door</b>Records refused logins and attacks from web pages, and shows who BUCS itself is talking to.</p>
         <p><b>Can't be talked into it</b>Hidden commands in web pages, mail and news are cut out before any agent reads them.</p>
       </div>

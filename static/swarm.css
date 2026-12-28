@@ -1,0 +1,25 @@
+/* v10.3 · MISSION SWARM: the circle graph and its log (static/swarm.js) */
+.sw-card .sw-stage { align-items: stretch; grid-template-columns: repeat(2, minmax(0, 1fr)); } .sw-card .ft-head-txt { min-width: 0; } .sw-card .bs-title { white-space: normal; }
+.swx { position: relative; height: 330px; border-radius: 12px; border: 1px solid var(--panel-edge); background: radial-gradient(38% 60% at 50% 48%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 72%), rgba(0, 0, 0, .3); overflow: hidden; }
+.swx-in { position: relative; height: 100%; max-width: 640px; margin: 0 auto; } .swx-in > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.swx-beam { fill: none; stroke: var(--c); stroke-width: 1.5; opacity: .2; vector-effect: non-scaling-stroke; transition: opacity .4s; }
+.swx-beam.picked { opacity: .65; } .swx-beam.off { opacity: .06; } .swx-beam.queued { opacity: .35; stroke-dasharray: 3 6; } .swx-beam.done { opacity: .7; }
+.swx-beam.gathering, .swx-beam.thinking { opacity: 1; stroke-dasharray: 5 5; animation: swDash .6s linear infinite; }
+.swx-in > em { position: absolute; left: var(--x); top: var(--y); width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: var(--c); box-shadow: 0 0 9px var(--c); animation: swxIn 1.2s linear infinite; }
+@keyframes swxIn { to { left: 50%; top: 48%; } }
+.swx-a { position: absolute; transform: translate(-50%, -24px); width: 92px; padding: 0; background: none; border: 0; cursor: pointer; text-align: center; color: var(--c); }
+.swx-a b { display: grid; place-content: center; width: 48px; height: 48px; margin: 0 auto; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--c) 60%, transparent); background: #0a121c; color: var(--text); font: 700 7px var(--font-display); letter-spacing: .05em; transition: border-color .3s, box-shadow .3s; }
+.swx-a i { display: table; margin: 3px auto 0; padding: 0 3px; border-radius: 4px; background: rgba(5, 11, 19, .88); font-style: normal; font: 9px var(--font-mono, monospace); color: var(--text-dim); white-space: nowrap; }
+.swx-a[data-agent="jarvis"] { transform: translate(-50%, -29px); } .swx-a[data-agent="jarvis"] b { width: 58px; height: 58px; border-width: 2.5px; border-color: var(--c); font-size: 8px; }
+.swx-a:hover b, .swx-a:focus-visible b, .swx-a.picked b { border-color: var(--c); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 55%, transparent); } .swx-a.picked b { background: color-mix(in srgb, var(--c) 24%, #0a121c); }
+.swx-a.done b { border-color: var(--c); } .swx-a.off { opacity: .4; } .swx-a:focus-visible { outline: none; } .swx-a:focus-visible b { outline: 2px solid var(--c); outline-offset: 2px; }
+.swx-a.gathering b, .swx-a.thinking b { border-color: var(--c); animation: swxGlow 1.1s ease-in-out infinite; }
+@keyframes swxGlow { 0%, 100% { box-shadow: 0 0 5px var(--c); } 50% { box-shadow: 0 0 20px var(--c); } }
+.sw-log { height: 330px; max-height: none; box-sizing: border-box; } .sw-log p { margin: 0; }
+.swx-peek { margin-top: .7rem; padding: .7rem .9rem; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); background: color-mix(in srgb, var(--c) 7%, transparent); font-size: .78rem; }
+.swx-peek > b { font-family: var(--font-display); letter-spacing: .16em; color: var(--c); } .swx-peek > span { color: var(--text-dim); font-size: .68rem; margin-left: .4rem; } .swx-peek p { margin: .25rem 0; overflow-wrap: anywhere; } .swx-peek i { color: var(--text-dim); }
+.swx-acts { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .55rem; }
+.sw-pick[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); } .sw-stop { border-color: var(--error) !important; color: var(--error) !important; }
+.swx-a[data-agent="captain"], .swx-a[data-agent="widow"] { display: flex; flex-direction: column-reverse; transform: translate(-50%, -39px); } .swx-a[data-agent="captain"] i, .swx-a[data-agent="widow"] i { margin: 0 auto 3px; }
+@media (max-width: 760px) { .sw-card .sw-stage { grid-template-columns: minmax(0, 1fr); } .swx-a { width: 74px; } .swx-a b { width: 42px; height: 42px; font-size: 6px; } .swx-a i { font-size: 8px; } .sw-log { height: 150px; } .sw-form { flex-wrap: wrap; } .sw-form input { flex-basis: 100%; } }
+@media (prefers-reduced-motion: reduce) { .swx-in > em { display: none; } .swx-beam, .swx-a b { animation: none !important; } }

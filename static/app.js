@@ -2742,7 +2742,7 @@ const DASH_TARGETS = {
   threats: ".bs-threat", map: ".map-panel", agenda: "#agenda-list",
   insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", audio: "#audio-mount", screens: "#screens-mount", travel: "#travel-mount",
   roster: "#avengers-panel", readiness: "#intel-readiness",
-  core: "#core-mount", connection: "#core-mount", computeruse: "#computeruse-mount", hyperdrive: "#hyperdrive-mount", forge: "#forge-mount", mind: "#mind-mount", frontier: "#frontier-mount", arena: "#arena-mount", swarm: "#swarm-mount", horizon: "#horizon-mount", truth: "#truth-mount", phone: "#phone-mount", disaster: "#disaster-mount",
+  core: "#core-mount", connection: "#core-mount", computeruse: "#computeruse-mount", hyperdrive: "#hyperdrive-mount", forge: "#forge-mount", mind: "#mind-mount", frontier: "#frontier-mount", arena: "#arena-mount", swarm: "#swarm-mount", models: "#models-mount", mobile: "#mobile-mount", horizon: "#horizon-mount", truth: "#truth-mount", phone: "#phone-mount", disaster: "#disaster-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",
   agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", osint: "#osint-mount", mesh: "#mesh-mount", incidents: "#incidents-mount", zones: "#incidents-mount", timemachine: "#timemachine-mount", brief: "#brief-mount", trips: "#brief-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount",
   system: ".bs-resource", hardware: "#hw-card", network: "#avengers-panel", decisions: "#dec-card", missions: "#orch-card", productivity: "#focus-card",
@@ -2763,9 +2763,11 @@ function goSee(el) {
 }
 goSee.hand = 0;                                               // the last time the operator scrolled by hand: never fight it
 for (const ev of ["wheel", "touchstart", "mousedown", "keydown"]) addEventListener(ev, () => { goSee.hand = performance.now(); }, { passive: true, capture: true });
+const wasAt = [];                                             // v10.3: "go back" (agentlink.js)
 function execDashCmd(target, by = "voice") {
   const sel = DASH_TARGETS[target]; if (!sel) return;
   const el = document.querySelector(sel); if (!el) return;
+  wasAt.push(scrollY); if (wasAt.length > 20) wasAt.shift();
   // v9.8: a collapsed section (sectionshell.js) opens when you go to it by voice or link
   try { const SS = window.SectionShell, sec = el.closest(".ss-shell > section") || el; if (SS) SS.collapse(sec, false); } catch (e) {}
   goSee(el);

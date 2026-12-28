@@ -37,22 +37,28 @@ SPECIALISTS = {
     "widow":   {"label": "BLACK WIDOW", "domain": "world and local headlines", "words": r"news|world|happening|market|brief|know|update|intel|research|situation"},
     "doom":    {"label": "DOOM", "domain": "security threats and exposure", "words": r"secur|threat|risk|exposed|attack|hack|safe|breach|vulnerab|incident|situation"},
     "hawkeye": {"label": "HAWKEYE", "domain": "this PC's vitals and health", "words": r"pc|computer|system|slow|performance|cpu|memory|disk|health|network|internet"},
+    "hulk":    {"label": "HULK", "domain": "AI models and computing power", "words": r"model|ai\b|compute|power|gpu|ram|heavy|benchmark|brain"},
+    "bob":     {"label": "BOB", "domain": "what waits for your decision", "words": r"decid|decision|approv|waiting|priorit|team|status|important|need"},
+    "jarvis":  {"label": "JARVIS", "domain": "you: your place, your work and what BUCS remembers", "words": r"\bme\b|\bmy (?:work|project|focus|habit)|remember|where am i"},
+    "vision":  {"label": "VISION", "domain": "patterns across everything", "words": r"pattern|summar|overview|big picture|insight|everything"},
     "stark":   {"label": "STARK", "domain": "devices, fleet computers and automation", "words": r"device|home|light|fleet|node|camera|automat|machine|hardware"},
 }
+SHORT = {"captain": "AGENDA", "thor": "WEATHER", "widow": "HEADLINES", "doom": "SECURITY", "hawkeye": "VITALS", "stark": "DEVICES", "hulk": "AI POWER", "bob": "DECISIONS", "jarvis": "PLANS", "vision": "MERGES"}
 DEFAULT_TEAM = ("captain", "thor", "widow", "doom")
 
 
-def plan(goal: str) -> list[dict]:
+def plan(goal: str, chosen=()) -> list[dict]:
     g = goal.lower()
-    picked = [k for k, s in SPECIALISTS.items() if re.search(s["words"], g)]
-    why = {k: "matches your words" for k in picked}
+    named = [k for k in SPECIALISTS if k in set(chosen)]
+    picked = named or [k for k, s in SPECIALISTS.items() if re.search(s["words"], g)]
+    why = {k: "chosen by you" if named else "matches your words" for k in picked}
     for k in DEFAULT_TEAM:
-        if len(picked) >= 3:
+        if named or len(picked) >= 3:
             break
         if k not in picked:
             picked.append(k)
             why[k] = "standing member of every sweep"
-    picked = picked[:6]
+    picked = picked if named else picked[:6]
     return [{"agent": k, "label": SPECIALISTS[k]["label"], "domain": SPECIALISTS[k]["domain"], "why": why[k],
              "task": f"From {SPECIALISTS[k]['domain']}: what matters for \"{goal}\"?"} for k in picked]
 
@@ -122,6 +128,35 @@ async def gather_facts(agent: str, c: httpx.AsyncClient, st) -> list[dict]:
             n = (await c.get("/api/network")).json()
             if n.get("latency_ms") is not None:
                 add(f"Internet latency {n['latency_ms']} ms, loss {n.get('loss_pct', 0)}%", "network probe")
+        elif agent == "hulk":
+            o = (await c.get("/api/offline-ai")).json()
+            add(f"{len(o.get('models') or [])} free AI models are installed on this PC" + (f", ready in memory: {', '.join(o['loaded'])}" if o.get("loaded") else ", none is loaded") + ".", "Ollama")
+            add(f"Memory: {o.get('free_gb')} of {o.get('ram_gb')} GB free.", "this PC (psutil)")
+            for k, v in list((o.get("speeds") or {}).items())[:3]:
+                add(f"{k}: first word after {v['first_ms']} ms, {v['per_s']} pieces of words a second", "speed test on this PC")
+            b = getattr(st.get("brain"), "route_ms", {}) or {}
+            for k, v in list(b.items())[:3]:
+                add(f"Last answer by {k}: {v / 1000:.1f} s", "AI brain router")
+        elif agent == "bob":
+            t = [k for k, a in (st.get("team") or {}).items() if getattr(a, "status", "idle") not in ("idle", "standby")]
+            add(f"{len(st.get('team') or {})} agents stand by, {len(t)} at work.", "Agent Army")
+            evo = getattr(getattr(st.get("evolution"), "backlog", None), "items", {}) or {}
+            wait = [i for i in evo.values() if i.get("stage") == "awaiting_approval"]
+            add(f"{len(wait)} improvement{'' if len(wait) == 1 else 's'} of BUCS itself wait for your approval." if wait else "No improvement of BUCS itself waits for your approval.", "Evolution")
+            d = (await c.get("/api/decisions")).json()
+            for x in (d.get("proposals") or d.get("pending") or [])[:4]:
+                add(f"Waits for you: {x.get('title') or x.get('action') or x.get('summary') or 'a proposal'}", "decisions")
+        elif agent == "jarvis":
+            m = st.get("memory")
+            say = m.summary_text() if hasattr(m, "summary_text") else ""
+            add(say or "Nothing is remembered about you yet.", "operator memory")
+            add(f"It is {time.strftime('%A, %d %B, %H:%M')}.", "this PC's clock")
+        elif agent == "vision":
+            i = (await c.get("/api/insights")).json()
+            for x in (i.get("insights") or i.get("items") or [])[:5]:
+                add(x.get("text") or x.get("title") or x.get("msg") or "", x.get("source") or "insights")
+            if not any(f["text"].strip() for f in facts):
+                add("No pattern stands out in the last insights.", "insights")
         elif agent == "stark":
             f = (await c.get("/api/fleet")).json()
             nodes = f.get("nodes") or []
@@ -149,7 +184,7 @@ class Swarm:
 
     def public(self) -> dict:
         return {"ok": True, "busy": self.busy, "runs": self.runs[:MAX_RUNS],
-                "specialists": {k: {"label": v["label"], "domain": v["domain"]} for k, v in SPECIALISTS.items()}}
+                "specialists": {k: {"label": v["label"], "domain": v["domain"], "short": SHORT[k]} for k, v in SPECIALISTS.items()}}
 
     async def _emit(self, run: dict, **kw) -> None:
         hub = self.st.get("hub")
@@ -167,14 +202,14 @@ class Swarm:
             except Exception:
                 pass
 
-    def start(self, goal: str, app) -> dict:
+    def start(self, goal: str, app, agents=()) -> dict:
         goal = re.sub(r"\s+", " ", goal or "").strip()[:300]
         if len(goal) < 4:
             return {"ok": False, "error": "tell the team what you want, in a few words"}
         if self.busy:
             return {"ok": False, "error": "a mission is already running: wait for it to finish"}
         run = {"id": uuid.uuid4().hex[:10], "goal": goal, "started": time.time(), "status": "planning",
-               "plan": plan(goal), "agents": {}, "facts": [], "answer": None, "engine": None, "finished": None}
+               "plan": plan(goal, agents), "agents": {}, "facts": [], "answer": None, "engine": None, "finished": None}
         self.runs.insert(0, run)
         del self.runs[MAX_RUNS:]
         self.busy = True
@@ -285,6 +320,11 @@ def get(st) -> Swarm:
 
 class RunReq(BaseModel):
     goal: str
+    agents: list[str] = []
+
+
+class SayReq(BaseModel):
+    run: str
 
 
 def build_router(ctx) -> APIRouter:
@@ -297,11 +337,37 @@ def build_router(ctx) -> APIRouter:
             d = {**d, "runs": [], "locked": True}
         return d
 
+    @r.get("/api/swarm/facts/{agent}")
+    async def swarm_facts(agent: str, request: Request):
+        """v10.3: what one agent knows right now (its name in MISSION SWARM is a button)."""
+        if not ctx["commander"]():
+            return JSONResponse({"ok": False, "error": "commander only"}, status_code=403)
+        if agent not in SPECIALISTS:
+            return JSONResponse({"ok": False, "error": "no such agent"}, status_code=404)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=request.app, client=("127.0.0.1", 0)), base_url="http://127.0.0.1", timeout=20.0) as c:
+            return {"ok": True, "facts": (await gather_facts(agent, c, ctx["state"]))[:8]}
+
+    @r.post("/api/swarm/stop")
+    async def swarm_stop():
+        if not ctx["commander"]():
+            return JSONResponse({"ok": False, "error": "commander only"}, status_code=403)
+        return {"ok": True} if get(ctx["state"]).stop() else {"ok": False, "error": "no mission is running"}
+
+    @r.post("/api/swarm/say")
+    async def swarm_say(req: SayReq):
+        run, tts = next((x for x in get(ctx["state"]).runs if x["id"] == req.run and x.get("answer")), None), ctx["state"].get("tts")
+        if not ctx["commander"]() or run is None:
+            return {"ok": False, "error": "there is no answer to read"}
+        if tts is None or not tts.enabled or tts.muted:
+            return {"ok": False, "error": "speech is off or muted"}
+        await tts.say(re.sub(r"\s*\[S\d+\]", "", run["answer"])[:900], channel="conversation")
+        return {"ok": True}
+
     @r.post("/api/swarm/run")
     async def swarm_run(req: RunReq, request: Request):
         if not ctx["commander"]():
             return JSONResponse({"ok": False, "error": "commander only"}, status_code=403)
-        res = get(ctx["state"]).start(req.goal, request.app)
+        res = get(ctx["state"]).start(req.goal, request.app, req.agents)
         if res.get("ok"):
             try:
                 a = ctx["audit"]("swarm.run", req.goal[:120])

@@ -1,4 +1,4 @@
-/* BUCS website v10: command bar, HUMAN × AI CONNECTION, SIDEKICK's orb and live stage, capability explorer, DOOM's quantum chip, sky layer.
+/* BUCS website v10: command bar, HOMOSAPIEN × SUPER INTELLIGENCE, SIDEKICK's orb and live stage, capability explorer, DOOM's quantum chip, sky layer.
    No dependencies. Demos are scripted and say so; everything pauses off-screen and respects reduced motion. */
 (() => {
   "use strict";
@@ -111,7 +111,27 @@
     seen(desk, async v => { if (!v || auto || touched) return; auto = true; for (const k of ["note", "send"]) { await wait(600); if (touched || !(await play(k)) || touched) break; } }, "-25% 0px");
   }
 
-  /* ───────── HUMAN × AI CONNECTION: six senses around one face. The little scenes are scripted, the numbers are measured
+  /* ───────── SIDEKICK's moods (v10.3): pictures drawn by the popup itself (tools/mood_pictures.py), sounds from the same notes (sidekick_mood.py) ───────── */
+  const md = $("#md");
+  if (md) {
+    const NOTES = {"ask":[[660,660,0.08,0.9,0],[990,1000,0.13,0.9,0]],"boing":[[190,430,0.2,1,19]],"chirp":[[880,1320,0.05,0.8,0],[1175,1760,0.07,0.9,0]],"giggle":[[1050,1400,0.05,0.8,0],[1000,1320,0.05,0.8,0],[1100,1500,0.05,0.9,0],[1040,1380,0.05,0.7,0],[1180,1600,0.07,0.8,0]],"purr":[[118,132,0.95,1,24]],"tada":[[523,523,0.08,0.8,0],[659,659,0.08,0.8,0],[784,784,0.08,0.9,0],[1047,1055,0.24,1,0]],"yawn":[[420,700,0.25,0.6,0],[700,230,0.5,0.6,0]]};
+    md.innerHTML = [["love", "Stroke it", "purr"], ["giggle", "Tickle it", "giggle"], ["dizzy", "Throw it", "boing"], ["dance", "Let it dance", "tada"], ["curious", "Wait beside it", "chirp"], ["proud", "It finished your task", "tada"], ["surprised", "It needs your yes", "ask"], ["asleep", "Leave it alone", "yawn"]].map(([f, t, n]) => `<button type="button" data-n="${n}"><img src="assets/moods/${f}.webp" width="205" height="205" loading="lazy" decoding="async" alt="SIDEKICK's face: ${f}"><span>${t}</span></button>`).join("");
+    let ac = null;
+    md.addEventListener("click", e => {
+      const b = e.target.closest("[data-n]"); if (!b) return;
+      b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit");
+      const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = ac || new A(); ac.resume();
+      let t = ac.currentTime + 0.02;
+      for (const [f0, f1, sec, vol, wob] of NOTES[b.dataset.n]) {
+        const g = ac.createGain(); g.connect(ac.destination); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13 * vol, t + 0.006); g.gain.setValueAtTime(0.13 * vol, t + Math.max(0.007, sec - 0.03)); g.gain.linearRampToValueAtTime(0, t + sec);
+        for (const [k, v] of [[1, 1], [2, 0.28]]) { const o = ac.createOscillator(), h = ac.createGain(); h.gain.value = v; o.frequency.setValueAtTime(f0 * k, t); o.frequency.linearRampToValueAtTime(f1 * k, t + sec); o.connect(h); h.connect(g); o.start(t); o.stop(t + sec); }
+        if (wob) { const w = ac.createOscillator(), d = ac.createGain(); w.frequency.value = wob; d.gain.value = 0.05 * vol; w.connect(d); d.connect(g.gain); w.start(t + 0.01); w.stop(t + sec - 0.03); }
+        t += sec;
+      }
+    });
+  }
+
+  /* ───────── HOMOSAPIEN × SUPER INTELLIGENCE: six senses around one face. The little scenes are scripted, the numbers are measured
      (tools/real_checks.py on GitHub's machines; THINK on a laptop, hotline.py) ───────── */
   const cx = $("#cx");
   if (cx) {
@@ -228,6 +248,33 @@
     seen(cx, v => { const was = vis; vis = v; if (v && !was) { dirty = true; pick(at); } }, "-12% 0px");
   }
 
+  /* ───────── the army in your pocket (v10.3): six powers around a phone. The phone is a scripted example of the real app (static/mobile.js);
+     the times were measured on a laptop, the models by .github/workflows/models.yml ───────── */
+  const pk = $("#pk");
+  if (pk) {
+    const me = t => `<p class="pk-me">${t}</p>`, it = (n, c, t) => `<p class="pk-it" style="--c:${c}"><small>${n}</small>${t}</p>`, OUT = [["jarvis", 50, 4], ["captain", 20, 17], ["widow", 80, 17], ["stark", 17, 38], ["hawkeye", 83, 38], ["hulk", 17, 62], ["doom", 83, 62], ["thor", 20, 83], ["bob", 80, 83], ["vision", 50, 96]];
+    const PK = [
+      ["SAY IT, DONE", GR, '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/>', "Open it, close it, go back, make it bigger. Small orders are done before you look up.", "0.02 to 0.16 s, without any AI", 0, me("Open the calendar") + it("JARVIS", CY, "Here's the calendar.") + me("Okay, close it") + it("JARVIS", CY, "Closed the agenda.")],
+      ["ONE GOAL, TEN MINDS", CY, '<circle cx="12" cy="12" r="3"/><circle cx="4" cy="6" r="1.600"/><circle cx="20" cy="6" r="1.600"/><circle cx="4" cy="18" r="1.600"/><circle cx="20" cy="18" r="1.600"/><path d="M5.500 7l4 3M18.500 7l-4 3M5.500 17l4-3M18.500 17l-4-3"/>', "Launch the whole Agent Army. Every agent reads its own live data and VISION merges it.", "every fact with its source", 1, `<div class="pk-army"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${OUT.map(([k, x, y], i) => `<line x1="${x}" y1="${y}" x2="50" y2="50" style="--c:${AGENTS[k]};--i:${i}"/>`).join("")}</svg>${OUT.map(([k, x, y], i) => `<b style="left:${x}%;top:${y}%;--c:${AGENTS[k]};--i:${i}">${k === "widow" ? "BLACK WIDOW" : k.toUpperCase()}</b>`).join("")}</div>`],
+      ["FREE BRAINS", "#a78bfa", '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9.500 9.500h5v5h-5zM9 6V3M15 6V3M9 21v-3M15 21v-3M6 9H3M6 15H3M21 9h-3M21 15h-3"/>', "29 free AI models, one press each. They run on your own PC, with no internet and no bill.", "Qwen · Granite · Gemma · Llama · Phi", 0, [["qwen2.5:1.5b", "1.0 GB", "READY"], ["granite4.2:3b", "2.2 GB", "GET"], ["gemma3:4b", "3.4 GB", "GET"], ["llama3.2:3b", "2.0 GB", "USE"]].map(m => `<p class="pk-row"><b>${m[0]}</b><i>${m[1]}</i><em class="${m[2] === "READY" ? "on" : ""}">${m[2]}</em></p>`).join("")],
+      ["EVERY SECTION", "#4dffff", '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>', "Maps, threats, agenda, devices, news. The full dashboard opens on your phone, live from your PC.", "one press on ALL", 0, `<div class="pk-tiles">${["Mission Swarm", "Global Map", "Threats", "Agenda", "Weather", "Devices", "World Feed", "Radar"].map(x => `<b>${x}</b>`).join("")}</div>`],
+      ["YOUR YES COUNTS", OR, '<path d="M12 3l8 3v6c0 4.500-3.200 8-8 9-4.800-1-8-4.500-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>', "BUCS asks before it sends or deletes. Answer from wherever you are.", "only phones you approved at the PC", 0, `<div class="pk-ask"><small>NEEDS YOUR YES</small>Send the order form to Asha?<div><b>YES, DO IT</b><i>NO</i></div></div>` + it("JARVIS", CY, "I filled in the form. It is ready to go.")],
+      ["ONE STOP", RD, '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9.500 9.500h5v5h-5z"/>', "One press ends whatever is running: the mouse, a task, the voice.", "no approval needed", 0, it("JARVIS", CY, "Sorting your downloads, step 4 of 9") + `<div class="pk-stop">■ STOP</div>` + it("BUCS", RD, "Stopped: Computer Use.")],
+    ];
+    const card = (x, i) => `<button type="button" class="cx-s" data-i="${i}" style="--c:${x[1]}"><svg viewBox="0 0 24 24" aria-hidden="true">${x[2]}</svg><b>${x[0]}</b><span>${x[3]}</span><small>${x[4]}</small></button>`;
+    pk.innerHTML = `<div class="cx-col">${PK.slice(0, 3).map(card).join("")}</div><div class="pk-ph" aria-hidden="true"><div class="pk-top"><b>BUCS</b><i>LIVE</i></div><canvas width="320" height="320"></canvas><div class="pk-in"></div><div class="pk-bar">Ask or order anything…</div><div class="pk-nav">${["TALK", "ARMY", "LIVE", "POWER", "ALL"].map(x => `<i>${x}</i>`).join("")}</div></div><div class="cx-col">${PK.slice(3).map((x, i) => card(x, i + 3)).join("")}</div>`;
+    const ph = $(".pk-ph", pk), st = mount($("canvas", pk), { color: GR }), bs = $$(".cx-s", pk), tabs = $$(".pk-nav i", pk), NAV = [0, 1, 4, 4, 0, 3];
+    let at = 0, held = false, vis = false, tm = 0;
+    const pick = i => {
+      at = i; const x = PK[i]; ph.style.setProperty("--c", x[1]); ph.classList.toggle("army", !!x[5]); $(".pk-in", pk).innerHTML = x[6];
+      Object.assign(st, { color: x[1], voice: i === 0 ? "listen" : "", busy: i === 1 || i === 2, ask: i === 4 });
+      bs.forEach((b, n) => { b.classList.toggle("on", n === i); b.setAttribute("aria-pressed", String(n === i)); }); tabs.forEach((t, n) => t.classList.toggle("on", n === NAV[i]));
+      ph.classList.remove("in"); void ph.offsetWidth; ph.classList.add("in"); clearTimeout(tm); if (!reduced) tm = setTimeout(() => { if (!held && vis) pick((at + 1) % PK.length); }, 5200);
+    };
+    pk.addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) { held = true; pick(+b.dataset.i); } });
+    seen(pk, v => { const was = vis; vis = v; if (v && !was) pick(at); }, "-12% 0px");
+  }
+
   /* ───────── the agent army: pick an agent and watch the orb take its colour ───────── */
   const RT = [
     ["jarvis", "Where am I?", "Runs the conversation and answers from your live location.", "Answers aloud"],
@@ -260,8 +307,10 @@
 
   /* ───────── capability explorer ───────── */
   const EX = [
-    ["Human × AI", "core", "#4dffff", '<circle cx="12" cy="12" r="8"/><path d="M9.500 10.500v3M14.500 10.500v3M12 1v1.500M12 21.500V23M1 12h1.500M21.500 12H23"/>', "Six senses around one face, the conversation, running work, and what waits for your yes.", "what can you do right now?"],
-    ["Voice control", "hyperdrive", OR, '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', "Say it and it's done. Simple commands run instantly; bigger ones become a task you can watch and stop.", "new tab, then go to github.com"],
+    ["The core", "core", "#4dffff", '<circle cx="12" cy="12" r="8"/><path d="M9.500 10.500v3M14.500 10.500v3M12 1v1.500M12 21.500V23M1 12h1.500M21.500 12H23"/>', "Six senses around one face, the conversation, running work, and what waits for your yes.", "what can you do right now?"],
+    ["Voice control", "hyperdrive", OR, '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', "Say it and it's done. \"Open the calendar\", \"okay, close it\": small orders run at once, without an AI. Bigger ones become a task you can watch and stop.", "new tab, then go to github.com"],
+    ["Mission Swarm", "swarm", "#4dffff", '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="3.500" r="1.500"/><circle cx="19.500" cy="8" r="1.500"/><circle cx="19.500" cy="16" r="1.500"/><circle cx="12" cy="20.500" r="1.500"/><circle cx="4.500" cy="16" r="1.500"/><circle cx="4.500" cy="8" r="1.500"/>', "One goal, ten minds, one answer. Each agent reads its own live data at the same moment, and every fact names its source.", "plan my next 24 hours"],
+    ["Free AI models", "models", "#a78bfa", '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9.500 9.500h5v5h-5zM9 6V2.500M15 6V2.500M9 21.500V18M15 21.500V18M6 9H2.500M6 15H2.500M21.500 9H18M21.500 15H18"/>', "29 free models for your own PC, one press each, with maker, licence and size. No internet needed once they are there.", "open the model library"],
     ["Command centre", "dashboard", CY, '<rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 9h18M10 9v10"/>', "Your agenda, mail, security, devices, news and weather in one live view.", "brief me"],
     ["Live Earth", "earth", "#3b82f6", '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', "The real planet with today's clouds, city lights and live events. Zoom in and you dive to street level.", "show me Tokyo on the map"],
     ["Disaster watch", "disaster", RD, '<path d="M12 3l9.500 17h-19z"/><path d="M12 10v4M12 17v.200"/>', "Quakes, storms, fires and official alerts as they arrive, sized by severity.", "anything dangerous near me?"],
@@ -316,7 +365,7 @@
     chip.addEventListener("click", () => {
       const a = (n * 4 + 1) % 9, b = (n * 7 + 5) % 9 === a ? (a + 3) % 9 : (n * 7 + 5) % 9; n++;
       qs.forEach((e, i) => e.classList.toggle("on", i === a || i === b));
-      hint.textContent = n % 2 ? `Qubits ${a + 1} and ${b + 1} are entangled: measure one and you know about the other` : `Now ${a + 1} and ${b + 1} share one state. Ask DOOM why that matters for encryption`;
+      hint.textContent = n % 2 ? `Cells ${a + 1} and ${b + 1} are linked: measure one and you know about the other` : `Now ${a + 1} and ${b + 1} act as one. Ask DOOM why that matters for your passwords`;
     });
     if (!reduced) addEventListener("pointermove", e => { chip.style.setProperty("--qz", (e.clientX / innerWidth - 0.5) * 16 + "deg"); chip.style.setProperty("--qx", (0.5 - e.clientY / innerHeight) * 14 + "deg"); }, { passive: true });
   }

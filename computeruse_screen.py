@@ -6,8 +6,11 @@ same physical-pixel space (correct at 125 % / 150 % scaling and across monitors,
 monitors left of / above the primary with negative coordinates). Mouse input goes through
 SetCursorPos + mouse_event (never MOUSEEVENTF_ABSOLUTE, which only spans the primary screen);
 text through SendInput KEYEVENTF_UNICODE (any language); key combos through pyautogui.
+v10.2.1: `Place` is asked right before every press. The approval gate has judged a window; if another one is in front by then, or the operator has said
+STOP or PAUSE, the press does not happen.
 
-macOS: pyautogui + mss work once the app running BUCS (Terminal / iTerm / Python) has
+macOS: text as key events that carry the letter itself (any language, any keyboard layout; until v10.2.0 every letter outside English was lost, and it was
+nine letters per second). A text with line breaks goes to its program only (`Place.begin`). pyautogui + mss work once the app running BUCS (Terminal / iTerm / Python) has
 Accessibility and Screen Recording permission. mss captures Retina bitmaps at 2× while
 input uses points, so coordinates are always mapped against the monitor rect (points).
 
@@ -20,14 +23,17 @@ import ctypes
 import io
 import os
 import platform
+import re
 import sys
 import threading
 import time
 
-from computeruse_core import Frame, avoid_corners, fit_size, in_corner
+import frontwin
+from computeruse_core import TERMINALS, ActionError, Frame, Halted, Moved, avoid_corners, fit_size, in_corner, pieces
 
 SYSTEM = platform.system()          # "Windows" | "Darwin" | "Linux"
 IS_WIN, IS_MAC = SYSTEM == "Windows", SYSTEM == "Darwin"
+BUNDLE = 16                          # letters of a text that are sent at once
 _dpi_done = False
 _lock = threading.RLock()
 
@@ -273,6 +279,109 @@ if IS_WIN:
     _ME = {"left": (0x0002, 0x0004), "right": (0x0008, 0x0010), "middle": (0x0020, 0x0040)}
 
 
+# Another computer in a window: there only real keys arrive, not letters
+REMOTE = re.compile(r"parallels|vmware|virtual ?box|\butm\b|qemu|remote desktop|windows app|citrix|horizon|teamviewer|anydesk|screen sharing|jump desktop|\bvnc", re.I)
+
+
+class Place:
+    """Where the next press belongs: the window (Windows) or the program (Mac) that the gate has just judged, in the "hwnd" of its answer.
+    `off` is true when the operator wants the hands to stop."""
+
+    def __init__(self, at: dict | None = None, off=None) -> None:
+        self.at, self.off = at or {}, off
+        self.to = self.at.get("hwnd") or 0
+        self.alone, self.caret, self.scene = 0, None, None    # Mac: the program that gets the keys and nobody else; its cursor before the first letter; its window
+
+    def go_on(self, done: int = 0) -> None:
+        if self.off is not None and self.off():
+            raise Halted(done)
+
+    def begin(self, text: str) -> None:
+        """A Mac hands every key to whoever has the keyboard at that moment. Measured on three of them: a question of macOS that came up in the middle of
+        a text was answered with "Allow" by the next line break, 12 times out of 12. So a text of several lines goes to its program directly, where that
+        program takes it (it says where its cursor is, so `arrived` can see that). For everything else the look right before the press has to do."""
+        if not IS_MAC or not self.to:
+            return
+        import frontmac
+        app = self.at.get("app") or ""
+        self.scene = frontmac.scene(self.to)
+        if self.at.get("lines") and re.search(r"[\r\n]", text) and app.lower() not in TERMINALS and not REMOTE.search(app):
+            self.caret = frontmac.caret(self.to)
+            self.alone = self.to if self.caret else 0
+
+    def arrived(self, seconds: float = 1.5) -> bool:
+        """After the first letters: has the cursor moved? If not, this program only takes keys from the keyboard."""
+        import frontmac
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if frontmac.caret(self.to) != self.caret:
+                return True
+            time.sleep(0.01)
+        self.alone = 0
+        return False
+
+    def keys(self, done: int = 0, line: bool = False) -> None:
+        """Right before a press; `line`: it is a line break, which would press a button."""
+        self.go_on(done)
+        if self.to and IS_WIN and frontwin.front() != self.to:
+            raise Moved(done)
+        if self.to and IS_MAC:
+            import frontmac
+            if not self.alone:
+                has = frontmac.holder()
+                if has != self.to if has else frontmac.asking():
+                    raise Moved(done)
+            if line and self.scene and not frontmac.same_scene(self.scene, frontmac.scene(self.to)):
+                raise Moved(done)                             # the program has opened a window or a question of its own
+
+    def click(self, x: int, y: int) -> None:
+        self.go_on()
+        if self.to and IS_WIN and frontwin.at(x, y) != self.to:
+            raise Moved()
+        if IS_MAC:
+            import frontmac
+            if frontmac.asking(x, y) not in (0, self.to):
+                raise Moved()
+
+
+class MacKeys:
+    """Key events of macOS that carry the letter itself. With `pid` they go to that program and to nobody else."""
+    RETURN, TAB, SHIFT = 36, 48, 0x20000
+
+    def __init__(self, codes: dict | None = None) -> None:
+        from ctypes import c_bool, c_int32, c_uint16, c_uint32, c_uint64, c_ulong, c_void_p
+        self.cg = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
+        self.cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+        for lib, name, res, args in ((self.cg, "CGEventCreateKeyboardEvent", c_void_p, [c_void_p, c_uint16, c_bool]), (self.cg, "CGEventKeyboardSetUnicodeString", None, [c_void_p, c_ulong, c_void_p]),
+                                     (self.cg, "CGEventSetFlags", None, [c_void_p, c_uint64]), (self.cg, "CGEventPost", None, [c_uint32, c_void_p]),
+                                     (self.cg, "CGEventPostToPid", None, [c_int32, c_void_p]), (self.cf, "CFRelease", None, [c_void_p])):
+            f = getattr(lib, name)
+            f.restype, f.argtypes = res, args
+        self.codes = codes or {}                              # the key a letter has on an American keyboard: for programs that look at keys
+
+    def press(self, code: int, letter: str = "", flags: int = 0, pid: int = 0) -> None:
+        units = letter.encode("utf-16-le")
+        for down in (True, False):
+            e = self.cg.CGEventCreateKeyboardEvent(None, code, down)
+            self.cg.CGEventSetFlags(e, flags)                 # what the operator is holding down at this moment does not belong to it
+            if units:
+                self.cg.CGEventKeyboardSetUnicodeString(e, len(units) // 2, (ctypes.c_uint16 * (len(units) // 2)).from_buffer_copy(units))
+            if pid:
+                self.cg.CGEventPostToPid(pid, e)
+            else:
+                self.cg.CGEventPost(0, e)
+            self.cf.CFRelease(e)
+
+    def write(self, some: str, pid: int = 0) -> None:
+        for c in pieces(some, 1):                             # one letter at a time: six boxes for six digits each get theirs
+            if c in ("\n", "\r", "\r\n", "\t"):
+                self.press(self.TAB if c == "\t" else self.RETURN, pid=pid)
+            else:
+                low = c.lower()
+                self.press(self.codes.get(low) or 0, c, self.SHIFT if c != low or c in '~!@#$%^&*()_+{}|:"<>?' else 0, pid)
+            time.sleep(0.0005)
+
+
 class Input:
     """Synthetic mouse/keyboard. Every pointer target passes avoid_corners so the fail-safe
     corner always means a human. Raises pyautogui.FailSafeException on a corner stop."""
@@ -281,6 +390,7 @@ class Input:
         self.pg = _pyautogui()
         self.primary = primary_rect()
         self.last_set: tuple[int, int] | None = None
+        self.mac = MacKeys({k: v for k, v in self.pg.platformModule.keyboardMapping.items() if len(k) == 1 and v is not None}) if IS_MAC else None
 
     def _key(self, k: str) -> str:
         if k == "win":
@@ -329,10 +439,11 @@ class Input:
         else:
             (self.pg.mouseDown if down else self.pg.mouseUp)(button=which)
 
-    def click(self, x: int, y: int, button: str = "left", count: int = 1, mods: list[str] | None = None) -> None:
+    def click(self, x: int, y: int, button: str = "left", count: int = 1, mods: list[str] | None = None, place: Place | None = None) -> None:
         mods = mods or []
         self.move(x, y)
         time.sleep(0.05)
+        (place or Place()).click(*self.cursor())
         self._hold(mods)
         try:
             for i in range(count):
@@ -372,46 +483,65 @@ class Input:
         else:
             self.pg.hscroll(amount * (1 if direction == "right" else -1))
 
-    def type_text(self, text: str) -> None:
-        self._failsafe()
-        if not IS_WIN:
-            self.pg.write(text, interval=0.01)
-            return
-        send = ctypes.windll.user32.SendInput
-        for ch in text:
-            if ch == "\n":
-                self.pg.press("enter")
-                continue
-            if ch == "\t":
-                self.pg.press("tab")
-                continue
-            units = ch.encode("utf-16-le")
-            for i in range(0, len(units), 2):
-                code = int.from_bytes(units[i:i + 2], "little")
-                arr = (_INPUT * 2)()
-                for j, flags in enumerate((0x0004, 0x0004 | 0x0002)):      # UNICODE, UNICODE|KEYUP
-                    arr[j].type = 1
-                    arr[j].u.ki = _KEYBDINPUT(0, code, flags, 0, 0)
-                send(2, arr, ctypes.sizeof(_INPUT))
-            time.sleep(0.008)
+    def type_text(self, text: str, place: Place | None = None) -> None:
+        """Small bundles. Before each one: the corner, STOP and PAUSE, and whether the window is still the one the text is meant for."""
+        place, done = place or Place(), 0
+        real = IS_MAC and REMOTE.search(place.at.get("app") or "")
+        place.begin(text)
+        for some in pieces(text, BUNDLE):
+            self._failsafe()
+            place.keys(done, some[0] in "\r\n")
+            self._write(some, place.alone, real)
+            if place.alone and not done and not place.arrived():
+                self._write(some)
+            done += len(some)
 
-    def key(self, keys: list[str], repeat: int = 1) -> None:
-        self._failsafe()
+    def _write(self, some: str, only: int = 0, real: bool = False) -> None:
+        """A few letters, or one line break or Tab. `only`: for this program on a Mac; `real`: the keys of the keyboard instead of letters."""
+        if IS_MAC and not real:
+            self.mac.write(some, only)
+            return
+        if not IS_WIN:
+            lost = sorted(set(some) - set("\r\n\t") - {c for c in some if self.pg.isValidKey(c)})
+            if lost:
+                raise ActionError(f"this window only takes the keys of the keyboard, and there is none for {' '.join(lost)}")
+            self.pg.write("\n" if some == "\r\n" else some, interval=0.01)
+            return
+        vk = {"\n": 0x0D, "\r": 0x0D, "\r\n": 0x0D, "\t": 0x09}.get(some)
+        units = [(vk, 0, 0)] if vk else [(0, u, 0x0004) for u in memoryview(some.encode("utf-16-le")).cast("H")]        # a key, or KEYEVENTF_UNICODE
+        arr = (_INPUT * (len(units) * 2))()
+        for i, (v, scan, flags) in enumerate(units):
+            for j, up in enumerate((0, 0x0002)):
+                arr[2 * i + j].type = 1
+                arr[2 * i + j].u.ki = _KEYBDINPUT(v, scan, flags | up, 0, 0)
+        if ctypes.windll.user32.SendInput(len(arr), arr, ctypes.sizeof(_INPUT)) != len(arr):
+            raise ActionError("Windows did not accept the keys (the window belongs to an administrator program)")
+        frontwin.taken(frontwin.front(), len(units))          # nothing is sent ahead of the program: what waits is lost when another window comes
+
+    def key(self, keys: list[str], repeat: int = 1, place: Place | None = None) -> None:
         ks = [self._key(k) for k in keys]
         for _ in range(repeat):
-            if len(ks) == 1:
+            self._failsafe()
+            (place or Place()).keys()
+            if len(ks) == 1 and len(ks[0]) == 1 and IS_MAC:
+                self.mac.write(ks[0])                         # the letter, wherever it is on this keyboard
+            elif len(ks) == 1:
                 self.pg.press(ks[0])
             else:
                 self.pg.hotkey(*ks, interval=0.03)
             time.sleep(0.03)
 
-    def hold_key(self, keys: list[str], seconds: float) -> None:
+    def hold_key(self, keys: list[str], seconds: float, place: Place | None = None) -> None:
         self._failsafe()
+        place, end = place or Place(), time.monotonic() + seconds
+        place.keys()
         ks = [self._key(k) for k in keys]
         for k in ks:
             self.pg.keyDown(k)
         try:
-            time.sleep(seconds)
+            while time.monotonic() < end:
+                time.sleep(min(0.05, max(0.0, end - time.monotonic())))
+                place.go_on()
         finally:
             for k in reversed(ks):
                 self.pg.keyUp(k)

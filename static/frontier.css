@@ -47,7 +47,7 @@
 .hd-stream { max-height: 260px; overflow: auto; display: flex; flex-direction: column; gap: .35rem; }
 .hd-run { border: 1px solid var(--panel-edge); border-left: 3px solid var(--accent); border-radius: 8px; padding: .4rem .55rem; background: rgba(255, 255, 255, .02); font-size: .72rem; }
 .hd-run.hd-done { border-left-color: var(--success); } .hd-run.hd-failed, .hd-run.hd-refused { border-left-color: var(--error); }
-.hd-run.hd-cancelled, .hd-run.hd-needs-supervision { border-left-color: var(--warn); }
+.hd-run.hd-cancelled, .hd-run.hd-stopped, .hd-run.hd-needs-supervision { border-left-color: var(--warn); }
 .hd-rh { display: flex; justify-content: space-between; gap: .5rem; } .hd-rh span { color: var(--text-dim); font-size: .62rem; white-space: nowrap; }
 .hd-step { font-family: var(--font-mono, monospace); font-size: .66rem; color: var(--text-dim); padding-left: .4rem; } .hd-step.bad { color: var(--error); }
 .hd-step i { color: var(--accent); font-style: normal; } .hd-note { font-size: .66rem; color: var(--warn); margin-top: .2rem; }

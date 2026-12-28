@@ -75,8 +75,9 @@
 <script>
   if (window.BucsOrb) BucsOrb.mount(document.getElementById('orb'), { color: BucsOrb.AGENTS.jarvis });
   const msg = document.getElementById('msg');
+  const NEXT = new URLSearchParams(location.search).get('next') === '/m' ? '/m' : '/';      // only these two, never an address from outside
   fetch('/api/auth/status').then(r=>r.json()).then(s=>{
-    if (s.authenticated) { location.href = '/'; return; }
+    if (s.authenticated) { location.href = NEXT; return; }
     if (!s.password_set) {
       msg.textContent = 'remote access is disabled — set a password on the host machine first';
       document.getElementById('go').disabled = true;
@@ -92,7 +93,7 @@
         headers:{'content-type':'application/json'},
         body: JSON.stringify({ password: document.getElementById('pw').value }) });
       const d = await r.json();
-      if (d.ok) { msg.textContent = 'access granted — opening command center…'; location.href = '/'; return; }
+      if (d.ok) { msg.textContent = 'access granted — opening command center…'; location.href = NEXT; return; }
       msg.className = 'msg err'; msg.textContent = d.error || 'authentication failed';
     } catch (err) { msg.className = 'msg err'; msg.textContent = 'server unreachable'; }
     go.disabled = false;

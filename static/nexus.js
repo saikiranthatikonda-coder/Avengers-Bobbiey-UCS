@@ -25,8 +25,8 @@
   /* v10.2 · every place on the page by the names people use for it, the small cards too: the same keys and words as the spoken commands (DASH_TARGETS in
      app.js, VOICE_SECTIONS and ALONE_SECTIONS in intents.py; a test keeps them equal) */
   const PLACES = {
-    core: ["HUMAN × AI CONNECTION", "sidekick core|core|human x ai connection|human ai connection|human by ai connection|ai connection|connection center|connection centre|command center|command centre|senses"],
-    hyperdrive: ["HYPERDRIVE", "hyper drive"], mind: ["AGENT MIND", "mind"], forge: ["ROUTINE FORGE", "routines|forge"], swarm: ["MISSION SWARM", "swarm"], frontier: ["AI FRONTIER", "frontier"],
+    core: ["HOMOSAPIEN × SUPER INTELLIGENCE", "sidekick core|core|homosapien x super intelligence|homo sapien x super intelligence|homosapien super intelligence|super intelligence|human x ai connection|human ai connection|human by ai connection|ai connection|connection center|connection centre|command center|command centre|senses"],
+    hyperdrive: ["HYPERDRIVE", "hyper drive"], mind: ["AGENT MIND", "mind"], forge: ["ROUTINE FORGE", "routines|forge"], swarm: ["MISSION SWARM", "swarm"], models: ["MODEL LIBRARY", "ai models|models"], mobile: ["MOBILE COMMAND", "mobile app|phone app|my phone"], frontier: ["AI FRONTIER", "frontier"],
     arena: ["MODEL ARENA", "arena"], truth: ["TRUTH ENGINE", "truth"], horizon: ["HORIZON", "next 24 hours"], globalmap: ["GLOBAL ACTIVITY MAP", "global map|activity map|world map|globe|earth|map|satellite"],
     weather: ["WEATHER", "forecast|weather forecast|rain|temperature"], news: ["WORLD FEED", "news|news feed|headlines"], agenda: ["AGENDA", "calendar|schedule|meetings"], camera: ["OPERATOR CAMERA", "camera|webcam"],
     roster: ["AGENT ARMY", "roster|agents|avengers|army|team"], network: ["NETWORK", "internet|wifi"], brief: ["SITUATION BRIEF", "brief"], trips: ["TRIPS", "flights"], osint: ["OSINT THEATRE", "osint|osint theater|world monitor|intelligence theatre"],

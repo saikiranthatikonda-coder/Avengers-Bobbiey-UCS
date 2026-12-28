@@ -78,7 +78,7 @@ LOOPBACK = ("127.0.0.1", "::1", "localhost")
 # /phone/twilio/: telephony webhooks reach BUCS through the owner's tunnel; phone.py verifies the
 # provider signature on every request (HMAC), so no session is needed there.
 PUBLIC_PATHS = ("/login", "/api/auth/login", "/api/auth/status", "/phone/twilio/",
-                "/static/", "/landing", "/api/waitlist", "/favicon.ico")
+                "/static/", "/sw.js", "/landing", "/api/waitlist", "/favicon.ico")
 
 
 def _is_loopback(host: str | None) -> bool:
@@ -100,7 +100,7 @@ def _authed(request: Request) -> bool:
     hdr = request.headers.get("authorization", "")
     if hdr.startswith("Bearer ") and AUTH.verify_api_token(hdr[7:].strip()):
         return True
-    return AUTH.verify_session(request.cookies.get("bucs_session", ""))
+    return AUTH.verify_session(request.cookies.get("bucs_session", "")) or AUTH.phone(request.cookies.get("bucs_phone", "")) is not None
 
 
 @asynccontextmanager
@@ -737,7 +737,7 @@ async def command(req: CommandReq, request: Request):
         return {"ok": False, "error": f"Unknown agent: {req.agent}", "available": list(state["team"].keys())}
     src = req.source if req.source in ("text", "ui", "api") else "text"
     cmd = await state["engine"].submit(req.text, source=src, agent=req.agent, speak=req.speak,
-                                       host=_host_only(request))
+                                       host=_hands(request))
     return {"ok": True, "id": cmd.id}
 
 
@@ -2117,6 +2117,15 @@ def _host_only(request: Request) -> bool:
     return _is_loopback(request.client.host if request.client else "")
 
 
+def _hands(request: Request) -> bool:
+    """May this request give orders to the computer itself and answer its approvals? This PC, or a phone the operator gave FULL CONTROL
+    at this PC (mobile.py), and that only over https. Everything else that is host-only stays host-only."""
+    if _host_only(request):
+        return True
+    p = AUTH.phone(request.cookies.get("bucs_phone", ""))
+    return bool(AUTH.password_set and p and p["control"] and request.url.scheme == "https")
+
+
 def _exit_soon(reason: str) -> None:
     """Flag the launcher (shutdown = close, restart = relaunch), then stop uvicorn
     the same way Ctrl+C does, so the lifespan shuts every subsystem down cleanly."""
@@ -2163,10 +2172,11 @@ state["exit_soon"] = _exit_soon                                # SELF-HEALING re
 import importlib  # noqa: E402
 
 FEATURE_MODULES = ("addons", "disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
-                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "sidekick", "hotline", "eyes", "mouth", "homelink", "reflex", "webhands", "programs", "connection", "liveline")
+                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "sidekick", "hotline", "eyes", "mouth", "homelink", "reflex", "webhands", "programs", "connection", "liveline", "mobile")
 state["app"] = app            # v9.17: section readers (dashboard_context) need the ASGI app for live snapshots
 _feature_ctx = {"state": state, "app": app, "audit": lambda action, detail="": _audit(action, detail),
                 "commander": lambda: _commander(), "host_only": lambda request: _host_only(request),
+                "hands": lambda request: _hands(request), "auth": AUTH,
                 "ws_gate": lambda ws: _ws_refused(ws)}
 for _name in FEATURE_MODULES:
     try:
@@ -2917,7 +2927,7 @@ def _ws_refused(ws: WebSocket) -> int:
     if not _is_loopback(client):
         cookie = ws.cookies.get("bucs_session", "")
         token = ws.query_params.get("token", "")
-        if not (AUTH.password_set and (AUTH.verify_session(cookie)
+        if not (AUTH.password_set and (AUTH.verify_session(cookie) or AUTH.phone(ws.cookies.get("bucs_phone", "")) is not None
                                        or AUTH.verify_api_token(token))):
             return 1008
     lic = state.get("licensing")

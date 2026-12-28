@@ -1,4 +1,4 @@
-"""HUMAN × AI CONNECTION (v10): what BUCS can hear, say, see, do, reach and think right now, in one place.
+"""HOMOSAPIEN × SUPER INTELLIGENCE (v10): what BUCS can hear, say, see, do, reach and think right now, in one place.
 
 GET  /api/connection          the six senses, the conversation, what is running and what waits for the operator
 POST /api/connection/test     {"sense": listen | speak | see | act | browser | home | think | local}: a real check, measured here
@@ -394,7 +394,7 @@ def build_router(ctx) -> APIRouter:
 
     @r.get("/api/connection")
     async def co_state(request: Request):
-        return nethttp.quick_json(snapshot(st, ctx["commander"]() and ctx["host_only"](request)))
+        return nethttp.quick_json(snapshot(st, ctx["commander"]() and (ctx.get("hands") or ctx["host_only"])(request)))
 
     @r.post("/api/connection/test")
     async def co_test(p: Pick, request: Request):

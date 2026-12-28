@@ -262,7 +262,7 @@ AI|reply to my last email
 AI|tell me a joke about robots
 AI|remind me to check my email at 5
 AI|good morning
-AI|thanks
+native|thanks
 remember/AI|remember that I prefer short answers
 AI|do you remember the title of that film?
 AI|remember the Titans is a good film, right?

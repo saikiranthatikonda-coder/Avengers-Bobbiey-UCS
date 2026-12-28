@@ -92,7 +92,7 @@
       text = (text || "").trim(); if (!text) return;
       $("hd-live").textContent = "› " + text; setState("working", "WORKING");
       const r = await post("/api/hyperdrive/go", { text });
-      if (!r.ok) { setState("error", "REFUSED"); $("hd-live").innerHTML = `<span class="hd-err">${esc(r.error || "refused")}</span>`; setTimeout(() => setState("idle", "READY"), 2600); }
+      if (!r.ok) { setState("error", { stopped: "STOPPED", failed: "FAILED" }[r.status] || "REFUSED"); $("hd-live").innerHTML = `<span class="hd-err">${esc(r.error || "refused")}</span>`; setTimeout(() => setState("idle", "READY"), 2600); }
       else if (r.mode === "countdown") countdown(r.pending);
       else if (r.mode === "instant") { setState("done", `${Math.round(r.run.ms)} ms`); setTimeout(() => setState("idle", "READY"), 2200); }
       else if (r.mode === "agent") { setState("thinking", "AI DRIVING"); pollCU(); }

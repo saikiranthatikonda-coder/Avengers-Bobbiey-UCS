@@ -100,7 +100,7 @@
   function fullscreen(m) {
     if (m.on === false) { leaveFull(); log("full screen off"); return; }
     if (m.target === "camera") { if (window.CamFS) window.CamFS.enter(); return; }
-    const el = $(SECTION_SEL[m.target] || "");
+    const el = $(SECTION_SEL[m.target] || (typeof DASH_TARGETS !== "undefined" && DASH_TARGETS[m.target]) || "#none");      // v10.3: every section, not only a dozen
     if (!el) { log(`full screen: no “${esc(m.target)}” section on this dashboard`, "warn"); return; }
     // a block that nobody has scrolled to yet still waits, see-through and shifted, for its entrance (fx.js): inside it nothing can fill the screen
     const waits = el.closest(".fx-pend"); if (waits) waits.classList.remove("fx-pend");
@@ -118,6 +118,65 @@
       e.preventDefault(); unfill(); dispatchEvent(new Event("resize"));
     }
   });
+  // ── v10.3 · native actions (acts.py): "close it", "go back", "camera off", "refresh the news", "press SCAN" ──
+  const place = t => (typeof DASH_TARGETS !== "undefined" && DASH_TARGETS[t] && document.querySelector(DASH_TARGETS[t])) || null;
+  const boxOf = el => el && (el.closest(".ss-shell") || el.closest("section.panel, [id$='-mount'], .bs-card") || el);
+  const seen = e => !e.disabled && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
+  function flash(el) { el.classList.add("flash-target"); setTimeout(() => el.classList.remove("flash-target"), 1400); }
+  function goBack() {
+    clearTimeout(goSee.t);                                    // its second look would pull the page to the place that was just left
+    leaveFull(); if (window.SectionShell) window.SectionShell.close();
+    if (typeof wasAt === "undefined" || !wasAt.length) return false;
+    scrollTo({ top: wasAt.pop(), behavior: document.hidden ? "instant" : "smooth" }); return true;
+  }
+  // whatever lies on top of the page, the top one first; `all`: every one of them
+  function closeTop(all) {
+    let n = 0;
+    const shut = [() => window.Nexus && !$("#nexus")?.hidden && $("#nexus") ? (window.Nexus.close(), 1) : 0,
+      () => { const c = $("#cx-modal:not([hidden])"); if (!c) return 0; c.hidden = true; return 1; },
+      () => { const t = $("#tool-modal:not([hidden])"); if (!t) return 0; closeToolModal(); return 1; },                       // eslint-disable-line no-undef
+      () => { if (!document.fullscreenElement && !document.querySelector(".camfs-on, .gm-fs, .im-fs, .voice-fs")) return 0; leaveFull(); return 1; },
+      () => (window.SectionShell && window.SectionShell.close() ? 1 : 0),
+      () => { const d = [...document.querySelectorAll(".s98-drawer:not([hidden])")].filter(seen); d.forEach(x => { x.hidden = true; }); return d.length; }];
+    for (const f of shut) { n += f(); if (n && !all) break; }
+    return n;
+  }
+  function closeSection(t) {
+    const el = place(t); if (!el) return false;
+    closeTop(true);
+    const sec = el.closest(".ss-shell > section") || el;
+    if (window.SectionShell) window.SectionShell.collapse(sec, true);
+    goBack(); return true;
+  }
+  function refresh(t) {
+    const box = boxOf(place(t)), b = box && [...box.querySelectorAll("button")].find(x => seen(x) && (/refresh|reload/i.test(`${x.id} ${x.title} ${[...x.attributes].map(a => a.value).join(" ")}`) || /^[\s↻⟳]*(refresh|re-check)?[\s↻⟳]*$/i.test(x.textContent) && /[↻⟳]/.test(x.textContent)));
+    if (b) { b.click(); flash(box); return "its own refresh button"; }
+    dispatchEvent(new Event("bucs-reboot"));
+    if (box) flash(box);
+    return "every section reads its data again";
+  }
+  const words = s => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  // the button that is called so: the whole name before its beginning, its beginning before a part of it; what is on the screen before the rest
+  function press(m) {
+    const want = words(m.label), box = m.target ? boxOf(place(m.target)) : document;
+    let best = null, top = 0;
+    for (const b of box ? box.querySelectorAll("button, a[href], [role=button], [role=tab], summary, label.switch") : []) {
+      if (!seen(b)) continue;
+      for (const [i, n] of [b.getAttribute("aria-label"), b.innerText, b.title].entries()) {        // innerText: two lines are two words
+        const w = words(n); if (!w || w.length > 90) continue;
+        let s = w === want ? 100 : w.startsWith(want + " ") ? 70 : want.length > 3 && ` ${w} `.includes(` ${want} `) ? 45 : 0;
+        if (!s) continue;
+        const r = b.getBoundingClientRect(); s += (r.bottom > 0 && r.top < innerHeight ? 12 : 0) - i * 3 - Math.min(8, w.length / 12);
+        if (s > top) { top = s; best = b; }
+      }
+    }
+    if (!best) return tell(`There is no button called “${m.label}”${m.target ? " in that section" : " on this page"}.`, true);
+    const name = (best.getAttribute("aria-label") || best.innerText || "").replace(/\s+/g, " ").trim().slice(0, 60);
+    if (/\b(approve|allow|authori[sz]e|grant)\b/i.test(name)) return tell(`“${name}” is an approval: that is your click.`, true);
+    if (!m.sure && /\b(delete|remove|erase|reset|wipe|send|pay|buy|publish|ship|uninstall|restart|shut ?down|revoke|emergency|rotate)\b/i.test(name)) return tell(`“${name}” changes something for good. Say its full name to be asked first.`, true);
+    goSee(best); flash(best); best.click(); tell(`Pressed “${name}”.`);
+  }
+  function tell(t, bad) { log(esc(t), bad ? "warn" : ""); if (bad && typeof orderNote === "function") orderNote("", t); }     // eslint-disable-line no-undef
   // "next section" / "previous section": the dashboard's top-level blocks, in page order
   function stepSection(dir) {
     const blocks = [...document.querySelectorAll("body > header, body > main > *, body > section")]
@@ -174,6 +233,21 @@
         log(m.on === false ? "operator view off" : "operator view on · camera docked beside the dashboard");
       } else if (m.action === "fullscreen") {
         fullscreen(m);
+      } else if (m.action === "close-section") {
+        log(closeSection(m.target) ? `${esc(m.target)} closed` : `no section called ${esc(m.target)}`);
+      } else if (m.action === "close-top") {
+        log(closeTop(m.all) ? "closed" : "nothing lay on top of the page");
+      } else if (m.action === "back") {
+        log(goBack() ? "back where you were" : "this is where you started");
+      } else if (m.action === "refresh") {
+        log(`refresh: ${refresh(m.target)}`);
+      } else if (m.action === "press") {
+        press(m);
+      } else if (m.action === "camera") {
+        if (m.on) { const c = $("#operator-cam"); if (c) { if (typeof wasAt !== "undefined") wasAt.push(scrollY); goSee(c); } await startCamera(); }     // eslint-disable-line no-undef
+        else { if (window.CamFS && window.CamFS.active) window.CamFS.exit(); if (window.OperatorView && window.OperatorView.active) window.OperatorView.off(); stopCamera(); }     // eslint-disable-line no-undef
+      } else if (m.action === "map-zoom") {
+        const el = mapEl(), b = el && el.querySelector(`[data-sa="${m.dir > 0 ? "in" : "out"}"]`); if (b) { showMap(); b.click(); b.click(); }
       } else if (m.action === "section") {
         const SS = window.SectionShell;
         if (SS && SS.list().some(s => s.focused)) m.dir > 0 ? SS.next() : SS.prev(); else { makeRoom(); stepSection(m.dir > 0 ? 1 : -1); }

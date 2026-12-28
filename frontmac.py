@@ -16,7 +16,7 @@ import time
 from ctypes import POINTER, byref, c_bool, c_char_p, c_double, c_float, c_int32, c_int64, c_long, c_uint32, c_ulong
 from ctypes import c_void_p as Ptr
 
-from gatewords import asks
+from gatewords import asks, ASKERS
 
 MAC = sys.platform == "darwin"
 UTF8, TRUSTED_WAIT, PATIENCE = 0x08000100, 1.0, 2.0
@@ -44,8 +44,8 @@ def _load():
                 (cf, "CFStringCreateWithCString", Ptr, [Ptr, c_char_p, c_uint32]), (cf, "CFStringGetCString", c_bool, [Ptr, c_char_p, c_long, c_uint32]),
                 (cf, "CFGetTypeID", c_ulong, [Ptr]), (cf, "CFStringGetTypeID", c_ulong, []), (cf, "CFArrayGetTypeID", c_ulong, []), (cf, "CFArrayGetCount", c_long, [Ptr]),
                 (cf, "CFArrayGetValueAtIndex", Ptr, [Ptr, c_long]), (cf, "CFRetain", Ptr, [Ptr]), (cf, "CFRelease", None, [Ptr]),
-                (cf, "CFBooleanGetTypeID", c_ulong, []), (cf, "CFBooleanGetValue", c_bool, [Ptr]), (cf, "CFDictionaryGetValue", Ptr, [Ptr, Ptr]), (cf, "CFNumberGetValue", c_bool, [Ptr, c_long, Ptr]),
-                (ax, "CGWindowListCopyWindowInfo", Ptr, [c_uint32, c_uint32]), (ax, "CGRectMakeWithDictionaryRepresentation", c_bool, [Ptr, Ptr])):
+                (cf, "CFBooleanGetTypeID", c_ulong, []), (cf, "CFBooleanGetValue", c_bool, [Ptr]), (cf, "CFDictionaryGetValue", Ptr, [Ptr, Ptr]), (cf, "CFNumberGetValue", c_bool, [Ptr, c_long, Ptr]), (cf, "CFNumberGetTypeID", c_ulong, []),
+                (ax, "CGWindowListCopyWindowInfo", Ptr, [c_uint32, c_uint32]), (ax, "CGRectMakeWithDictionaryRepresentation", c_bool, [Ptr, Ptr]), (cf, "CFEqual", c_bool, [Ptr, Ptr])):
             f = getattr(lib, name)
             f.restype, f.argtypes = res, args
         whole = ax.AXUIElementCreateSystemWide()
@@ -131,8 +131,21 @@ def allowed() -> bool:
         return False
 
 
+def holder() -> int:
+    """The process that has the keyboard, as the system says it itself (about 1 ms), or 0 when it doesn't say. Spotlight has it without being the program in front."""
+    if not allowed():
+        return 0
+    a = _attr(Ref(_lib[0].AXUIElementCreateSystemWide()), "AXFocusedApplication")
+    return _owner(a) if a else 0
+
+
 def program() -> tuple[int, str]:
-    """(process, name) of the program in front."""
+    """(process, name) of the program that has the keyboard; of the one in front when the system doesn't say who has it."""
+    pid = holder()
+    file = _called(pid) if pid else ""
+    name = file if file.lower() in ASKERS else pid and _text(_app(pid), "AXTitle") or file
+    if name:
+        return pid, name
     try:
         who = subprocess.run(["lsappinfo", "front"], capture_output=True, text=True, timeout=2).stdout.strip()
         got = subprocess.run(["lsappinfo", "info", "-only", "pid,name", who], capture_output=True, text=True, timeout=2).stdout
@@ -162,6 +175,12 @@ def _app(pid: int) -> Ref | None:
 
 def _called(pid: int) -> str:
     """The name of a program by its number."""
+    try:
+        path = ctypes.create_string_buffer(4096)
+        if ctypes.CDLL("/usr/lib/libproc.dylib").proc_pidpath(int(pid), path, 4096) > 0:
+            return path.value.decode("utf-8", "replace").rsplit("/", 1)[-1]
+    except (OSError, AttributeError):
+        pass
     try:
         return subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True, timeout=2).stdout.strip().rsplit("/", 1)[-1]
     except (OSError, subprocess.SubprocessError):
@@ -204,21 +223,62 @@ def _first(e: Ref, deep: int = 4) -> str:
     return s
 
 
-def _menu(app: Ref, pid: int) -> str | None:
-    """An open menu has the keyboard, whatever else says so: the entry that Return would choose ("" = none yet), or None without an open menu."""
+def _screen() -> list[tuple[int, int, tuple]]:
+    """Every window on the screen, the topmost first: (process, layer, (x, y, width, height)). About 1 ms, and no program has to answer."""
     ax, cf = _lib
-    screen, n, rect = Ref(ax.CGWindowListCopyWindowInfo(1, 0)), c_int64(), (c_double * 4)()
+    seen, n, rect, out = Ref(ax.CGWindowListCopyWindowInfo(1, 0)), c_int64(), (c_double * 4)(), []
 
     def number(w, key):
         v = cf.CFDictionaryGetValue(w, _word(key))
-        return n.value if v and cf.CFNumberGetValue(v, 4, byref(n)) else None
+        return n.value if v and cf.CFNumberGetValue(v, 4, byref(n)) else 0
+    for i in range(cf.CFArrayGetCount(seen.p) if seen.p else 0):
+        w = cf.CFArrayGetValueAtIndex(seen.p, i)
+        box = cf.CFDictionaryGetValue(w, _word("kCGWindowBounds"))
+        there = tuple(rect) if box and ax.CGRectMakeWithDictionaryRepresentation(box, rect) else (0.0,) * 4
+        out.append((number(w, "kCGWindowOwnerPID"), number(w, "kCGWindowLayer"), there))
+    return out
+
+
+def asking(x: float | None = None, y: float | None = None) -> int:
+    """The process whose question of the system is on the screen, at this point if one is given, or 0. It can be there without having the keyboard."""
+    if not allowed():
+        return 0
+    for pid, layer, (l, t, w, h) in _screen():
+        if layer > 0 and w > 40 and h > 40 and (x is None or l <= x < l + w and t <= y < t + h) and _called(pid).lower() in ASKERS:
+            return pid
+    return 0
+
+
+def scene(pid: int) -> tuple:
+    """The window of this program that has its keyboard, the questions that hang on it, and whether Return presses a button there."""
+    app = _app(pid)
+    win = _attr(app, "AXFocusedWindow") if app else None
+    return win, len(_many(win, "AXSheets", 4)) if win else 0, bool(win and _attr(win, "AXDefaultButton"))
+
+
+def same_scene(a: tuple, b: tuple) -> bool:
+    return a[1:] == b[1:] and bool(a[0]) == bool(b[0]) and (not a[0] or bool(_lib[1].CFEqual(a[0].p, b[0].p)))
+
+
+def caret(pid: int) -> tuple | None:
+    """(letters in the control with the keyboard, start and length of what is selected), or None where it doesn't say. It changes when a key arrives."""
+    cf, app = _lib[1], _app(pid)
+    e = _attr(app, "AXFocusedUIElement") if app else None
+    count, at, n, r = _attr(e, "AXNumberOfCharacters") if e else None, _attr(e, "AXSelectedTextRange") if e else None, c_int64(), (c_long * 2)()
+    if count is None or at is None or cf.CFGetTypeID(count.p) != cf.CFNumberGetTypeID() or not cf.CFNumberGetValue(count.p, 4, byref(n)) or not _lib[0].AXValueGetValue(at.p, 4, r):
+        return None
+    return n.value, r[0], r[1]
+
+
+def _menu(app: Ref, pid: int) -> str | None:
+    """An open menu has the keyboard, whatever else says so: the entry that Return would choose ("" = none yet), or None without an open menu."""
+    ax = _lib[0]
     opened, chosen = False, None
-    for i in range(cf.CFArrayGetCount(screen.p) if screen.p else 0):
-        w = cf.CFArrayGetValueAtIndex(screen.p, i)
-        if number(w, "kCGWindowLayer") != MENU_LAYER or number(w, "kCGWindowOwnerPID") != pid:
+    for owner, layer, rect in _screen():
+        if layer != MENU_LAYER or owner != pid:
             continue
-        opened, box, v = True, cf.CFDictionaryGetValue(w, _word("kCGWindowBounds")), Ptr()
-        if chosen or not box or not ax.CGRectMakeWithDictionaryRepresentation(box, rect):
+        opened, v = True, Ptr()
+        if chosen or not rect[2]:
             continue
         if ax.AXUIElementCopyElementAtPosition(app.p, rect[0] + rect[2] / 2, rect[1] + min(16, rect[3] / 2), byref(v)) or not v.value:
             continue
@@ -300,6 +360,8 @@ def _reads(app: Ref, pid: int, name: str, out: dict) -> dict:
         return {**out, "kind": "menu", "name": entry}
     if e:
         out.update(kind=_kind(e), name=_name(e))
+        if _text(e, "AXRole") in ("AXTextArea", "AXWebArea"):
+            out["lines"] = True                              # a text of several lines belongs there
         if _text(e, "AXRole") in LISTS:
             out["name"] = _row(e)                             # the name of the list itself says nothing about what is selected
     box = win

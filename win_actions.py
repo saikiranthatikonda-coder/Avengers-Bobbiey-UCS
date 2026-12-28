@@ -19,6 +19,7 @@ when its window is there.
 import ctypes
 import os
 import platform
+import re
 import subprocess
 import threading
 import time
@@ -136,6 +137,56 @@ def switch_to(hwnd: int, name: str) -> dict:
     if frontwin.bring(hwnd):
         return {"ok": True, "say": f"{name} is in front.", "action": "switch", "target": name}
     return {"ok": False, "say": f"Windows did not let {name} come to the front."}
+
+
+def close_window(hwnd: int, name: str, wait: float = 1.2) -> dict:
+    """v10.3: like the X in its corner. The program closes itself and may ask about unsaved work; nothing is ever killed."""
+    if not IS_WIN:
+        return _unsupported("Closing windows")
+    from ctypes import wintypes as wt
+    user32 = ctypes.WinDLL("user32")
+    user32.PostMessageW.argtypes, user32.IsWindow.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM], [wt.HWND]
+    user32.IsWindowVisible.argtypes = [wt.HWND]
+    if not user32.PostMessageW(hwnd, 0x0112, 0xF060, 0):       # WM_SYSCOMMAND, SC_CLOSE
+        return {"ok": False, "say": f"Windows did not let me close {name}."}
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        if not user32.IsWindow(hwnd) or not user32.IsWindowVisible(hwnd):
+            return {"ok": True, "say": f"{name} is closed.", "action": "close", "target": name}
+        time.sleep(0.03)
+    return {"ok": True, "closed": False, "say": f"I asked {name} to close, and it is still open. It may want to know about unsaved work.", "action": "close", "target": name}
+
+
+def minimise_window(hwnd: int, name: str) -> dict:
+    if not IS_WIN:
+        return _unsupported("Minimising windows")
+    from ctypes import wintypes as wt
+    user32 = ctypes.WinDLL("user32")
+    user32.ShowWindowAsync.argtypes = [wt.HWND, ctypes.c_int]
+    user32.ShowWindowAsync(hwnd, 6)
+    return {"ok": True, "say": f"{name} is out of the way.", "action": "minimise", "target": name}
+
+
+def quit_program(name: str, hide: bool = False) -> dict:
+    """The same on a Mac. The name is an argument of the script, never a part of it."""
+    if not IS_MAC:
+        return _unsupported("Closing programs")
+    ok, err = _mac_run(["osascript", "-e", "on run a", "-e", "tell application (item 1 of a) to " + ("set miniaturized of every window to true" if hide else "quit"), "-e", "end run", name], 10)
+    return {"ok": ok, "say": f"{name} is {'out of the way' if hide else 'closed'}." if ok else f"I could not close {name}: {err or 'macOS said no'}"}
+
+
+def close_tab(site: str) -> dict:
+    """The tab BUCS opened, only while it is the one that is shown: the title of the browser's window has to name it."""
+    want = re.sub(r"[^a-z0-9]", "", site.lower())
+    w = next((w for w in frontwin.windows() if w["app"].lower() in frontwin.BROWSERS and want and want in re.sub(r"[^a-z0-9]", "", w["title"].lower())), None)
+    if w is None or not frontwin.bring(w["hwnd"]):
+        return {"ok": False, "say": f"{site.capitalize()} is not the tab that is shown now, so I left your browser alone."}
+    import computeruse_screen as scr
+    try:
+        scr.Input().key(["ctrl", "w"], place=scr.Place({"hwnd": w["hwnd"]}))
+    except Exception:
+        return {"ok": False, "say": "Another window came to the front, so I pressed nothing."}
+    return {"ok": True, "say": f"{site.capitalize()} is closed.", "action": "close_tab", "target": site}
 
 
 def open_app(name: str, patience: float = 0.9) -> dict:

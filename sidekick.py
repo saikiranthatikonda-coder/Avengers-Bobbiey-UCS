@@ -122,7 +122,21 @@ def view(state) -> dict:
         s["agent"] = ""                                  # nobody is live any more: back to JARVIS
     return {**{k: s[k] for k in ("voice", "heard", "reply", "agent", "level", "doing", "live", "dodge", "close")},
             "pending": pending(state), "computer": talk.cu_status(state), "asleep": bool(getattr(v, "hf_asleep", False)),
-            "mic": str(getattr(v, "status", "off"))}
+            "mic": str(getattr(v, "status", "off")), "muted": bool(getattr(state.get("tts"), "muted", False)), "now": numbers(state)}
+
+
+def numbers(state) -> dict:
+    """What the page NOW shows: measured by BUCS a moment ago, or missing. Never a guess."""
+    m = getattr(state.get("sysmon"), "latest", None) or {}
+    out = {k: m[k] for k in ("cpu", "mem", "disk", "net_down", "net_up") if isinstance(m.get(k), (int, float))}
+    try:
+        import alwayson
+        b = alwayson.battery() if out else None
+        if b and isinstance(b.get("percent"), (int, float)):
+            out["bat"] = b["percent"]
+    except Exception:
+        pass
+    return out
 
 
 class Beat(BaseModel):
@@ -170,8 +184,8 @@ def build_router(ctx) -> APIRouter:
     r = APIRouter()
     st = ctx["state"]
 
-    def guard(request: Request):
-        if not ctx["host_only"](request):
+    def guard(request: Request, may="host_only"):
+        if not (ctx.get(may) or ctx["host_only"])(request):
             return JSONResponse({"ok": False, "error": "SIDEKICK works only on this PC"}, status_code=403)
         if not ctx["commander"]():
             return JSONResponse({"ok": False, "error": "commander only"}, status_code=403)
@@ -234,7 +248,7 @@ def build_router(ctx) -> APIRouter:
 
     @r.post("/api/sidekick/decide")
     async def sk_decide(d: Decide, request: Request):
-        g = guard(request)
+        g = guard(request, "hands")                         # here, or on a phone with FULL CONTROL (mobile.py)
         if g:
             return g
         if d.id == "cu":

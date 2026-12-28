@@ -1,7 +1,7 @@
 /* v9.13 · three new command sections
    HORIZON · NEXT 24 HOURS   (horizon.py)  your agenda laid over the hourly forecast + air quality
    TRUTH ENGINE              (truth.py)    how fresh and trustworthy every live feed is, right now
-   MISSION SWARM             (swarm.py)    one goal → the team works in parallel → one cited answer
+   MISSION SWARM             (swarm.py, static/swarm.js since v10.3)    one goal → the team works in parallel → one cited answer
    Every value shown comes from the API with its source and time. Nothing here is random or estimated. */
 (function () {
   "use strict";
@@ -176,96 +176,4 @@
     window.addEventListener("bucs-reboot", () => load(true));
   })();
 
-  /* ═════════════════════════ MISSION SWARM ═════════════════════════ */
-  (function swarm() {
-    const mount = document.getElementById("swarm-mount");
-    if (!mount) return;
-    const IDEAS = ["Plan my next 24 hours", "Am I exposed to anything right now?", "What should I know before tomorrow?", "Is my PC and network healthy?"];
-    mount.innerHTML = `
-    <div class="bs-card ft-card sw-card">
-      <div class="ft-head">
-        <div class="ft-head-txt">
-          <div class="ft-kicker">MISSION SWARM · AI ORCHESTRATION · LIVE</div>
-          <div class="bs-title" data-section="MISSION SWARM">ONE GOAL. THE WHOLE TEAM. ONE ANSWER.</div>
-          <div class="bs-sub" id="sw-sub">JARVIS splits your goal across the specialists, each reads its live data, VISION merges the answers with sources.</div>
-        </div>
-      </div>
-      <form class="sw-form" id="sw-form"><input id="sw-goal" maxlength="300" placeholder="Give the team a goal… e.g. plan my afternoon around the weather" autocomplete="off" />
-        <button class="cmd-btn sw-go" type="submit">▶ LAUNCH</button></form>
-      <div class="sw-ideas">${IDEAS.map(i => `<button type="button" class="sw-idea" data-idea="${esc(i)}">${esc(i)}</button>`).join("")}</div>
-      <div class="sw-stage"><svg class="sw-graph" id="sw-graph" viewBox="0 0 520 300"></svg><div class="sw-log" id="sw-log"></div></div>
-      <div class="sw-answer" id="sw-answer" hidden></div>
-      <div class="sw-hist" id="sw-hist"></div>
-    </div>`;
-    const $ = id => mount.querySelector("#" + id);
-    let specs = {}, run = null, runs = [];
-    const POS = (n, i) => { const a = -Math.PI / 2 + (i / n) * Math.PI * 2; return [260 + Math.cos(a) * 190, 150 + Math.sin(a) * 105]; };
-
-    function graph() {
-      const plan = run ? run.plan : Object.keys(specs).slice(0, 4).map(k => ({ agent: k, label: specs[k].label }));
-      const n = plan.length || 1;
-      const phase = run ? run.status : "idle";
-      let s = `<defs><radialGradient id="swCore"><stop offset="0" stop-color="var(--accent)" stop-opacity=".9"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></radialGradient></defs>`;
-      plan.forEach((p, i) => {
-        const [x, y] = POS(n, i), a = run && run.agents[p.agent] || {}, st = a.status || (run ? "queued" : "idle");
-        s += `<line x1="260" y1="150" x2="${x}" y2="${y}" class="sw-edge sw-${st}"/>`;
-        if (st === "gathering" || st === "thinking") s += `<circle r="3.5" class="sw-pulse"><animateMotion dur="${st === "gathering" ? 1.1 : 1.6}s" repeatCount="indefinite" path="M${x},${y} L260,150"/></circle>`;
-      });
-      if (phase === "synthesising" || phase === "done") s += `<line x1="260" y1="150" x2="260" y2="272" class="sw-edge sw-${phase === "done" ? "done" : "thinking"}"/>`;
-      s += `<circle cx="260" cy="150" r="46" fill="url(#swCore)" class="${run && run.status !== "done" ? "sw-core-on" : ""}"/><circle cx="260" cy="150" r="24" class="sw-node sw-jarvis"/><text x="260" y="154" text-anchor="middle" class="sw-t">JARVIS</text>`;
-      plan.forEach((p, i) => {
-        const [x, y] = POS(n, i), a = run && run.agents[p.agent] || {}, st = a.status || (run ? "queued" : "idle");
-        s += `<g class="sw-ag sw-${st}"><circle cx="${x}" cy="${y}" r="20" class="sw-node"/><text x="${x}" y="${y + 3.5}" text-anchor="middle" class="sw-t">${esc((p.label || "").split(" ").pop().slice(0, 7))}</text>
-          <text x="${x}" y="${y + 33}" text-anchor="middle" class="sw-st">${st === "done" ? `✓ ${a.facts ? a.facts.length : 0} fact${a.facts && a.facts.length === 1 ? "" : "s"} · ${(a.ms / 1000).toFixed(1)} s` : st}</text></g>`;
-      });
-      s += `<g class="sw-ag sw-${phase === "done" ? "done" : phase === "synthesising" ? "thinking" : "idle"}"><circle cx="260" cy="272" r="17" class="sw-node"/><text x="260" y="275.5" text-anchor="middle" class="sw-t">VISION</text></g>`;
-      $("sw-graph").innerHTML = s;
-    }
-    function cite(text, facts) {
-      const F = {}; (facts || []).forEach(f => F[f.id] = f);
-      return esc(text).replace(/\[(S\d+)\]/g, (m, id) => F[id] ? `<span class="sw-cite" tabindex="0" title="${esc(F[id].text + " — " + F[id].source)}">${id}</span>` : m).replace(/\n/g, "<br>");
-    }
-    function answer() {
-      const box = $("sw-answer");
-      if (!run || run.status !== "done" && run.status !== "failed") { box.hidden = true; return; }
-      box.hidden = false;
-      if (run.status === "failed") { box.innerHTML = `<b>Mission failed:</b> ${esc(run.error || "")}`; return; }
-      const facts = run.facts || [];
-      box.innerHTML = `<div class="sw-ak">${run.synth_ai ? "✦ SYNTHESIS · " + esc(run.engine) : "TEAM FINDINGS · " + esc(run.engine)} · ${((run.finished - run.started) || 0).toFixed(1)} s · ${facts.length} live facts</div>
-        <div class="sw-at">${cite(run.answer || "", facts)}</div>
-        <details class="sw-src"><summary>Sources (${facts.length})</summary>${facts.map(f => `<div><b>${f.id}</b> <span class="sw-who">${esc((specs[f.agent] || {}).label || f.agent)}</span> ${esc(f.text)} <i>— ${esc(f.source)}</i></div>`).join("")}</details>`;
-    }
-    function hist() {
-      $("sw-hist").innerHTML = runs.filter(r => !run || r.id !== run.id).slice(0, 4).map(r => `<button type="button" class="sw-h" data-run="${r.id}">${esc(r.goal)} <span>${r.status}</span></button>`).join("");
-    }
-    function log(t) { const l = $("sw-log"); l.insertAdjacentHTML("afterbegin", `<div>${new Date().toLocaleTimeString()} · ${t}</div>`); while (l.children.length > 14) l.lastChild.remove(); }
-    async function load() { const d = await j("/api/swarm"); if (!d.ok) return; specs = d.specialists || {}; runs = d.runs || []; if (!run && runs[0]) run = runs[0]; graph(); answer(); hist(); }
-    async function launch(goal) {
-      const r = await j("/api/swarm/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ goal }) });
-      if (!r.ok) { log(`<b class="sw-err">${esc(r.error)}</b>`); return; }
-      run = r.run; run.agents = run.agents || {}; runs.unshift(run); $("sw-log").innerHTML = "";
-      log(`mission: <b>${esc(goal)}</b>`); r.run.plan.forEach(p => log(`${esc(p.label)} ← ${esc(p.domain)} <i>(${esc(p.why)})</i>`));
-      graph(); answer();
-    }
-    window.addEventListener("bucs-msg", e => {
-      const m = e.detail || {}; if (m.type !== "swarm" || !run || m.run !== run.id) return;
-      if (m.phase === "plan") { run.engine = m.engine; log(`engine: ${esc(m.engine)}`); }
-      if (m.phase === "agent") {
-        const a = run.agents[m.agent] = Object.assign(run.agents[m.agent] || {}, { status: m.status });
-        const L = (specs[m.agent] || {}).label || m.agent;
-        if (m.status === "thinking") { a.facts = new Array(m.facts || 0); log(`${esc(L)} read ${m.facts} live fact${m.facts === 1 ? "" : "s"}`); }
-        if (m.status === "done") { a.ms = m.ms; a.answer = m.answer; log(`${esc(L)} answered in ${(m.ms / 1000).toFixed(1)} s${m.ai ? "" : " (facts only)"}`); }
-      }
-      if (m.phase === "synth") { run.status = "synthesising"; log("VISION is merging the answers"); }
-      if (m.phase === "done") { run.status = "done"; run.answer = m.answer; run.synth_ai = m.synth_ai; run.facts = m.facts; run.finished = Date.now() / 1000; log("<b>mission complete</b>"); setTimeout(load, 400); }
-      if (m.phase === "failed") { run.status = "failed"; run.error = m.error; log(`<b class="sw-err">${esc(m.error)}</b>`); }
-      graph(); answer();
-    });
-    mount.addEventListener("submit", e => { e.preventDefault(); const g = $("sw-goal").value.trim(); if (g) launch(g); });
-    mount.addEventListener("click", e => {
-      const i = e.target.closest("[data-idea]"); if (i) { $("sw-goal").value = i.dataset.idea; launch(i.dataset.idea); }
-      const h = e.target.closest("[data-run]"); if (h) { run = runs.find(r => r.id === h.dataset.run) || run; graph(); answer(); hist(); }
-    });
-    load();
-  })();
 })();

@@ -4,6 +4,9 @@ v9.20: a small glowing orb with eyes that stays over every app. A card slides ou
 said, the live voice wave and what BUCS is doing now; it folds back to the orb when nothing happens.
 It draws 60 frames a second while anything moves (24 when nothing does): the eyes follow the pointer over the
 whole screen, react to a click anywhere and read along as you type; drag the orb, or throw it and it glides.
+v10.3: it has moods and small sounds (sidekick_mood.py): stroke it, tickle it, throw it, leave it alone. The middle button of
+the row opens a menu with five even pages: ASK, DO, ARMY, NOW and PLAY. A tile says an ordinary sentence to BUCS, so it can do
+no more than your own words can, and everything that asks first still asks first.
 `Painter` draws every frame (no window needed, so tests and the website use it too); `App` shows it.
 """
 
@@ -15,11 +18,14 @@ import sys
 import threading
 import time
 import urllib.request
+from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
+from sidekick_mood import Chirps, Mood
+
 BG, PANEL, LINE, CYAN, ORANGE, GREEN, RED, TXT, DIM = "#02060d", "#071422", "#0b2540", "#00d9ff", "#ff6b00", "#2bd46f", "#ff4d5e", "#c8e6ff", "#6b94b4"
-W, H = 396, 268                      # the drawing area; only what is painted is visible or clickable
+W, H = 396, 356                      # the drawing area; only what is painted is visible or clickable
 ORB, CW, CH, TRAY = 38, 274, 92, 38  # orb half-size, card width and height, icon row height
 ROOM = 54                            # half the square the orb draws in: space for its ripple and sparks
 STATE = {"idle": ("READY", CYAN), "listening": ("LISTENING", GREEN), "waiting": ("GO ON…", GREEN), "processing": ("UNDERSTANDING", CYAN)}
@@ -27,9 +33,22 @@ AGENTS = {"jarvis": CYAN, "captain": "#3b82f6", "stark": ORANGE, "widow": "#c745
           "vision": "#e879f9", "doom": GREEN, "bob": "#f2c14e"}       # the same colours as static/orb.js
 BUSY = ("starting", "thinking", "acting", "awaiting_approval", "awaiting_input", "paused", "taken_over")
 ICONS = [("stop", "Stop everything"), ("live", "Live control: may use this PC"), ("mic", "Microphone"), ("type", "Type instead"),
-         ("agenda", "What's on my agenda today?"), ("weather", "What's the weather like?"), ("news", "What are the top headlines?"),
-         ("brief", "Brief me"), ("close", "Close SIDEKICK")]
-ASKS = {k: t for k, t in ICONS if k in ("agenda", "weather", "news", "brief")}
+         ("menu", "More: ask, do, army, now, play"), ("agenda", "What's on my agenda today?"), ("weather", "What's the weather like?"), ("news", "What are the top headlines?"),
+         ("close", "Close SIDEKICK")]
+ASKS = {k: t for k, t in ICONS if k in ("agenda", "weather", "news")}
+# the menu: (icon, name, the sentence it says to BUCS). ARMY, NOW and PLAY are filled by the window itself.
+PAGES = {
+    "ASK": [("brief", "BRIEF", "brief me"), ("scan", "SCAN", "scan everything"), ("agenda", "MEETING", "when is my next meeting?"), ("rain", "RAIN", "do I need an umbrella today?"),
+            ("quake", "QUAKES", "any earthquakes near me?"), ("pc", "THIS PC", "how is my computer doing?"), ("screen", "SCREEN", "what's on my screen?"), ("senses", "SENSES", "what can you do right now?")],
+    "DO": [("quieter", "QUIETER", "volume down"), ("play", "PLAY", "play music"), ("next", "NEXT", "next song"), ("louder", "LOUDER", "volume up"),
+           ("mute", "MUTE", "mute"), ("folder", "DOWNLOADS", "open my downloads"), ("calc", "CALCULATOR", "open calculator"), ("snip", "SNIP", "open snipping tool")],
+    "ARMY": [],
+    "NOW": [("cpu", "CPU", "how is my cpu?"), ("mem", "MEMORY", "memory usage"), ("bat", "BATTERY", "is my battery charging?"),
+            ("disk", "DISK", "how much disk space is left?"), ("net_down", "DOWN", "how is my network?"), ("net_up", "UP", "how is my network?")],
+    "PLAY": [("follow", "FOLLOW ME", ""), ("dance", "DANCE", ""), ("hug", "HUG", ""), ("dizzy", "SPIN", ""),
+             ("sounds", "SOUNDS", ""), ("size", "SIZE", ""), ("corner", "MOVE", ""), ("nap", "NAP", "")],
+}
+SIZES = (1.0, 1.25, 0.85)
 FONTS = {"ui": ("segoeui.ttf", "DejaVuSans.ttf", "Arial.ttf"), "bold": ("seguisb.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf"),
          "it": ("segoeuii.ttf", "DejaVuSans-Oblique.ttf", "Arial Italic.ttf"), "indic": ("Nirmala.ttc", "Nirmala.ttf", "segoeui.ttf", "DejaVuSans.ttf")}
 
@@ -68,6 +87,162 @@ def status(v):
     if voice == "idle" and v.get("asleep"):
         return "MIC PAUSED", DIM
     return STATE.get(voice, STATE["idle"])
+
+
+def two(d, s, gx, y, draw):
+    """Draws something for each eye: draw(x, y, side)."""
+    for side in (-1, 1):
+        draw(s + max(-0.86, min(0.86, gx * 0.46 + side * 0.34)) * s, s + y * s, side)
+
+
+def smile(d, s, gx, y, wide=0.2, up=True):
+    x, yy, a = s + gx * 0.4 * s, s + (y + (0.42 if up else 0.66)) * s, wide * s
+    d.arc((x - a, yy - a * 0.8, x + a, yy + a * 0.8), *((25, 155) if up else (205, 335)), fill=255, width=int(0.075 * s))
+
+
+def heart(x, y, a):
+    """A heart as a polygon, a = half its width."""
+    out = []
+    for i in range(28):
+        t = i / 28 * 2 * math.pi
+        out.append((x + a * math.sin(t) ** 3, y - a * (0.8125 * math.cos(t) - 0.3125 * math.cos(2 * t) - 0.125 * math.cos(3 * t) - 0.0625 * math.cos(4 * t))))
+    return out
+
+
+def star(x, y, a, n=5, turn=0.0):
+    return [(x + math.sin(turn + i * math.pi / n) * a * (1 if i % 2 == 0 else 0.46), y - math.cos(turn + i * math.pi / n) * a * (1 if i % 2 == 0 else 0.46)) for i in range(2 * n)]
+
+
+def glyph(d, kind, x, y, a, fill):
+    if kind == "heart":
+        d.polygon(heart(x, y, a), fill=fill)
+    elif kind == "star":
+        d.polygon(star(x, y, a), fill=fill)
+    elif kind == "z":
+        d.line([(x - a, y - a), (x + a, y - a), (x - a, y + a), (x + a, y + a)], fill=fill, width=max(2, int(a * 0.42)), joint="curve")
+    elif kind == "note":
+        d.ellipse((x - a, y + a * 0.25, x + a * 0.15, y + a * 1.15), fill=fill)
+        d.line([(x + a * 0.05, y + a * 0.7), (x + a * 0.05, y - a), (x + a * 0.8, y - a * 0.5)], fill=fill, width=max(2, int(a * 0.3)))
+
+
+# Every face draws white on black in a square of 2 s; (x, y) of an eye comes from where it looks.
+def f_love(d, s, gx, y, h, mt, t):
+    a = s * (0.21 + 0.03 * math.sin(mt * 9))
+    two(d, s, gx, y, lambda x, yy, _q: d.polygon(heart(x, yy, a), fill=255))
+    smile(d, s, gx, y, 0.15)
+
+
+def f_proud(d, s, gx, y, h, mt, t):
+    two(d, s, gx, y, lambda x, yy, q: d.polygon(star(x, yy, s * (0.25 + 0.03 * math.sin(mt * 8)), 5, 0.22 * math.sin(mt * 5) * q), fill=255))
+    smile(d, s, gx, y, 0.22)
+
+
+def f_happy(d, s, gx, y, h, mt, t):
+    a = 0.19 * s
+    two(d, s, gx, y, lambda x, yy, _q: d.arc((x - a, yy - a * 0.7, x + a, yy + a * 1.3), 200, 340, fill=255, width=int(0.11 * s)))
+    smile(d, s, gx, y, 0.16)
+
+
+def f_giggle(d, s, gx, y, h, mt, t):
+    a = 0.15 * s                                                     # > <
+    two(d, s, gx, y, lambda x, yy, q: d.line([(x + q * a, yy - a), (x - q * a, yy), (x + q * a, yy + a)], fill=255, width=int(0.095 * s), joint="curve"))
+    x, yy, k = s + gx * 0.4 * s, s + (y + 0.5) * s, 0.09 + 0.04 * abs(math.sin(mt * 22))
+    d.chord((x - 0.17 * s, yy - k * s, x + 0.17 * s, yy + k * 1.5 * s), 0, 180, fill=255)
+
+
+def f_wink(d, s, gx, y, h, mt, t):
+    a = 0.19 * s
+
+    def one(x, yy, q):
+        if q < 0:
+            d.rounded_rectangle((x - 0.155 * s, yy - 0.3 * s, x + 0.155 * s, yy + 0.3 * s), 0.155 * s, fill=255)
+        else:
+            d.arc((x - a, yy - a * 0.5, x + a, yy + a * 1.3), 200, 340, fill=255, width=int(0.11 * s))
+    two(d, s, gx, y, one)
+    smile(d, s, gx + 0.12, y, 0.15)
+
+
+def f_dizzy(d, s, gx, y, h, mt, t):
+    def one(x, yy, q):
+        pts = [(x + math.cos(q * (i * 0.42 + mt * 9)) * s * 0.0105 * i, yy + math.sin(q * (i * 0.42 + mt * 9)) * s * 0.0105 * i) for i in range(24)]
+        d.line(pts, fill=255, width=int(0.055 * s), joint="curve")
+    two(d, s, gx * 0.3, y, one)
+    x, yy = s, s + (y + 0.52) * s
+    d.line([(x + (i - 4) * 0.05 * s, yy + math.sin(i * 1.6 + mt * 8) * 0.035 * s) for i in range(9)], fill=255, width=int(0.06 * s), joint="curve")
+
+
+def f_surprised(d, s, gx, y, h, mt, t):
+    a = s * (0.2 + 0.06 * math.exp(-mt * 5))
+    two(d, s, gx, y - 0.06, lambda x, yy, _q: d.ellipse((x - a, yy - a * 1.15, x + a, yy + a * 1.15), fill=255))
+    x, yy = s + gx * 0.4 * s, s + (y + 0.46) * s
+    d.ellipse((x - 0.075 * s, yy - 0.09 * s, x + 0.075 * s, yy + 0.09 * s), outline=255, width=int(0.05 * s))
+
+
+def f_sad(d, s, gx, y, h, mt, t):
+    def one(x, yy, q):
+        d.rounded_rectangle((x - 0.15 * s, yy - 0.2 * s, x + 0.15 * s, yy + 0.24 * s), 0.13 * s, fill=255)
+        d.polygon([(x - q * 0.17 * s, yy - 0.22 * s), (x + q * 0.17 * s, yy - 0.22 * s), (x + q * 0.17 * s, yy + 0.02 * s)], fill=0)       # the outer corners hang
+    two(d, s, gx, y + 0.08, one)
+    smile(d, s, gx, y, 0.14, up=False)
+
+
+def f_curious(d, s, gx, y, h, mt, t):
+    q0 = 1 if gx >= 0 else -1                                        # the eye towards you is the bigger one
+
+    def one(x, yy, q):
+        k = 1.2 if q == q0 else 0.8
+        yy += -q * q0 * 0.05 * s
+        d.rounded_rectangle((x - 0.15 * k * s, yy - 0.28 * k * s, x + 0.15 * k * s, yy + 0.28 * k * s), 0.15 * k * s, fill=255)
+    two(d, s, gx, y, one)
+
+
+def f_sleepy(d, s, gx, y, h, mt, t):
+    k = 0.1 + 0.05 * math.sin(t * 1.1)
+    two(d, s, gx * 0.4, 0.12, lambda x, yy, _q: d.rounded_rectangle((x - 0.17 * s, yy - k * s, x + 0.17 * s, yy + k * s), k * s, fill=255))
+
+
+def f_yawn(d, s, gx, y, h, mt, t):
+    a, o = 0.17 * s, math.sin(min(1, mt / 1.3) * math.pi)
+    two(d, s, 0, -0.08, lambda x, yy, _q: d.arc((x - a, yy - a * 0.9, x + a, yy + a * 0.7), 25, 155, fill=255, width=int(0.09 * s)))
+    d.ellipse((s - 0.13 * s, s * 1.36 - 0.2 * o * s - 0.02 * s, s + 0.13 * s, s * 1.36 + 0.2 * o * s + 0.02 * s), fill=255)
+
+
+def f_asleep(d, s, gx, y, h, mt, t):
+    a = 0.18 * s
+    two(d, s, 0, 0.1 + 0.02 * math.sin(t * 1.6), lambda x, yy, _q: d.arc((x - a, yy - a, x + a, yy + a * 0.5), 25, 155, fill=255, width=int(0.085 * s)))
+
+
+FACES = {"love": f_love, "proud": f_proud, "happy": f_happy, "dance": f_happy, "giggle": f_giggle, "wink": f_wink, "dizzy": f_dizzy, "surprised": f_surprised, "sad": f_sad,
+         "curious": f_curious, "sleepy": f_sleepy, "yawn": f_yawn, "asleep": f_asleep, "nap": f_asleep}
+BITS = {"love": ("heart", RED, 3), "proud": ("star", "#facc15", 3), "dance": ("note", None, 3), "dizzy": ("star", "#facc15", 4), "asleep": ("z", CYAN, 3), "nap": ("z", CYAN, 3)}
+TIPS = {"follow": "I follow your pointer", "dance": "Dance with me", "hug": "Give me a hug", "dizzy": "Spin me round", "sounds": "My little sounds", "size": "Smaller or bigger",
+        "corner": "Go to the next corner", "nap": "Take a nap"}
+# (kind, unit coordinates): l line · p polygon · o ring · f disc · r frame · b bar · a arc (box, from, to)
+STROKES = {
+    "menu": [("b", .16, .16, .43, .43), ("b", .57, .16, .84, .43), ("b", .16, .57, .43, .84), ("b", .57, .57, .84, .84)],
+    "scan": [("o", .14, .14, .68, .68), ("l", .62, .62, .88, .88)],
+    "rain": [("a", .1, .12, .9, .92, 180, 360), ("l", .1, .52, .9, .52), ("l", .5, .52, .5, .8), ("a", .5, .7, .72, .92, 0, 180)],
+    "quake": [("l", .06, .52, .24, .52, .34, .2, .48, .84, .62, .3, .72, .52, .94, .52)],
+    "pc": [("r", .1, .16, .9, .68), ("l", .5, .68, .5, .84), ("l", .3, .85, .7, .85)],
+    "screen": [("a", .06, .26, .94, 1.02, 205, 335), ("a", .06, -.02, .94, .74, 25, 155), ("f", .39, .39, .61, .61)],
+    "senses": [("f", .41, .41, .59, .59), ("a", .26, .26, .74, .74, -60, 60), ("a", .26, .26, .74, .74, 120, 240), ("a", .08, .08, .92, .92, -50, 50), ("a", .08, .08, .92, .92, 130, 230)],
+    "quieter": [("b", .1, .38, .3, .62), ("l", .3, .4, .5, .22, .5, .78, .3, .6), ("l", .64, .5, .9, .5)],
+    "louder": [("b", .1, .38, .3, .62), ("l", .3, .4, .5, .22, .5, .78, .3, .6), ("l", .64, .5, .9, .5), ("l", .77, .37, .77, .63)],
+    "mute": [("b", .1, .38, .3, .62), ("l", .3, .4, .5, .22, .5, .78, .3, .6), ("l", .66, .4, .88, .62), ("l", .88, .4, .66, .62)],
+    "sounds": [("b", .1, .38, .3, .62), ("l", .3, .4, .5, .22, .5, .78, .3, .6), ("a", .44, .32, .76, .68, -60, 60), ("a", .4, .18, .92, .82, -55, 55)],
+    "play": [("l", .22, .2, .22, .8, .56, .5, .22, .2), ("l", .7, .22, .7, .78), ("l", .86, .22, .86, .78)],
+    "next": [("l", .18, .2, .18, .8, .62, .5, .18, .2), ("l", .78, .2, .78, .8)],
+    "folder": [("l", .1, .26, .38, .26, .46, .36, .9, .36, .9, .8, .1, .8, .1, .26), ("l", .5, .46, .5, .68), ("l", .4, .6, .5, .7, .6, .6)],
+    "calc": [("r", .2, .1, .8, .9), ("l", .32, .28, .68, .28), ("f", .3, .46, .4, .56), ("f", .6, .46, .7, .56), ("f", .3, .68, .4, .78), ("f", .6, .68, .7, .78)],
+    "snip": [("l", .12, .34, .12, .12, .34, .12), ("l", .66, .12, .88, .12, .88, .34), ("l", .88, .66, .88, .88, .66, .88), ("l", .34, .88, .12, .88, .12, .66), ("f", .42, .42, .58, .58)],
+    "follow": [("l", .26, .12, .26, .74, .42, .6, .54, .88, .64, .83, .52, .56, .74, .54, .26, .12)],
+    "dance": [("f", .12, .62, .36, .84), ("f", .58, .54, .82, .76), ("l", .34, .72, .34, .24, .8, .14, .8, .64)],
+    "hug": [("a", .12, .18, .52, .58, 150, 350), ("a", .48, .18, .88, .58, 190, 390), ("l", .15, .48, .5, .86, .85, .48)],
+    "dizzy": [("a", .4, .4, .6, .6, 0, 270), ("a", .28, .28, .72, .72, 180, 450), ("a", .14, .14, .86, .86, 40, 330)],
+    "size": [("l", .16, .42, .16, .16, .42, .16), ("l", .16, .16, .44, .44), ("l", .84, .58, .84, .84, .58, .84), ("l", .84, .84, .56, .56)],
+    "corner": [("r", .1, .16, .9, .84), ("b", .56, .52, .8, .74)],
+    "nap": [("a", .14, .14, .82, .82, 20, 270), ("a", .36, .04, .92, .6, 95, 200)],
+}
 
 
 class Painter:
@@ -236,7 +411,11 @@ class Painter:
             h = 0.03
         s, m = r * 4, Image.new("L", (r * 8, r * 8))
         d = ImageDraw.Draw(m)
-        for side in (-1, 1):
+        mood, mt = u.get("mood", ""), u.get("mt", 0.0)
+        drawn = mood in FACES and not 0.05 < poke < 0.95 and not v.get("pending")
+        if drawn:
+            FACES[mood](d, s, gx, y, h, mt, t)
+        for side in () if drawn else (-1, 1):
             x = max(-0.86, min(0.86, gx * 0.46 + side * 0.34))
             turn = math.sqrt(1 - x * x) / 0.94                       # the far eye narrows as the head turns
             ex, ey, ew = s + x * s, s + y * s, w * s * turn
@@ -248,7 +427,15 @@ class Painter:
         eye, disc = m.reduce(4), self.disc(r)
         halo = ImageChops.multiply(eye.filter(ImageFilter.GaussianBlur(r * 0.13)).point(lambda x: min(255, int(x * 1.7))), disc)
         body.paste(rgb(CYAN if col == DIM else col), (c - r, c - r), halo)
-        body.paste((255, 255, 255, 255), (c - r, c - r), ImageChops.multiply(eye, disc))
+        body.paste(rgb({"love": RED, "proud": "#facc15"}[mood]) if drawn and mood in ("love", "proud") else (255, 255, 255, 255), (c - r, c - r), ImageChops.multiply(eye, disc))
+        blush = u.get("blush", 0.0)
+        if blush > 0.03:                                             # warm cheeks
+            m = Image.new("L", (r * 2, r * 2))
+            d = ImageDraw.Draw(m)
+            for side in (-1, 1):
+                x, yy = r + (gx * 0.4 + side * 0.56) * r, r * (1.36 + gy * 0.3)
+                d.ellipse((x - r * 0.19, yy - r * 0.1, x + r * 0.19, yy + r * 0.1), fill=int(190 * min(1, blush)))
+            body.paste(rgb(RED), (c - r, c - r), ImageChops.multiply(m.filter(ImageFilter.GaussianBlur(r * 0.07)), disc))
         if voice == "speaking":                                      # a small talking mouth
             m = Image.new("L", (r * 8, r * 8))
             d = ImageDraw.Draw(m)
@@ -262,7 +449,11 @@ class Painter:
         sx, sy = 1 + soft + px - py, 1 - soft + py - px
         if abs(sx - 1) > 0.004 or abs(sy - 1) > 0.004:
             body = body.resize((round(body.width * sx), round(body.height * sy)), Image.BILINEAR)
-        im.alpha_composite(body, ((n - body.width) // 2, (n - body.height) // 2))
+        ox, oy = u.get("shift", (0, 0))                              # it leans, shakes and dances
+        ox, oy = (max(-p(9), min(p(9), int(round(q)))) for q in (ox, oy))
+        im.alpha_composite(body, ((n - body.width) // 2 + ox, (n - body.height) // 2 + oy))
+        if drawn and mood in BITS:
+            im.alpha_composite(self.bits(n, mood, mt, col))
         if v.get("live"):                                            # always visible: this PC may be driven
             if "dot" not in self.cache:
                 q = p(6)
@@ -272,6 +463,23 @@ class Painter:
                 self.keep("dot", d.resize((q * 2, q * 2), Image.LANCZOS))
             im.alpha_composite(self.cache["dot"], (n // 2 + p(22) - p(6),) * 2)
         return im
+
+    def bits(self, n, mood, mt, col):
+        """What flies around it: hearts, stars, notes, or the z of a sleeper."""
+        big, (kind, colour, count) = Image.new("RGBA", (n * 2, n * 2)), BITS[mood]
+        d = ImageDraw.Draw(big)
+        for i in range(count):
+            q = (mt / 1.9 + i / count) % 1.0
+            if q > mt / 1.9 + 0.001:
+                continue                                             # not born yet
+            if mood == "dizzy":
+                a = mt * 5 + i * 6.283 / count
+                x, y, z, f = n + math.cos(a) * n * 0.66, n * (0.42 + 0.13 * math.sin(a)), n * 0.075, 1.0
+            else:
+                side = (-1, 1, 0.45)[i % 3]
+                x, y, z, f = n + side * n * (0.5 + 0.12 * math.sin(q * 6 + i)), n * (0.95 - 0.8 * q), n * (0.07 + 0.045 * q), min(1, q * 6, (1 - q) * 2.4)
+            glyph(d, kind, x, y, z, rgb(colour or col, 255 * f))
+        return big.reduce(2)
 
     # ── small line icons ──
     def icon(self, name, size, color, off=False):
@@ -314,6 +522,23 @@ class Painter:
                 for cx, cy, r in ((.44, .52, .4), (.8, .2, .17)):
                     d.polygon([q(cx, cy - r), q(cx + r * .24, cy - r * .24), q(cx + r, cy), q(cx + r * .24, cy + r * .24), q(cx, cy + r),
                                q(cx - r * .24, cy + r * .24), q(cx - r, cy), q(cx - r * .24, cy - r * .24)], fill=c)
+            elif name in STROKES:
+                for part in STROKES[name]:
+                    k, a = part[0], [x if isinstance(x, tuple) else x * s for x in part[1:]]
+                    if k == "l":
+                        d.line([x * s for x in part[1:]], fill=c, width=w, joint="curve")
+                    elif k == "p":
+                        d.polygon(a, fill=c)
+                    elif k == "o":
+                        d.ellipse(a, outline=c, width=w)
+                    elif k == "f":
+                        d.ellipse(a, fill=c)
+                    elif k == "r":
+                        d.rounded_rectangle(a, s * .07, outline=c, width=w)
+                    elif k == "b":
+                        d.rounded_rectangle(a, s * .06, fill=c)
+                    elif k == "a":
+                        d.arc(a[:4], part[5], part[6], fill=c, width=w)
             elif name == "resume":
                 d.polygon([q(.28, .16), q(.82, .5), q(.28, .84)], fill=c)
             elif name == "close":
@@ -336,7 +561,7 @@ class Painter:
     def still(self, v, u, is_open, tray):
         """A finished card without the orb and the wave; drawn once, then kept until its words or buttons change."""
         key = json.dumps([v.get(x) for x in ("voice", "heard", "reply", "agent", "doing", "live", "asleep", "pending", "computer", "lost")]
-                         + [is_open, tray] + [u.get(x) for x in ("hover", "down", "right", "up")], sort_keys=True, default=str)
+                         + [is_open, tray] + [u.get(x) for x in ("hover", "down", "right", "up", "page", "to", "flags")] + [v.get("now") if u.get("page") == "NOW" else None], sort_keys=True, default=str)
         if key not in self.kept:
             if len(self.kept) > 9:
                 self.kept.pop(next(iter(self.kept)))
@@ -379,6 +604,59 @@ class Painter:
         self.im.alpha_composite(self.orb(v, u), (cx - m, cy - m))
         return self.im, box, hits, (cx, cy), None if whole else part
 
+    def tip(self, name):
+        kind, _, x = str(name).partition(":")
+        if kind == "army":
+            return f"Speak to {x.upper()}"
+        if kind == "tile":
+            page, i = x.split(".")
+            return TIPS.get(PAGES[page][int(i)][0]) or PAGES[page][int(i)][2].capitalize()
+        return ""
+
+    def menu(self, im, hits, x0, y0, w, h, v, u, col):
+        """Five pages of even tiles. Everything here says a sentence to BUCS, or plays."""
+        p, page = self.p, u["page"]
+        bg, m = self.panel(w, h, p(16), LINE)
+        im.alpha_composite(bg, (x0 - m, y0 - m))
+        d, tw = ImageDraw.Draw(im), (w - p(16)) / len(PAGES)
+        for i, name in enumerate(PAGES):
+            x, on = x0 + p(8) + i * tw, name == page
+            if on or u["hover"] == f"page:{name}":
+                d.rounded_rectangle((x + 1, y0 + p(7), x + tw - 1, y0 + p(25)), p(9), fill=rgb(mix(BG, CYAN, 0.3) if on else LINE))
+            d.text((x + tw / 2, y0 + p(16)), name, font=self.font("bold", 9), fill=rgb(TXT if on else DIM), anchor="mm")
+            hits.append((x, y0 + p(4), x + tw, y0 + p(28), f"page:{name}"))
+        army = page == "ARMY"
+        tiles = [(k, k.upper(), "") for k in AGENTS] if army else PAGES[page]
+        cols = {"ARMY": 5, "NOW": 3}.get(page, 4)
+        bw, bh, top, now, flags = (w - p(16)) / cols, p(50), y0 + p(30), v.get("now") or {}, u.get("flags") or ()
+        for i, (ic, label, _say) in enumerate(tiles):
+            x, y = x0 + p(8) + (i % cols) * bw, top + (i // cols) * bh
+            name = f"army:{ic}" if army else f"tile:{page}.{i}"
+            hot, held, on = u["hover"] == name, u.get("down") == name, ic in flags or (army and u.get("to") == ic)
+            tint = AGENTS[ic] if army else CYAN
+            d.rounded_rectangle((x + p(2), y + p(2), x + bw - p(2), y + bh - p(2)), p(9), fill=rgb(mix(BG, tint, 0.34 if held else 0.22 if on else 0.14 if hot else 0.05)),
+                                outline=rgb(tint, 210 if on or hot else 60))
+            mid = x + bw / 2
+            if page == "NOW":
+                n, unit = now.get(ic), "%" if ic in ("cpu", "mem", "bat", "disk") else " KB/s"
+                big = "–" if n is None else f"{n:.0f}%" if unit == "%" else f"{n / 1024:.1f} MB/s" if n >= 1000 else f"{n:.0f} KB/s"
+                d.text((mid, y + p(16)), big, font=self.font("bold", 13), fill=rgb(TXT if n is not None else DIM), anchor="mm")
+                d.text((mid, y + p(30)), label, font=self.font("bold", 7.5), fill=rgb(DIM), anchor="mm")
+                if unit == "%" and n is not None:
+                    x1, x2, yb = x + p(12), x + bw - p(12), y + p(39)
+                    bad = n < 20 if ic == "bat" else n > 90
+                    d.rounded_rectangle((x1, yb, x2, yb + p(3)), p(1.5), fill=rgb(LINE))
+                    d.rounded_rectangle((x1, yb, x1 + max(p(3), (x2 - x1) * min(100, n) / 100), yb + p(3)), p(1.5), fill=rgb(ORANGE if bad else GREEN if ic == "bat" else CYAN))
+            else:
+                if army:
+                    e = p(7)
+                    d.ellipse((mid - e, y + p(18) - e, mid + e, y + p(18) + e), fill=rgb(mix(BG, tint, 0.55 if on or hot else 0.3)), outline=rgb(tint), width=max(1, p(1.4)))
+                else:
+                    g = self.icon(ic, p(18), TXT if hot or on else CYAN, off=ic == "sounds" and "sounds" not in flags)
+                    im.alpha_composite(g, (int(mid - g.width / 2), int(y + p(18) - g.height / 2)))
+                d.text((mid, y + p(37)), label, font=self.font("bold", 7.5), fill=rgb(TXT if hot or on else DIM), anchor="mm")
+            hits.append((x, y, x + bw, y + bh, name))
+
     def card(self, v, u):
         """Everything but the orb and the wave."""
         p, im, hits, wave = self.p, Image.new("RGBA", (self.p(W), self.p(H))), [], None
@@ -399,7 +677,7 @@ class Painter:
             tx0 = x0 + p(14) if R else x0 + p(30)
             tx1 = x1 - p(30) if R else x1 - p(14)
             d, tw = ImageDraw.Draw(im), tx1 - tx0
-            tip = next((t for n, t in ICONS if n == u["hover"]), "")
+            tip = next((t for n, t in ICONS if n == u["hover"]), "") or self.tip(u["hover"])
             f = self.font("bold", 10)
             top = tip or label
             d.text((tx0, y0 + p(9)), top, font=f, fill=rgb(TXT if tip else col))
@@ -410,7 +688,7 @@ class Painter:
                 d.text((tx0, y), self.lines(f"“{heard}”", f, tw, 1)[0], font=f, fill=rgb(DIM))
             else:
                 f = self.font("it", 11.5)
-                d.text((tx0, y), "Just talk to me", font=f, fill=rgb(DIM))
+                d.text((tx0, y), f"Type or say it, {u['to'].upper()} answers" if u.get("to") else "Just talk to me", font=f, fill=rgb(DIM))
             c = v.get("computer") or {}
             now = (c.get("last") or [""])[-1] if busy(v) else ""
             say = str(now or v.get("reply") or ("Listening for you." if heard else "Ask anything, or say what to do on this PC."))
@@ -443,6 +721,11 @@ class Painter:
                 im.alpha_composite(g, (bx + (int(step) - g.width) // 2, ty + (th - g.height) // 2))
                 hits.append((bx, ty, bx + int(step), ty + th, "resume" if ic == "resume" else name))
             box = [box[0], min(box[1], ty), box[2], max(box[3], ty + th)]
+            if u.get("page") and not q:                              # a question of BUCS always comes first
+                mh = p(136)
+                my = ty - gap - mh if UP else ty + th + gap
+                self.menu(im, hits, x0, my, w, mh, v, u, col)
+                box = [box[0], min(box[1], my), box[2], max(box[3], my + mh)]
             if q:
                 text = (f"In {q.get('left', 0):.0f}s: " if q["kind"] == "countdown" else "") + str(q["text"])[:230]
                 f = self.font("ui", 12.5, text)
@@ -474,12 +757,16 @@ class App:
         import tkinter as tk
         self.tk = tk
         self.base = f"http://127.0.0.1:{port}/api/sidekick"
+        self.prefs_file = Path(__file__).parent / ".update" / "sidekick_ui.json"
+        self.prefs = {"sounds": True, "size": 0, **self.load_prefs()}
+        self.mood, self.chirps, self.menu_t = Mood(time.time()), Chirps(bool(self.prefs["sounds"])), 0.0
         self.inbox: queue.Queue = queue.Queue()
         self.rect, self.focused, self.last_ok = None, False, time.time()
         self.dodged, self.prev, self.view, self.quit = 0, None, {"voice": "idle"}, False
         self.pin, self.awake_until, self.hover, self.press, self.seen = False, time.time() + 9, "", None, None
         self.ui = {"t": 0.0, "level": 0.0, "wave": [0.0] * 26, "gaze": (0.0, 0.0), "open": 0.0, "tray": False, "hover": "", "right": True, "up": True,
-                   "wide": 0.0, "near": 0.0, "poke": 9.0, "tap": 9.0, "jump": 0.0, "turn": 0.0, "pull": (0.0, 0.0), "slide": 0.0, "fade": 0.0, "down": ""}
+                   "wide": 0.0, "near": 0.0, "poke": 9.0, "tap": 9.0, "jump": 0.0, "turn": 0.0, "pull": (0.0, 0.0), "slide": 0.0, "fade": 0.0, "down": "",
+                   "mood": "", "mt": 0.0, "blush": 0.0, "shift": (0.0, 0.0), "page": "", "to": "", "flags": ("sounds",) if self.prefs["sounds"] else ()}
         self.wave_t, self.last, self.lively, self.brisk = 0.0, time.time(), True, False
         self.ptr, self.ptr_t, self.typed, self.was, self.button = (0, 0), 0.0, 0.0, "", False
         self.vel, self.fly, self.trail = (0.0, 0.0), None, []        # how fast it is dragged; the glide after a throw
@@ -495,7 +782,7 @@ class App:
             before = ctypes.windll.user32.GetForegroundWindow()
         self.root = r = tk.Tk()
         self.k = max(1.0, r.winfo_fpixels("1i") / 96)
-        self.paint = Painter(self.k)
+        self.paint = Painter(self.k * SIZES[int(self.prefs["size"]) % len(SIZES)])
         r.title("BUCS SIDEKICK")
         r.configure(bg=BG)
         r.overrideredirect(True)
@@ -514,8 +801,85 @@ class App:
             self.u.SetForegroundWindow(ctypes.c_void_p(before))
         for ev, fn in (("<Button-1>", self.down), ("<B1-Motion>", self.drag), ("<ButtonRelease-1>", self.up)):
             r.bind(ev, fn)
+        r.bind("<Double-Button-1>", self.twice)
+        for ev in ("<Button-2>", "<Button-3>"):                      # the other mouse button opens the menu
+            r.bind(ev, lambda _e: self.open_menu("" if self.ui["page"] else "ASK"))
+        self.mood.sound("hello")
         threading.Thread(target=self.poll, daemon=True).start()
         r.after(30, self.tick)
+
+    # ── what the operator likes: kept on this PC ──
+    def load_prefs(self):
+        try:
+            d = json.loads(self.prefs_file.read_text(encoding="utf-8"))
+            return {k: d[k] for k in ("sounds", "size") if isinstance(d.get(k), (bool, int))}
+        except (OSError, ValueError, AttributeError, TypeError):
+            return {}
+
+    def save_prefs(self):
+        try:
+            self.prefs_file.parent.mkdir(exist_ok=True)
+            self.prefs_file.write_text(json.dumps(self.prefs), encoding="utf-8")
+        except OSError:
+            pass
+
+    def open_menu(self, page):
+        s = self.ui
+        if page and not s["page"]:
+            self.mood.sound("pop")
+        elif s["page"] and not page:
+            self.mood.sound("fold")
+        s["page"], self.menu_t = page, time.time()
+
+    def flag(self, name, on):
+        self.ui["flags"] = tuple(x for x in self.ui["flags"] if x != name) + ((name,) if on else ())
+
+    def resize(self, n):
+        """Another size: everything is drawn anew, sharp."""
+        self.prefs["size"] = n % len(SIZES)
+        self.paint = Painter(self.k * SIZES[self.prefs["size"]])
+        if getattr(self, "dc", None):
+            import ctypes
+            g = ctypes.windll.gdi32
+            g.DeleteDC.argtypes = g.DeleteObject.argtypes = [ctypes.c_void_p]
+            g.DeleteDC(self.dc)
+            g.DeleteObject(self.bmp)
+            self.dc = None
+        self.settle()
+
+    def fun(self, name):
+        """The page PLAY: nothing here touches BUCS or the PC."""
+        now, m = time.time(), self.mood
+        if name == "follow":
+            self.flag("follow", "follow" not in self.ui["flags"])
+            m.make("happy", now, "chirp")
+        elif name == "dance":
+            m.make("dance", now, "tada")
+        elif name == "hug":
+            m.make("love", now, "purr")
+        elif name == "dizzy":
+            m.make("dizzy", now, "whoosh")
+        elif name == "sounds":
+            self.prefs["sounds"] = self.chirps.on = not self.chirps.on
+            self.flag("sounds", self.chirps.on)
+            m.make("happy", now, "chirp")
+        elif name == "size":
+            self.resize(self.prefs["size"] + 1)
+            m.sound("pop")
+        elif name == "corner":
+            self.corner(self.n + 1)
+            m.sound("whoosh")
+        elif name == "nap":
+            self.open_menu("")
+            self.pin = False
+            self.awake_until = 0
+            m.nap(now)
+        if name in ("sounds", "size"):
+            self.save_prefs()
+
+    def twice(self, _e):
+        if self.ui["hover"] == "orb":
+            self.mood.make("wink", time.time(), "chirp")
 
     # ── place ──
     def area(self):
@@ -671,6 +1035,10 @@ class App:
         text = self.entry.get().strip()
         if text:
             p = self.view.get("pending") or {}
+            if self.ui["to"] and p.get("kind") != "question":
+                text = f"{self.ui['to']}, {text}"                    # the agent you tapped answers
+            self.ui["to"] = ""
+            self.open_menu("")                                       # the answer is what counts now
             if p.get("kind") == "question":
                 self.post("decide", {"id": p["id"], "yes": True, "text": text})
             else:
@@ -694,15 +1062,37 @@ class App:
             self.post("resume")
         elif name in ASKS:
             self.post("say", {"text": ASKS[name]})
+        elif name == "menu":
+            self.open_menu("" if self.ui["page"] else "ASK")
+        elif name.startswith("page:"):
+            self.open_menu(name[5:])
+            self.mood.sound("chirp")
+        elif name.startswith("army:"):
+            self.ui["to"] = "" if self.ui["to"] == name[5:] else name[5:]
+            self.mood.sound("chirp")
+            if bool(self.ui["to"]) != self.focused:
+                self.focus_entry()
+        elif name.startswith("tile:"):
+            page, i = name[5:].split(".")
+            ic, _label, say = PAGES[page][int(i)]
+            self.menu_t = time.time()
+            if say:
+                self.mood.sound("chirp")
+                self.post("say", {"text": say})
+            else:
+                self.fun(ic)
         elif name == "orb":
+            self.mood.click(time.time())
             self.pin = not self.pin
             self.awake_until = time.time() + (0 if not self.pin else 9)
         elif name == "close":
             self.quit = True
+            self.chirps.play("bye", self.view)
             self._quiet("close")
             self.end()
 
     def end(self):
+        self.chirps.end()
         try:
             self.root.destroy()
         except self.tk.TclError:
@@ -741,6 +1131,7 @@ class App:
             if math.hypot(*v) > self.paint.p(420):       # thrown: it glides on
                 cap = min(1, self.paint.p(3600) / math.hypot(*v))
                 self.fly = (v[0] * cap, v[1] * cap)
+                self.mood.sound("whoosh")
             else:
                 self.settle()
         elif pr and pr[3] and self.at_point(e.x_root, e.y_root) == pr[3]:
@@ -750,13 +1141,15 @@ class App:
 
     def glide(self, dt):
         """After a throw: slow down, bounce off the edges of the work area."""
-        (vx, vy), p = self.fly, self.paint.p
+        (vx, vy), p, hit = self.fly, self.paint.p, self.ui["jump"]
         x, y = self.at[0] + vx * dt, self.at[1] + vy * dt
         l, t, r, b = self.area()
         if not l + p(ORB + 4) < x < r - p(ORB + 4):
             vx, self.ui["jump"] = -vx * 0.45, 0.0
         if not t + p(CH / 2 + 6) < y < b - p(CH / 2 + 6):
             vy, self.ui["jump"] = -vy * 0.45, 0.0
+        if self.ui["jump"] == 0.0 and hit and getattr(self, "mood", None):
+            self.mood.bounce(time.time())
         k = math.exp(-dt * 3.4)
         self.at, self.fly = (x, y), (vx * k, vy * k)
         rest = math.hypot(*self.fly) < p(45)
@@ -824,6 +1217,41 @@ class App:
             self.button = on
         return px, py
 
+    def feel(self, now, dt, px, py):
+        """Its mood, how it moves with it, and its sounds."""
+        s, p, v, m = self.ui, self.paint.p, self.view, self.mood
+        x, y = px - self.at[0], py - self.at[1]
+        name = m.feel(now, dt, x, y, p(ORB), bool(self.press), {**v, "typing": self.focused and now - self.typed < 3})
+        s["mood"], s["mt"], s["blush"] = name, now - m.since, m.blush
+        mt, far = s["mt"], math.hypot(x, y) or 1
+        lean = max(0.0, 1 - far / p(170)) * p(5) if far > p(ORB) and not self.press else 0.0         # it leans towards a hand that is near
+        to = (x / far * lean, y / far * lean)
+        if name == "giggle":
+            to = (p(2.6) * math.sin(mt * 46), 0)
+        elif name == "dance":
+            to = (p(6) * math.sin(mt * 6.6), -p(5) * abs(math.sin(mt * 6.6)))
+            s["pull"] = (0.05 * max(0, math.sin(mt * 13.2)), 0.05 * max(0, -math.sin(mt * 13.2)))
+        elif name == "dizzy":
+            to = (p(4) * math.sin(mt * 5), p(2) * math.cos(mt * 5))
+            s["turn"] += dt * 500
+        elif name in ("love", "asleep", "nap"):
+            to = (0, p(1.6) * math.sin(mt * (5 if name == "love" else 1.6)))
+        quick = 1.0 if name == "giggle" else 1 - math.exp(-dt * 16)
+        s["shift"] = tuple(a + (b - a) * quick for a, b in zip(s["shift"], to))
+        for sound in m.heard:
+            self.chirps.play(sound, v)
+        m.heard.clear()
+        if "follow" in s["flags"] and not self.press and not self.fly and not self.focused and not busy(v) and not v.get("pending") and not s["page"]:
+            gap = p(120)                                             # it comes along, but stays out of your way and never under an acting agent
+            if far > gap:
+                k = (1 - math.exp(-dt * 3.2)) * (far - gap) / far
+                self.at = (self.at[0] + x * k, self.at[1] + y * k)
+                self.settle(rest=False)
+                self.drift = True
+            elif getattr(self, "drift", False):
+                self.drift = False
+                self.settle()
+
     def draw(self):
         v, s, now, p = self.view, self.ui, time.time(), self.paint.p
         dt, self.last = min(0.2, max(0.001, now - self.last)), now
@@ -847,6 +1275,7 @@ class App:
         if self.fly:
             self.glide(dt)
         px, py = self.look(now, dt)
+        self.feel(now, dt, px, py)
         vel = ((self.at[0] - old[0]) / dt, (self.at[1] - old[1]) / dt) if self.fly else (0, 0)
         if self.press and self.moved and len(self.trail) > 1:
             (t0, x0, y0), (t1, x1, y1) = self.trail[0], self.trail[-1]
@@ -860,7 +1289,12 @@ class App:
         active = bool(v.get("pending") or v.get("doing") or v.get("lost") or busy(v) or voice != "idle" or self.focused)
         self.brisk = active                              # while something happens it asks BUCS for news 20 times a second
         want = 1.0 if active or inside or self.pin or now < self.awake_until else 0.0
-        s["tray"] = bool(inside or self.pin or v.get("pending") or busy(v) or self.focused)
+        if s["page"] and not inside and not self.focused and now - self.menu_t > 12:
+            self.open_menu("")                                       # forgotten: it folds by itself
+        if inside:
+            self.menu_t = now
+        want = 1.0 if s["page"] else want
+        s["tray"] = bool(inside or self.pin or v.get("pending") or busy(v) or self.focused or s["page"])
         for x, to, speed in (("open", want, 17), ("fade", float(s["tray"]), 20)):
             s[x] += (to - s[x]) * (1 - math.exp(-dt * speed))
             if abs(to - s[x]) < 0.03:
@@ -871,6 +1305,7 @@ class App:
         self.card = (ox + box[0] + (0 if s["right"] else p(26)), oy + c[1] - p(CH / 2), ox + box[2] - (p(26) if s["right"] else 0), oy + c[1] + p(CH / 2))
         self.rect = [ox + box[0], oy + box[1], box[2] - box[0], box[3] - box[1]]
         return bool(active or want != s["open"] or s["fade"] not in (0.0, 1.0) or inside or self.press or self.fly
+                    or s["mood"] not in ("", "sleepy", "asleep", "nap") or s["blush"] > 0.03 or getattr(self, "drift", False)
                     or now - self.ptr_t < 0.6 or min(s["poke"], s["tap"], s["jump"]) < 1.2)
 
 
