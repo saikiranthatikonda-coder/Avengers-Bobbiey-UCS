@@ -166,7 +166,7 @@ def alone():
     pic("02-alone")
     for key, want in (("p_phone", "battery"), ("p_notes", "buy oat milk"), ("p_news", "OPEN THE SOURCE"), ("p_quakes", "strongest of the last"), ("p_agenda", "next seven days"), ("p_tools", "TORCH ON")):
         section(key)
-        s = until(want, 20)
+        s = until(want, 60)                                             # a source may be silent for a moment: the app asks again by itself
         note(f"on its own: {key[2:]}", bool(s), "" if s else screen()[:200].replace("\n", " | "))
         pic("03-" + key)
     section("p_weather")
