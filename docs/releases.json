@@ -1,13 +1,16 @@
 {
   "kind": "bucs-release",
-  "version": "10.4.0",
+  "version": "10.5.0",
   "date": "2026-12-28",
-  "commit": "344a0bf",
+  "commit": "af3298e",
   "notes": [
-    "AUTOPILOT carries one task through without approvals, on your click; FOLLOW ME waits when you reach for SIDEKICK; agents go to a section and act there; WATCHTOWER, SIGNAL SCOUT, SKILL DECK; 48 more apps and services"
+    "A real Android app: talk, 55 live sections, approvals, and orders to the phone itself. Much of it works with the PC switched off. Get it with the QR code in MOBILE COMMAND.",
+    "CONNECTIONS HUB: 136 apps and services, with a search, a POPULAR page and ten groups.",
+    "\"Take a note: buy oat milk\" and \"swarm: plan my week\" are orders now. No note disappears any more: 500 fit.",
+    "Safer: a YES answers exactly the question you read, and a phone you remove is out at once."
   ],
-  "url": "releases/bucs-10.4.0.zip",
-  "sha256": "3004ee1ee030e15512089d5488281a49f01b98229082d74840403348c0f81004",
-  "size": 3094894,
-  "sig": "Igs8l1wajMlV6nFxYg93jYue_1AOwTp070IvSbWej847uOzq2B6OXkGPtdFl61dFVqdIeHSH0EueUkQgldeZAQ"
+  "url": "releases/bucs-10.5.0.zip",
+  "sha256": "432a6be6791dbdc4453c915be811cbb8b182b69d3f8653b06aad9fae983c2bd5",
+  "size": 3128958,
+  "sig": "ECVrTuqo4xnMCzCdQrVtAG9uCvTWYSbQuy2e8Zjo3KWznXXJxSvp4fmS6-ur-mApBX2F8QwbjwIi6KTgsInRAg"
 }
