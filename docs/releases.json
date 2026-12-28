@@ -2,12 +2,12 @@
   "kind": "bucs-release",
   "version": "10.3.0",
   "date": "2026-12-28",
-  "commit": "6311059",
+  "commit": "341b8cd",
   "notes": [
     "Small orders at once and without an AI. BUCS on your phone. MISSION SWARM with all ten agents. 29 free models in the MODEL LIBRARY. SIDEKICK has feelings, sounds and a menu. Typing stays in the right window, and STOP ends texts and chains."
   ],
   "url": "releases/bucs-10.3.0.zip",
-  "sha256": "451095ffa6f02fad11001f9dcff64e77761384f4cc9f9237621d89f942b9d541",
-  "size": 3008280,
-  "sig": "BAckroXiATZwarByZq4Kiq_3Lw47Tb-0qH1G9Sqp-AloKFsVihOifjCOp51v1nVr8uy7x7xtE3sX0qNzyvOVBw"
+  "sha256": "212340064f893409017ba1222b5afdb2752b646101beb14c852cd556208abeba",
+  "size": 3008844,
+  "sig": "ZexTK7X4_0Zi1EO54AD3vT0YIL4ueZd8uIySKM3ulvkxKPRE66FeyMzk47HLJSaEjWacTKxQ-Whm1inz_iqFAQ"
 }
