@@ -3,6 +3,7 @@
 docs/ export-ignore
 tests/ export-ignore
 tools/ export-ignore
+android/ export-ignore
 .claude/ export-ignore
 .github/ export-ignore
 desktop.png export-ignore

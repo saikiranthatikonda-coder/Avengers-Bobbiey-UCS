@@ -538,10 +538,29 @@ The senses are separate modules; `connection.py` only collects what they say.
 - **SKILL DECK**: text only. A skill gives no rights and never replaces the rules above it; a pasted one is shown before it is kept.
 - Reddit and Wikimedia refuse keyless programs: don't list them as sources again without testing.
 
+### 6p. v10.5 — the Android app and the second shelf of links — rules that must hold
+- **`android/` is plain Java without any library** (no Gradle, no androidx): `android/build.sh` uses the SDK's own tools on GitHub (`.github/workflows/android.yml`). There is no Java on the
+  owner's PC. The owner signs with `python tools/android_sign.py` and `android_signing.key` (git-ignored, in every list of private files; losing it means no more updates of installed apps).
+  The signed file is `docs/releases/bucs-android.apk`; its version comes from `VERSION`.
+- **The PC says what a section consists of** (`mobilesections.py`: figures, bars, rows, map, text, agents); `Blocks.java` draws it. A new dashboard section needs a line in `GROUPS`
+  (`tests/test_v105.py` fails without it) and no new app. Every figure comes from a `dashboard_context` reader; a silent source says so.
+- `_same()` asks other routes with the visitor's own cookies and address: never with the PC's rights.
+- **The phone acts by itself only for the person holding it.** `Orders.java` reads only what was typed or said there. Texts from outside (share, links) only fill the input box; nothing runs.
+  Calls and messages are prepared, never made. No permission for calls, SMS, exact location or the list of apps.
+- With a PC connected, only sentences that clearly mean the phone are done by the phone; the buttons and boxes of THIS PHONE always mean the phone (`here`). What a sentence means is decided in
+  `Words.java` alone, which has no Android in it: every new phrase gets a line in `android/test/WordsTest.java`. In doubt: null.
+- The microphone and TODAY start only through the not exported `.Press` door (widget, tile, shortcuts). YES from a notification needs an unlocked phone. STAY CONNECTED works over https only.
+- Approval ids name one question (`cu:<time>`); `sk_decide` refuses every other id.
+- http only for addresses inside the own network, and it is named as unencrypted; the full section opens only the PC's own pages.
+- `tools/real_android.py` runs on GitHub only. Its pictures come from a server set to Pune.
+- **`links_more.py`**: `rest(...)` for the usual "one key, one list" service. Services of the `SLOW` groups are asked once an hour. A service without a key never says it refused one. `every=` where a free plan counts questions. A sign-in page, an empty answer or an open list is
+  never proof of a key: `check` must name whose key it is. Services that say no inside a 200 need `code=True`.
+
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 
 - `VERSION` is the product version (semver). Every customer-facing change ships as a release:
   1. bump `VERSION`, update CHANGELOG, commit with tests green;
+     (if `android/` changed: push a branch `apk/<name>`, wait for the workflow, sign its package into `docs/releases/bucs-android.apk` with `tools/android_sign.py`);
   2. `python tools/release.py --notes "…" --notes "…"` (owner machine: signs with license_signing.key);
   3. `git add docs site && git commit -m "release vX.Y.Z" && git push` → Pages publishes
      `releases.json` + `releases/bucs-X.Y.Z.zip`. Installs see the update within 12 h.

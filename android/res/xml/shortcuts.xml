@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="talk" android:enabled="true" android:icon="@drawable/mark" android:shortcutShortLabel="@string/talk"><intent android:action="app.bucs.TALK" android:targetPackage="app.bucs" android:targetClass="app.bucs.Press"/></shortcut>
+  <shortcut android:shortcutId="today" android:enabled="true" android:icon="@drawable/mark" android:shortcutShortLabel="@string/today"><intent android:action="app.bucs.TODAY" android:targetPackage="app.bucs" android:targetClass="app.bucs.Press"/></shortcut>
+</shortcuts>

@@ -40,7 +40,7 @@ MAX_PACKAGE = 50 * 1024 * 1024
 
 # never written by an update, even if a package contained them
 PRESERVE = {
-    ".env", "license.json", "license_signing.key", "licences_issued.json", "providers.json",
+    ".env", "license.json", "license_signing.key", "android_signing.key", "licences_issued.json", "providers.json",
     "commander_memory.md", "operator_memory.json", "token.json", "credentials.json", "auth.json",
     "fleet_token.txt", "pair_code.txt", "node_id.txt", "governance.json", "audio_pref.json",
     "audit.log", "model_pref.json", "billing.json", "productivity.json", "team_memory.json",

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.bucs">
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+  <uses-permission android:name="android.permission.READ_CALENDAR"/>
+  <uses-permission android:name="android.permission.READ_CONTACTS"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"/>
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+  <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
+  <uses-permission android:name="android.permission.VIBRATE"/>
+  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
+  <uses-feature android:name="android.hardware.telephony" android:required="false"/>
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+  <queries>
+    <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
+    <intent><action android:name="android.speech.RecognitionService"/></intent>
+    <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+    <intent><action android:name="android.intent.action.SET_TIMER"/></intent>
+    <intent><action android:name="android.intent.action.SET_ALARM"/></intent>
+    <intent><action android:name="android.media.action.STILL_IMAGE_CAMERA"/></intent>
+    <intent><action android:name="android.intent.action.DIAL"/></intent>
+    <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="geo"/></intent>
+    <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
+  </queries>
+  <application android:name=".App" android:label="BUCS" android:icon="@drawable/icon" android:theme="@style/Bucs" android:allowBackup="false" android:dataExtractionRules="@xml/extract" android:hardwareAccelerated="true"
+      android:networkSecurityConfig="@xml/net" android:supportsRtl="true" android:enableOnBackInvokedCallback="false">
+    <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="bucs" android:host="connect"/></intent-filter>
+      <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
+      <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+    </activity>
+    <!-- the app's own widget, tile and shortcuts come through this door, which other apps can't open: only here a press may start the microphone -->
+    <activity-alias android:name=".Press" android:targetActivity=".Main" android:exported="false"/>
+    <activity android:name=".Full" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode"/>
+    <service android:name=".Stay" android:exported="false" android:foregroundServiceType="remoteMessaging"/>
+    <receiver android:name=".Stay$Boot" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>
+    <service android:name=".Tile" android:exported="true" android:label="Talk to BUCS" android:icon="@drawable/mark" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+    </service>
+    <receiver android:name=".Widget" android:exported="true" android:label="BUCS">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget"/>
+    </receiver>
+  </application>
+</manifest>

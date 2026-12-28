@@ -13,7 +13,6 @@ PC is listened to, and it may ask and stop, not steer the computer."""
 from __future__ import annotations
 
 import asyncio
-import base64
 import json
 import re
 import secrets
@@ -27,58 +26,12 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from atomicio import atomic_write_text
+from links_core import URL, Bad, S, base, basic, bearer, hook, host_is, item, json_hook
+from links_more import MORE
 
 STORE = Path(__file__).resolve().parent / ".update" / "links.json"
 UA = "BUCS/10"
-EVERY_S, MOST = 300, 60
-URL = re.compile(r"^https?://[^\s\"'<>\\]+$", re.I)
-
-
-class Bad(Exception):
-    """Said to the operator as it is."""
-
-
-def _ts(s) -> float | None:
-    if isinstance(s, (int, float)):
-        return float(s) / (1000 if s > 1e11 else 1)
-    try:
-        return datetime.fromisoformat(str(s).replace("Z", "+00:00")).timestamp()
-    except ValueError:
-        from email.utils import parsedate_to_datetime
-        try:
-            return parsedate_to_datetime(str(s)).timestamp()
-        except (TypeError, ValueError, IndexError):
-            return None
-
-
-def item(iid, kind, title, who="", ts=None, url="", unread=True) -> dict:
-    return {"id": str(iid)[:200], "kind": str(kind)[:30], "title": re.sub(r"\s+", " ", str(title or "")).strip()[:200], "who": str(who or "")[:80], "ts": _ts(ts) if ts is not None else None,
-            "url": url if URL.match(str(url or "")) else "", "unread": bool(unread)}
-
-
-def base(c) -> str:
-    u = str(c.get("url") or "").strip().rstrip("/")
-    if not URL.match(u) or urlparse(u).username:
-        raise Bad("the address must start with http:// or https://")
-    return u
-
-
-def host_is(c, *ends) -> str:
-    u = base(c)
-    p = urlparse(u)
-    if p.scheme != "https" or not any((p.hostname or "") == e or (p.hostname or "").endswith("." + e) for e in ends):
-        raise Bad(f"that is not an address of this service (it ends in {' or '.join(ends)})")
-    return u
-
-
-def bearer(k):
-    return {"Authorization": f"Bearer {k}"}
-
-
-def basic(a, b):
-    return {"Authorization": "Basic " + base64.b64encode(f"{a}:{b}".encode()).decode()}
-
-
+EVERY_S, MOST, SLOW = 300, 80, ("PROJECTS", "GAMES & HEALTH", "MONEY")
 # ── messages ──
 async def tg(q, c, method, **p):
     if not re.fullmatch(r"\d{5,15}:[\w-]{30,}", c["token"]):
@@ -96,17 +49,6 @@ async def tg_send(q, c, title, text, url):
     if not c.get("chat"):
         raise Bad(f"send the code {c.get('code')} to your bot in Telegram first")
     await tg(q, c, "sendMessage", chat_id=c["chat"], text="\n".join(x for x in (title, text, url) if x)[:4000])
-
-
-def hook(*ends, body=lambda t, x, u: {"text": "\n".join(y for y in (t, x, u) if y)[:3500]}):
-    """A service that gives you an address; whoever posts to it writes into your channel."""
-    async def check(q, c):
-        u = host_is(c, *ends) if ends else base(c)
-        return urlparse(u).hostname
-
-    async def send(q, c, title, text, url):
-        await q("POST", host_is(c, *ends) if ends else base(c), json=body(title, text, url))
-    return {"check": check, "send": send, "fields": [("url", "Webhook address", 1, "https://…")]}
 
 
 def teams_card(t, x, u):
@@ -574,13 +516,9 @@ async def mcp_read(q, c):
 
 T, U_ = ("token", "Access token", 1, ""), ("url", "Address of your server", 0, "http://192.168.1.10:8096")
 PW = ("password", "App password", 1, "")
-json_hook = lambda t, x, u: {"source": "BUCS", "title": t, "text": x, "url": u, "time": datetime.now().astimezone().isoformat(timespec="seconds")}
 
 
-def S(key, name, group, reads, fields, where, **fn):
-    return {"key": key, "name": name, "group": group, "reads": reads, "fields": fields, "where": where, **fn}
-
-
+ORDER = ["MESSAGES", "AUTOMATIONS", "WORK", "HOME & MEDIA", "READING", "SERVERS", "PROJECTS", "GAMES & HEALTH", "MONEY", "AGENTS"]
 SERVICES = [
     S("telegram", "Telegram", "MESSAGES", "Talk to BUCS from your phone, and get alerts there", [("token", "Bot token", 1, "123456789:AA…")], "In Telegram, open @BotFather, send /newbot, and copy the token.", check=tg_check, send=tg_send),
     S("ntfy", "ntfy", "MESSAGES", "Push messages to your phone, free, no account", [("topic", "Your secret topic", 1, "my-bucs-7f3k9"), ("url", "Server (empty: ntfy.sh)", 0, "https://ntfy.sh"), ("token", "Token, if it needs one", 1, "")], "Install the ntfy app and subscribe to the same topic.", check=ntfy_check, send=ntfy_send),
@@ -630,7 +568,8 @@ SERVICES = [
     S("lastfm", "Last.fm", "READING", "What you listened to", [("user", "User name", 0, ""), ("token", "API key", 1, "")], "last.fm/api/account/create.", read=lastfm_read),
     S("wakatime", "WakaTime", "READING", "How long you coded today", [("token", "Secret API key", 1, "waka_…")], "wakatime.com/settings/api-key.", read=wakatime_read),
     S("mcp", "MCP server", "AGENTS", "Its tools become tools of your agents", [("url", "Address of the MCP server", 0, "https://example.org/mcp"), ("token", "Token, if it needs one", 1, "")], "Any server that speaks the Model Context Protocol over HTTP.", check=mcp_check, read=mcp_read, many=True),
-]
+] + MORE
+SERVICES.sort(key=lambda s: ORDER.index(s["group"]))
 BY = {s["key"]: s for s in SERVICES}
 GROUPS = list(dict.fromkeys(s["group"] for s in SERVICES))
 WHY = {400: "it did not accept the request", 401: "it refused the key", 403: "it refused the key, or the key may not do this", 404: "nothing is at that address", 405: "nothing takes messages at that address", 410: "that address is no longer in use",
@@ -673,6 +612,8 @@ class Links:
         try:
             return json.loads(body) if body and body.strip() else {}
         except ValueError:
+            if method == "GET" and body.lstrip()[:1] == "<":                       # a sign-in page or another website, not this service
+                raise Bad("it answered, but not as this service does") from None
             return {}
 
     def name(self, cid: str) -> str:
@@ -704,16 +645,17 @@ class Links:
             c[f[0]] = v
             if not v and not re.search(r"\((?:empty)|if it needs", f[1]) and f[0] != "port":
                 return {"ok": False, "error": f"{f[1]} is missing"}
-        old = next((k for k, v in self.data.items() if v["key"] == key), None) if not s.get("many") else next((k for k, v in self.data.items() if v["key"] == key and v.get("url") == c.get("url")), None)
+        same = lambda v: v["key"] == key and (not s.get("many") or all(v.get(f[0]) == c.get(f[0]) for f in s["fields"] if not f[2]))
+        old = next((k for k, v in self.data.items() if same(v)), None)
         try:
             if "check" in s:
                 c["account"] = str(await s["check"](self.q, c) or "")[:80]
             else:
                 got = await s["read"](self.q, c)
-                c["account"] = urlparse(c.get("url") or "").hostname or c.get("user") or ""
+                c["account"] = urlparse(c.get("url") or "").hostname or c.get("repo") or c.get("site") or c.get("user") or ""
                 del got
         except Bad as e:
-            return {"ok": False, "error": f"{s['name']}: {e}"}
+            return {"ok": False, "error": f"{s['name']}: {self._said(key, e)}"}
         except Exception as e:
             return {"ok": False, "error": f"{s['name']}: {self._why(e)}"}
         if s.get("many"):
@@ -724,6 +666,14 @@ class Links:
         self._wire(cid)
         await self.sync(cid)
         return {"ok": True, "id": cid, "account": c["account"], **({"code": c["code"]} if key == "telegram" else {})}
+
+    @staticmethod
+    def _said(key: str, e: Exception) -> str:
+        """Without a key there is none to refuse: a public place has had enough questions for now, your own server sits behind a sign-in."""
+        f = BY[key]["fields"]
+        if str(e) not in (WHY[401], WHY[403]) or any(x[2] for x in f):
+            return str(e)
+        return "it wants a sign-in, which BUCS can't give it here" if any(x[0] == "url" for x in f) else WHY[429]
 
     @staticmethod
     def _why(e: Exception) -> str:
@@ -771,15 +721,16 @@ class Links:
         s, l = BY[c["key"]], self.live.setdefault(cid, {})
         if "read" not in s:
             return {"ok": True}
+        l["asked"] = self.now()
         try:
             r = await s["read"](self.q, c)
         except Bad as e:
-            l["error"] = str(e)
-            return {"ok": False, "error": str(e)}
-        except Exception as e:
-            l["error"] = self._why(e)
+            l["error"], l["fails"] = self._said(c["key"], e), l.get("fails", 0) + 1
             return {"ok": False, "error": l["error"]}
-        l.update(last_sync=self.now(), error=None, facts=r.get("facts") or {}, items=r.get("items") or [])
+        except Exception as e:
+            l["error"], l["fails"] = self._why(e), l.get("fails", 0) + 1
+            return {"ok": False, "error": l["error"]}
+        l.update(fails=0, last_sync=self.now(), error=None, facts=r.get("facts") or {}, items=r.get("items") or [])
         self._feed(cid, l["items"])
         return {"ok": True}
 
@@ -897,6 +848,16 @@ class Links:
         if self.state.get("hub"):
             await self.state["hub"].broadcast({"type": "log", "level": "info", "msg": f"[connections] {msg}"})
 
+    def due(self, cid: str) -> bool:
+        """Figures that move slowly, from places that count questions, are asked once an hour. After a failure sooner, then more and more rarely."""
+        s = BY[self.data[cid]["key"]] if cid in self.data else {}
+        if "read" not in s:
+            return False
+        l, pause = self.live.get(cid, {}), s.get("every", 3600 if s["group"] in SLOW else 0)
+        if l.get("fails"):
+            pause = min(pause, EVERY_S * 2 ** min(l["fails"] - 1, 7))
+        return self.now() - (l.get("asked") or 0) >= pause
+
     async def loop(self) -> None:
         for _ in range(60):                                        # AI CORE's registry, for the MCP tools
             if getattr(self.state.get("agentos"), "tools", None) is not None:
@@ -906,7 +867,7 @@ class Links:
             self._wire(cid)
         while True:
             for cid in list(self.data):
-                if "read" in BY[self.data[cid]["key"]]:
+                if self.due(cid):
                     await self.sync(cid)
             await asyncio.sleep(EVERY_S)
 
@@ -949,12 +910,12 @@ async def intent(ctx: dict, text: str, low: str) -> dict | None:
     act = {"name": "links.send", "target": ln.name(cid)}
 
     async def run(_p=None):
-        r = await ln.send("BUCS" if BY[ln.data[cid]["key"]]["group"] != "WORK" else "", msg, to=cid)
+        r = await ln.send("" if BY[ln.data[cid]["key"]].get("adds") else "BUCS", msg, to=cid)
         act["ok"] = r["ok"]
         return f"Sent to {ln.name(cid)}." if r["ok"] else f"Not sent. {r.get('error', '')}"
     import autopilot
     res = {"say": None, "agent": None, "slow": True, "run": run, "action": act, "intent": "links"}
-    if ln.data[cid]["key"] == "todoist" or autopilot.skips(ctx, "send", f"send to {ln.name(cid)}", "voice"):
+    if BY[ln.data[cid]["key"]].get("adds") or autopilot.skips(ctx, "send", f"send to {ln.name(cid)}", "voice"):
         return res
     ctx["acts_ask"] = {"t": time.time(), "res": res}
     return {"say": f"Shall I send “{msg[:120]}” to {ln.name(cid)}?", "agent": None, "intent": "links"}

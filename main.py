@@ -565,6 +565,8 @@ async def auth_login(req: LoginReq, request: Request):
         return {"ok": False, "error": "incorrect password"}
     AUTH.clear_failures(ip)
     cookie = AUTH.create_session(ip, request.headers.get("user-agent", ""))
+    if p := AUTH.phone(request.cookies.get("bucs_phone", "")):
+        AUTH.join(cookie, p["id"])
     await _audit("auth.login", f"remote session opened from {ip}")
     resp = JSONResponse({"ok": True})
     resp.set_cookie("bucs_session", cookie, max_age=SESSION_TTL,
@@ -1484,16 +1486,25 @@ class NoteReq(BaseModel):
 
 @app.post("/api/notes")
 async def notes_add(req: NoteReq):
+    return await _note_add(req.text)
+
+
+async def _note_add(text: str) -> dict:
     import time as _t
     import uuid as _uuid
-    text = req.text.strip()[:200]
+    text = text.strip()[:200]
     if not text:
         return {"ok": False}
     notes = _load_notes()
+    if len(notes) >= 500:                                     # v10.5: until then the 31st note silently pushed the oldest one out
+        return {"ok": False, "error": "500 notes are the limit: delete one first"}
     notes.insert(0, {"id": _uuid.uuid4().hex[:8], "text": text, "ts": _t.time()})
-    _save_notes(notes[:30])
+    _save_notes(notes)
     await _sync("notes")
     return {"ok": True}
+
+
+state["note_add"] = _note_add                                # "take a note …" (intents.py)
 
 
 @app.delete("/api/notes/{note_id}")
@@ -2172,7 +2183,7 @@ state["exit_soon"] = _exit_soon                                # SELF-HEALING re
 import importlib  # noqa: E402
 
 FEATURE_MODULES = ("addons", "disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
-                   "dashboard_context", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "autopilot", "dashhands", "links", "scout", "watchtower", "skills", "sidekick", "hotline", "eyes", "mouth", "homelink", "reflex", "webhands", "programs", "connection", "liveline", "mobile")
+                   "dashboard_context", "mobilesections", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "autopilot", "dashhands", "links", "scout", "watchtower", "skills", "sidekick", "hotline", "eyes", "mouth", "homelink", "reflex", "webhands", "programs", "connection", "liveline", "mobile")
 state["app"] = app            # v9.17: section readers (dashboard_context) need the ASGI app for live snapshots
 _feature_ctx = {"state": state, "app": app, "audit": lambda action, detail="": _audit(action, detail),
                 "commander": lambda: _commander(), "host_only": lambda request: _host_only(request),
@@ -2961,6 +2972,8 @@ async def ws_endpoint(ws: WebSocket):
                 msg = await asyncio.wait_for(q.get(), WS_HEARTBEAT)
             except asyncio.TimeoutError:
                 msg = {"type": "hb", "boot": BOOT_ID}      # quiet spell: prove the link is alive
+            if _ws_refused(ws) == 1008:                    # signed out or removed meanwhile: the line ends too, before the next word
+                break
             await send(msg)
     except (WebSocketDisconnect, asyncio.TimeoutError):
         pass

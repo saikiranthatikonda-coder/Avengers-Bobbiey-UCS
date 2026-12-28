@@ -378,3 +378,15 @@ AI|show me my notes about the meeting
 AI|add milk to todoist
 AI|use the meeting notes skill: we met today
 section_near|go to mission swam
+note|take a note: buy oat milk
+note|make a note that the door code changed
+note|note to self: call the plumber
+note|please add a note saying water the plants
+AI|make a note about the history of Pune
+AI|take note of the second paragraph
+AI|write a note to my landlord
+swarm|swarm: plan my week
+swarm|start a swarm on cheaper electricity
+AI|what did the last swarm find?
+ui/dashboard/section_near|open mission swarm
+AI|a swarm of bees is in my garden

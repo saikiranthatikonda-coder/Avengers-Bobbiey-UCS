@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="ground">#02060D</color>
+  <string name="talk">Talk to BUCS</string><string name="today">My day</string><string name="stop">Stop everything</string>
+  <style name="Bucs" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/ground</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+    <item name="android:defaultFocusHighlightEnabled">false</item>
+    <item name="android:colorAccent">#00D9FF</item>
+    <item name="android:textColorHighlight">#5500D9FF</item>
+  </style>
+</resources>

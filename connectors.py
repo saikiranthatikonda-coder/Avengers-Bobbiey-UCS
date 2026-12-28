@@ -439,7 +439,8 @@ class Connectors:
             if key == "ics":
                 item["calendars"] = [{"name": c["name"], "host": urlparse(c["url"]).hostname} for c in self.data.get("ics") or []]
             items.append(item)
-        feed = sorted((n for v in self.feed.values() for n in v), key=lambda n: -(n.get("ts") or 0))[:40]
+        t = time.time()                                                           # newest first; what is still to come (bookings) after that, the next one first
+        feed = sorted((n for v in self.feed.values() for n in v), key=lambda n: ((n.get("ts") or 0) > t, abs(t - (n.get("ts") or 0))))[:40]
         ag = self.state.get("agenda")
         return {"connectors": items, "unavailable": [{"name": n, "why": w} for n, w in UNAVAILABLE],
                 "feed": feed, "feed_unread": sum(1 for n in feed if n.get("unread")),

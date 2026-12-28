@@ -114,6 +114,8 @@ acts.py            v10.3: "close it", "go back", "press SCAN": small orders at o
 orders.py          v10.3: loosely spoken orders through a small local model, from fixed lists only
 sidekick_mood.py   v10.3: SIDEKICK's moods and sounds, without a window
 mobile.py          v10.3: BUCS on the phone; what a phone may do is decided at the PC. qr.py = its QR code
+mobilesections.py  v10.5: what each section consists of, for the native Android app. android/ = the app (plain Java), tools/android_sign.py = its signature, tools/real_android.py = its test
+links_more.py      v10.5: 88 more services for the hub; links_core.py = the shared helpers
 addons.py          v10: optional parts, one click each, checked and removable
 liveline.py        v10: every section's data over one WebSocket
 peripherals.py     v10: what is plugged in, asked from the system directly

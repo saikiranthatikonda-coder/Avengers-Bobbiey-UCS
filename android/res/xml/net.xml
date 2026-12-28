@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- http is needed for a PC in the same Wi-Fi without a certificate. Net.java allows it for private addresses only, and says that it is not encrypted. -->
+<network-security-config><base-config cleartextTrafficPermitted="true"><trust-anchors><certificates src="system"/></trust-anchors></base-config></network-security-config>

@@ -24,7 +24,7 @@ import updater  # noqa: E402
 
 # app files only: the website, tests, owner tooling, planning docs and owner-only
 # scripts never reach a customer (keep in sync with .gitattributes export-ignore)
-EXCLUDE = ["docs", "tests", "tools", "desktop.png", ".claude", ".github", ".gitignore", ".gitattributes",
+EXCLUDE = ["docs", "tests", "tools", "android", "desktop.png", ".claude", ".github", ".gitignore", ".gitattributes",
            "ARCHITECTURE.md", "CLAUDE.md", "MIGRATION.md", "PROJECT_CONTEXT.md", "ROADMAP.md", "SAAS_PLAN.md",
            "restore-data.ps1", "restore-data.sh"]
 KEEP = 2   # packages kept on the site (the latest is all an install needs)
@@ -48,6 +48,19 @@ def main() -> None:
     if dirty and not a.allow_dirty:
         sys.exit("commit your changes first (uncommitted: " + ", ".join(l[3:] for l in dirty[:5]) + ")")
     version = git("show", "HEAD:VERSION").strip()
+    apk = ROOT / "docs" / "releases" / "bucs-android.apk"             # README, website and MOBILE COMMAND link to it
+    sys.path.insert(0, str(ROOT / "tools"))
+    import android_sign
+    try:
+        android_sign.check(apk.read_bytes())
+    except (OSError, ValueError) as e:
+        sys.exit(f"docs/releases/bucs-android.apk is missing or not signed ({e}): python tools/android_sign.py <unsigned.apk> docs/releases/bucs-android.apk")
+    of = android_sign.version(apk.read_bytes())                        # the app may be older than this release, but only if nothing of it changed since
+    if of != version and (not git("tag", "-l", "v" + of) or git("diff", "--stat", "v" + of, "HEAD", "--", "android")):
+        sys.exit(f"the signed app is version {of or 'unknown'}, but android/ changed since then: build and sign it for {version}")
+    built = git("log", "-1", "--format=%ct", "--", "docs/releases/bucs-android.apk") or "0"
+    if git("status", "--porcelain", "--", "docs/releases/bucs-android.apk") == "" and int(git("log", "-1", "--format=%ct", "--", "android", "mobilesections.py") or 0) > int(built):
+        print("note: android/ or mobilesections.py changed after the published app was built. An older app keeps working; build a new one if the change is meant for it.")
     if not a.notes:
         sys.exit("add at least one --notes line: customers see these in the update prompt")
 

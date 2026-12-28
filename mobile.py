@@ -50,6 +50,8 @@ class Decide(BaseModel):
 class Forget(BaseModel):
     id: str
 
+APP = "https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/releases/bucs-android.apk"      # v10.5: the native Android app (android/), signed by the owner
+
 
 def served(out: str) -> bool:
     """`tailscale serve status --json`: is this port offered over https inside the operator's own tailnet?"""
@@ -122,8 +124,15 @@ def build_router(ctx) -> APIRouter:
             d = cache["d"]
             out.update(d, password_set=auth.password_set, port=devices_link.PORT, phones=auth.phone_list(),
                        waiting=[{"id": k, "name": w["name"], "code": w["code"], "secure": w["secure"]} for k, w in fresh().items() if w["allow"] is None],
-                       qr=qr.svg(d["links"][0]["url"]) if d["links"] else None)
+                       qr=qr.svg(d["links"][0]["url"]) if d["links"] else None, app={"url": APP, "qr": qr.svg(APP)})
         return nethttp.quick_json(out)
+
+    @r.get("/api/mobile/reply/{cid}")
+    async def reply(cid: str):
+        """The whole answer of an order: the live line carries only its first 600 letters."""
+        e = st.get("engine")
+        c = next((c for c in [*getattr(e, "active", {}).values(), *getattr(e, "recent", [])] if c.id == cid), None) if e else None
+        return {"ok": True, "reply": c.reply, "stage": c.stage} if c else {"ok": False, "error": "that answer is no longer kept"}
 
     @r.post("/api/mobile/ask")
     async def ask(req: Ask, request: Request):
@@ -147,7 +156,7 @@ def build_router(ctx) -> APIRouter:
         waiting.pop(req.id)
         if w["allow"] == "no":
             return {"ok": False, "error": "refused at the PC"}
-        raw = auth.add_phone(w["name"], w["allow"] == "control")
+        raw = auth.add_phone(w["name"], w["allow"] == "control", request.cookies.get("bucs_session", ""))
         resp = JSONResponse({"ok": True, "waiting": False, "control": w["allow"] == "control"})
         resp.set_cookie("bucs_phone", raw, max_age=KEEP_SEC, httponly=True, samesite="lax", secure=request.url.scheme == "https", path="/")
         await changed()

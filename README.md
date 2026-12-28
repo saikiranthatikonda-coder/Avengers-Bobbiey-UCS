@@ -6,7 +6,7 @@
 
 **BUCS is a command center for one person: ten AI agents behind one face, your whole world on one live dashboard.<br>You talk. It listens, sees, thinks, speaks and acts, with your approval, on your own computer.**
 
-[![Release](https://img.shields.io/badge/release-v10.4.0-00d9ff?style=for-the-badge&labelColor=06121d)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v10.5.0-00d9ff?style=for-the-badge&labelColor=06121d)](CHANGELOG.md)
 [![Tests](https://img.shields.io/github/actions/workflow/status/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/tests.yml?branch=main&style=for-the-badge&label=tests&labelColor=06121d)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 [![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-3b82f6?style=for-the-badge&labelColor=06121d)](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/#get)
 [![Local-first](https://img.shields.io/badge/privacy-local--first-a78bfa?style=for-the-badge&labelColor=06121d)](#-private-by-design)
@@ -90,8 +90,8 @@ Knows your voice from a fan, reads your screen, photos and scanned PDFs, names w
 </td>
 <td valign="top">
 
-### 📱 Comes along on your phone
-Hold the orb and speak, launch the army, answer approvals, stop everything. Only phones you approve at the PC, only over an encrypted connection.
+### 📱 A real Android app
+Talk to it, open 55 live sections, answer approvals, stop everything. With the PC off it still does weather, news, notes, timers and calls. [Download the app](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/releases/bucs-android.apk). On an iPhone the web app does the job.
 
 </td>
 </tr>
@@ -133,7 +133,7 @@ WATCHTOWER looks at pages, prices, sites and releases around the clock and tells
 <td valign="top">
 
 ### 🔌 Joins the apps you use
-Telegram, Slack, Teams, Todoist, Notion, Jira, n8n, Zapier, Jellyfin, Pi-hole: 48 apps and services, plus Google and Microsoft. Any MCP server lends its tools to your agents.
+Telegram, WhatsApp Business, Slack, Teams, Todoist, Notion, Airtable, Jira, n8n, Zapier, Jellyfin, Stripe: 136 apps and services, plus Google and Microsoft. Any MCP server lends its tools to your agents.
 
 </td>
 </tr>

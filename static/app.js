@@ -3582,7 +3582,7 @@ $("#note-add-form")?.addEventListener("submit", async (e) => {
     const r = await (await fetch("/api/notes", { method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ text }) })).json();
-    if (!r.ok) { inp.value = text; logEvent(`<span class="tag">[notes]</span> note not saved`, "warn"); }
+    if (!r.ok) { inp.value = text; logEvent(`<span class="tag">[notes]</span> note not saved${r.error ? ": " + escapeHTML(r.error) : ""}`, "warn"); }
     refreshNotes();
   } catch (e2) { inp.value = text; logEvent(`<span class="tag">[notes]</span> note not saved: ${escapeHTML(e2.message)}`, "warn"); }
 });

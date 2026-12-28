@@ -7,7 +7,7 @@
   if (!mount) return;
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const safe = u => (typeof u === "string" && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : null);
-  const ago = t => { if (!t) return "never"; const s = Math.max(0, Date.now() / 1000 - t); return s < 90 ? `${Math.round(s)} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 172800 ? `${(s / 3600).toFixed(1)} h ago` : `${Math.round(s / 86400)} d ago`; };
+  const ago = t => { if (!t) return "never"; let s = Date.now() / 1000 - t; if (s < -90) { s = -s; return s < 5400 ? `in ${Math.round(s / 60)} min` : s < 172800 ? `in ${(s / 3600).toFixed(1)} h` : `in ${Math.round(s / 86400)} d`; } s = Math.max(0, s); return s < 90 ? `${Math.round(s)} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 172800 ? `${(s / 3600).toFixed(1)} h ago` : `${Math.round(s / 86400)} d ago`; };
   const ICON = { google: "G", microsoft: "⊞", github: "⌥", bluesky: "🦋", mastodon: "🐘", ics: "📅" };
   const KIND = { new: "NEW", moved: "MOVED", cancelled: "CANCELLED", mail: "MAIL" };
   mount.innerHTML = `
@@ -20,6 +20,8 @@
       </div>
       <div class="ft-actions"><button class="cmd-btn" id="cx-ask" type="button" title="Ask the team what changed">WHAT CHANGED?</button></div>
     </div>
+    <div class="lk" id="lk"></div>
+    <div class="pv-h cx-in-h">ACCOUNTS WITH A SIGN-IN</div>
     <div class="cx-grid">
       <div class="cx-list" id="cx-list"></div>
       <div class="cx-side">
@@ -31,7 +33,6 @@
         <ul class="cx-na" id="cx-na"></ul>
       </div>
     </div>
-    <div class="lk" id="lk"></div>
     <div class="cx-modal" id="cx-modal" hidden tabindex="-1" role="dialog" aria-label="Connect an account"></div>
   </div>`;
   const $ = id => document.getElementById(id);
@@ -61,7 +62,7 @@
   function render(d) {
     data = d;
     const on = d.connectors.filter(c => c.connected).length;
-    $("cx-sub").textContent = `${on} of ${d.connectors.length} connected · ${d.privacy}`;
+    $("cx-sub").textContent = `${on} of ${d.connectors.length} accounts and ${many(lk ? lk.links.length : 0, "app")} connected · ${d.privacy}`;
     $("cx-list").innerHTML = d.connectors.map(row).join("");
     $("cx-changes").innerHTML = d.changes.length ? d.changes.map(c => `<div class="cx-ch ${esc(c.kind)}"><em>${esc(KIND[c.kind] || c.kind)}</em><span>${esc(c.text)}</span><small>${esc(c.source)} · ${ago(c.ts)}</small></div>`).join("")
       : `<div class="tf-empty">no changes since start-up · new, moved and cancelled meetings and new mail appear here and every agent is told</div>`;
@@ -160,19 +161,25 @@
     document.getElementById("ask-form")?.scrollIntoView({ behavior: "smooth", block: "center" }); inp.focus();
   });
   // ── v10.4: apps and services (links.py) ──
-  let lk = null, group = "";
+  const LIKED = "whatsapp telegram slack discord teams signal todoist notion trello jira gitlab airtable n8n zapier jellyfin steam obsidian mcp".split(" ");
+  let lk = null, group = "*", find = "";
   const host = $("lk");
   function services() {
     if (!lk) { host.innerHTML = ""; return; }
-    const have = new Set(lk.links.map(l => l.key)), show = lk.services.filter(s => !group || s.group === group);
+    const have = new Set(lk.links.map(l => l.key)), q = find.trim().toLowerCase(), show = q ? lk.services.filter(s => `${s.name} ${s.reads} ${s.group}`.toLowerCase().includes(q)) : group === "*" ? LIKED.map(k => lk.services.find(s => s.key === k)).filter(Boolean) : lk.services.filter(s => !group || s.group === group);
     const live = lk.links.map(l => `<div class="lo-row ${l.error ? "warn" : "good"}"><span class="wt-dot"></span><div class="lo-body"><b>${esc(l.name)}</b><span>${esc(l.account || "")}</span>${l.code && !l.paired ? `<span>Send <span class="lk-code">${esc(l.code)}</span> to your bot in Telegram to pair it.</span>` : ""}
         <div class="lk-facts">${Object.entries(l.facts).map(([k, v]) => `<span>${esc(k)}: ${esc(v)}</span>`).join("")}</div><small>${l.error ? esc(l.error) : l.can_read ? "read " + ago(l.last_sync) : "ready to send"}</small></div>
       <div class="wt-acts">${l.can_send ? `<button type="button" class="lo-b" data-lk="alerts" data-id="${esc(l.id)}" aria-pressed="${l.alerts}" title="Send what the WATCHTOWER finds here">ALERTS</button>` : ""}<button type="button" class="lo-b" data-lk="${l.can_send ? "test" : "sync"}" data-id="${esc(l.id)}">${l.can_send ? "SEND A TEST" : "READ NOW"}</button><button type="button" class="lo-b" data-lk="disconnect" data-id="${esc(l.id)}">DISCONNECT</button></div></div>`).join("");
-    host.innerHTML = `<div class="pv-h">APPS &amp; SERVICES · ${lk.services.length} TO CHOOSE FROM</div>${live ? `<div class="lk-live">${live}</div>` : ""}
-      <div class="lk-tabs" role="group" aria-label="Kind of service">${["", ...lk.groups].map(g => `<button type="button" class="lo-chip" data-lk-group="${esc(g)}" aria-pressed="${g === group}">${esc(g || "ALL")}</button>`).join("")}</div>
-      <div class="lk-grid">${show.map(s => `<button type="button" class="lk-svc ${have.has(s.key) ? "on" : ""}" data-lk-open="${esc(s.key)}"><b>${esc(s.name)}</b><span>${esc(s.reads)}</span></button>`).join("")}</div>`;
+    if (!$("lk-find")) {
+      host.innerHTML = `<div class="lk-top"><div class="pv-h">APPS &amp; SERVICES · ${lk.services.length} TO CHOOSE FROM</div><input id="lk-find" type="search" placeholder="Find an app: Slack, chess, printer …" aria-label="Find an app" autocomplete="off" spellcheck="false"></div><div id="lk-body"></div>`;
+      $("lk-find").addEventListener("input", e => { find = e.target.value; services(); });
+    }
+    const n = g => g === "*" ? "" : ` <small>${g ? lk.services.filter(s => s.group === g).length : lk.services.length}</small>`;
+    $("lk-body").innerHTML = `${live ? `<div class="lk-live">${live}</div>` : ""}
+      <div class="lk-tabs" role="group" aria-label="Kind of service">${["*", ...lk.groups, ""].map(g => `<button type="button" class="lo-chip" data-lk-group="${esc(g)}" aria-pressed="${!q && g === group}">${esc(g === "*" ? "POPULAR" : g || "ALL")}${n(g)}</button>`).join("")}</div>
+      ${show.length ? "" : `<div class="tf-empty">No app of that name. ANY WEBHOOK, MCP SERVER and ANY FEED reach many more.</div>`}<div class="lk-grid">${show.map(s => `<button type="button" class="lk-svc ${have.has(s.key) ? "on" : ""}" data-lk-open="${esc(s.key)}"><b>${esc(s.name)}</b><span>${esc(s.reads)}</span></button>`).join("")}</div>`;
   }
-  async function loadApps() { try { const r = await fetch("/api/links", { cache: "no-store" }); if (r.ok) { lk = await r.json(); services(); } } catch (e) { /* an older server */ } }
+  async function loadApps() { try { const r = await fetch("/api/links", { cache: "no-store" }); if (r.ok) { lk = await r.json(); services(); if (data) render(data); } } catch (e) { /* an older server */ } }
   function openApp(key) {
     const s = lk.services.find(x => x.key === key); if (!s) return;
     modal.innerHTML = `<div class="cx-dlg"><div class="cx-dlg-h"><b>${esc(s.name)}</b><button type="button" data-cx-close aria-label="Close">✕</button></div><div class="cx-reads">${esc(s.reads)}</div><p>${esc(s.where)}</p>
@@ -189,7 +196,7 @@
     loadApps(); load();
   });
   async function apps(t) {
-    const g = t.closest("[data-lk-group]"); if (g) { group = g.dataset.lkGroup; services(); return true; }
+    const g = t.closest("[data-lk-group]"); if (g) { group = g.dataset.lkGroup; find = ""; $("lk-find").value = ""; services(); return true; }
     const o = t.closest("[data-lk-open]"); if (o) { openApp(o.dataset.lkOpen); return true; }
     const b = t.closest("[data-lk]"); if (!b) return false;
     const l = lk.links.find(x => x.id === b.dataset.id), k = b.dataset.lk; if (!l) return true;

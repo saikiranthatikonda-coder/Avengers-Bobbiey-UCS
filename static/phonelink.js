@@ -13,7 +13,7 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let d = null, sure = "";
   mount.innerHTML = `<div class="bs-card ft-card ph-card"><div class="ft-head"><div class="ft-head-txt"><div class="ft-kicker">YOUR ARMY IN YOUR POCKET</div>
-    <div class="bs-title">MOBILE COMMAND</div><div class="bs-sub">The whole of BUCS on your phone: speak, launch the army, open every section, answer approvals, stop everything.</div></div>
+    <div class="bs-title">MOBILE COMMAND</div><div class="bs-sub">The whole of BUCS on your phone: a real Android app, or the web app on an iPhone. Speak, open every section, answer approvals, stop everything.</div></div>
     <div class="ft-actions"><button class="cmd-btn" type="button" data-ph="refresh">↻ REFRESH</button></div></div><div class="ph" id="ph"></div></div>`;
   const box = mount.querySelector("#ph");
   const step = (n, done, t, extra = "") => `<li class="${done ? "ok" : ""}"><b>${done ? "✓" : n}</b><div>${t}${done ? "" : extra}</div></li>`;
@@ -22,7 +22,8 @@
     if (!d) return;
     if (!d.host) { box.innerHTML = `<p class="ph-dim">Phones are managed at the PC. <a href="/m">Open the BUCS app</a></p>`; return; }
     const t = d.tailscale, best = d.links[0];
-    box.innerHTML = `<div class="ph-qr">${d.qr && d.password_set ? `${d.qr}<b>SCAN WITH YOUR PHONE</b><span>${esc(best.url)}</span>` : `<div class="ph-none">The QR code appears here when the steps are done.</div>`}</div>
+    box.innerHTML = `${d.app ? `<div class="ph-qr">${d.app.qr}<b>GET THE ANDROID APP</b><span><a href="${esc(d.app.url)}" rel="noopener">or download it here</a>. On an iPhone, the second code opens the web app.</span></div>` : ""}
+      <div class="ph-qr">${d.qr && d.password_set ? `${d.qr}<b>CONNECT YOUR PHONE</b><span>${esc(best.url)}</span>` : `<div class="ph-none">The code that connects your phone appears here when the steps are done.</div>`}</div>
       <ol class="ph-steps">${step(1, d.password_set, "An access password for your phone.", ` <button type="button" class="hd-chip" data-ph="password">SET IT IN REMOTE ACCESS</button>`)}
         ${step(2, t.running, "Tailscale on this PC and on the phone, with the same account.", t.installed ? " It is installed here but not connected." : ` It is free and encrypts the way between them. <a href="https://tailscale.com/download" target="_blank" rel="noopener">tailscale.com/download</a>`)}
         ${step(3, t.served, "Offer BUCS to your own devices.", ` Run this once, in a terminal on this PC:${copy(d.serve)}`)}

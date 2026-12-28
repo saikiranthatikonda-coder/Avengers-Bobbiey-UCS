@@ -54,7 +54,7 @@ def world() -> dict:
         c["last_ok"] = time.time()
     d.cache["status"]["services"] = [{"name": n, "indicator": "none", "description": "All Systems Operational", "severity": 0, "incidents": 0, "url": ""} for n in ("GitHub", "OpenAI", "Claude")]
     said = lambda t: NS(summary=lambda *a: t, summary_text=lambda *a: t, touch=lambda: None, ran_at=1)
-    return {"sysmon": NS(latest={"cpu": 12.0, "mem": 85.0, "disk": 38.0}), "weather": Weather(), "net": Net(), "agenda": Agenda(), "news": NS(recent=[{"title": "T", "source": "S"}] * 3), "radar": Radar(),
+    return {"note_add": never, "app": object(), "sysmon": NS(latest={"cpu": 12.0, "mem": 85.0, "disk": 38.0}), "weather": Weather(), "net": Net(), "agenda": Agenda(), "news": NS(recent=[{"title": "T", "source": "S"}] * 3), "radar": Radar(),
             "disaster": d, "geo": {"lat": 18.5, "lon": 73.9, "city": "Pune", "country": "India"},
             **{k: said(k) for k in ("threats", "memory", "doomsentinel", "privacy", "mesh", "correlate", "trips", "timemachine", "osint")}}
 

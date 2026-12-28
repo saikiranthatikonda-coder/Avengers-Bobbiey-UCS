@@ -99,6 +99,8 @@ _PANEL = re.compile(r"\b(?:open|show|go to|scroll|kholo|dikhao|bring up)\b", re.
 
 def compound(text: str) -> bool:
     """More than one step ("open notepad and write …"): an instant command would do the first and drop the rest."""
+    if re.match(r"\W*(?:please )?(?:(?:take|make|write|add|save) a (?:quick )?note|note to self|(?:mission )?swarm) ?:", text or "", re.I):      # v10.5: what follows the colon is dictated
+        return False
     return bool(_MORE.search(text or "")) and not re.search(r"\bhyper ?drive\b", text or "", re.I)
 
 

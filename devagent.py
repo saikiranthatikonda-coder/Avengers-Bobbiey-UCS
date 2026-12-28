@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parent
 PROTECTED = [".env", "credentials.json", "token.json", "auth.json", "fleet_token.txt",
              "pair_code.txt", "node_id.txt", "node_token.txt", "operators.json",
              "commander_memory.md", "operator_memory.json", "providers.json", "license.json",
-             "license_signing.key", "licences_issued.json",
+             "license_signing.key", "android_signing.key", "licences_issued.json",
              "commerce_test.db", "commerce_live.db",
              # private runtime data under .update/ (phone credentials + call transcripts, device
              # tokens, security state, mic preference); the whole of .update/ is PROTECTED_DIRS too

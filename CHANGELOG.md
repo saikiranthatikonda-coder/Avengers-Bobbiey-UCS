@@ -5,6 +5,29 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-28 — v10.5.0 · a real Android app · 136 apps in the hub
+- **BUCS is a native Android app.** Not a web page in a frame: every screen is drawn by the phone. TALK, 55 SECTIONS, the AGENT ARMY, THIS PHONE and the LINK to your PC. Get it with the first QR code in MOBILE COMMAND.
+  - Each section shows its live figures, bars, lists and maps, has its own buttons, and can be asked. OPEN THE FULL SECTION shows the complete dashboard section inside the app. A new section of the dashboard appears in the app by itself.
+  - **It is useful with the PC switched off:** weather and air, headlines, earthquakes on a map, your phone's calendar, notes, and orders to the phone: torch, timers, alarms, calls, messages, the way to a place, apps, volume. A call or a message is prepared; you press the last button.
+  - It speaks and listens with the phone's own voice, and keeps listening after a spoken answer.
+  - STAY CONNECTED (off until you switch it on) brings alerts and approvals as notifications, with YES and NO. YES works only on an unlocked phone.
+  - A widget, a tile beside Wi-Fi, and "share" from any app.
+  - No tracking and no BUCS server in between. The rights are the same as before: a phone sees and asks; it controls the PC only after your ALLOW there, and only over an encrypted address.
+  - iPhone: the web app stays the way. A native one needs Apple's paid developer account.
+- **CONNECTIONS HUB: 136 apps and services** (88 more), with a search, a POPULAR page and ten groups. WhatsApp Business, Signal, LINE, Pushbullet; GitHub Actions, Power Automate, Jenkins, Windmill; Airtable, monday.com, Zendesk, HubSpot, PagerDuty, Sentry, Toggl; Kodi, Emby, Navidrome, Grocy, 3D printers; Portainer, Proxmox, Zabbix, Netdata, Prometheus; npm, PyPI, Docker Hub, Hugging Face; Steam, Chess.com, Lichess, Habitica, training logs; Stripe and Splitwise, read-only.
+  - 41 cloud services were asked with a wrong key and refused it as documented; 13 more gave real data. The others were tested against stand-ins built from their documentation, not with real accounts.
+- **"Take a note: buy oat milk" and "swarm: plan my week"** are orders now, in the dashboard, the popup and the app.
+- **No note disappears any more.** The 31st note used to push the oldest one out without a word. 500 fit now, and BUCS says so when it is full.
+- **A YES answers exactly the question you read.** Until now a late YES could answer the next question of COMPUTER USE, if a new one had come up in the meantime. Every question has its own number now.
+- **REMOVE means out at once.** A phone removed at the PC lost its control immediately, but its sign-in could still read for up to 12 hours. Now its sign-ins and its live line end in the same moment.
+- When agents looked at who is working, they saw only eight of the ten: DOOM and BOB were missing. All ten are read now.
+- Coming bookings no longer push everything else out of the hub's feed, and a site that is down stands on top of it.
+- **Alarms and timers are set silently only when every word was understood.** Otherwise the clock opens with the time filled in, and you decide.
+- Long answers arrive whole in the app, even when you left it meanwhile.
+- After a short failure a slow service (Airtable, monday.com …) is asked again after minutes, not after hours.
+- Two rounds of independent reviews found more than 120 mistakes in the new code before this release, among them a crash and alarms at the wrong hour. They are corrected, and many of them have a test now.
+- Tests: `tests/test_v105.py`, `android/test/WordsTest.java`; `tools/real_android.py` uses the app on an emulator beside a real BUCS server.
+
 ## 2026-12-28 — v10.4.0 · no more questions when you say so · hands in every section · 48 apps
 - **FOLLOW ME can be clicked.** SIDEKICK kept walking while you reached for its buttons, because it only looked at the distance to its face. Now it stands still as soon as your pointer is on it, and comes along again when you leave. Played frame by frame with hands of different speed, the old version lost 110 of 270 tries, the new one none of 324.
 - **AUTOPILOT: skip the approvals.** One click for ONE TASK or for 30 MINUTES, in SIDEKICK's menu (page AUTO) or in SIDEKICK CORE. BUCS then carries a task through without asking: sending, deleting, installing, settings, closing windows, HYPERDRIVE's countdown.

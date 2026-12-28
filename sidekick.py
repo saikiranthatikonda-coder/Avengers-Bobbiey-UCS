@@ -104,8 +104,8 @@ def pending(state, age: float = 900) -> dict | None:
     if talk.cu_active(state) and getattr(e, "ctl", None) and e.ctl.pending:
         p = e.ctl.pending
         if p.get("kind") == "question":
-            return {"id": "cu", "kind": "question", "text": str(p.get("question", ""))[:400]}
-        return {"id": "cu", "kind": "approval", "text": f"{p.get('action')} · {p.get('reason')}"[:400]}
+            return {"id": f"cu:{int(p.get('since', 0) * 1000)}", "kind": "question", "text": str(p.get("question", ""))[:400]}
+        return {"id": f"cu:{int(p.get('since', 0) * 1000)}", "kind": "approval", "text": f"{p.get('action')} · {p.get('reason')}"[:400]}
     p = state.get("talk_pending")
     if p and time.time() - p["ts"] < talk.PENDING_S:
         return {"id": p["id"], "kind": "approval", "text": p["desc"][:400]}
@@ -296,8 +296,10 @@ def build_router(ctx) -> APIRouter:
         g = guard(request, "hands")                         # here, or on a phone with FULL CONTROL (mobile.py)
         if g:
             return g
-        if d.id == "cu":
-            e = talk.cu(st)
+        if d.id.startswith("cu"):                           # v10.5: the id names the very question; a late YES must not answer the next one
+            w, e = pending(st, 86400), talk.cu(st)
+            if not w or w["id"] != d.id:
+                return {"ok": False, "error": "it was not waiting any more"}
             return (e.reply(d.text) if d.text else e.decide("approve" if d.yes else "deny")) if e else {"ok": False}
         if d.id.startswith("core:"):                         # v10: an AI CORE approval, answered where you are
             c = st.get("agentos")

@@ -45,7 +45,7 @@ EXIT_SHUTDOWN = 99
 ALT_PORTS = range(8771, 8800)
 # user data an app-file sync must never overwrite (mirror of updater.PRESERVE)
 PRESERVE = {
-    ".env", "license.json", "license_signing.key", "licences_issued.json", "providers.json",
+    ".env", "license.json", "license_signing.key", "android_signing.key", "licences_issued.json", "providers.json",
     "commander_memory.md", "operator_memory.json", "token.json", "credentials.json", "auth.json",
     "fleet_token.txt", "pair_code.txt", "node_id.txt", "governance.json", "audio_pref.json",
     "audit.log", "model_pref.json", "billing.json", "productivity.json", "team_memory.json",

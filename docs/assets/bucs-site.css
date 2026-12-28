@@ -138,6 +138,8 @@ html.imm-on .cb-alt{display:block}
 .cx-n{font:900 clamp(2.2rem,3.4vw,3rem)/1 var(--disp);color:var(--c);text-shadow:0 0 34px color-mix(in srgb,var(--c) 55%,transparent)}
 .cx-l{margin:.6rem auto 0;max-width:38ch;min-height:2.8em;font-size:1.1rem;line-height:1.4;color:var(--ink);text-wrap:balance}.cx-d{display:none}
 .cx-c.in .cx-n,.cx-c.in .cx-q,.cx-c.in .cx-l{animation:rt-in .5s both}
+.pk-get{display:flex;flex-wrap:wrap;gap:.8rem 1.2rem;align-items:center;justify-content:center;margin-top:1.6rem}.pk-get span{max-width:34rem;color:#a9c6dc;font-size:.95rem;text-shadow:0 0 10px #02060d}
+@media(max-width:700px){.pk-get span{text-align:center}}
 .cx-note{position:relative;margin:1.3rem auto 0;text-align:center;color:#a9c6dc;font-size:1rem;text-shadow:0 0 10px #02060d,0 1px 4px #02060d}.cx-note a{color:var(--cy)}
 @media(max-width:1180px){.cx{--w:calc(100vw - 40px);grid-template-columns:minmax(0,1fr) minmax(290px,340px) minmax(0,1fr);gap:0 24px}.cx-s{padding:14px 16px;gap:5px 13px;grid-template-columns:32px minmax(0,1fr);font-size:1rem}.cx-s svg{width:32px;height:32px}}
 @media(max-width:940px){.cx{--w:calc(100vw - 32px);grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:1rem}.cx-cv{display:none}.cx-c{grid-column:1/-1;grid-row:1;margin-bottom:8px}.cx-c::before{inset:-2% 0}.cx-d{display:block;margin:.5rem auto 0;max-width:40ch;color:#fff;font-size:1.12rem;line-height:1.4;min-height:2.8em}

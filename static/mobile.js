@@ -106,6 +106,7 @@
       ${me.hands || me.host ? "" : ask ? `<p>Now press ALLOW on the PC, in MOBILE COMMAND. The number there must be</p><b>${esc(ask.code)}</b>` : `<div class="mb-row"><button type="button" data-p="ask">ASK FOR MORE POWER</button></div>`}</div>
       <div class="mb-c wide" style="margin-top:.6rem"><small>COMPUTER USE</small><b>${esc((cu ? cu.status : "–").toUpperCase())}</b><p>${esc(T ? T.task : "Nothing is running.")}</p>${T && T.steps && T.steps.length ? `<p>step ${T.step} of ${T.max_steps}</p>` : ""}
       ${on ? `<div class="mb-row"><button type="button" class="no" data-p="stop">■ STOP IT</button></div>` : me.hands ? `<div class="mb-row"><button type="button" data-p="task">GIVE THE PC A TASK</button></div>` : ""}</div>
+      ${/Android/.test(navigator.userAgent) ? `<div class="mb-c wide" style="margin-top:.6rem"><small>THE ANDROID APP</small><b>BUCS AS A REAL APP</b><p>Faster, with its own voice, a widget, alerts and approvals while it is closed. After the download open the file and allow this browser to install it.</p><div class="mb-row"><a class="mb-a" href="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/releases/bucs-android.apk">DOWNLOAD THE APP</a><a class="mb-a" href="bucs://connect?url=${encodeURIComponent(location.origin)}">I HAVE IT: CONNECT IT</a></div></div>` : ""}
       <div class="mb-row"><button type="button" data-p="install">PUT BUCS ON THE HOME SCREEN</button></div>`;
   }
   $("mb-power").addEventListener("click", async e => {

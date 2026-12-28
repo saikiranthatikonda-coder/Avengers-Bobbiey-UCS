@@ -86,7 +86,7 @@ try:
 except Exception:                      # pragma: no cover — devagent always ships with BUCS
     _DEV_PROTECTED = []
 PROTECTED_FILES = sorted(set(_DEV_PROTECTED) | {".env", "credentials.json", "token.json", "auth.json",
-                                                "license_signing.key", "licences_issued.json"})
+                                                "license_signing.key", "android_signing.key", "licences_issued.json"})
 KEY_FILE_SUFFIXES = (".pem", ".key", ".pfx", ".p12", ".jks", ".keystore")
 KEY_FILE_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"}
 SAFE_TRACKED = {".env.example", ".env.sample", ".env.template"}

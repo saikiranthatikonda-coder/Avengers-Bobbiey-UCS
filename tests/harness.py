@@ -51,6 +51,7 @@ class IsolatedServer:
         self.port = _free_port()
         self.base = f"http://127.0.0.1:{self.port}"
         self.proc: subprocess.Popen | None = None
+        self.host = "127.0.0.1"                                      # only tools/real_android.py, on a machine of its own, opens it to a network
         self.log_path = self.dir / "server.log"
 
     def env(self) -> dict:
@@ -86,7 +87,7 @@ class IsolatedServer:
             copy_app(self.dir)
         self._log = open(self.log_path, "ab")
         self.proc = subprocess.Popen(
-            [PYTHON, "-m", "uvicorn", "main:app", "--host", "127.0.0.1",
+            [PYTHON, "-m", "uvicorn", "main:app", "--host", self.host,
              "--port", str(self.port)],
             cwd=self.dir, env=self.env(), stdout=self._log, stderr=subprocess.STDOUT)
         deadline = time.time() + timeout

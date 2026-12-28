@@ -38,7 +38,7 @@ RDNS_PER_SAMPLE = 6
 
 PRIVATE_FILES = (".env", "credentials.json", "token.json", "auth.json", "fleet_token.txt", "pair_code.txt", "node_id.txt",
                  "node_token.txt", "governance.json", "operator_memory.json", "audio_pref.json", "audit.log",
-                 "model_pref.json", "commander_memory.md", "license_signing.key", "licences_issued.json",
+                 "model_pref.json", "commander_memory.md", "license_signing.key", "android_signing.key", "licences_issued.json",
                  "providers.json", "license.json", "operators.json")
 PRIVATE_DIRS = (".update",)
 

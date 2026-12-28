@@ -23,7 +23,7 @@ import plain
 
 PRIVATE = re.compile(r"(^|/)(\.env|credentials\.json|token\.json|auth\.json|fleet_token\.txt|pair_code\.txt|node_id\.txt|"
                      r"node_token\.txt|governance\.json|operator_memory\.json|audio_pref\.json|audit\.log|model_pref\.json|"
-                     r"commander_memory\.md|license_signing\.key|licences_issued\.json|providers\.json|license\.json|"
+                     r"commander_memory\.md|license_signing\.key|android_signing\.key|licences_issued\.json|providers\.json|license\.json|"
                      r"operators\.json|commerce_[^/]*\.db)$|(^|/)\.update/|(^|/)\.git/", re.I)
 PERIMETER = re.compile(r"^(main\.py|auth\w*\.py|rbac\w*\.py|licensing\w*\.py|updater\.py|doomgate\.py|doomsentinel\.py|"
                        r"tools/release\.py|computeruse_core\.py)$", re.I)

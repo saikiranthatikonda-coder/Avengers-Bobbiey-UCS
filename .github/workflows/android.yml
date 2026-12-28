@@ -1,0 +1,83 @@
+# The Android app: built with the SDK's own tools, then used on an emulator beside a real BUCS server (tools/real_android.py).
+# A branch apk/<anything> also puts the unsigned package and the pictures on the branch apk-built, from where the owner signs it (tools/android_sign.py).
+name: Android app
+on:
+  push:
+    branches: [main, "apk/**"]
+    paths: ["android/**", "mobilesections.py", "mobile.py", "tools/real_android.py", ".github/workflows/android.yml", "VERSION"]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: "android-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { PYTHONUTF8: "1" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11", cache: pip }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - run: pip install -q -r requirements.txt numpy==2.2.0 fonttools brotli
+      - name: Build
+        run: |
+          set -o pipefail
+          if ! bash android/build.sh "$PWD/out" 2>&1 | tee build.log; then
+            echo "::error title=BUILD::$(grep -E 'error|Error|warning: \[' build.log | head -25 | cut -c1-260 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"; tail -40 build.log; exit 1; fi
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/3[5-9]* | sort -V | tail -1)
+          keytool -genkeypair -keystore t.jks -storepass android -keypass android -alias t -dname CN=test -keyalg RSA -validity 30 2>/dev/null
+          mkdir -p apk; "$BT/apksigner" sign --ks t.jks --ks-pass pass:android --out apk/bucs-test.apk out/bucs-unsigned.apk; cp out/bucs-unsigned.apk apk/
+          echo "::notice title=BUILD::$(grep '^ok:' build.log) · $(stat -c %s apk/bucs-unsigned.apk) bytes · warnings: $(grep -c 'warning: \[' build.log || true)"
+      - uses: actions/upload-artifact@v5
+        with: { name: apk, path: apk }
+  use:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix: { part: [alone, sections, rights] }
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { PYTHONUTF8: "1" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -q -r requirements.txt numpy==2.2.0
+      - uses: actions/download-artifact@v5
+        with: { name: apk, path: apk }
+      - name: Emulator
+        timeout-minutes: 9
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          SM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | sort -V | tail -1); I="system-images;android-34;google_apis;x86_64"; A="$ANDROID_HOME/platform-tools/adb"
+          export ANDROID_AVD_HOME="$HOME/avd"; mkdir -p "$ANDROID_AVD_HOME"          # else the one tool writes where the other does not look
+          (yes || true) | timeout 240 "$SM/sdkmanager" --install "$I" emulator platform-tools > sdk.log 2>&1 || { echo "::error title=EMULATOR::sdkmanager $(tail -c 300 sdk.log | tr '\n' ' ')"; exit 1; }
+          echo no | "$SM/avdmanager" create avd -n p -k "$I" -d pixel_6 --force > avd.log 2>&1 || { echo "::error title=EMULATOR::avdmanager $(tail -c 300 avd.log | tr '\n' ' ')"; exit 1; }
+          nohup "$ANDROID_HOME/emulator/emulator" -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 3 > emu.log 2>&1 < /dev/null &
+          for i in $(seq 100); do [ "$(timeout 10 "$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+          [ "$(timeout 10 "$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] || { echo "::error title=EMULATOR::it did not start: $(tail -c 600 emu.log | tr '\n' ' ')"; exit 1; }
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Use it
+        timeout-minutes: 20
+        run: python tools/real_android.py apk/bucs-test.apk shots ${{ matrix.part }}
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "shots-${{ matrix.part }}", path: shots, if-no-files-found: ignore }
+  show:
+    needs: [build, use]
+    if: always() && startsWith(github.ref, 'refs/heads/apk/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v5
+        continue-on-error: true
+        with: { path: all }
+      - name: Pictures and package to a branch, to be looked at
+        env: { SHA: "${{ github.sha }}", BUILT: "${{ needs.build.result }}", USED: "${{ needs.use.result }}" }
+        run: |
+          sudo apt-get install -y -q imagemagick > /dev/null 2>&1 || true
+          mkdir r; printf 'commit %s\nbuild %s\nemulator %s\n' "$SHA" "$BUILT" "$USED" > r/build.txt
+          if [ "$USED" = success ]; then cp all/apk/bucs-unsigned.apk r/; fi          # only a package that passed is offered for signing
+          for d in all/shots-*; do for f in "$d"/*.png; do [ -f "$f" ] && { convert "$f" -resize 50% -quality 82 "r/$(basename "$d" | cut -c7-)-$(basename "$f" .png).jpg" || true; }; done; done
+          cd r; git init -q -b shots; git add .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "pictures"; git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" --delete apk-built 2>/dev/null || true; git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/apk-built

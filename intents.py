@@ -1325,6 +1325,50 @@ async def i_watch(ctx, text, low):
     return await watchtower.intent(ctx, text, low)
 
 
+# dictated for sure: with a colon, "that", "saying", or "note to self". "Note that …" alone belongs to the team's memory (i_remember).
+_NOTE = re.compile(r"^\W*(?:please )?(?:(?:take|make|write|add|save) (?:down )?a (?:quick )?note(?::| that:?| saying:?)|note(?: down)?:|note down that|note to self[:,]?)\s+(?P<t>.{2,})$", re.I)
+# spoken without a colon: not when the next word asks for a text to be written ("make a note about …", "… thanking the team")
+_NOTE_BARE = re.compile(r"^\W*(?:please )?(?:(?:take|make|add) (?:down )?a (?:quick )?note,? (?!(?:to|about|on|of|in|for|from|as|with|please|now|down|and|then|when|if|every|\w+ing)\b)"
+                        r"|note down,? (?!(?:the (?:main|key|most|important)|this|that|these|those|please|what|how|everything|all|\w+ing)\b))(?P<t>.{2,})$", re.I)
+_SWARM = re.compile(r"^\W*(?:please )?(?:(?:start|launch|run|send) (?:a |the )?(?:mission )?swarm(?:(?: (?:on|for|to|about))?:| (?:on|for|to|about))|(?:mission )?swarm:)\s+(?P<t>.{4,})$", re.I)
+
+
+async def i_note(ctx, text, low):
+    """v10.5: "take a note: buy oat milk" """
+    q = re.sub(r"\s+", " ", text).strip().replace(" :", ":")
+    m = _NOTE.match(q) or _NOTE_BARE.match(q)
+    add = ctx.get("note_add")
+    if not m or add is None:
+        return None
+    t, act = m["t"].strip(), {"name": "note.add", "target": ""}
+
+    async def run(_p=None):
+        if len(t) > 200:
+            act["ok"] = False
+            return "A note holds 200 characters. This one is longer, so I did not save it."
+        r = await add(t)
+        act["ok"] = r["ok"]
+        return "Noted." if r["ok"] else f"I did not save it: {r.get('error', 'the note is empty')}."
+    return {"say": None, "agent": "captain", "slow": True, "run": run, "ui": [{"type": "dash-cmd", "target": "productivity"}], "action": act, "intent": "note"}
+
+
+async def i_swarm(ctx, text, low):
+    """v10.5: "swarm: plan my week": all ten agents on one goal, like the button of MISSION SWARM."""
+    m = _SWARM.match(re.sub(r"\s+", " ", text).strip().replace(" :", ":"))
+    if not m or ctx.get("app") is None:
+        return None
+    if (ctx.get("rbac") or {}).get("role", "commander") != "commander":
+        return _r("Only the commander may start a swarm.")
+    goal, act = m["t"].strip(), {"name": "swarm.run", "target": m["t"].strip()[:80]}
+
+    async def run(_p=None):
+        import swarm
+        r = swarm.get(ctx).start(goal, ctx["app"])
+        act["ok"] = r["ok"]
+        return "All ten are on it. MISSION SWARM shows who finds what, and the answer." if r["ok"] else f"The swarm did not start: {r['error']}."
+    return {"say": None, "agent": "jarvis", "slow": True, "run": run, "ui": [{"type": "dash-cmd", "target": "swarm"}], "action": act, "intent": "swarm"}
+
+
 async def i_scout(ctx, text, low):
     """v10.4: "scout solar panels for the last week" (scout.py)."""
     import scout
@@ -1352,7 +1396,7 @@ async def i_autopilot(ctx, text, low):
     return autopilot.understand(ctx, text)
 
 
-HANDLERS = [i_autopilot, i_links, i_watch, i_scout, i_conversation, i_agentvoice, i_handsfree, i_remember, i_home, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_facts, i_intel93, i_osint_mesh,
+HANDLERS = [i_autopilot, i_links, i_watch, i_scout, i_note, i_swarm, i_conversation, i_agentvoice, i_handsfree, i_remember, i_home, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_facts, i_intel93, i_osint_mesh,
             i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_dashdo, i_native, i_ui, i_windows, i_browser, i_network, i_privacy, i_memory, i_vision, i_missions, i_dashboard, i_programs, i_section_near]
 
 
@@ -1366,6 +1410,9 @@ async def match(ctx: dict, text: str) -> dict | None:
     if not low:
         return None
     if _HOWTO.search(low) and not re.search(r"\bhow do i look\W*$", low):      # v10.1: "how do I lock my computer automatically?" used to lock it
+        for t, l in ((text, low), (normalize(text), normalize(text))):      # "take a note: ask Ben how to fix it": the how belongs to the note, not to the question
+            if l and (res := await _match_once(ctx, t, l, [i_note, i_swarm, i_scout])):
+                return res
         return await _match_once(ctx, text, low, [i_dev]) if re.match(r"\W*(?:\w+\W+)?why\b", low) and dev_request(low) else None
     res = await _match_once(ctx, text, low)
     if res is None:

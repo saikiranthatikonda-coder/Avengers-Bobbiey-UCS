@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/glass" android:padding="8dp">
+  <ImageView android:id="@+id/w_orb" android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/icon" android:contentDescription="@string/talk"/>
+  <TextView android:id="@+id/w_talk" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center_vertical" android:paddingStart="12dp" android:text="@string/talk" android:textColor="#E8F7FF" android:textSize="16sp"/>
+  <TextView android:id="@+id/w_day" android:layout_width="wrap_content" android:layout_height="match_parent" android:gravity="center" android:paddingStart="12dp" android:paddingEnd="12dp" android:text="@string/today" android:textColor="#00D9FF" android:textSize="14sp"/>
+</LinearLayout>

@@ -406,7 +406,7 @@ async def run_tool_loop(router, registry: ToolRegistry, prompt: str, *, tctx: To
 # ── built-in BUCS tools ──────────────────────────────────────────
 PROTECTED_NAMES = {".env", "credentials.json", "token.json", "auth.json", "fleet_token.txt", "pair_code.txt",
                    "node_id.txt", "node_token.txt", "operators.json", "commander_memory.md", "operator_memory.json",
-                   "providers.json", "license.json", "license_signing.key", "licences_issued.json"}
+                   "providers.json", "license.json", "license_signing.key", "android_signing.key", "licences_issued.json"}
 
 
 def safe_path(folders: list[str], rel: str) -> Path:

@@ -196,7 +196,7 @@ class TheQrCode(unittest.TestCase):
 class LettersTaken(unittest.TestCase):
     """frontwin.taken: nothing is sent ahead of a program."""
 
-    def run_with(self, left, marks=True):
+    def run_with(self, left, marks=True, ms=4000):
         calls = []
 
         class U:
@@ -211,7 +211,7 @@ class LettersTaken(unittest.TestCase):
                 return left[0] > 0
         with mock.patch.object(frontwin, "WIN", True), mock.patch.object(frontwin, "u", U(), create=True), mock.patch.object(frontwin, "calm", lambda h, ms=0: calls.append("calm") or True), \
                 mock.patch.object(frontwin, "wt", types.SimpleNamespace(RECT=lambda *a: a), create=True), mock.patch.object(frontwin, "ctypes", types.SimpleNamespace(byref=lambda x: x), create=True):
-            return frontwin.taken(5, 2, 40), calls
+            return frontwin.taken(5, 2, ms), calls
 
     def test_it_waits_until_the_window_was_painted(self):
         self.assertEqual(self.run_with([30]), (True, ["mark"]))
@@ -220,7 +220,7 @@ class LettersTaken(unittest.TestCase):
         self.assertEqual(self.run_with([0], marks=False)[1], ["mark"] * 5 + ["calm"])
 
     def test_a_program_that_hangs_ends_the_wait(self):
-        self.assertEqual(self.run_with([10 ** 9])[1], ["mark", "calm"])
+        self.assertEqual(self.run_with([10 ** 9], ms=40)[1], ["mark", "calm"])
 
     def test_no_window(self):
         with mock.patch.object(frontwin, "WIN", True):

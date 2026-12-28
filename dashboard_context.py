@@ -347,7 +347,7 @@ async def r_missions(state, q, cmd):
             "recent_done": [_pick(d, ("agent", "title", "result")) if isinstance(d, dict) else str(d)
                             for d in (s.get("recent_done") or [])[:4]],
             "agents": {k: {"status": getattr(a, "status", None), "task": getattr(a, "current_task", None),
-                           "confidence": getattr(a, "confidence", None)} for k, a in list(team.items())[:8]}}
+                           "confidence": getattr(a, "confidence", None)} for k, a in list(team.items())[:12]}}
 
 
 async def r_productivity(state, q, cmd):
@@ -1023,7 +1023,7 @@ async def r_hyperdrive(state, q, cmd):
            "instant_runs": st.get("instant"), "refused": st.get("refused"), "agent_runs": st.get("agent"),
            "engine": d.get("engine") if isinstance(d.get("engine"), str) else (d.get("engine") or {}).get("state")}
     if cmd:
-        out["recent"] = [{"said": (r.get("text") or "")[:80], "mode": r.get("mode"), "ok": r.get("ok"), "ms": r.get("ms")}
+        out["recent"] = [{"said": (r.get("text") or "")[:80], "mode": r.get("mode"), "status": r.get("status"), "ms": r.get("ms")}
                          for r in (d.get("runs") or [])[:4]]
     return out
 

@@ -44,6 +44,7 @@ web3_analytics.json
 # migration restore backups (never commit)
 .restore-backup/
 license_signing.key
+android_signing.key
 licences_issued.json
 licences_issued.json.tmp
 tools/guide/*.png

@@ -138,12 +138,14 @@ class AuthManager:
                 for sid, s in self.sessions.items()]
 
     # ── phones (mobile.py): allowed at the PC, one by one; only the hash of a phone's pass is kept ──
-    def add_phone(self, name: str, control: bool) -> str:
+    def add_phone(self, name: str, control: bool, session: str = "") -> str:
         raw, now = "phone_" + secrets.token_hex(24), time.time()
         self.data.setdefault("phones", []).append({"id": secrets.token_hex(6), "name": name[:32], "control": bool(control),
                                                    "sha256": hashlib.sha256(raw.encode()).hexdigest(), "created": now, "seen": now})
-        self.data["phones"] = self.data["phones"][-12:]
+        for old in self.data["phones"][:-12]:                 # the thirteenth pushes the oldest out: its sign-ins end as well
+            self.drop_phone(old["id"])
         self._save()
+        self.join(session, self.data["phones"][-1]["id"])
         return raw
 
     def phone(self, raw: str) -> dict | None:
@@ -165,7 +167,15 @@ class AuthManager:
         if len(self.data["phones"]) == before:
             return False
         self._save()
+        for sid in [k for k, s in self.sessions.items() if s.get("phone") == pid]:      # removed means out now, not when its sign-in ends in 12 hours
+            del self.sessions[sid]
         return True
+
+    def join(self, cookie: str, pid: str) -> None:
+        """This sign-in belongs to that phone: they end together."""
+        s = self.sessions.get((cookie or "").split(".")[0])
+        if s is not None and self.verify_session(cookie):
+            s["phone"] = pid
 
     def phone_list(self) -> list[dict]:
         now = time.time()

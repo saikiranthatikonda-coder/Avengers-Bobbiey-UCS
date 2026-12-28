@@ -40,20 +40,35 @@ One command centre around SIDEKICK's face: six senses, the conversation, running
 | **WATCHTOWER** | Watches a page, a price, a site and its certificate, GitHub releases, a feed, a topic or this PC. The first look only learns; a site is "down" after two failed looks | `watchtower.py`, the addresses you give |
 | **SIGNAL SCOUT** | Any topic in the last 1, 7 or 30 days. Interest, freshness and the number of places make the score | Hacker News, GitHub, Google News, arXiv, dev.to, Lobsters, Mastodon, Stack Overflow, Hugging Face (`scout.py`) |
 | **SKILL DECK** | Twelve skills and your own SKILL.md files | `skills/`, the open Agent Skills format (`skills.py`) |
-| **48 apps and services** | Messages, automations, work, home and media, servers, reading, MCP | `links.py`; keys stay on this PC |
+| **136 apps and services** | Messages, automations, work, home and media, servers, reading, projects, games and health, money, MCP. Search, POPULAR and ten groups in the hub | `links.py`, `links_more.py`; keys stay on this PC |
 
-<details><summary>All 48 apps and services</summary>
+<details><summary>All 136 apps and services</summary>
 
-**Messages:** Telegram (both ways), ntfy, Discord, Slack, Microsoft Teams, Google Chat, Mattermost, Rocket.Chat, Matrix, Gotify, Pushover, Zulip, e-mail to yourself.
-**Automations:** n8n, Zapier, Make, IFTTT, Node-RED, any webhook.
-**Work:** Todoist, Notion, Trello, Linear, Asana, ClickUp, Vikunja, Jira, GitLab, GitHub with a token, any IMAP mailbox.
-**Home and media:** Jellyfin, Plex, Immich, Paperless-ngx, Nextcloud, Frigate, OctoPrint.
-**Servers:** AdGuard Home, Pi-hole 6, Uptime Kuma, Grafana, Healthchecks.
-**Reading:** Miniflux, Raindrop.io, any feed, Last.fm, WakaTime.
-**Agents:** any MCP server over HTTP.
+**Messages:** Telegram, ntfy, Discord, Slack, Microsoft Teams, Google Chat, Mattermost, Rocket.Chat, Matrix / Element, Gotify, Pushover, Zulip, E-mail to yourself, WhatsApp Business, Signal, Webex, LINE, Pushbullet, Bark, Apprise, Lark / Feishu, DingTalk, WeCom, Zoho Cliq.  
+**Automations:** n8n, Zapier, Make, IFTTT, Node-RED, Any webhook, Power Automate, Pipedream, Activepieces, Windmill, Huginn, GitHub Actions, Jenkins.  
+**Work:** Todoist, Notion, Trello, Linear, Asana, ClickUp, Vikunja, Jira, GitLab, GitHub with a token, Any mailbox (IMAP), Airtable, monday.com, Gitea / Forgejo, Sentry, PagerDuty, Cal.com, Calendly, HubSpot, Toggl Track, Clockify, Zendesk, Freshdesk, WooCommerce, Stripe, WordPress, OpenProject, Redmine, YouTrack, Azure DevOps.  
+**Home and media:** Jellyfin, Plex, Immich, Paperless-ngx, Nextcloud, Frigate cameras, OctoPrint 3D printer, Emby, Kodi, Navidrome / Subsonic, Audiobookshelf, Tautulli, Trakt, Grocy, Mealie, Klipper / Moonraker, Traccar, Tibber.  
+**Reading:** Miniflux, Raindrop.io, Any feed, Last.fm, WakaTime, Obsidian, Joplin, Memos, Readwise Reader, Zotero, BookStack, Outline, linkding, Karakeep (Hoarder).  
+**Servers:** AdGuard Home, Pi-hole 6, Uptime Kuma, Grafana, Healthchecks, Portainer, Proxmox VE, Netdata, Prometheus, Zabbix, Gatus, UptimeRobot, Better Stack, Syncthing, Speedtest Tracker, Traefik, Tailscale, Vercel, Cloudflare, DigitalOcean, Hetzner Cloud.  
+**Projects:** A GitHub project, An npm package, A PyPI package, A Docker image, Hugging Face.  
+**Games and health:** Lichess, Chess.com, Steam, Codeforces, Intervals.icu, Hevy, Habitica.  
+**Money:** Firefly III, YNAB, Splitwise.  
+**Agents:** MCP server.  
 
-Tested with the real service: ntfy, feeds, MCP. The others were tested against stand-ins built from their documentation.
+Tried with the real service: ntfy, feeds, MCP, Chess.com, Lichess, Codeforces, npm, PyPI, Docker Hub, Hugging Face, Gatus, Grocy, Navidrome, Netdata, Prometheus and Bark. 41 more were asked with a wrong key and refused it as documented. The rest were tested against stand-ins built from their documentation, not with real accounts.
 </details>
+
+### 🤖 The Android app (new in v10.5)
+| Feature | What it does | Data / engine |
+|---|---|---|
+| **EVERY SECTION, NATIVE** | 55 sections of the dashboard, drawn by the phone itself: figures, bars, lists, a map you can zoom, and the section's own buttons. OPEN THE FULL SECTION shows the complete one | `android/`, `mobilesections.py`: the PC says what a section consists of, so a new section appears without a new app |
+| **TALK** | The phone's own speech recognition (on the phone where Android offers it) and voice; after a spoken answer it listens again. Without recognition the PC writes it down | Android, `/api/dictate` |
+| **WITHOUT THE PC** | Phone status, weather and air here, headlines, earthquakes on a map, the phone's calendar, notes | Open-Meteo, Google News, USGS; your place rounded to about a kilometre |
+| **ORDERS TO THE PHONE** | Torch, timer, alarm, call, message, way to a place, camera, any app, volume, settings, notes. A call or a message is prepared; you press the last button | `Orders.java`, no AI, no internet |
+| **STAY CONNECTED** | Alerts and what waits for your yes as notifications, with YES and NO, while the app is closed. YES only on an unlocked phone. Off until you switch it on | `Stay.java` |
+| **WIDGET, TILE, SHARE** | Talk or see the day from the home screen, a tile beside Wi-Fi, "share" a text to BUCS | |
+
+No library of others, no tracking, no BUCS server in between. Android 8 or newer. On an iPhone the web app does the job: a native one needs Apple's paid developer account.
 
 ### 📱 On your phone, by a word, with any model (new in v10.3)
 | Feature | What it does | Data / engine |
