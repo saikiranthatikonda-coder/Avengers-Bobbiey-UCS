@@ -1,13 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "10.3.0",
+  "version": "10.4.0",
   "date": "2026-12-28",
-  "commit": "c665da8",
+  "commit": "344a0bf",
   "notes": [
-    "Small orders at once and without an AI. BUCS on your phone. MISSION SWARM with all ten agents. 29 free models in the MODEL LIBRARY. SIDEKICK has feelings, sounds and a menu. Typing stays in the right window, and STOP ends texts and chains."
+    "AUTOPILOT carries one task through without approvals, on your click; FOLLOW ME waits when you reach for SIDEKICK; agents go to a section and act there; WATCHTOWER, SIGNAL SCOUT, SKILL DECK; 48 more apps and services"
   ],
-  "url": "releases/bucs-10.3.0.zip",
-  "sha256": "1448009ce7cfaeefa038e13ce3df69990362b328f3c2c6c5e3b6f992966ed238",
-  "size": 3008929,
-  "sig": "1MKZUe0LBtLRP0jhyRvaUZ5HliUeN0IvGoaJPfrT0Wvft7vAqTMUjg8dYB2p6Bf-nlCQ0QSjDxaCliOnJmgYCg"
+  "url": "releases/bucs-10.4.0.zip",
+  "sha256": "3004ee1ee030e15512089d5488281a49f01b98229082d74840403348c0f81004",
+  "size": 3094894,
+  "sig": "Igs8l1wajMlV6nFxYg93jYue_1AOwTp070IvSbWej847uOzq2B6OXkGPtdFl61dFVqdIeHSH0EueUkQgldeZAQ"
 }
