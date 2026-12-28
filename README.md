@@ -7,7 +7,7 @@
 **BUCS is a command center for one person: ten AI agents behind one face, your whole world on one live dashboard.<br>You talk. It listens, sees, thinks, speaks and acts, with your approval, on your own computer.**
 
 [![Release](https://img.shields.io/badge/release-v10.3.0-00d9ff?style=for-the-badge&labelColor=06121d)](CHANGELOG.md)
-[![Tests](https://img.shields.io/github/actions/workflow/status/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/tests.yml?branch=main&style=for-the-badge&label=tests&labelColor=06121d&color=2bd46f)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
+[![Tests](https://img.shields.io/github/actions/workflow/status/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/tests.yml?branch=main&style=for-the-badge&label=tests&labelColor=06121d)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 [![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-3b82f6?style=for-the-badge&labelColor=06121d)](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/#get)
 [![Local-first](https://img.shields.io/badge/privacy-local--first-a78bfa?style=for-the-badge&labelColor=06121d)](#-private-by-design)
 

@@ -3,7 +3,7 @@
 <defs><radialGradient id="bg" cx="50%" cy="28%" r="80%"><stop offset="0" stop-color="#0c2c45"/><stop offset=".45" stop-color="#061524"/><stop offset="1" stop-color="#02060d"/></radialGradient>
 <radialGradient id="halo"><stop offset=".45" stop-color="#00d9ff" stop-opacity=".5"/><stop offset="1" stop-color="#00d9ff" stop-opacity="0"/></radialGradient>
 <radialGradient id="ball" cx="42%" cy="30%" r="80%"><stop offset="0" stop-color="#17384c"/><stop offset=".5" stop-color="#06121d"/><stop offset="1" stop-color="#010409"/></radialGradient>
-<linearGradient id="big" gradientUnits="userSpaceOnUse" x1="-900" x2="1500" y1="0" y2="0"><stop offset="0" stop-color="#3b82f6"/><stop offset=".5" stop-color="#00d9ff"/><stop offset="1" stop-color="#5dffff"/></linearGradient>
+<linearGradient id="big" gradientUnits="userSpaceOnUse" x1="0" x2="1900" y1="0" y2="0"><stop offset="0" stop-color="#c084fc"/><stop offset=".3" stop-color="#818cf8"/><stop offset=".65" stop-color="#00d9ff"/><stop offset="1" stop-color="#4dffff"/></linearGradient>
 <filter id="soft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <style>.t{font-family:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif}
 .turn{animation:turn 7s linear infinite}.glow{animation:glow 4s ease-in-out infinite}

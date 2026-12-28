@@ -1,6 +1,7 @@
 """Draws the README's two moving pictures: docs/assets/readme/banner.svg and flow.svg. The lettering is drawn here as strokes, so the
 pictures need no font and look the same on every computer.   python tools/readme_art.py [folder]"""
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -21,14 +22,16 @@ GLYPH = {
 
 
 def word(text, cx, y, h, color, weight=17, gap=36, extra=""):
-    """The words centred on cx, their tops at y."""
-    k, wide = h / 100, sum(GLYPH[c][0] for c in text) + gap * (len(text) - 1)
-    x, out = cx - wide * k / 2, []
+    """The words centred on cx, their tops at y; one line, so that a colour can run through all of it."""
+    k, wide, x, out = h / 100, sum(GLYPH[c][0] for c in text) + gap * (len(text) - 1), 0, []
     for c in text:
-        if GLYPH[c][1]:
-            out.append(f'<path transform="translate({x:.1f} {y}) scale({k:.3f})" d="{GLYPH[c][1]}"/>')
-        x += (GLYPH[c][0] + gap) * k
-    return f'<g fill="none" stroke="{color}" stroke-width="{weight}" stroke-linejoin="round" stroke-linecap="round" {extra}>{"".join(out)}</g>'
+        for cmd, nums in re.findall(r"([MLHVQZ])([^MLHVQZ]*)", GLYPH[c][1]):
+            v = [float(n) for n in nums.split()]
+            v = v if cmd == "V" else [n + x if i % 2 == 0 else n for i, n in enumerate(v)]
+            out.append(cmd + " ".join(f"{n:g}" for n in v))
+        x += GLYPH[c][0] + gap
+    return (f'<g {extra}><path transform="translate({cx - wide * k / 2:.1f} {y}) scale({k:.3f})" d="{"".join(out)}" fill="none" stroke="{color}" '
+            f'stroke-width="{weight}" stroke-linejoin="round" stroke-linecap="round"/></g>')
 
 
 def face(x, y, r):
@@ -63,7 +66,7 @@ def page(w, h, label, body, clear):
 <defs><radialGradient id="bg" cx="50%" cy="28%" r="80%"><stop offset="0" stop-color="#0c2c45"/><stop offset=".45" stop-color="#061524"/><stop offset="1" stop-color="#02060d"/></radialGradient>
 <radialGradient id="halo"><stop offset=".45" stop-color="{CY}" stop-opacity=".5"/><stop offset="1" stop-color="{CY}" stop-opacity="0"/></radialGradient>
 <radialGradient id="ball" cx="42%" cy="30%" r="80%"><stop offset="0" stop-color="#17384c"/><stop offset=".5" stop-color="#06121d"/><stop offset="1" stop-color="#010409"/></radialGradient>
-<linearGradient id="big" gradientUnits="userSpaceOnUse" x1="-900" x2="1500" y1="0" y2="0"><stop offset="0" stop-color="#3b82f6"/><stop offset=".5" stop-color="{CY}"/><stop offset="1" stop-color="#5dffff"/></linearGradient>
+<linearGradient id="big" gradientUnits="userSpaceOnUse" x1="0" x2="1900" y1="0" y2="0"><stop offset="0" stop-color="#c084fc"/><stop offset=".3" stop-color="#818cf8"/><stop offset=".65" stop-color="#00d9ff"/><stop offset="1" stop-color="#4dffff"/></linearGradient>
 <filter id="soft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <style>{STYLE}</style></defs>
 <rect width="{w}" height="{h}" rx="22" fill="url(#bg)"/><g fill="#cfeeff">{stars(w, h, 110, clear)}</g>
