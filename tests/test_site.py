@@ -72,5 +72,26 @@ class Website(unittest.TestCase):
         self.assertTrue((ROOT / "Start BUCS.cmd").exists())        # ...and it really ships in the repo
 
 
+class TheFrontPage(unittest.TestCase):
+    """README.md is the first thing people see on GitHub: its pictures and links exist, and its art is what the tool draws."""
+
+    def test_every_picture_and_file_it_names_exists(self):
+        s = (ROOT / "README.md").read_text(encoding="utf-8")
+        names = re.findall(r'src="([^"]+)"', s) + re.findall(r"\]\(([^)#]+)", s) + re.findall(r'href="([^"#]+)"', s)
+        local = [n for n in names if not n.startswith("http")]
+        self.assertGreater(len(local), 20)
+        self.assertEqual([n for n in local if not (ROOT / n).is_file()], [])
+
+    def test_the_pictures_are_the_tools_own(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("readme_art", ROOT / "tools" / "readme_art.py")
+        art = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(art)
+        for name, svg in (("banner", art.banner()), ("flow", art.flow())):
+            self.assertEqual((ROOT / f"docs/assets/readme/{name}.svg").read_text(encoding="utf-8"), svg, name)
+            self.assertNotIn("http", svg.replace('xmlns="http://www.w3.org/2000/svg"', ""), "nothing from outside")
+        self.assertEqual(len(art.ARMY), 10)
+
+
 if __name__ == "__main__":
     unittest.main()

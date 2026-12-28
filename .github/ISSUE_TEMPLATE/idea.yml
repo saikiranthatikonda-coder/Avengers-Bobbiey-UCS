@@ -1,0 +1,12 @@
+name: 💡 An idea
+description: What should BUCS be able to do?
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: "What would you like to say to BUCS?", placeholder: "Jarvis, …" }
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes: { label: "What should happen then, and why does it help you?" }
+    validations: { required: true }

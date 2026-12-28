@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 🌐 Website and downloads
+    url: https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/
+    about: See what BUCS does and get the installer
+  - name: 📖 Every feature
+    url: https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/blob/main/FEATURES.md
+    about: The full list, with the source of each section's data
