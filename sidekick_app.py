@@ -752,6 +752,23 @@ class Painter:
         return im, box, hits, (cx, cy), wave
 
 
+class MacClicks:
+    """A window without a border on a Mac hears no right click until the left button has been used on it once (measured with Tk 8.6 on
+    macOS 15). macOS counts the clicks itself, so SIDEKICK looks at that counter and misses none, however short."""
+    def __init__(self, count=None) -> None:
+        if count is None:
+            import ctypes
+            f = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices").CGEventSourceCounterForEventType
+            f.restype, f.argtypes = ctypes.c_uint32, [ctypes.c_int32, ctypes.c_uint32]
+            count = lambda: f(0, 3)                                  # this login's events, "right button down"
+        self.count, self.last = count, count()
+
+    def new(self) -> bool:
+        n, before = self.count(), self.last
+        self.last = n
+        return n != before
+
+
 class App:
     def __init__(self, port: int) -> None:
         import tkinter as tk
@@ -802,8 +819,14 @@ class App:
         for ev, fn in (("<Button-1>", self.down), ("<B1-Motion>", self.drag), ("<ButtonRelease-1>", self.up)):
             r.bind(ev, fn)
         r.bind("<Double-Button-1>", self.twice)
-        for ev in ("<Button-2>", "<Button-3>"):                      # the other mouse button opens the menu
-            r.bind(ev, lambda _e: self.open_menu("" if self.ui["page"] else "ASK"))
+        self.clicks = None
+        if sys.platform == "darwin":
+            try:
+                self.clicks = MacClicks()
+            except (OSError, AttributeError):
+                pass
+        for ev in ("<Button-2>", "<Button-3>")[1 if self.clicks else 0:]:        # the other mouse button opens the menu
+            r.bind(ev, lambda _e: self.flip())
         self.mood.sound("hello")
         threading.Thread(target=self.poll, daemon=True).start()
         r.after(30, self.tick)
@@ -830,6 +853,9 @@ class App:
         elif s["page"] and not page:
             self.mood.sound("fold")
         s["page"], self.menu_t = page, time.time()
+
+    def flip(self):
+        self.open_menu("" if self.ui["page"] else "ASK")
 
     def flag(self, name, on):
         self.ui["flags"] = tuple(x for x in self.ui["flags"] if x != name) + ((name,) if on else ())
@@ -1103,9 +1129,13 @@ class App:
         return next((h[4] for h in self.hits if h[0] <= x < h[2] and h[1] <= y < h[3]), "")
 
     def down(self, e):
+        if sys.platform == "darwin" and e.state & 4:     # Control and a click: a right click on a Mac
+            self.press = None
+            self.flip()
+            return
         name = self.at_point(e.x_root, e.y_root)
         self.press = (e.x_root, e.y_root, self.at, name, (self.view.get("pending") or {}).get("id"))
-        self.moved, self.fly, self.trail = False, None, []
+        self.moved, self.fly, self.trail = False, None, [(time.time(), e.x_root, e.y_root)]
         self.ui["down"] = name
         if name == "orb":
             self.ui["poke"] = 0.0                        # it feels the press before it knows what it means
@@ -1117,7 +1147,8 @@ class App:
                 self.unfocus()
             side = self.ui["right"], self.ui["up"]
             self.at = (self.press[2][0] + e.x_root - self.press[0], self.press[2][1] + e.y_root - self.press[1])
-            self.trail = [q for q in self.trail if time.time() - q[0] < 0.09] + [(time.time(), e.x_root, e.y_root)]
+            now = time.time()                            # always a point before this one: a slow computer hands over a quick throw in one piece
+            self.trail = ([q for q in self.trail if now - q[0] < 0.09] or self.trail[-1:]) + [(now, e.x_root, e.y_root)]
             self.settle(rest=False)
             if self.label is None and side == (self.ui["right"], self.ui["up"]):
                 self.shift()
@@ -1125,9 +1156,9 @@ class App:
     def up(self, e):
         pr, self.press, self.ui["down"] = self.press, None, ""
         if pr and self.moved:
-            a = self.trail[0] if self.trail else (0, 0, 0)
+            a, still = self.trail[0], time.time() - self.trail[-1][0]
             t = time.time() - a[0]
-            v = ((e.x_root - a[1]) / max(t, 0.02), (e.y_root - a[2]) / max(t, 0.02)) if 0 < t < 0.12 else (0, 0)
+            v = ((e.x_root - a[1]) / max(t, 0.02), (e.y_root - a[2]) / max(t, 0.02)) if still < 0.08 and t < 0.3 else (0, 0)
             if math.hypot(*v) > self.paint.p(420):       # thrown: it glides on
                 cap = min(1, self.paint.p(3600) / math.hypot(*v))
                 self.fly = (v[0] * cap, v[1] * cap)
@@ -1185,6 +1216,8 @@ class App:
             if self.focused:
                 self.unfocus()
             self.corner(self.n + 1)
+        if self.clicks and self.clicks.new() and self.at_point(*self.root.winfo_pointerxy()):
+            self.flip()
         self.lively = self.draw()
         frame = (16 if self.label is None else 33) if self.lively else 42
         self.root.after(max(1, round(frame - (time.perf_counter() - began) * 1000)), self.tick)

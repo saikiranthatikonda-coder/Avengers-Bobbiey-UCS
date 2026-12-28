@@ -388,6 +388,50 @@ class SidekickMoods(unittest.TestCase):
             out.append((x, 0))
         return out
 
+    def test_a_right_click_on_a_mac_is_never_missed_and_never_counted_twice(self):
+        import types
+        from unittest import mock
+        import sidekick_app as sk
+        n = [7]
+        c = sk.MacClicks(lambda: n[0])
+        self.assertFalse(c.new())                            # clicks from before SIDEKICK opened do not count
+        n[0] += 1
+        self.assertEqual([c.new(), c.new()], [True, False])
+        app = sk.App.__new__(sk.App)
+        app.ui, app.mood, app.press = {"page": ""}, self.mood, (1, 1)
+        with mock.patch.object(sk.sys, "platform", "darwin"):
+            app.down(types.SimpleNamespace(state=4, x_root=0, y_root=0))             # Control and a click
+        self.assertEqual((app.ui["page"], app.press), ("ASK", None))
+        app.flip()
+        self.assertEqual(app.ui["page"], "")
+
+    def test_a_throw_counts_on_a_slow_computer_too_and_a_hand_at_rest_does_not_throw(self):
+        import types
+        from unittest import mock
+        import sidekick_app as sk
+
+        def throw(steps, rest):
+            """steps: (seconds since the last event, how far to the right). → does it fly?"""
+            app, at = sk.App.__new__(sk.App), [100.0]
+            app.ui, app.mood, app.focused, app.label = {"down": "", "right": True, "up": True, "poke": 9}, self.mood, False, True
+            app.view, app.at, app.paint = {}, (500, 500), types.SimpleNamespace(p=lambda v: v)
+            app.at_point, app.settle = lambda x, y: "orb", lambda rest=True: None
+            ev = lambda x: types.SimpleNamespace(state=0, x_root=x, y_root=300)
+            with mock.patch.object(sk.time, "time", lambda: at[0]):
+                x = 500
+                app.down(ev(x))
+                for dt, dx in steps:
+                    at[0], x = at[0] + dt, x + dx
+                    app.drag(ev(x))
+                at[0] += rest
+                app.up(ev(x))
+            return app.fly is not None
+        self.assertTrue(throw([(0.012, 26)] * 8, 0.0))
+        self.assertTrue(throw([(0.1, 182)], 0.0))            # the whole movement in one piece
+        self.assertFalse(throw([(0.012, 26)] * 8, 0.3))      # moved quickly, then held still
+        self.assertFalse(throw([(0.02, 2)] * 40, 0.0))       # carried slowly
+        self.assertFalse(throw([(2.0, 60)], 0.0))            # held for long, then moved a little
+
     def test_a_stroking_hand_is_loved_and_a_quick_one_tickles(self):
         self.assertIn("love", self.go(self.stroke(4, 90)))
         self.assertIn("purr", self.mood.heard)

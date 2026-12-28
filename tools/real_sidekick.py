@@ -129,7 +129,12 @@ def person(app, b):
     way = 1 if x < w / 2 else -1                             # towards the middle, not into the nearest edge
     pyautogui.mouseDown()
     for i in range(8):
-        pyautogui.moveTo(x + i * 26 * way, y)
+        to = x + i * 26 * way
+        if sys.platform == "darwin":                        # a Mac knows a drag only by its own kind of event
+            import Quartz as q
+            q.CGEventPost(q.kCGHIDEventTap, q.CGEventCreateMouseEvent(None, q.kCGEventLeftMouseDragged, (to, y), 0))
+        else:
+            pyautogui.moveTo(to, y)
         time.sleep(0.012)
     pyautogui.mouseUp()
     flew = until(lambda: app.fly is not None, 0.5)
