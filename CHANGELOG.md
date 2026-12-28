@@ -4,6 +4,7 @@ Meaningful changes to Bobbiey UCS, newest first. Entries before September 2026
 were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
+- Website: the bar at the top holds all its links and the Download button again, at every width.
 
 ## 2026-12-28 — v10.5.0 · a real Android app · 136 apps in the hub
 - **BUCS is a native Android app.** Not a web page in a frame: every screen is drawn by the phone. TALK, 55 SECTIONS, the AGENT ARMY, THIS PHONE and the LINK to your PC. Get it with the first QR code in MOBILE COMMAND.

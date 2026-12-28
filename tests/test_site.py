@@ -18,6 +18,12 @@ class Website(unittest.TestCase):
         self.assertFalse((ROOT / ".github" / "workflows" / "netlify.yml").exists())
         self.assertNotIn("netlify.app", DOCS)
 
+    def test_the_bar_shows_the_height_only_where_it_has_room(self):
+        """Eight links and the camera height are wider than the bar of a laptop: the Download button once hung outside it."""
+        css = (ROOT / "docs" / "assets" / "bucs-site.css").read_text(encoding="utf-8")
+        self.assertEqual(css.count("html.imm-on .cb-alt{display:block}"), 1)
+        self.assertRegex(css, r"@media\(min-width:1500px\)\{html\.imm-on \.cb-alt\{display:block\}#nav\.cb\{width:min\(1330px")
+
     def test_published_prices_match_billing_editions(self):
         from billing import EDITIONS
         shown = re.findall(r'pc-name">([^<]+)</div>\s*<div class="pc-price">([^<]+)', DOCS)
