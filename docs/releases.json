@@ -1,16 +1,16 @@
 {
   "kind": "bucs-release",
-  "version": "10.5.0",
-  "date": "2026-12-28",
-  "commit": "af3298e",
+  "version": "10.8.0",
+  "date": "2026-12-30",
+  "commit": "9d5fa50",
   "notes": [
-    "A real Android app: talk, 55 live sections, approvals, and orders to the phone itself. Much of it works with the PC switched off. Get it with the QR code in MOBILE COMMAND.",
-    "CONNECTIONS HUB: 136 apps and services, with a search, a POPULAR page and ten groups.",
-    "\"Take a note: buy oat milk\" and \"swarm: plan my week\" are orders now. No note disappears any more: 500 fit.",
-    "Safer: a YES answers exactly the question you read, and a phone you remove is out at once."
+    "All your devices as one system: every computer, phone and smart device in one list, one list of shared tasks, and pages, texts and files that go from one to the other.",
+    "What the phone can't do, your PC does: press a section's buttons from the app and they run on your PC (needs FULL CONTROL).",
+    "The Android app: SIDEKICK in every app, one scan connects the phone, a scam check, and an AI model that runs on the phone itself. The camera works in the full sections. Install the new app once, with the QR code in MOBILE COMMAND.",
+    "Safer: a phone without FULL CONTROL can only see and ask, and AUTOPILOT never covers a task that came from a phone."
   ],
-  "url": "releases/bucs-10.5.0.zip",
-  "sha256": "432a6be6791dbdc4453c915be811cbb8b182b69d3f8653b06aad9fae983c2bd5",
-  "size": 3128958,
-  "sig": "ECVrTuqo4xnMCzCdQrVtAG9uCvTWYSbQuy2e8Zjo3KWznXXJxSvp4fmS6-ur-mApBX2F8QwbjwIi6KTgsInRAg"
+  "url": "releases/bucs-10.8.0.zip",
+  "sha256": "19a6dcf5026e7349b736e9d806d2b794a257579284af26f0db66b16e4c855674",
+  "size": 3194116,
+  "sig": "wIbZzrRRSTi6C47LNzsR5Ki0Fi8jCoifKrhErMJRp5GzhUco7pfdle3ecYUQ3MozvPomlKSAbaeRLfxQHvHSCA"
 }
