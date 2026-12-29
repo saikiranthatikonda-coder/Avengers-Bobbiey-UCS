@@ -47,7 +47,7 @@
         <div class="hc-mid"><div class="hc-wave"><canvas aria-hidden="true"></canvas><span id="hc-now">CONNECTING</span></div></div>
         <div class="hc-side hc-r">${SIDES[1].map(tile).join("")}</div>
       </div>
-      <div class="hc-ask" id="hc-ask" role="alertdialog" aria-label="BUCS needs an answer" hidden></div>
+      <div class="hc-ask" id="hc-ask" data-own role="alertdialog" aria-label="BUCS needs an answer" hidden></div>
       <div class="hc-bar" id="hc-bar"></div>
       <div class="hc-panel" id="hc-panel" hidden></div>
       <div class="hc-cols">

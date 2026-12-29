@@ -106,7 +106,7 @@
       ${me.hands || me.host ? "" : ask ? `<p>Now press ALLOW on the PC, in MOBILE COMMAND. The number there must be</p><b>${esc(ask.code)}</b>` : `<div class="mb-row"><button type="button" data-p="ask">ASK FOR MORE POWER</button></div>`}</div>
       <div class="mb-c wide" style="margin-top:.6rem"><small>COMPUTER USE</small><b>${esc((cu ? cu.status : "–").toUpperCase())}</b><p>${esc(T ? T.task : "Nothing is running.")}</p>${T && T.steps && T.steps.length ? `<p>step ${T.step} of ${T.max_steps}</p>` : ""}
       ${on ? `<div class="mb-row"><button type="button" class="no" data-p="stop">■ STOP IT</button></div>` : me.hands ? `<div class="mb-row"><button type="button" data-p="task">GIVE THE PC A TASK</button></div>` : ""}</div>
-      ${/Android/.test(navigator.userAgent) ? `<div class="mb-c wide" style="margin-top:.6rem"><small>THE ANDROID APP</small><b>BUCS AS A REAL APP</b><p>Faster, with its own voice, a widget, alerts and approvals while it is closed. After the download open the file and allow this browser to install it.</p><div class="mb-row"><a class="mb-a" href="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/releases/bucs-android.apk">DOWNLOAD THE APP</a><a class="mb-a" href="bucs://connect?url=${encodeURIComponent(location.origin)}">I HAVE IT: CONNECT IT</a></div></div>` : ""}
+      ${/Android/.test(navigator.userAgent) ? `<div class="mb-c wide" style="margin-top:.6rem"><small>THE ANDROID APP</small><b>BUCS AS A REAL APP</b><p>Faster, with its own voice, a widget, alerts and approvals while it is closed, and on request an AI model that runs on the phone itself. After the download open the file and allow this browser to install it.</p><div class="mb-row"><a class="mb-a" href="https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/releases/bucs-android.apk">DOWNLOAD THE APP</a><a class="mb-a" href="bucs://connect?url=${encodeURIComponent(location.origin)}">I HAVE IT: CONNECT IT</a></div></div>` : ""}
       <div class="mb-row"><button type="button" data-p="install">PUT BUCS ON THE HOME SCREEN</button></div>`;
   }
   $("mb-power").addEventListener("click", async e => {
@@ -122,15 +122,16 @@
   let inst = null; addEventListener("beforeinstallprompt", e => { e.preventDefault(); inst = e; });
 
   // ── every section: the same dashboard, opened at that place ──
-  const ALL = [["core", "Homosapien × Super Intelligence"], ["swarm", "Mission Swarm"], ["models", "Model Library"], ["roster", "Agent Army"], ["agenda", "Agenda"], ["weather", "Weather"], ["news", "World Feed"], ["threats", "Threats"], ["globalmap", "Global Activity Map"], ["india", "India"], ["telangana", "Telangana"], ["radar", "Radar"], ["travel", "Travel"], ["brief", "Brief"], ["horizon", "Horizon"], ["computeruse", "Computer Use"], ["hyperdrive", "Hyperdrive"], ["forge", "Agent Forge"], ["arena", "Model Arena"], ["mind", "Mind"], ["frontier", "Frontier"], ["agentos", "AI Core"], ["brain", "Local AI"], ["openintel", "Open Intelligence"], ["osint", "OSINT"], ["secagent", "Security Agent"], ["incidents", "Incidents"], ["timemachine", "Time Machine"], ["devices", "Devices"], ["mesh", "Device Mesh"], ["fleet", "Fleet"], ["screens", "Screens"], ["audio", "Audio"], ["camera", "Camera"], ["connections", "Connections"], ["watch", "Watchtower"], ["scout", "Signal Scout"], ["skills", "Skill Deck"], ["system", "System"], ["hardware", "Hardware"], ["decisions", "Decisions"], ["missions", "Missions"], ["productivity", "Focus"], ["insights", "Insights"], ["evolution", "Evolution"], ["selfheal", "Self-healing"], ["enterprise", "Enterprise"], ["licence", "Licence"]];
+  let ALL = [];                                   // the PC's own list (mobilesections.py), so that no section is ever missing here
+  const sections = async () => { const d = await read("/api/mobile/sections"); if (d && d.groups) { ALL = d.groups.flatMap(g => g.items.map(x => [x.go || x.key, x.title])); grid($("mb-find").value.trim().toLowerCase()); } };
   const grid = q => { $("mb-grid").innerHTML = `<a href="/">FULL DASHBOARD</a>` + ALL.filter(x => x[1].toLowerCase().includes(q)).map(x => `<a href="/?go=${x[0]}">${esc(x[1])}</a>`).join(""); };
-  grid(""); $("mb-find").addEventListener("input", e => grid(e.target.value.trim().toLowerCase()));
+  grid(""); sections(); $("mb-find").addEventListener("input", e => grid(e.target.value.trim().toLowerCase()));
 
   // ── the live line ──
   const on = v => { $("mb-link").dataset.on = v ? 1 : 0; $("mb-link").textContent = v ? "LIVE" : "NOT CONNECTED"; };
   function link() {
     ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-    ws.onopen = () => { on(true); dispatchEvent(new Event("bucs-reboot")); needs(); };
+    ws.onopen = () => { on(true); if (!ALL.length) sections(); dispatchEvent(new Event("bucs-reboot")); needs(); };
     ws.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch (x) { return; } seen = Date.now();
       dispatchEvent(new CustomEvent("bucs-msg", { detail: m }));

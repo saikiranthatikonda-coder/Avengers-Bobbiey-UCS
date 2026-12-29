@@ -172,7 +172,7 @@
     }
     if (!best) return tell(`There is no button called “${m.label}”${m.target ? " in that section" : " on this page"}.`, true);
     const name = (best.getAttribute("aria-label") || best.innerText || "").replace(/\s+/g, " ").trim().slice(0, 60);
-    if (/\b(approve|allow|authori[sz]e|grant)\b/i.test(name)) return tell(`“${name}” is an approval: that is your click.`, true);
+    if (best.closest("[data-own]") || /\b(approve|allow|authori[sz]e|grant)\b/i.test(name)) return tell(`“${name}” is an approval: that is your click.`, true);
     if (!m.sure && /\b(delete|remove|erase|reset|wipe|send|pay|buy|publish|ship|uninstall|restart|shut ?down|revoke|emergency|rotate)\b/i.test(name)) return tell(`“${name}” changes something for good. Say its full name to be asked first.`, true);
     goSee(best); flash(best); best.click(); tell(`Pressed “${name}”.`);
   }

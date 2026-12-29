@@ -465,11 +465,11 @@ class Mesh:
         except Exception:
             nodes = []
         for n in nodes:
-            age = self.now() - (n.get("ts") or 0)
             out.append({"id": "node:" + str(n.get("node_id")), "function": "compute", "name": n.get("name") or n.get("node_id"),
-                        "kind": f"fleet node · {n.get('platform') or '?'}", "online": age < 120,
+                        "kind": f"fleet node · {n.get('platform') or '?'}", "online": n.get("status") in ("online", "stale"),      # when it reported here, not what its own clock says
+                       
                         "detail": f"CPU {round(n.get('cpu') or 0)}% · RAM {round(n.get('mem') or 0)}% · disk {round(n.get('disk') or 0)}%"
-                                  + (f" · GPU {n['gpu'].get('name')}" if isinstance(n.get("gpu"), dict) and n["gpu"].get("name") else ""),
+                                  + (f" · GPU {round(n['gpu'])}%" if isinstance(n.get("gpu"), (int, float)) else ""),
                         "metrics": {"cpu": n.get("cpu"), "mem": n.get("mem"), "disk": n.get("disk")}, "at": n.get("ts")})
         ph = self.state.get("phone_agent")
         if ph is not None:

@@ -289,7 +289,7 @@ class EngineTests(unittest.TestCase):
         self.assertIn("running", rep[1].lower())
         cu, rep = run(go("commander", False, ask))          # remote browser
         self.assertEqual(cu.calls, [])
-        self.assertIn("host machine", rep[0])
+        self.assertIn("FULL CONTROL", rep[0])
         cu, rep = run(go("observer", True, ask))            # observer session
         self.assertEqual(cu.calls, [])
         self.assertIn("commander", rep[0])

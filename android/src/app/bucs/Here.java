@@ -20,7 +20,7 @@ import org.xmlpull.v1.XmlPullParser;
 /** THIS PHONE: sections the phone fills by itself, also when the PC is off. The same building blocks as the PC's sections.
     The open sources need no key. They get a place rounded to about a kilometre and nothing else about you. */
 final class Here {
-    static final String[][] ALL = {{"p_phone", "Phone Status", "hulk"}, {"p_weather", "Weather Here", "thor"}, {"p_news", "Headlines", "widow"}, {"p_quakes", "Earthquakes", "hawkeye"}, {"p_agenda", "Phone Calendar", "captain"}, {"p_notes", "Notes", "captain"}, {"p_tools", "Phone Tools", "stark"}};
+    static final String[][] ALL = {{"p_phone", "Phone Status", "hulk"}, {"p_weather", "Weather Here", "thor"}, {"p_news", "Headlines", "widow"}, {"p_quakes", "Earthquakes", "hawkeye"}, {"p_agenda", "Phone Calendar", "captain"}, {"p_notes", "Notes", "captain"}, {"p_tools", "Phone Tools", "stark"}, {"p_brain", "AI On This Phone", "vision"}};
     static class Missing extends Exception { final String perm; Missing(String perm, String why) { super(why); this.perm = perm; } }
 
     static JSONObject read(String key) throws Missing, IOException, JSONException {
@@ -44,6 +44,8 @@ final class Here {
 
     static int battery() { Intent i = App.me.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); return i == null ? -1 : Math.round(100f * i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) / Math.max(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100))); }
     static boolean charging() { Intent i = App.me.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); return i != null && i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0; }
+    /** Is a VPN such as Tailscale on? */
+    @SuppressWarnings("deprecation") static boolean vpn() { ConnectivityManager m = App.me.getSystemService(ConnectivityManager.class); for (Network w : m.getAllNetworks()) { NetworkCapabilities n = m.getNetworkCapabilities(w); if (n != null && n.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return true; } return false; }
     static String net() {
         ConnectivityManager m = App.me.getSystemService(ConnectivityManager.class); NetworkCapabilities n = m.getNetworkCapabilities(m.getActiveNetwork());
         return n == null ? "none" : n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ? "Wi-Fi" : n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? "mobile" : n.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ? "cable" : "other";
@@ -55,11 +57,22 @@ final class Here {
         long h = SystemClock.elapsedRealtime() / 3600000; a.put(fig("charging", charging() ? "yes" : "no")); a.put(fig("network", net())); a.put(fig("free space", String.format(Locale.ROOT, "%.1f GB", s.getAvailableBytes() / 1e9))); a.put(fig("memory in all", String.format(Locale.ROOT, "%.1f GB", m.totalMem / 1e9))); a.put(fig("processor cores", String.valueOf(Runtime.getRuntime().availableProcessors()))); a.put(fig("running for", h < 48 ? h + " h" : h / 24 + " days")); a.put(fig("Android", Build.VERSION.RELEASE));
         return Net.obj("t", "figures", "title", "", "items", a);
     }
+    /** Percent in use: storage, or memory. */
+    static int used(boolean disk) {
+        if (disk) { StatFs s = new StatFs(Environment.getDataDirectory().getPath()); return (int) (100 - 100 * s.getAvailableBytes() / Math.max(1, s.getTotalBytes())); }
+        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo(); App.me.getSystemService(ActivityManager.class).getMemoryInfo(m); return (int) (100 - 100 * m.availMem / Math.max(1, m.totalMem));
+    }
     static boolean may(String p) { return App.me.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
 
+    /** How old the place is that place() gave last, in ms: 0 = it was looked up now. */
+    private static volatile long old;
+    static String aged() { long h = old / 3600000; return h < 3 ? "" : h < 36 ? " That is for where you were " + h + " hours ago; open BUCS to look again." : " That is for where you were " + (h + 12) / 24 + " days ago; open BUCS to look again."; }
     /** Where the phone is, about a kilometre exact. The newest place the phone already knows; if there is none, it looks once. */
     static double[] place() throws Missing, IOException {
         if (!may(Manifest.permission.ACCESS_COARSE_LOCATION)) throw new Missing(Manifest.permission.ACCESS_COARSE_LOCATION, "BUCS needs your rough location for this. It is rounded to about a kilometre.");
+        long kept = Net.P.getLong("place_ts", 0); old = 0; if (App.seen == 0 && android.os.Build.VERSION.SDK_INT >= 29) {      // from the popup Android tells no place: the last rounded one, with its age
+            if (kept == 0) throw new Missing(null, "Open BUCS once and look at the weather there, so that it knows your place."); old = System.currentTimeMillis() - kept; return new double[]{Net.P.getFloat("place_lat", 0), Net.P.getFloat("place_lon", 0)};
+        }
         LocationManager m = App.me.getSystemService(LocationManager.class); Location best = null;
         try {
             for (String p : m.getProviders(true)) { Location l = m.getLastKnownLocation(p); if (l != null && (best == null || l.getTime() > best.getTime())) best = l; }
@@ -72,7 +85,7 @@ final class Here {
             }
         } catch (SecurityException e) { throw new Missing(Manifest.permission.ACCESS_COARSE_LOCATION, "The location is not allowed."); }
         if (best == null) throw new Missing(null, "The phone does not know where it is yet. Is its location switched on?");
-        return new double[]{Math.round(best.getLatitude() * 100) / 100.0, Math.round(best.getLongitude() * 100) / 100.0};
+        double la = Math.round(best.getLatitude() * 100) / 100.0, lo = Math.round(best.getLongitude() * 100) / 100.0; Net.P.edit().putFloat("place_lat", (float) la).putFloat("place_lon", (float) lo).putLong("place_ts", best.getTime()).apply(); return new double[]{la, lo};
     }
     private static String sky(int c) { return c == 0 ? "clear" : c <= 2 ? "partly cloudy" : c == 3 ? "cloudy" : c <= 48 ? "fog" : c <= 57 ? "drizzle" : c <= 67 ? "rain" : c <= 77 ? "snow" : c <= 82 ? "showers" : c <= 86 ? "snow showers" : "thunderstorm"; }
     static JSONObject forecast() throws Missing, IOException, JSONException {

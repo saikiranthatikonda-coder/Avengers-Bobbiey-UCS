@@ -26,7 +26,7 @@ ARMY = {"jarvis": "Primary interface", "captain": "Schedules & briefings", "star
 GROUPS: list[tuple[str, dict[str, tuple[str, str, str | None, str]]]] = [
     ("COMMAND", {"core": ("Homosapien × Super Intelligence", "jarvis", "core", "core"), "roster": ("Agent Army", "jarvis", "missions", "roster"), "swarm": ("Mission Swarm", "bob", "swarm", "swarm"),
                  "hyperdrive": ("Hyperdrive", "stark", "hyperdrive", "hyperdrive"), "computeruse": ("Computer Use", "stark", "computeruse", "computeruse"), "missions": ("Mission Board", "bob", "missions", "missions"),
-                 "decisions": ("Decisions", "bob", "decisions", "decisions"), "skills": ("Skill Deck", "vision", "skills", "skills"), "forge": ("Routine Forge", "bob", "forge", "forge")}),
+                 "shared": ("Shared Tasks", "bob", "shared", "shared"), "decisions": ("Decisions", "bob", "decisions", "decisions"), "skills": ("Skill Deck", "vision", "skills", "skills"), "forge": ("Routine Forge", "bob", "forge", "forge")}),
     ("MY DAY", {"agenda": ("Agenda", "captain", "agenda", "agenda"), "weather": ("Weather", "thor", "weather", "weather"), "brief": ("Daily Brief", "captain", None, "brief"), "news": ("World Feed", "widow", "news", "news"),
                 "horizon": ("Horizon", "captain", "horizon", "horizon"), "travel": ("Trips & Flights", "captain", "trips", "travel"), "productivity": ("Productivity & Notes", "captain", "productivity", "productivity"),
                 "phone": ("Phone Agent", "thor", "phone", "phone"), "connections": ("Connections Hub", "captain", "connections", "connections")}),
@@ -38,13 +38,13 @@ GROUPS: list[tuple[str, dict[str, tuple[str, str, str | None, str]]]] = [
     ("ARTIFICIAL INTELLIGENCE", {"watch": ("Watchtower", "hawkeye", "watch", "watch"), "scout": ("Signal Scout", "widow", "scout", "scout"), "models": ("Model Library", "vision", "models", "models"), "brain": ("Active Brain", "jarvis", "brain", "brain"),
                                  "arena": ("Model Arena", "vision", "arena", "arena"), "frontier": ("AI Frontier", "vision", "frontier", "frontier"), "agentos": ("AI Core", "vision", "aicore", "agentos"), "mind": ("Agent Mind", "vision", "aicore", "mind"),
                                  "insights": ("Insights", "vision", "insights", "insights"), "evolution": ("Evolution", "stark", "evolution", "evolution")}),
-    ("COMPUTERS & DEVICES", {"system": ("System", "hulk", "system", "system"), "hardware": ("Hardware", "hulk", "hardware", "hardware"), "devices": ("Devices", "stark", "devices", "devices"), "mesh": ("Device Mesh", "stark", "mesh", "mesh"),
+    ("COMPUTERS & DEVICES", {"together": ("All Devices", "stark", "together", "together"), "system": ("System", "hulk", "system", "system"), "hardware": ("Hardware", "hulk", "hardware", "hardware"), "devices": ("Devices", "stark", "devices", "devices"), "mesh": ("Device Mesh", "stark", "mesh", "mesh"),
                              "fleet": ("Fleet", "hulk", "fleet", "fleet"), "screens": ("Screen Link", "stark", None, "screens"), "audio": ("Audio Link", "thor", None, "audio"), "camera": ("Operator View", "hawkeye", None, "camera"),
                              "mobile": ("Mobile Command", "stark", "mobile", "mobile"), "selfheal": ("Self-Heal", "hulk", "selfheal", "selfheal"), "enterprise": ("Operators", "bob", "enterprise", "enterprise"), "licence": ("Licence", "bob", "licence", "licence")}),
 ]
 BY = {k: v for _, d in GROUPS for k, v in d.items()}
 # what can be typed there, and the sentence it becomes
-ASK = {"watch": ("A site or page, like example.com", "tell me when {x} changes"), "scout": ("Any topic", "scout {x} for the last month"), "news": ("News about …", "news about {x}"), "weather": ("Weather in …", "weather in {x}"),
+ASK = {"together": ("Which device is low on battery?", "{x}"), "watch": ("A site or page, like example.com", "tell me when {x} changes"), "scout": ("Any topic", "scout {x} for the last month"), "news": ("News about …", "news about {x}"), "weather": ("Weather in …", "weather in {x}"),
        "swarm": ("One goal for all ten", "swarm: {x}"), "productivity": ("A new note", "take a note: {x}"), "globalmap": ("A place", "what is happening in {x}?"), "frontier": ("Ask about AI news", "what's new about {x} in AI?"),
        "core": ("Ask anything", "{x}"), "agenda": ("A question about your day", "{x}"), "threats": ("A question about security", "{x}")}
 UNIT = [(r"_(?:pct|percent)$", "%"), (r"_c$", " °C"), (r"_kmh$", " km/h"), (r"_kbps$", " KB/s"), (r"_mbps$", " Mbit/s"), (r"_gb$", " GB"), (r"_mb$", " MB"), (r"_ms$", " ms"), (r"_km$", " km"), (r"_min(?:utes)?$", " min"), (r"_s(?:ec)?$", " s"), (r"_h(?:ours)?$", " h")]
@@ -220,6 +220,38 @@ async def _radar(q):
             {"t": "rows", "title": "events near you", "n": len(near), "items": [r for r in map(row, near[:20]) if r]}]
 
 
+def _facts(m: dict) -> str:
+    out = [f"battery {m['battery']}%{', charging' if m['charging'] else ''}" if m.get("battery") is not None else ""] + [f"{n} {m[k]}%" for k, n in (("cpu", "processor"), ("mem", "memory"), ("disk", "disk"), ("gpu", "graphics")) if m.get(k) is not None]
+    s = m.get("seen_s")
+    old = f"heard {round(s / 60)} min ago" if s is not None and 90 <= s < 5400 else f"heard {round(s / 3600)} h ago" if s is not None and s >= 5400 else ""
+    return " · ".join(x for x in (*out, old if m["state"] != "on" else "", *m["look"]) if x)
+
+
+async def _together(q):
+    """All devices with the buttons that work for them, and what was sent to this phone. The app knows only a few fixed words for buttons (Main.act)."""
+    d, t = await q("/api/together/devices"), await q("/api/tray")
+    n, rows = d.get("totals") or {}, []
+    for m in d.get("devices") or []:
+        do = [[c["label"], "say", c["say"]] if "say" in c else [c["label"], c["do"], c["id"]] for c in m["can"] if "say" in c or c["do"] in ("ring", "hush", "send")]
+        rows.append({"title": m["name"], "sub": _facts(m), "tag": {"on": "ON", "away": "AWAY", "off": "OFF"}.get(m["state"], ""), "tone": "warn" if m["look"] else "good" if m["state"] == "on" else "", "url": "", "do": do})
+    got = [{"title": x.get("title") or x.get("name") or "A text", "sub": " · ".join(y for y in ("from " + x["from"], x.get("host"), (x.get("text") or "")[:600]) if y), "tag": "", "tone": "good", "url": "",
+            "do": ([["SAVE IT", "take", x["id"]]] if x["kind"] == "file" else [["OPEN IT", "open", x["url"]]] if x["kind"] == "page" else [["OPEN IT", "go", x["go"]]] if x["kind"] == "section" else [["COPY", "copy", x["text"]]]) + [["DONE", "drop", x["id"]]]}
+           for x in t.get("items") or []]
+    return [{"t": "rows", "title": "arrived for this phone", "n": len(got), "items": got}, {"t": "figures", "title": "", "items": [{"k": "on", "v": str(n.get("on", 0))}, {"k": "devices", "v": str(n.get("all", 0))}, {"k": "need a look", "v": str(n.get("look", 0))}]},
+            {"t": "rows", "title": "every device", "n": len(rows), "items": rows}]
+
+
+async def _shared(q):
+    d = await q("/api/together/tasks")
+    by = lambda x: "from " + x["from"]["name"].replace("THIS PC", "the PC") if x["from"]["name"] else ""      # noqa: E731
+    run = [{"title": x["title"], "sub": " · ".join(y for y in (by(x), x["line"] or x["state"]) if y), "tag": x["kind"].lower(), "tone": "good", "url": "", "do": [["STOP", "stop", x["id"]]] if "stop" in x["can"] else []} for x in d.get("running") or []]
+    wait = [{"title": x["text"], "sub": "", "tag": "", "tone": "warn", "url": "", "do": [["ANSWER", "answer", x["id"]]] if x["kind"] == "question" else [["YES", "yes", x["id"]], ["NO", "no", x["id"]]]} for x in d.get("waiting") or []]
+    done = [{"title": x["title"], "sub": " · ".join(y for y in (by(x), x["line"]) if y), "tag": "" if x["ok"] else "not done", "tone": "good" if x["ok"] else "bad", "url": ""} for x in d.get("done") or []]
+    out = [{"t": "rows", "title": "waits for you", "n": len(wait), "items": wait}, {"t": "rows", "title": "runs now", "n": len(run), "items": run}, {"t": "rows", "title": "done since bucs started", "n": len(done), "items": done}]
+    more = [f"{d['others']} more {'runs' if d['others'] == 1 else 'run'} for other devices." if d.get("others") else "", f"{d['waits']} question{' waits' if d['waits'] == 1 else 's wait'} at the PC." if d.get("waits") else ""]
+    return out + ([{"t": "text", "title": "", "text": " ".join(x for x in more if x)}] if any(more) else []) or [{"t": "text", "title": "", "text": "Nothing runs and nothing waits."}]
+
+
 async def _screens(q):
     d = await q("/api/screens")
     if d.get("ok") is False:
@@ -247,7 +279,7 @@ async def _disaster(q):
     return [points(sorted((await q("/api/disaster")).get("items") or [], key=lambda i: -(i.get("severity") or 0)))]
 
 
-EXTRA = {"brief": _brief, "radar": _radar, "screens": _screens, "audio": _audio, "camera": _camera, "globalmap": _map, "disaster": _disaster}
+EXTRA = {"together": _together, "shared": _shared, "brief": _brief, "radar": _radar, "screens": _screens, "audio": _audio, "camera": _camera, "globalmap": _map, "disaster": _disaster}
 
 
 async def section(state: dict, key: str, commander: bool, q) -> dict:
@@ -274,10 +306,14 @@ async def section(state: dict, key: str, commander: bool, q) -> dict:
             out["blocks"] = blocks(d)
     if first is not None:
         try:
-            out["blocks"] = [b for b in await first if b.get("items") or b.get("text")] + out["blocks"]
+            own = [b for b in await first if b.get("items") or b.get("text")]
+            # these two are said better by their own blocks than by the reader's list for the agents
+            out["blocks"] = own + out["blocks"] if key not in ("together", "shared") else own or [{"t": "text", "title": "", "text": "Nothing here now."}]
         except Exception as e:
             import plain
             out["why"] = plain.why(e)
+    import dashhands
+    out["pc"] = go not in dashhands.PC_ONLY                    # its buttons can be pressed on the PC from the phone (/api/together/press)
     if key in ASK:
         out["ask"] = {"hint": ASK[key][0], "say": ASK[key][1]}
     return out
@@ -285,7 +321,7 @@ async def section(state: dict, key: str, commander: bool, q) -> dict:
 
 def listing() -> dict:
     """What the app shows before it ever met a PC, too: android/build.sh puts it into the app."""
-    return {"ok": True, "v": 1, "groups": [{"name": n, "items": [{"key": k, "title": v[0], "agent": v[1]} for k, v in d.items()]} for n, d in GROUPS]}
+    return {"ok": True, "v": 1, "groups": [{"name": n, "items": [{"key": k, "title": v[0], "agent": v[1], "go": v[3]} for k, v in d.items()]} for n, d in GROUPS]}
 
 
 def build_router(ctx):

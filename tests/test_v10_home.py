@@ -160,10 +160,13 @@ class Live(unittest.IsolatedAsyncioTestCase):
         for t in homelink.tools():
             reg.register(t)
         st = {"rbac": {"role": "commander"}, "hub": self.hub, "agentos": mock.Mock(tools=reg)}
-        for word, say, state in (("no", "Okay, I won't.", "locked"), ("yes", "Back door is unlocked.", "unlocked")):
+        await homelink.intent(st, "unlock the back door", "")
+        r = await talk.on_operator(st, mock.Mock(text="yes", host=False, agent=None))             # v10.7: a device that may only see and ask opens no door
+        self.assertEqual((self.home.states["lock.back"]["s"], "FULL CONTROL" in r["say"], "talk_pending" in st), ("locked", True, True))
+        for word, host, say, state in (("no", False, "Okay, I won't.", "locked"), ("yes", True, "Back door is unlocked.", "unlocked")):
             await homelink.intent(st, "unlock the back door", "")
             with mock.patch.object(talk, "registry", lambda s: reg):
-                r = await talk.on_operator(st, mock.Mock(text=word, host=False, agent=None))
+                r = await talk.on_operator(st, mock.Mock(text=word, host=host, agent=None))
             self.assertEqual((r["say"], self.home.states["lock.back"]["s"]), (say, state))
             self.assertNotIn("note", r)
             self.assertNotIn("talk_pending", st)

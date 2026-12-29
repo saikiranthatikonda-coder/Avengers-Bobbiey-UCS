@@ -78,7 +78,10 @@ def skips(state: dict, category: str = "", what: str = "", source: str = "", sys
     """May this approval be left out? Asking counts as using: with "one task" this begins the task."""
     if system or not on(state) or source not in MINE:
         return False
+    import rights
     import sys
+    if rights.device()[0]:
+        return False                                             # started from another device, also from a phone with FULL CONTROL: it asks there
     cmd = getattr(sys.modules.get("realtime"), "CURRENT_CMD", None)
     cmd = cmd.get(None) if cmd is not None else None
     if cmd is not None and not getattr(cmd, "host", False):

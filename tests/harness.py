@@ -57,6 +57,7 @@ class IsolatedServer:
     def env(self) -> dict:
         env = {k: v for k, v in os.environ.items() if not k.startswith(_APP_ENV_PREFIXES)}
         env.update({
+            "BUCS_RECEIVED": str(Path(self.dir) / "received"),                # files that a phone sends never land in the operator's Downloads
             "CLAUDE_BIN": "__ucs_test_no_claude__",
             "LOCAL_LLM_URL": "http://127.0.0.1:9/v1",   # discard port → instant refusal
             "JARVIS_TTS": "0",

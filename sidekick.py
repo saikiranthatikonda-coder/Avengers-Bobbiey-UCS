@@ -202,6 +202,9 @@ def show_dashboard(port: str) -> bool:
 def build_router(ctx) -> APIRouter:
     r = APIRouter()
     st = ctx["state"]
+    if os.environ.get("BUCS_PROGRAMS") != "off":                # a test server opens no window
+        import devices_link
+        st["show_dashboard"] = lambda: show_dashboard(devices_link.PORT)
 
     def guard(request: Request, may="host_only"):
         if not (ctx.get(may) or ctx["host_only"])(request):
@@ -314,7 +317,11 @@ def build_router(ctx) -> APIRouter:
         p = st.get("talk_pending")
         if not p or p["id"] != d.id:
             return {"ok": False, "error": "nothing is waiting"}
-        c = await st["engine"].submit("yes" if d.yes else "no", source="text", host=True, speak=True)
+        # v10.8: exactly this question. The word "yes" sent as a sentence could have answered another one that waits at the same time
+        st.pop("talk_pending", None)
+        if time.time() - p["ts"] > talk.PENDING_S:                # an old card or notification: that question is over
+            return {"ok": False, "error": "it was not waiting any more"}
+        c = await st["engine"].submit("yes" if d.yes else "no", source="text", agent=p["agent"], host=True, speak=True, answer=(p, d.yes))
         return {"ok": True, "id": c.id}
 
     @r.post("/api/sidekick/stop")

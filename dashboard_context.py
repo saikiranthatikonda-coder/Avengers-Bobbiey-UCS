@@ -998,6 +998,24 @@ async def r_mobile(state, q, cmd):
             "how_to_connect": "open the section MOBILE COMMAND: it shows the steps and a QR code"}
 
 
+async def r_together(state, q, cmd):
+    import rights
+    import together
+    ms, _ = together.get(state).machines()
+    ms = together.veiled(ms) if rights.guest() or not cmd or not rights.origin()["full"] else ms
+    keep = ("name", "kind", "state", "battery", "charging", "disk", "mem", "cpu")
+    return {"source": "ALL DEVICES (/api/together/devices)", "as_of": _now_s(), "summary": together.tell({"what": "all", "kind": "", "how": "", "model": ""}, ms)["say"],
+            "devices": [{**{k: m[k] for k in keep if m[k] is not None}, "last_heard_seconds": m["seen_s"]} for m in ms][:24]}
+
+
+async def r_shared(state, q, cmd):
+    import rights
+    import together
+    d = together.tasks(state, rights.device()[0] or "pc", cmd and not rights.guest() and rights.origin()["full"])
+    slim = lambda xs, *k: [{"title": x.get("title") or x.get("text"), "started_by": (x.get("from") or {}).get("name") or None, **{i: x[i] for i in k if x.get(i) not in (None, "")}} for x in xs]      # noqa: E731
+    return {"source": "SHARED TASKS (/api/together/tasks)", "as_of": _now_s(), "running": slim(d["running"], "state", "line"), "waiting_for_the_operator": slim(d["waiting"], "kind"), "done_since_start": slim(d["done"][:6], "ok")}
+
+
 async def r_swarm(state, q, cmd):
     import swarm
     d = swarm.get(state).public()
@@ -1159,6 +1177,8 @@ SECTIONS: dict[str, tuple[str, object, str]] = {
                 r"\b(horizon|next 24 hours|tonight|tomorrow morning|umbrella|uv|air quality today|comfort(able)?)\b"),
     "models": ("Model Library · free AI models", r_models, r"\b(model library|free (ai )?models?|which models (are|do)|models? (on|installed)|installed models?|download a model)\b"),
     "mobile": ("Mobile Command · BUCS on the phone", r_mobile, r"\b(mobile (command|app)|phone app|on my phone|my phone (connected|app)|bucs on (the|my) phone)\b"),
+    "together": ("All Devices · computers, phones, cameras and smart devices as one", r_together, r"\b(all (?:my |of my |the )?(?:connected )?devices|my devices|connected devices|devices? (?:is|are) (?:off|on)line|which (?:device|computer|phone|laptop))\b"),
+    "shared": ("Shared Tasks · what runs on the PC and from the phone", r_shared, r"\b(shared tasks?|task board|what(?:'s| is) (?:running|bucs doing)|(?:running|unfinished) tasks?)\b"),
     "swarm": ("Mission Swarm", r_swarm, r"\b(mission swarm|swarm|last mission|mission (result|answer|status))\b"),
     "hyperdrive": ("HYPERDRIVE · voice computer control", r_hyperdrive,
                    r"\b(hyper ?drive|computer control|how fast (are|were) (you|the actions)|speed tier|last (pc )?action)\b"),
@@ -1331,7 +1351,9 @@ async def context_for(state: dict | None, question: str, commander: bool | None 
         if not secs:
             return updates
         cmd = _role(state) if commander is None else bool(commander)
-        key = (tuple(secs), cmd, (question or "").strip().lower()[:200])
+        import rights
+        full = rights.origin()["full"] and not rights.guest()
+        key = (tuple(secs), cmd, full, "" if full else rights.device()[0], (question or "").strip().lower()[:200])
         hit = _cache.get(key)
         if hit and time.time() - hit[0] < CACHE_S:
             block = hit[1]
@@ -1430,7 +1452,8 @@ def build_router(ctx):
     async def dc_last():
         """What the reply path last received (sections + size; the facts themselves for the commander)."""
         out = {k: v for k, v in LAST.items() if k != "block"}
-        if ctx["commander"]() and LAST.get("block"):
+        import rights
+        if ctx["commander"]() and rights.origin()["full"] and LAST.get("block"):
             out["block"] = LAST["block"]
         return out
 

@@ -32,6 +32,7 @@ import time
 from pathlib import Path
 
 from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 
 PREF_FILE = Path(__file__).resolve().parent / ".update" / "audio_devices.json"
 MM = r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio"
@@ -379,9 +380,9 @@ def build_router(ctx) -> APIRouter:
 
     def _gate(request: Request):
         if not ctx["commander"]():
-            return {"ok": False, "error": "commander only"}
+            return JSONResponse({"ok": False, "error": "commander only"}, status_code=403)
         if not ctx["host_only"](request):
-            return {"ok": False, "error": "only from this PC"}
+            return JSONResponse({"ok": False, "error": "only from this PC"}, status_code=403)
         return None
 
     @r.get("/api/audiolink")

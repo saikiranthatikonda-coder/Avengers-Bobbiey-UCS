@@ -1,0 +1,19 @@
+/* v10.7 · ONE SCAN: the page a phone sees after scanning the code (pair.js). No outside fonts: this page talks to the PC only. */
+* { margin: 0; box-sizing: border-box; }
+body { min-height: 100dvh; display: grid; place-items: center; padding: max(20px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom)); background: radial-gradient(90% 55% at 50% 22%, #06263a, transparent 70%), #02060d; color: #e8f7ff; font: 17px/1.45 system-ui, sans-serif; text-align: center; }
+main { width: min(400px, 100%); display: grid; gap: 14px; justify-items: center; }
+.k { color: #00d9ff; font-size: 12px; font-weight: 700; letter-spacing: .2em; }
+h1 { font-size: clamp(24px, 8.4vw, 36px); letter-spacing: .04em; overflow-wrap: anywhere; }
+#go { width: 100%; display: grid; gap: 10px; margin-top: 6px; }
+#go a, #go button { display: grid; place-items: center; width: 100%; min-height: 56px; padding: 10px 16px; border-radius: 16px; border: 1px solid #00d9ff; background: rgba(0, 217, 255, .1); color: #e8f7ff; font: 700 16px system-ui, sans-serif; letter-spacing: .06em; text-decoration: none; }
+#go .main { background: #00d9ff; color: #02060d; box-shadow: 0 0 44px rgba(0, 217, 255, .45); }
+#go .plain { border-color: rgba(143, 180, 200, .4); background: none; font-weight: 500; color: #b9d5e3; }
+#go button:disabled { opacity: .55; }
+.small { color: #8fb4c8; font-size: 14px; } .small a { color: #00d9ff; }
+.bad { color: #ff9db0; }
+.orb { position: relative; width: 148px; height: 148px; border-radius: 50%; background: radial-gradient(circle at 42% 30%, rgba(255, 255, 255, .22), transparent 26%), radial-gradient(circle at 50% 78%, rgba(0, 217, 255, .4), transparent 60%), #02060d; box-shadow: 0 0 70px rgba(0, 217, 255, .42); display: flex; align-items: center; justify-content: center; gap: 22px; }
+.orb i { position: absolute; inset: -9px; border-radius: 50%; border: 5px solid rgba(0, 217, 255, .16); border-top-color: #fff; border-right-color: #00d9ff; animation: turn 3.4s linear infinite; }
+.orb b { width: 15px; height: 34px; border-radius: 9px; background: #fff; box-shadow: 0 0 16px #00d9ff; animation: blink 4.3s infinite; }
+.orb.ok { box-shadow: 0 0 80px rgba(80, 250, 123, .5); } .orb.ok i { border-color: #50fa7b; animation: none; } .orb.ok b { height: 18px; border-radius: 12px 12px 0 0; background: none; border: 6px solid #fff; border-bottom: 0; width: 26px; animation: none; }
+@keyframes turn { to { transform: rotate(360deg); } } @keyframes blink { 0%, 95%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
+@media (prefers-reduced-motion: reduce) { .orb i, .orb b { animation: none; } }

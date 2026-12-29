@@ -61,14 +61,22 @@ Tried with the real service: ntfy, feeds, MCP, Chess.com, Lichess, Codeforces, n
 ### 🤖 The Android app (new in v10.5)
 | Feature | What it does | Data / engine |
 |---|---|---|
-| **EVERY SECTION, NATIVE** | 55 sections of the dashboard, drawn by the phone itself: figures, bars, lists, a map you can zoom, and the section's own buttons. OPEN THE FULL SECTION shows the complete one | `android/`, `mobilesections.py`: the PC says what a section consists of, so a new section appears without a new app |
+| **EVERY SECTION, NATIVE** | 57 sections of the dashboard, drawn by the phone itself: figures, bars, lists, a map you can zoom, and the section's own buttons. OPEN THE FULL SECTION shows the complete one | `android/`, `mobilesections.py`: the PC says what a section consists of, so a new section appears without a new app |
 | **TALK** | The phone's own speech recognition (on the phone where Android offers it) and voice; after a spoken answer it listens again. Without recognition the PC writes it down | Android, `/api/dictate` |
 | **WITHOUT THE PC** | Phone status, weather and air here, headlines, earthquakes on a map, the phone's calendar, notes | Open-Meteo, Google News, USGS; your place rounded to about a kilometre |
 | **ORDERS TO THE PHONE** | Torch, timer, alarm, call, message, way to a place, camera, any app, volume, settings, notes. A call or a message is prepared; you press the last button | `Orders.java`, no AI, no internet |
 | **STAY CONNECTED** | Alerts and what waits for your yes as notifications, with YES and NO, while the app is closed. YES only on an unlocked phone. Off until you switch it on | `Stay.java` |
+| **AI ON THIS PHONE** (v10.6) | Optional, one download of 0.5 to 2.6 GB for phones with 4 GB of memory or more. Explains, writes and translates without internet. It only talks and can be wrong | llama.cpp; Qwen 3.5 or Gemma 4 |
+| **SIDEKICK IN EVERY APP** (v10.7) | A small living orb over every app of an Android phone: tap for its window, hold to talk, orders to phone and PC, YES and NO, moods and games. Off until you switch it on. |
+| **ASK BUCS** (v10.7) | Mark or share a text in any app: explain, sum up, translate, reply, better words, and a scam check that shows the words it stands on. |
+| **ONE SCAN** (v10.7) | CONNECT A PHONE in MOBILE COMMAND: one code, one press, over your own Tailscale network. Phone cards with battery, and RING IT. |
+| **ALL DEVICES** (v10.8) | Every computer, phone, camera and smart device once, with battery, processor, memory, disk and the buttons that work for it. One question to all: "which device is low on battery?" | `together.py` |
+| **SHARED TASKS** (v10.8) | What runs, what waits and what is done, on the PC and the phone, with who asked for it. STOP, YES and NO from either side | `together.py` |
+| **RUN IT ON MY PC** (v10.8) | A section shows its buttons on the PC and presses them there. Needs FULL CONTROL; keys, rights and money stay at the PC | `dashhands.py` |
+| **CONTINUE THERE** (v10.8) | Pages, texts, photos and files from phone to PC and back, up to 100 MB each. Nothing opens by itself | `tray.py` |
 | **WIDGET, TILE, SHARE** | Talk or see the day from the home screen, a tile beside Wi-Fi, "share" a text to BUCS | |
 
-No library of others, no tracking, no BUCS server in between. Android 8 or newer. On an iPhone the web app does the job: a native one needs Apple's paid developer account.
+No tracking, no BUCS server in between. The only code of others inside is the engine of the optional AI: llama.cpp (MIT) and the C++ library of LLVM (Apache 2.0). Android 8 or newer. On an iPhone the web app does the job: a native one needs Apple's paid developer account.
 
 ### 📱 On your phone, by a word, with any model (new in v10.3)
 | Feature | What it does | Data / engine |

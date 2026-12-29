@@ -46,7 +46,10 @@
       const url = typeof input === "string" ? input : input && input.url;
       const method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
       const api = !!url && (url.startsWith("/api/") || url.startsWith(location.origin + "/api/"));
-      if (api && method !== "GET" && method !== "HEAD") return order(url, input, init);
+      if (api && method !== "GET" && method !== "HEAD") {
+        if (window.bucsFor) { init = { ...init, headers: new Headers((init && init.headers) || (input && input.headers) || {}) }; init.headers.set("x-bucs-for", window.bucsFor); }      // pressed for a phone: dashhands.js
+        return order(url, input, init);
+      }
       const sameApi = api && method === "GET" && !(init && init.body) && !(init && init.signal);
       if (!sameApi) return nativeFetch(input, init);
       const key = url + "|" + ((init && init.cache) || "");
@@ -1814,6 +1817,8 @@ function stopCamera() {
 camToggle?.addEventListener("click", () => {
   if (camStream) stopCamera(); else startCamera();
 });
+/* the whole dark picture is a button while the camera is off: the small icon is hard to hit with a finger */
+$("#cam-frame")?.addEventListener("click", () => { if (!camStream && !camRoot.classList.contains("requesting")) startCamera(); });
 
 /* ═══ AI VISION — Claude describes the webcam feed ═══════════
    Opt-in (protects Claude usage): when ON and the camera is live, a frame is
@@ -2742,7 +2747,7 @@ const DASH_TARGETS = {
   threats: ".bs-threat", map: ".map-panel", agenda: "#agenda-list",
   insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", audio: "#audio-mount", screens: "#screens-mount", travel: "#travel-mount",
   roster: "#avengers-panel", readiness: "#intel-readiness",
-  core: "#core-mount", connection: "#core-mount", computeruse: "#computeruse-mount", hyperdrive: "#hyperdrive-mount", forge: "#forge-mount", mind: "#mind-mount", frontier: "#frontier-mount", arena: "#arena-mount", swarm: "#swarm-mount", models: "#models-mount", mobile: "#mobile-mount", horizon: "#horizon-mount", truth: "#truth-mount", phone: "#phone-mount", disaster: "#disaster-mount",
+  core: "#core-mount", connection: "#core-mount", computeruse: "#computeruse-mount", hyperdrive: "#hyperdrive-mount", forge: "#forge-mount", mind: "#mind-mount", frontier: "#frontier-mount", arena: "#arena-mount", swarm: "#swarm-mount", models: "#models-mount", mobile: "#mobile-mount", together: "#together-mount", shared: "#shared-mount", horizon: "#horizon-mount", truth: "#truth-mount", phone: "#phone-mount", disaster: "#disaster-mount",
   watch: "#watch-mount", scout: "#scout-mount", skills: "#skills-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",
   agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", osint: "#osint-mount", mesh: "#mesh-mount", incidents: "#incidents-mount", zones: "#incidents-mount", timemachine: "#timemachine-mount", brief: "#brief-mount", trips: "#brief-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount",

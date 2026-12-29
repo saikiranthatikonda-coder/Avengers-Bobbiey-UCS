@@ -8,7 +8,9 @@ import org.json.*;
 
 /** Draws what a section is made of (mobilesections.py on the PC, Here.java on the phone): figures, bars, lists, maps, sentences, agents. */
 final class Blocks {
-    interface Does { void order(String sentence); }
+    interface Does { void order(String sentence);
+        /** A small button inside a row. The app knows a few fixed words; anything else does nothing (Main.act). */
+        default void act(String word, String arg, TextView button) { } }
 
     static void draw(LinearLayout to, JSONArray blocks, int color, Does does) {
         Context c = to.getContext();
@@ -20,7 +22,7 @@ final class Blocks {
             else if (items == null) continue;
             else if (t.equals("figures")) to.addView(figures(c, items, color), p);
             else if (t.equals("bars")) to.addView(bars(c, items, color), p);
-            else if (t.equals("rows")) to.addView(rows(c, items, b.optInt("n", items.length())), p);
+            else if (t.equals("rows")) to.addView(rows(c, items, b.optInt("n", items.length()), does), p);
             else if (t.equals("agents")) to.addView(agents(c, items, does), p);
             else if (t.equals("map")) {
                 TextView say = Ui.text(c, "Two fingers zoom. Tap a point to read it.", 14, Ui.DIM, Ui.body); say.setPadding(Ui.dp(4), Ui.dp(8), Ui.dp(4), 0);
@@ -49,7 +51,7 @@ final class Blocks {
     }
     private static LinearLayout.LayoutParams bar() { LinearLayout.LayoutParams p = Ui.size(-1, 6); p.topMargin = Ui.dp(5); return p; }
 
-    static View rows(Context c, JSONArray a, int n) {
+    static View rows(Context c, JSONArray a, int n, Does does) {
         LinearLayout k = Ui.card(c); k.setPadding(Ui.dp(14), Ui.dp(4), Ui.dp(14), Ui.dp(6));
         for (int i = 0; i < a.length(); i++) {
             JSONObject f = a.optJSONObject(i); LinearLayout r = Ui.row(c); r.setGravity(Gravity.TOP); r.setPadding(0, Ui.dp(10), 0, Ui.dp(10)); int tone = Ui.tone(f.optString("tone"));
@@ -57,7 +59,8 @@ final class Blocks {
             LinearLayout m = Ui.col(c); m.addView(Ui.text(c, f.optString("title"), 16, Ui.INK, Ui.body)); if (!f.optString("sub").isEmpty()) m.addView(Ui.text(c, f.optString("sub"), 13.5f, Ui.DIM, Ui.body), Ui.wide(3)); r.addView(m, Ui.part(1, 0));
             if (!f.optString("tag").isEmpty()) { TextView g = Ui.text(c, f.optString("tag"), 12.5f, tone, Ui.bold); g.setPadding(Ui.dp(8), Ui.dp(2), 0, 0); g.setMaxWidth(Ui.dp(120)); r.addView(g); }
             String url = f.optString("url"); if (url.startsWith("https://")) { r.setBackground(Ui.press(Ui.glass(0, 0, 8))); r.setOnClickListener(v -> Ui.web(c, url)); r.setMinimumHeight(Ui.dp(48)); m.addView(Ui.text(c, "OPEN THE SOURCE", 9.5f, Ui.CYAN, Ui.disp), Ui.wide(5)); }
-            if (i > 0) { View l = new View(c); l.setBackgroundColor(0x1A00D9FF); k.addView(l, Ui.size(-1, 1)); } k.addView(r, Ui.wide(0));
+            if (i > 0) { View l = new View(c); l.setBackgroundColor(0x1A00D9FF); k.addView(l, Ui.size(-1, 1)); } k.addView(r, Ui.wide(0)); JSONArray d = f.optJSONArray("do"); if (d == null || d.length() == 0 || does == null) continue;
+            LinearLayout x = Ui.row(c); for (int j = 0; j < Math.min(3, d.length()); j++) { JSONArray w = d.optJSONArray(j); if (w == null) continue; String word = w.optString(1), arg = w.optString(2); TextView[] b = new TextView[1]; b[0] = Ui.button(c, w.optString(0), word.matches("stop|no|drop") ? Ui.DIM : word.equals("yes") ? Ui.GREEN : Ui.CYAN, () -> does.act(word, arg, b[0])); b[0].setTextSize(10); b[0].setPadding(Ui.dp(5), Ui.dp(6), Ui.dp(5), Ui.dp(6)); x.addView(b[0], Ui.part(1, j > 0 ? 8 : 0)); } x.setPadding(0, 0, 0, Ui.dp(12)); k.addView(x, Ui.wide(0));
         }
         if (n > a.length()) k.addView(Ui.text(c, "and " + (n - a.length()) + " more in the full section", 13.5f, Ui.DIM, Ui.body), Ui.wide(4));
         return k;

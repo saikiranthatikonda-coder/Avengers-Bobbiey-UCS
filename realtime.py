@@ -33,6 +33,7 @@ from collections import deque
 from dataclasses import dataclass, field
 
 import intents
+import rights
 
 SENTENCE_END = re.compile(r"([.!?…])(\s+|$)")
 _MD = [(re.compile(r"```.*?```", re.S), " "), (re.compile(r"`([^`]*)`"), r"\1"),
@@ -81,6 +82,8 @@ class Command:
     marks: dict = field(default_factory=dict)   # stage → ms since created
     acted: bool | None = None            # an action's real outcome, None when nothing was to be done
     speak: bool = False                  # replies to this command are spoken
+    dev: tuple = ("", "")                # which device asked: (id, name) of a phone, ("", "") = this PC (rights.ORIGIN)
+    answer: tuple | None = None          # (question, yes): a press on YES or NO of exactly this waiting question (sidekick.py)
     note: str = ""                       # what happened just before (an approved step), for the agent only
     tools: list = field(default_factory=list)
     task: asyncio.Task | None = None
@@ -160,12 +163,13 @@ class Engine:
 
     async def submit(self, text: str, source: str = "text", agent: str | None = None,
                      wait: bool = False, speak: bool | None = None, on_done=None,
-                     host: bool | None = None) -> Command:
+                     host: bool | None = None, answer: tuple | None = None) -> Command:
         # host: the HTTP layer says whether the request came from the host itself; voice/clap
         # come from this PC's microphone. Anything else (agents, unknown callers) is not host.
         cmd = Command(text=(text or "").strip(), source=source,
                       agent=(agent or None) and agent.lower(),
-                      host=bool(host) if host is not None else source in HOST_SOURCES)
+                      host=bool(host) if host is not None else source in HOST_SOURCES,
+                      dev=("", "") if source in HOST_SOURCES else rights.device())
         self.totals["commands"] += 1
         speak = (source in SPOKEN_SOURCES) if speak is None else speak
         # a new request from the operator supersedes speech still playing for an
@@ -175,7 +179,7 @@ class Engine:
             busy = getattr(tts, "speaking", False) or getattr(tts, "held", False) is True or (hasattr(tts, "q") and not tts.q.empty())
             if busy:
                 tts.cancel()
-        cmd.speak = bool(speak)
+        cmd.speak, cmd.answer = bool(speak), answer
         self.active[cmd.id] = cmd
         cmd.task = asyncio.create_task(self._run(cmd, speak, on_done))
         if wait:
@@ -236,7 +240,7 @@ class Engine:
             await self._emit(cmd, "ack")                       # instant visual acknowledgement
             if not cmd.text:
                 return await self._finish(cmd, "done")
-            if intents.is_cancel(cmd.text):
+            if cmd.answer is None and intents.is_cancel(cmd.text):
                 import talk
                 hit = talk.stop_everything(self.state) if intents.is_emergency(cmd.text) else talk.stop_all(self.state)
                 n = int(bool(hit)) + await self.cancel(reason=f"{cmd.source}: {cmd.text}")
@@ -252,7 +256,7 @@ class Engine:
                 cmd.agent = intents.addressed(cmd.text)        # v9.20: "doom, …" typed or tapped is answered by DOOM
             # v9.19: a yes / no BUCS is waiting for, or a correction to the running computer task
             import talk
-            got = await talk.on_operator(self.state, cmd) if member is None else None
+            got = await talk.settle(self.state, *cmd.answer) if cmd.answer else await talk.on_operator(self.state, cmd) if member is None else None
             if got is None and member is None:
                 got = await talk.instant(self.state, cmd)
             if got and "say" in got:
@@ -362,6 +366,9 @@ class Engine:
             prompt = talk.RULES + cmd.note + cmd.text
         elif cmd.note:
             prompt = ACTION_HONESTY + cmd.note + cmd.text
+        if not cmd.host:
+            import rights
+            prompt = f"[Asked from a device that may only see and ask. You can't act on the PC for it. If it wants something done there, say this: {rights.CONTROL}] " + prompt
         if cmd.source in ("voice", "clap") or (self.conversation_mode() and cmd.source != "api"):
             prompt = SPOKEN_STYLE + prompt
         prompt = talk.history(self.context) + prompt

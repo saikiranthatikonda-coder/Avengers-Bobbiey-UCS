@@ -6,7 +6,7 @@
 
 **BUCS is a command center for one person: ten AI agents behind one face, your whole world on one live dashboard.<br>You talk. It listens, sees, thinks, speaks and acts, with your approval, on your own computer.**
 
-[![Release](https://img.shields.io/badge/release-v10.5.0-00d9ff?style=for-the-badge&labelColor=06121d)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v10.8.0-00d9ff?style=for-the-badge&labelColor=06121d)](CHANGELOG.md)
 [![Tests](https://img.shields.io/github/actions/workflow/status/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/tests.yml?branch=main&style=for-the-badge&label=tests&labelColor=06121d)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 [![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-3b82f6?style=for-the-badge&labelColor=06121d)](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/#get)
 [![Local-first](https://img.shields.io/badge/privacy-local--first-a78bfa?style=for-the-badge&labelColor=06121d)](#-private-by-design)
@@ -91,7 +91,7 @@ Knows your voice from a fan, reads your screen, photos and scanned PDFs, names w
 <td valign="top">
 
 ### 📱 A real Android app
-Talk to it, open 55 live sections, answer approvals, stop everything. With the PC off it still does weather, news, notes, timers and calls. [Download the app](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/releases/bucs-android.apk). On an iPhone the web app does the job.
+Scan one code to connect it. Talk to it, open 57 live sections, answer approvals, stop everything. SIDEKICK can float over every other app, explain a text you marked and check a message for a scam. With the PC off it still does weather, news, notes, timers and calls, and if you like it carries an AI model of its own that answers without internet. [Download the app](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/releases/bucs-android.apk). On an iPhone the web app does the job.
 
 </td>
 </tr>
@@ -134,6 +134,14 @@ WATCHTOWER looks at pages, prices, sites and releases around the clock and tells
 
 ### 🔌 Joins the apps you use
 Telegram, WhatsApp Business, Slack, Teams, Todoist, Notion, Airtable, Jira, n8n, Zapier, Jellyfin, Stripe: 136 apps and services, plus Google and Microsoft. Any MCP server lends its tools to your agents.
+
+</td>
+</tr>
+<tr>
+<td colspan="2" align="center" valign="top">
+
+### 🔗 One system of all your devices
+Every PC, phone, camera and smart device in one list, and one question to all of them: "which device is low on battery?" Start a task on one, follow it or stop it on the other. Press your PC's buttons from your phone. Send a page, a photo or a file across.
 
 </td>
 </tr>

@@ -35,6 +35,8 @@ import re
 import secrets
 import socket
 import time
+
+import rights
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit
 
@@ -50,6 +52,7 @@ URL_RX = re.compile(r"https?://[^\s<>\"'\\)\]}]+", re.I)
 HIDDEN = {"computer_use_task", "notify"}                 # replaced by the computer_* tools / the reply itself
 CLEAN_CMDS = {"ui", "dashboard", "conversation", "agentvoice", "handsfree", "system", "network", "time", "audio", "windows", "brain", "memory", "weather"}
 HERE_ONLY = {"look_at_screen", "look_at_camera", "browser_task"}          # v10 eyes.py: only for whoever sits at this PC
+GUEST = {"memory_remember", "remember"}                                  # what an agent may write down for a device that may only see and ask
 CLEAN = {"dashboard_controls", "dashboard_do", "system_metrics", "memory_search", "devices_list", "weather"}   # results hold no outsider text
 YES = re.compile(r"^\W*(?:(?:hey |ok |okay )?(?:jarvis|bucs|bob|doom)[, ]+)?(?:yes|yeah|yep|yup|sure|ok|okay|confirm(?:ed)?|approved?|"
                  r"go ahead|do it|proceed|please do|go for it|absolutely)(?:[, ]+(?:please|sir|go ahead|do it|approve it|"
@@ -485,6 +488,11 @@ async def call(t: Turn, name: str, args: dict) -> dict:
     st, a = t.state, dict(args or {})
     if t.cmd is None:
         return {"error": "no question is open"}
+    # the Claude CLI sends its tool calls as requests of their own, from this PC: they belong to the device that asked, not to the PC
+    import realtime
+    import rights
+    realtime.CURRENT_CMD.set(t.cmd)
+    rights.ORIGIN.set((*getattr(t.cmd, "dev", ("", "")), bool(t.host)))
     if t.asked:
         return {"error": "the operator is being asked something; end your reply now"}
     if len(t.used) >= MAX_CALLS:
@@ -522,7 +530,7 @@ async def call(t: Turn, name: str, args: dict) -> dict:
             res = await _view(st, a["command"])
             if res:
                 return res
-        if t.tainted and not _free(t, name, a):
+        if t.tainted and t.host and not _free(t, name, a):               # without that right nothing acts anyway (intents.match)
             return await _ask(t, name, a, "this turn read outside text, so BUCS checks with you first")
         if name == "computer_task" and not live(st) and not _free(t, name, a):
             return await _ask(t, name, a, "LIVE CONTROL is off")
@@ -531,6 +539,8 @@ async def call(t: Turn, name: str, args: dict) -> dict:
             t.tainted = True
         return out
     tier, free = tool.tier_for(a), False
+    if not t.host and (tier != "read" and name not in GUEST or name == "dashboard_controls"):
+        return {"error": "not done: " + rights.CONTROL}
     if tier != "read":
         if not _commander(st):
             return {"error": "commander role required"}
@@ -568,8 +578,8 @@ async def on_operator(state: dict, cmd) -> dict | None:
         state.pop("talk_pending", None)
         p = None
     if p and (YES.match(text) or NO.match(text)):
-        if (p["name"].startswith("computer_") and not host) or not _commander(state):
-            return {"say": "That can only be approved by the commander, on this PC."}
+        if YES.match(text) and not host or not _commander(state):        # a NO is taken from everybody who is signed in
+            return {"say": "That can only be approved by the commander, on this PC or on a phone with FULL CONTROL."}
         state.pop("talk_pending", None)
         cmd.agent = cmd.agent or p["agent"]
         return await settle(state, p, bool(YES.match(text)))

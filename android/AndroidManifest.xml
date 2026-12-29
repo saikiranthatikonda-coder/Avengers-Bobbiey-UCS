@@ -3,15 +3,23 @@
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+  <uses-permission android:name="android.permission.CAMERA"/>
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
   <uses-permission android:name="android.permission.READ_CALENDAR"/>
   <uses-permission android:name="android.permission.READ_CONTACTS"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+  <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
+  <uses-permission android:name="android.permission.WAKE_LOCK"/>
   <uses-feature android:name="android.hardware.microphone" android:required="false"/>
   <uses-feature android:name="android.hardware.camera" android:required="false"/>
   <uses-feature android:name="android.hardware.telephony" android:required="false"/>
@@ -27,19 +35,33 @@
     <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="geo"/></intent>
     <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
   </queries>
-  <application android:name=".App" android:label="BUCS" android:icon="@drawable/icon" android:theme="@style/Bucs" android:allowBackup="false" android:dataExtractionRules="@xml/extract" android:hardwareAccelerated="true"
+  <application android:name=".App" android:label="BUCS" android:icon="@drawable/icon" android:theme="@style/Bucs" android:allowBackup="false" android:dataExtractionRules="@xml/extract" android:hardwareAccelerated="true" android:extractNativeLibs="true"
       android:networkSecurityConfig="@xml/net" android:supportsRtl="true" android:enableOnBackInvokedCallback="false">
     <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="bucs" android:host="connect"/></intent-filter>
-      <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
+      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="bucs" android:host="connect"/><data android:scheme="bucs" android:host="pair"/></intent-filter>
       <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
     </activity>
     <!-- the app's own widget, tile and shortcuts come through this door, which other apps can't open: only here a press may start the microphone -->
     <activity-alias android:name=".Press" android:targetActivity=".Main" android:exported="false"/>
     <activity android:name=".Full" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode"/>
+    <!-- a text that was marked in any app: ASK BUCS. It is explained or answered after a press, and never an order -->
+    <activity android:name=".Pick" android:exported="true" android:label="@string/pick" android:theme="@style/Over" android:excludeFromRecents="true" android:taskAffinity="" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode">
+      <intent-filter><action android:name="android.intent.action.PROCESS_TEXT"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
+      <intent-filter android:label="@string/pick"><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
+    </activity>
+    <!-- photos and files that were shared in any app: SEND TO MY PC. They leave the phone only after a press -->
+    <activity android:name=".Give" android:exported="true" android:label="@string/give" android:theme="@style/Over" android:excludeFromRecents="true" android:taskAffinity="" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode">
+      <intent-filter android:label="@string/give"><action android:name="android.intent.action.SEND"/><action android:name="android.intent.action.SEND_MULTIPLE"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="image/*"/><data android:mimeType="video/*"/><data android:mimeType="audio/*"/><data android:mimeType="application/*"/></intent-filter>
+    </activity>
+    <!-- SIDEKICK over every app: only when the person switched it on, and the microphone only while it is held or pressed -->
+    <service android:name=".Side" android:exported="false" android:foregroundServiceType="specialUse|microphone"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="SIDEKICK: a small assistant that the person switched on, shown over other apps until they close it"/></service>
     <service android:name=".Stay" android:exported="false" android:foregroundServiceType="remoteMessaging"/>
     <receiver android:name=".Stay$Boot" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>
+    <!-- the AI on this phone: a process of its own, and the download of its model. The engine looks for its code in a real folder, so the libraries must be unpacked (extractNativeLibs) -->
+    <service android:name=".Mind" android:exported="false" android:process=":mind"/>
+    <service android:name=".Fetch$Job" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
+    <service android:name=".Fetch$Keep" android:exported="false" android:foregroundServiceType="dataSync"/>
     <service android:name=".Tile" android:exported="true" android:label="Talk to BUCS" android:icon="@drawable/mark" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
       <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
     </service>

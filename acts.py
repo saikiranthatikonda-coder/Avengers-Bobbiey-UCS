@@ -211,6 +211,9 @@ def understand(ctx: dict, low: str) -> dict | None:
         import dashhands
         if not dashhands.allowed():                          # the page would press it with the rights of the person at the PC
             return _r("Buttons of the dashboard can be pressed from its own computer, or from a phone with full control.")
+        import rights
+        if rights.device()[0]:                               # from a phone a button is pressed only inside a named section, where its limits are checked (dashhands.py)
+            return _r("From another device, tell me the section too: “in the network section press scan”.")
         if _ONLY_YOU.search(label):
             return _r("An approval needs your own click, so I don't press that one.")
         res = _r(f"Pressing {label}.", ui=_ui("press", label=label, target=where or ""), action={"name": "native.press", "target": label[:60]})

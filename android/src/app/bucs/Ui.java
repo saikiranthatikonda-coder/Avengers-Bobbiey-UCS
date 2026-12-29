@@ -51,9 +51,11 @@ final class Ui {
     static EditText field(Context c, String hint, java.util.function.Consumer<String> go) {
         EditText e = new EditText(c); e.setHint(hint); e.setTextSize(17); e.setTypeface(body); e.setTextColor(INK); e.setHintTextColor(0xFF7F9FB2); e.setSingleLine(true); e.setBackground(glass(0xB302060D, EDGE, 12)); e.setPadding(dp(14), dp(12), dp(14), dp(12)); e.setMinHeight(dp(48));
         e.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_EXTRACT_UI); e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        if (go != null) e.setOnEditorActionListener((v, a, k) -> { if (k != null && k.getAction() != KeyEvent.ACTION_DOWN) return true; String s = e.getText().toString().trim(); if (!s.isEmpty()) go.accept(s); return true; });
+        if (go != null) enter(e, () -> { String s = e.getText().toString().trim(); if (!s.isEmpty()) go.accept(s); });
         return e;
     }
+    /** The keyboard's own key, and Enter on a real keyboard: one press is one press, also when it is held down. */
+    static void enter(EditText e, Runnable go) { e.setOnEditorActionListener((v, a, k) -> { if (k == null || k.getAction() == KeyEvent.ACTION_DOWN && k.getRepeatCount() == 0) go.run(); return true; }); }
     /** Children side by side, as many as fit, all of one width. */
     static final class Grid extends ViewGroup {
         final int min, gap;
@@ -72,6 +74,7 @@ final class Ui {
             int n = cols(r - l), y = 0; for (int i = 0; i < getChildCount(); i += n) { int h = 0; for (int j = i; j < Math.min(i + n, getChildCount()); j++) { View v = getChildAt(j); int x = (j - i) * (v.getMeasuredWidth() + gap); v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); h = v.getMeasuredHeight(); } y += h + gap; }
         }
     }
+    static void tailscale(Context c) { Intent i = c.getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn"); if (i == null || !go(c, i, null)) web(c, "https://play.google.com/store/apps/details?id=com.tailscale.ipn"); }
     static void web(Context c, String url) { if (url == null || !url.startsWith("https://")) return; go(c, new Intent(Intent.ACTION_VIEW, Uri.parse(url)), "No browser is installed."); }
     static boolean go(Context c, Intent i, String or) { try { if (!(c instanceof Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(i); return true; } catch (ActivityNotFoundException | SecurityException e) { if (or != null) Toast.makeText(c, or, Toast.LENGTH_LONG).show(); return false; } }
 }

@@ -21,6 +21,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+import rights
+
 WAIT_S, CLAIM_S = 7.0, 2.5
 VERBS = ("press", "type", "choose", "on", "off", "list", "find", "open", "enter")
 WEIGHTY = re.compile(r"\b(?:delete|remove|erase|clear|reset|wipe|send|pay|buy|purchase|publish|post|ship|deploy|install|uninstall|restart|reboot|shut ?down|log ?out|sign ?out|"
@@ -38,22 +40,38 @@ _FLIP = re.compile(r"^(?:turn|switch) (?P<a>on|off) (?:the )?(?P<x>.+)$|^(?:turn
 _DO = r"(?:press|click|tap|hit|push|run|start|launch|type|write|enter|choose|select|pick|set|switch|turn|search|filter|enable|disable)"
 _HERE = re.compile(rf"^(?:please )?(?:in|on|at|inside|under|from|within) (?:the |my )?(?P<sec>.+?) (?={_DO}\b)")
 _THEN = re.compile(rf",? and then |,? then |, (?:and )?| and (?={_DO} )")
+# what decides about rights, keys and money stays at the PC: an order from another device never reaches these sections, not even to look which buttons they have
+PC_ONLY = {"mobile", "together", "decisions", "enterprise", "licence", "fleet", "connections", "phone", "brain", "evolution", "selfheal", "screens"}
+FAR = re.compile(r"pass ?word|\bkeys?\b|token|permission|\bpair|\bupdate|shut ?down|auto ?pilot|full control|\ballow\b|approve|\bcode\b", re.I)
+AT_PC = "That is done at the PC itself: it is about keys, rights or money."
 PLACES_TOO = {"india", "telangana", "globalmap", "news", "weather", "phone", "threats", "system", "agenda"}      # their names are everyday words: a sentence about them is a question unless a control is meant
 
 
 class Hands:
     def __init__(self, state: dict) -> None:
         self.state, self.jobs = state, {}
+        self.origins: dict[str, tuple] = {}                       # job of another device → (rights.ORIGIN, when)
+
+    def whose(self, jid: str) -> tuple | None:
+        """What a page at the PC sends while it presses for a phone (header X-BUCS-For) is the phone's order, not the PC's: SHARED TASKS names it, AUTOPILOT does not cover it."""
+        o = self.origins.get(jid) if jid else None
+        return o[0] if o and time.time() - o[1] < 60 else None
 
     async def ask(self, do: str, target: str = "", name: str = "", text: str = "", sure: bool = False, wait: float = WAIT_S) -> dict:
         """One job for one open page. → its answer, or {"ok": False, "gone": True} when no dashboard is open."""
+        far = rights.device()[0]                                  # which device asks (rights.ORIGIN)
+        if far and (target in PC_ONLY or do != "type" and FAR.search(f"{name} {text if do == 'choose' else ''}")):
+            return {"ok": False, "error": AT_PC}
         hub = self.state.get("hub")
         if hub is None or not getattr(hub, "subscribers", None):
             return {"ok": False, "gone": True, "error": "The dashboard isn't open in a browser."}
         jid, loop = uuid.uuid4().hex[:12], asyncio.get_running_loop()
-        job = self.jobs[jid] = {"taken": loop.create_future(), "done": loop.create_future(), "t": time.time()}
+        job = self.jobs[jid] = {"taken": loop.create_future(), "done": loop.create_future(), "t": time.time(), "far": bool(far)}
+        if far:
+            self.origins = {k: v for k, v in self.origins.items() if time.time() - v[1] < 60}
+            self.origins[jid] = (rights.ORIGIN.get(), time.time())
         try:
-            await hub.broadcast({"type": "dash-do", "id": jid, "do": do, "target": target, "name": name[:120], "text": text[:2000], "sure": bool(sure)})
+            await hub.broadcast({"type": "dash-do", **({"far": True, "shut": sorted(PC_ONLY)} if far else {}), "id": jid, "do": do, "target": target, "name": name[:120], "text": text[:2000], "sure": bool(sure)})
             try:
                 await asyncio.wait_for(asyncio.shield(job["taken"]), CLAIM_S)
             except asyncio.TimeoutError:
@@ -65,9 +83,9 @@ class Hands:
         finally:
             self.jobs.pop(jid, None)
 
-    def claim(self, jid: str) -> bool:
+    def claim(self, jid: str, host: bool = True) -> bool:
         j = self.jobs.get(jid)
-        if not j or j["taken"].done():
+        if not j or j["taken"].done() or j.get("far") and not host:      # an order from a phone is done by a page at the PC, never by the phone's own
             return False
         j["taken"].set_result(True)
         return True
@@ -220,7 +238,7 @@ def tools(state: dict) -> list:
              "The operator sees it happen. The answer says what the page really did.",
              {"type": "object", "properties": {"section": sec, "do": {"type": "string", "enum": ["open", "press", "type", "enter", "choose", "on", "off"]},
                                                "name": {"type": "string", "maxLength": 120, "description": "name of the control"}, "text": {"type": "string", "maxLength": 2000, "description": "what to type or choose"}},
-              "required": ["section", "do"]}, "action", act, tier_fn=lambda a: "destructive" if a.get("do") == "press" and WEIGHTY.search(str(a.get("name") or "")) else "action")]
+              "required": ["section", "do"]}, "action", act, tier_fn=lambda a: "destructive" if a.get("do") in ("press", "choose") and WEIGHTY.search(f"{a.get('name') or ''} {a.get('text') or ''}") else "action")]
 
 
 class Claim(BaseModel):
@@ -241,8 +259,8 @@ def build_router(ctx) -> APIRouter:
     r, st = APIRouter(), ctx["state"]
 
     @r.post("/api/dash/claim")
-    async def claim(c: Claim):
-        return {"ok": True, "yours": get(st).claim(c.id)}
+    async def claim(c: Claim, request: Request):
+        return {"ok": True, "yours": get(st).claim(c.id, ctx["host_only"](request))}
 
     @r.post("/api/dash/answer")
     async def answer(a: Answer, request: Request):

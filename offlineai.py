@@ -28,6 +28,7 @@ import time
 from pathlib import Path
 
 from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 
 # Free models that run on a normal PC. RAM is total system memory; sizes and licences were read from Ollama's registry on 2026-12-28.
 def _m(name, size_gb, min_ram_gb, kind, maker, licence, good_for) -> dict:
@@ -461,9 +462,9 @@ def build_router(ctx) -> APIRouter:
 
     def _gate(request: Request):
         if not ctx["commander"]():
-            return {"ok": False, "error": "commander only"}
+            return JSONResponse({"ok": False, "error": "commander only"}, status_code=403)
         if not ctx["host_only"](request):
-            return {"ok": False, "error": "only from this PC"}
+            return JSONResponse({"ok": False, "error": "only from this PC"}, status_code=403)
         return None
 
     @r.post("/api/offline-ai/start")

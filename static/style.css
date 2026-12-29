@@ -729,6 +729,7 @@ body {
     0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent) inset;
   transition: box-shadow 0.4s;
 }
+.operator-cam:not(.live) .cam-frame { cursor: pointer; }
 .operator-cam.live .cam-frame {
   box-shadow:
     0 0 22px color-mix(in srgb, var(--success) 35%, transparent),

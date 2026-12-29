@@ -539,7 +539,7 @@ The senses are separate modules; `connection.py` only collects what they say.
 - Reddit and Wikimedia refuse keyless programs: don't list them as sources again without testing.
 
 ### 6p. v10.5 — the Android app and the second shelf of links — rules that must hold
-- **`android/` is plain Java without any library** (no Gradle, no androidx): `android/build.sh` uses the SDK's own tools on GitHub (`.github/workflows/android.yml`). There is no Java on the
+- **`android/` is plain Java without any Java library** (no Gradle, no androidx; the only native code is the engine of §6q): `android/build.sh` uses the SDK's own tools on GitHub (`.github/workflows/android.yml`). There is no Java on the
   owner's PC. The owner signs with `python tools/android_sign.py` and `android_signing.key` (git-ignored, in every list of private files; losing it means no more updates of installed apps).
   The signed file is `docs/releases/bucs-android.apk`; its version comes from `VERSION`.
 - **The PC says what a section consists of** (`mobilesections.py`: figures, bars, rows, map, text, agents); `Blocks.java` draws it. A new dashboard section needs a line in `GROUPS`
@@ -555,6 +555,43 @@ The senses are separate modules; `connection.py` only collects what they say.
 - `tools/real_android.py` runs on GitHub only. Its pictures come from a server set to Pune.
 - **`links_more.py`**: `rest(...)` for the usual "one key, one list" service. Services of the `SLOW` groups are asked once an hour. A service without a key never says it refused one. `every=` where a free plan counts questions. A sign-in page, an empty answer or an open list is
   never proof of a key: `check` must name whose key it is. Services that say no inside a 200 need `code=True`.
+
+### 6q. v10.6 — the AI on the phone — rules that must hold
+- **Optional, and it only talks.** No model comes with the app. What a model writes is shown and spoken, never read as an order: only the person's own words reach `Orders`, the PC or the AI.
+  `Chat.cant()` refuses orders and questions about today, `Chat.claims()` corrects a model that says it did something. Every answer carries "can be wrong".
+- **Sentence rules live in `Chat.java` alone** (`mine`, `cant`, `forPc`, `writes`, `claims`), each with lines in `android/test/ChatTest.java`, both for what must match and for what must not.
+- **The engine is pinned** (`android/native.sh`: llama.cpp by tag and commit), **the models too** (`Models.java`: address, exact size, SHA-256, licence). Only ungated models whose licence lets a sold
+  product use them. A new model needs its row in `Models.java`, a run of the `talk` job (a real conversation with the real file) and its line in `notices.txt`.
+- **The model lives in its own process** (`Mind.java`, `:mind`): a crash or an end by Android costs an answer, not the app. That process knows no settings, passes or PC. After a crash the model runs with the
+  oldest code path until the person presses TRY FULL SPEED or the app is updated. It is ended a minute after the app is left, because it holds up to 3 GB.
+- The conversation is kept in memory only. Qwen's memory can't be rewound: `Chat` only appends, or clears and reads again; earlier talk fills at most half of the room.
+- A download never uses mobile data unless the person allowed it, also not after an interruption. One writer at a time, checked against the hash before use.
+- One package for all phones: arm64, x86_64 and an empty library for 32-bit phones, without which Android would refuse the app there. No GPU or NPU is used; never claim it.
+- Instructions (`Chat.system`) and sampling (`Models.java`) were chosen by comparing seven ways on the three real models. Change them only with such a comparison. Health questions get `CARE`, a crisis gets
+  `HELP` instead of an answer (`Chat.care`, `Chat.crisis`). `Pace.java` finds the number of threads: the engine's threads spin, so on a busy processor more of them are slower.
+- Speed on real phones, heat and battery can't be measured on GitHub's machines: say so.
+
+### 6r. v10.7 — one scan, SIDEKICK over other apps, other people's texts — rules that must hold
+- **`pairing.py`**: a code is made by a click at the PC, lives five minutes, works once, is kept as a hash and travels in the part of the address behind `#`, which no server sees. Claiming it needs https and the same
+  Tailscale user. `/pair` and `/api/pair` are open by their exact path only. A phone's own pass is enough without the access password; a removed phone gets 401.
+- **`phonecard.py`** knows what a phone tells about itself (battery, last seen) and rings it: at most 45 seconds and six times a minute, only a phone that allowed it. "rings" is said only after the phone said so.
+- **SIDEKICK over other apps** (`Side.java`, `Pop.java`, moods in `Mood.java`): off until the person switches it on. It asks for nothing about other apps: no accessibility service, no screen capture, no reading of notifications.
+  The type "microphone" is taken for one talk and given back. At rest it draws a blink every few seconds, nothing else (`tools/real_android.py popup` counts the pictures). It keeps no line to an unencrypted address open.
+  A YES there works 0.6 seconds after the question came up at the earliest, on an unlocked phone, and not under another window.
+- **`rights.py` is the one place for "who may".** Signed in = see, ask, stop, and notes. Everything else needs `_hands`: a new writing route is closed for guests by itself (`main._guest_writes`); opening one means a word in `rights.FREE`
+  and in the list of `tests/test_v107.py`. A new intent that acts while it matches belongs in `rights.ACTING`; one that is harmless for guests needs its action name in `rights.ACTIONS`. A token made at the PC (for programs) is not a guest.
+- **Somebody else's text is never an order** (`quote.py`, `Pick.java`, `Talk.quote`): it goes to `/api/quote`, past every intent and to a model without tools. Never send it to `/api/command`.
+  The scam check is a table of signs with the words they stand on; a new sign needs lines in `BAD` and `FINE` of `tests/test_v107.py`. The AI can add an opinion, never calm anybody down.
+- One path for orders outside the app's pages: `Talk.order` (person in need, phone, PC, AI on the phone).
+
+### 6s. v10.8 — devices, tasks and things between them — rules that must hold
+- `together.py` joins what FLEET, MOBILE COMMAND, DEVICE MESH, DEVICES and Tailscale know. **No address leaves it**, also not inside an id. Two devices are joined by themselves only by the same Tailscale address; the same name is a question to the operator. A figure nobody told is None, never 0.
+- `rights.ORIGIN` says which device a request came from; everything that the request starts inherits it. **AUTOPILOT never covers another device**, FULL CONTROL or not.
+- `POST /api/sidekick/decide` answers exactly the question of its id (`answer=` in `realtime.Engine.submit`), never by sending the word "yes".
+- **RUN IT ON MY PC** goes through `dashhands.py`: a page at the PC presses the button and says what came of it. `PC_ONLY` and `FAR` are refused before any page is asked, and once more by the page, which knows the real name of the button and never looks into a card of `PC_ONLY`, also when it stands in the same row (`shut` in static/dashhands.js). A new section about keys, rights or money belongs into `PC_ONLY`. The phone's own page never claims such a job. **What that press sends is the phone's order, not the PC's**: the page adds the header `X-BUCS-For` with the job's id, and `main.auth_gate` gives the request the phone's origin. The tool calls of the Claude CLI come as requests of their own from this PC: `talk.call` puts the asker's rights back first.
+- `tray.py`: a received file is never opened or started; unknown types get `.file` behind their name; links are https into the open internet only; a text is shown and copied, never read as an order. The live line says "look", never what. Test servers get their own folder (`BUCS_RECEIVED` in `tests/harness.py`): never the operator's Downloads.
+- The small buttons in the app's lists are words of a fixed table (`Main.act`). An unknown word does nothing.
+- An input box in the app brings its whole card into view when the keyboard opens (`Main.room`), and what a button answers uses `tell`/`show`: nothing that belongs to the box may stand behind the keyboard. `bars()` runs inside the insets listener, before the layout: a page of height 0 loses the cursor. The RIGHTS check measures it on a normal, a small and a sideways phone, the OLD check on Android 8, where the insets come another way.
 
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 

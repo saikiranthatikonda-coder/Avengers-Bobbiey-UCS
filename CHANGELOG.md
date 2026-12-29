@@ -4,6 +4,60 @@ Meaningful changes to Bobbiey UCS, newest first. Entries before September 2026
 were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
+
+## 2026-12-29 — v10.8.0 · all your devices are one system
+- **ALL DEVICES.** Every computer, phone, camera and smart device in one place, each one once: on or off, battery, processor, memory, disk, and the buttons that work for it. The same list is on the phone.
+  - Two entries with the same name are joined only when Tailscale proves it, or when you say so at the PC.
+- **Ask them all at once.** "Which device is low on battery?", "which computer has the most free space?", "what is offline?", "how are all my devices?" The answer comes at once, without an AI, and says which device has told nothing.
+- **SHARED TASKS.** One list of what runs, what waits for you and what is done, with the device that asked for it. Start on one side, follow, answer or stop on the other. STOP ends exactly that one task.
+- **RUN IT ON MY PC.** In the app, a section shows its buttons on the PC and presses them there: SHOW IT ON MY PC, ITS BUTTONS ON MY PC. When a button of a full page works only at the PC, BUCS offers to press it there.
+  - This needs FULL CONTROL. Sections about keys, sign-ins, rights and money stay at the PC.
+- **CONTINUE THERE.** A web page, a text, a photo or a file goes from the phone to the PC, or from the PC to the phone.
+  - On the phone: share it from any app and press Send to my PC, or Ask BUCS and then OPEN IT ON MY PC. On the PC: the box in ALL DEVICES, or say "show the news on my phone" or "send milk and bread to my phone".
+  - Files land in Downloads, folder BUCS. BUCS never opens a file that it received, and a text is never read as an order. Files have at most 100 MB.
+- AUTOPILOT covers only tasks that were started at the PC. A task from a phone always asks.
+- YES and NO answer exactly the question they stand under, also when two wait at the same time.
+- A computer whose clock is wrong is no longer shown as offline.
+- In the app, every answer comes into view by itself, also far down on a page. The same goes for the address and password fields under LINK.
+- While you type in the app, the keyboard no longer covers what belongs to the box, as far as the screen has room: the password field, the button and the answer under it. The order bar and the tabs step aside meanwhile, also with the phone held sideways.
+- The keyboard's own key does what you expect: it goes from the address to the password and then connects, and SEND sends your answer to a question of the PC.
+
+## 2026-12-29 — v10.7.0 · SIDEKICK in every app of your phone · one scan connects it
+*Finished on the same day and delivered together with v10.8.0.*
+- **SIDEKICK stays beside you in every app of your phone.** Switch it on under PHONE. Tap it for its window, hold it to talk, throw it to an edge, drop it on the ✕ to close it.
+  - Its window answers, takes orders for the phone and the PC, shows what waits for your YES, opens your sections, and plays. It has the moods and little sounds of the popup on the PC.
+  - Android asks you once for "Display over other apps". It sees nothing of what other apps show. It goes away on the lock screen, over videos in full screen and while BUCS itself is open. The microphone runs only while you hold it or press TALK.
+- **ASK BUCS about any text.** Mark a text in any app, or share it, and press Ask BUCS: explain, sum up, translate, write a reply, better words. Where the text can be changed, the new one goes straight in. The text is never treated as an order.
+- **IS IT A SCAM?** checks a message for the usual tricks: a request for an OTP or PIN, "digital arrest", a blocked account, a PIN to receive money, prizes, apps and strange links. It shows the exact words it stands on. It never says that a message is safe.
+- **One scan connects your phone.** MOBILE COMMAND → CONNECT A PHONE → scan the code → press CONNECT. No address and no password. The code works once, for five minutes, and only over your own Tailscale network.
+  - If something is missing, both sides say in plain words what it is, with the button that solves it.
+  - A phone that you let in at the PC needs no access password. A phone that you remove is out at once.
+- **"Find my phone."** RING IT in MOBILE COMMAND, or just say it. The phone rings for up to 45 seconds even when it is silent, as long as it is connected. You can switch that off on the phone.
+- **SEE AND ASK now means exactly that.** A phone or browser without FULL CONTROL could still give some orders to the PC in words, and say YES to a question that waited there. It can't any more: it sees, asks, writes notes and stops things. This holds for a browser that is signed in with the access password, and for messages from a linked Telegram, too.
+- MOBILE COMMAND shows each phone with its battery and when it was last there.
+- **It listens in eight languages:** English, Hindi, Telugu, Tamil, Kannada, Malayalam, Bengali and Gujarati, if your phone's speech recognition has them. Orders to the phone itself are understood in English.
+- The web app for iPhones has every section now, from the same list as the Android app.
+
+## 2026-12-29 — v10.6.0 · an AI model on the phone itself
+*Finished on the same day and delivered together with v10.8.0.*
+- **The Android app can carry its own AI.** Open SECTIONS → AI On This Phone and press GET IT. After one download it answers without internet, without your PC and without an account, even in flight mode.
+  - Three models, all free: LIGHT (Qwen 3.5, 507 MB, for phones with 4 GB of memory), STANDARD (Qwen 3.5, 1.2 GB, 6 GB) and BEST (Gemma 4 by Google, 2.6 GB, 8 GB). The app checks your phone's memory and says which one is right.
+  - BEST gives by far the best answers and is the only one that is good at Hindi and Telugu. STANDARD is fine for English. LIGHT is for simple English and is often wrong. The phone's speech recognition listens for English, so type your question in another language.
+  - Most questions about medicine and health get a clear warning. Somebody who writes about suicide or self-harm in English, Hindi or Telugu is shown a helpline (in India 14416), not a small model's answer. That works without a model too.
+  - It finds by itself how many processor cores to use, because with other apps running, more can be slower.
+  - The download can be paused, goes on where it stopped, and uses mobile data only if you allow it. Every file is checked before it is used. DELETE gives the space back.
+  - What you write to it stays on the phone and is not saved.
+  - **It only talks.** It explains, writes, translates and sums up. It never sets an alarm, sends or opens anything, and says so. Timers, alarms, notes, calls and the weather are still done by the app itself, at once.
+  - It has no live facts, and what it knows can be out of date. Asked for today's news, prices or scores, it usually says that it would be guessing.
+  - With your PC on, your ten agents answer as before. When the PC does not answer, the phone's AI takes over and says so. "Ask my phone: …" always asks it, and a switch lets it answer first.
+  - Small models make mistakes. Every answer is marked "can be wrong".
+  - It runs on the phone's normal processor, not on its special AI chip. On Android 10 or newer it stops if the phone gets too hot.
+- The app is 9 MB now instead of 0.4, because the engine of the AI is inside. No model is.
+- **The camera, the microphone and the place work in the full sections of the app.** They were always refused before. Android asks you once.
+- **OPERATOR VIEW:** press anywhere on the dark picture to switch the camera on. Before, only the small icon above it worked.
+- When a phone runs out of memory and Android ends the page of a full section, the page opens again. Before, the whole app closed.
+- STOP also cancels what is still waiting for a PC that does not answer.
+- An answer that arrives no longer takes the keyboard away while you type.
 - Website: the bar at the top holds all its links and the Download button again, at every width.
 
 ## 2026-12-28 — v10.5.0 · a real Android app · 136 apps in the hub

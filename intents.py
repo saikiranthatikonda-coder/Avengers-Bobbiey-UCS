@@ -23,6 +23,7 @@ from datetime import datetime
 import acts
 import browser
 import programs
+import rights
 import win_actions
 
 _SECTIONS = {
@@ -574,7 +575,7 @@ VOICE_SECTIONS = {
     "sidekick core": "core", "core": "core", "homosapien x super intelligence": "core", "homo sapien x super intelligence": "core", "homosapien super intelligence": "core", "super intelligence": "core", "human x ai connection": "core", "human ai connection": "core", "human by ai connection": "core", "ai connection": "core",
     "connection center": "core", "connection centre": "core", "command center": "core", "command centre": "core", "senses": "core", "hyperdrive": "hyperdrive", "hyper drive": "hyperdrive", "routine forge": "forge", "routines": "forge", "forge": "forge",
     "ai frontier": "frontier", "frontier": "frontier", "model arena": "arena", "arena": "arena",
-    "mobile command": "mobile", "mobile app": "mobile", "phone app": "mobile", "my phone": "mobile", "model library": "models", "ai models": "models", "models": "models", "mission swarm": "swarm", "swarm": "swarm", "predictive analytics": "predict", "trend forecast": "predict", "threat analytics": "threats", "watchtower": "watch", "watch tower": "watch", "watches": "watch", "skill deck": "skills", "skills": "skills", "signal scout": "scout", "scout": "scout", "last 30 days": "scout", "horizon": "horizon", "next 24 hours": "horizon",
+    "mobile command": "mobile", "all devices": "together", "all my devices": "together", "my devices": "together", "shared tasks": "shared", "task board": "shared", "mobile app": "mobile", "phone app": "mobile", "my phone": "mobile", "model library": "models", "ai models": "models", "models": "models", "mission swarm": "swarm", "swarm": "swarm", "predictive analytics": "predict", "trend forecast": "predict", "threat analytics": "threats", "watchtower": "watch", "watch tower": "watch", "watches": "watch", "skill deck": "skills", "skills": "skills", "signal scout": "scout", "scout": "scout", "last 30 days": "scout", "horizon": "horizon", "next 24 hours": "horizon",
     "truth engine": "truth", "truth": "truth", "agent mind": "mind", "mind": "mind",
     "world feed": "news", "watch zones and incidents": "incidents", "watch zones incidents": "incidents", "surroundings radar": "radar", "phone agent": "phone", "doom sentinel": "sentinel",
     "cyber analyst": "secagent", "threat monitor": "threats", "autonomous evolution": "evolution", "jarvis insights": "insights", "resource monitor": "system", "external hardware": "hardware",
@@ -1313,6 +1314,100 @@ async def i_dashdo(ctx, text, low):
     return await dashhands.intent(ctx, text, low)
 
 
+_MY_PHONE = r"(?:my |the )?(?:(?:lost |android )?phone|iphone|mobile(?: phone)?)"
+_PHONE = [(k, re.compile(r"^\W*(?:please |can you |could you )?(?:" + p + r")(?: please| now)?[.!?]*$", re.I)) for k, p in (
+    ("stop", rf"(?:stop ringing {_MY_PHONE}|stop {_MY_PHONE} (?:from )?ringing)"),
+    ("ring", rf"(?:ring|buzz|find|locate) {_MY_PHONE}|(?:make|let) {_MY_PHONE} ring|where(?:'s| is| did i (?:put|leave)) {_MY_PHONE}|i (?:can'?t|cannot) find {_MY_PHONE}|i(?:'ve| have)? lost {_MY_PHONE}"),
+    ("how", rf"how(?:'s| is| much) {_MY_PHONE}(?:'s)?(?: battery)?(?: doing)?|(?:what(?:'s| is) )?{_MY_PHONE}(?:'s)? battery(?: level)?|is {_MY_PHONE} (?:connected|online|charging|charged)"),
+    ("pair", rf"(?:connect|pair|link|add) (?:a |another |a new )?(?:new )?{_MY_PHONE}(?: (?:to|with) (?:the |my |this )?(?:pc|computer|bucs))?"))]
+
+
+async def i_phone(ctx, text, low):
+    """v10.7: "find my phone", "how is my phone's battery", "connect my phone" (mobile.py, phonecard.py). The code itself always needs a click."""
+    st = ctx
+    q = re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip()
+    k = next((k for k, p in _PHONE if p.match(q)), None)
+    auth, cards = (st.get("talk_ctx") or {}).get("auth"), st.get("phone_cards")
+    if k is None:
+        return None
+    ui = [{"type": "dash-cmd", "target": "mobile"}]
+    phones = [{**p, **cards.card(p["id"])} for p in auth.phone_list()] if auth and cards else []
+    if k == "pair":
+        return {**_r("Here is MOBILE COMMAND. Press CONNECT A PHONE there, then scan the code with your phone."), "ui": ui, "intent": "phone"}
+    if not phones:
+        return {**_r("No phone is connected yet. In MOBILE COMMAND, press CONNECT A PHONE and scan the code."), "ui": ui, "intent": "phone"}
+    live = [p for p in phones if p["live"]]
+    if k == "how":
+        p = live[0] if live else min(phones, key=lambda p: p["seen_min"])
+        if p["heard_s"] is None:
+            return {**_r(f"{p['name']} has not told me its battery yet. It does when BUCS is opened on it."), "ui": ui, "intent": "phone"}
+        old = "" if p["live"] else f" That was {max(1, round(p['heard_s'] / 60))} minutes ago; it is not connected now."
+        bat = f"at {p['battery']} percent" + (" and charging" if p["charging"] else "") if p["battery"] is not None else "connected"
+        return {**_r(f"{p['name']} is {bat}.{old}"), "ui": ui, "intent": "phone"}
+    if (ctx.get("rbac") or {}).get("role", "commander") != "commander":
+        return _r("Only the commander may ring a phone.")
+    if k == "stop":
+        r = cards.ring
+        p = next((p for p in phones if r and cards.wanted(r["id"]) and p["id"] == r["id"]), None)
+        if p is None:
+            return {**_r("No phone rings now."), "ui": ui, "intent": "phone"}
+    elif len(live) > 1:                                                # the one in the hand must not ring instead of the lost one
+        return {**_r(f"{len(live)} phones are connected: {' and '.join(p['name'] for p in live[:3])}. Press RING IT at the right one."), "ui": ui, "intent": "phone"}
+    else:
+        p = live[0] if live else min(phones, key=lambda p: p["seen_min"])
+    act = {"name": "phone.ring" if k == "ring" else "phone.hush", "target": p["name"]}
+
+    async def run(_p=None):
+        r = await (st["phone_ring"] if k == "ring" else st["phone_hush"])(p["id"])
+        act["ok"] = r["ok"]
+        return (f"I asked {p['name']} to ring. Press I FOUND IT on it." if k == "ring" else "It is quiet again.") if r["ok"] else r["error"]
+    return {"say": None, "agent": "captain", "slow": True, "run": run, "ui": ui, "action": act, "intent": "phone"}
+
+
+_TRAY_SEC = re.compile(r"^(?:please |jarvis |bucs |sidekick |hey )*(?:show|open|put|send|bring) (?:me )?(?:the |my )?(.{2,40}?)(?: section| page| panel)? (?:on|to|onto) (?:my |the )(?:phone|mobile|cell ?phone)[ .!]*$", re.I)
+_TRAY_TXT = re.compile(r"^(?:please |jarvis |bucs |sidekick |hey )*(?:send|text) (?:the (?:words?|text|note|message) )?[\"\u201c']?(.{2,2000}?)[\"\u201d']? to (?:my |the )(?:phone|mobile|cell ?phone)[ .!]*$", re.I | re.S)
+
+
+async def i_tray(ctx, text, low):
+    """v10.8: "show the news on my phone", "send milk and bread to my phone" (tray.py). It lands on the phone as a card; nothing opens there by itself."""
+    import rights
+    q = re.sub(r"[ \t]+", " ", text.replace("\u2019", "'")).strip()
+    a, b = _TRAY_SEC.match(q), _TRAY_TXT.match(q)
+    send, auth, cards = ctx.get("tray_send"), (ctx.get("talk_ctx") or {}).get("auth"), ctx.get("phone_cards")
+    if not (a or b) or send is None or auth is None:
+        return None
+    phones = [{**p, **cards.card(p["id"])} for p in auth.phone_list() if p["id"] != rights.device()[0]] if cards else []
+    import mobilesections
+    sec = section_named(a.group(1).lower()) if a else None
+    sec = next((k for k, v in mobilesections.BY.items() if sec in (k, v[3])), None) if sec else None
+    if not phones or not sec and (not b or re.match(r"(?:this|that|it|these|those|the|my|a|an|me|him|her|them|everything)\b", b.group(1), re.I)):
+        return None                                                    # "send this to my phone": what "this" is, the connected apps or the agents find out
+    p = max(phones, key=lambda p: (p["live"], -p["seen_min"]))
+    act = {"name": "tray.send", "target": p["name"]}
+
+    async def run(_p=None):
+        r = await send({"to": p["id"], "kind": "section", "go": sec} if sec else {"to": p["id"], "kind": "text", "text": b.group(1)}, rights.device()[1] or "THIS PC")
+        act["ok"] = r["ok"]
+        return r["error"] if not r["ok"] else f"It is on {p['name']}." if p["live"] else f"It waits for {p['name']} and appears there when BUCS is opened on it."
+    return {"say": None, "agent": "captain", "slow": True, "run": run, "ui": [], "action": act, "intent": "tray"}
+
+
+async def i_devices_all(ctx, text, low):
+    """v10.8: one question, one answer from every connected device (together.py). No AI is needed for it."""
+    import rights
+    import together
+    w = together.understand(text)
+    if w is None or w["kind"] == "smart" and ctx.get("home"):
+        return None
+    await together.get(ctx).ready()
+    ms, _ = together.get(ctx).machines()
+    if rights.guest():
+        ms = together.veiled(ms)
+    if not any(m["agent"] for m in ms) and w["what"] == "on" and not w["kind"]:
+        return None                                                    # nothing of its own is connected: the agents answer from the sections
+    return {**_r(together.tell(w, ms)["say"]), "agent": "stark", "ui": [{"type": "dash-cmd", "target": "together"}], "action": {"name": "devices.ask"}, "intent": "devices"}
+
+
 async def i_links(ctx, text, low):
     """v10.4: "send dinner is ready to telegram", "add milk to todoist" (links.py)."""
     import links
@@ -1396,7 +1491,7 @@ async def i_autopilot(ctx, text, low):
     return autopilot.understand(ctx, text)
 
 
-HANDLERS = [i_autopilot, i_links, i_watch, i_scout, i_note, i_swarm, i_conversation, i_agentvoice, i_handsfree, i_remember, i_home, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_facts, i_intel93, i_osint_mesh,
+HANDLERS = [i_autopilot, i_phone, i_devices_all, i_tray, i_links, i_watch, i_scout, i_note, i_swarm, i_conversation, i_agentvoice, i_handsfree, i_remember, i_home, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_facts, i_intel93, i_osint_mesh,
             i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_dashdo, i_native, i_ui, i_windows, i_browser, i_network, i_privacy, i_memory, i_vision, i_missions, i_dashboard, i_programs, i_section_near]
 
 
@@ -1404,6 +1499,14 @@ _HOWTO = re.compile(r"\bhow (?:do|does|did|to|can|could|should|would|come)\b|^\W
 
 
 async def match(ctx: dict, text: str) -> dict | None:
+    """What a sentence means, with the rights of whoever said it (rights.py)."""
+    res = await _match(ctx, text)
+    if not rights.guest():
+        return res
+    return rights.judge(res) if res else rights.refusal() if rights.order(normalize(text)) or rights.order(text) else None
+
+
+async def _match(ctx: dict, text: str) -> dict | None:
     """First matching fast-path intent, or None (→ agent/LLM path). Tried as said first, then in
     normalised form (fillers, a leading agent name and known mis-hearings removed)."""
     low = re.sub(r"\s+", " ", (text or "").lower()).strip()
@@ -1413,7 +1516,7 @@ async def match(ctx: dict, text: str) -> dict | None:
         for t, l in ((text, low), (normalize(text), normalize(text))):      # "take a note: ask Ben how to fix it": the how belongs to the note, not to the question
             if l and (res := await _match_once(ctx, t, l, [i_note, i_swarm, i_scout])):
                 return res
-        return await _match_once(ctx, text, low, [i_dev]) if re.match(r"\W*(?:\w+\W+)?why\b", low) and dev_request(low) else None
+        return await _match_once(ctx, text, low, [i_dev]) if not rights.guest() and re.match(r"\W*(?:\w+\W+)?why\b", low) and dev_request(low) else None
     res = await _match_once(ctx, text, low)
     if res is None:
         norm = normalize(text)
@@ -1425,7 +1528,10 @@ async def match(ctx: dict, text: str) -> dict | None:
 
 
 async def _match_once(ctx: dict, text: str, low: str, handlers: list | None = None) -> dict | None:
+    guest = rights.guest()
     for h in handlers or HANDLERS:
+        if guest and not rights.reaches(h.__name__, low):          # these act while they match
+            continue
         try:
             res = await h(ctx, text, low)
         except Exception as e:                    # a broken handler must never block the LLM path

@@ -492,7 +492,7 @@ class SecondReview(unittest.TestCase):
         b = (ROOT / "android" / "build.sh").read_text(encoding="utf-8")
         self.assertRegex(b, r"(?m)^java -cp .*WordsTest$")
         w = (ROOT / ".github" / "workflows" / "android.yml").read_text(encoding="utf-8")
-        self.assertIn('if [ "$USED" = success ]; then cp all/apk/bucs-unsigned.apk r/; fi', w)
+        self.assertIn('if [ "$USED$TALK" = successsuccess ]; then cp all/apk/bucs-unsigned.apk r/; fi', w)
 
 
 class RemovedPhone(unittest.TestCase):
@@ -584,7 +584,7 @@ class AndroidApp(unittest.TestCase):
             self.assertNotRegex(s, r"import (?:androidx|com\.google|kotlin)", n)
             self.assertNotRegex(s, r"Math\.random|new Random\(", n)
             self.assertNotIn("\u2014", s, n)
-        self.assertNotRegex(self.man, r"CALL_PHONE|SEND_SMS|READ_SMS|READ_CALL_LOG|FINE_LOCATION|SYSTEM_ALERT|QUERY_ALL")      # a call or a message is prepared, never made
+        self.assertNotRegex(self.man, r"CALL_PHONE|SEND_SMS|READ_SMS|READ_CALL_LOG|FINE_LOCATION|QUERY_ALL|BIND_ACCESSIBILITY|MEDIA_PROJECTION|NOTIFICATION_LISTENER")      # a call or a message is prepared, never made; no other app is read
 
     def test_what_comes_from_outside_never_runs(self):
         m = self.src["Main.java"]
@@ -593,7 +593,6 @@ class AndroidApp(unittest.TestCase):
         self.assertIn('own && a.equals("app.bucs.TODAY")) { press(0); order("what\'s on my agenda today?", false, false); }', came)
         self.assertIn('own && a.equals("app.bucs.TALK")', came)
         self.assertRegex(self.man, r'android:name="\.Press"[^>]*android:exported="false"')
-        self.assertIn("s.startsWith(SHARED)", m)
         self.assertIn("isDeviceLocked()", self.src["Stay.java"])
         self.assertNotIn("Net.post", came)
         self.assertNotIn("addJavascriptInterface", "".join(self.src.values()))

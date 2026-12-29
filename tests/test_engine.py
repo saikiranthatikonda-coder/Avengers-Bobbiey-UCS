@@ -103,7 +103,7 @@ class FastPath(unittest.TestCase):
         async def go():
             e, hub, tts, team, audit = make_engine()
             with mock.patch.object(win_actions, "open_app", return_value={"ok": True, "say": "Opening Notepad."}) as op:
-                cmd = await e.submit("open notepad", source="text", wait=True)
+                cmd = await e.submit("open notepad", source="text", host=True, wait=True)
             return cmd, op, audit
         cmd, op, audit = run(go())
         op.assert_called_once_with("notepad")

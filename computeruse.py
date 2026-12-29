@@ -40,6 +40,7 @@ from pydantic import BaseModel
 import computeruse_core as core
 import computeruse_models as models
 import plain
+import rights
 
 ROOT = Path(__file__).parent
 DATA = ROOT / ".update" / "computeruse"
@@ -396,7 +397,7 @@ class Engine:
         self.task = {"id": tid, "task": text, "adapter": choice["id"], "adapter_name": choice["name"],
                      "status": "starting", "started": _now(), "ended": None, "n": 0, "steps": [], "summary": "",
                      "error": "", "frame": None, "reasoning": "", "notes": [], "direct": None, "direct_first": direct,
-                     "want": adapter, "settle": settle, "long_edge": long_edge, "hands": hands,
+                     "dev": rights.device(), "want": adapter, "settle": settle, "long_edge": long_edge, "hands": hands,
                      "max_steps": int(max_steps or self.settings["max_steps"]),
                      "max_minutes": int(max_minutes or self.settings["max_minutes"])}
         self.task["max_steps"] = max(1, min(100, self.task["max_steps"]))

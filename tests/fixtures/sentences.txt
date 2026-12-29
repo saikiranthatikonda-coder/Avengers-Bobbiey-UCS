@@ -390,3 +390,11 @@ swarm|start a swarm on cheaper electricity
 AI|what did the last swarm find?
 ui/dashboard/section_near|open mission swarm
 AI|a swarm of bees is in my garden
+phone|find my phone
+phone|ring my phone please
+phone|where is my phone
+phone|how is my phone's battery
+phone|connect my phone
+phone|stop ringing my phone
+AI|which phone should I buy
+AI|find my phone number in the contacts

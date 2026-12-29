@@ -17,6 +17,7 @@ it happens. With no AI connected, the agents return their gathered facts unchang
 result says so: nothing is made up. Commander only, one run at a time, last 6 runs kept in
 memory."""
 
+import rights
 import asyncio
 import re
 import time
@@ -183,7 +184,8 @@ class Swarm:
         self.task: asyncio.Task | None = None
 
     def public(self) -> dict:
-        return {"ok": True, "busy": self.busy, "runs": self.runs[:MAX_RUNS],
+        return {"ok": True, "busy": self.busy, "runs": [{k: v for k, v in r.items() if k != "dev"} for r in self.runs[:MAX_RUNS]],      # which phone asked is told only by SHARED TASKS
+               
                 "specialists": {k: {"label": v["label"], "domain": v["domain"], "short": SHORT[k]} for k, v in SPECIALISTS.items()}}
 
     async def _emit(self, run: dict, **kw) -> None:
@@ -209,12 +211,12 @@ class Swarm:
         if self.busy:
             return {"ok": False, "error": "a mission is already running: wait for it to finish"}
         run = {"id": uuid.uuid4().hex[:10], "goal": goal, "started": time.time(), "status": "planning",
-               "plan": plan(goal, agents), "agents": {}, "facts": [], "answer": None, "engine": None, "finished": None}
+               "plan": plan(goal, agents), "agents": {}, "facts": [], "answer": None, "engine": None, "finished": None, "dev": rights.device()}
         self.runs.insert(0, run)
         del self.runs[MAX_RUNS:]
         self.busy = True
         self.task = asyncio.get_running_loop().create_task(self._run(run, app))
-        return {"ok": True, "run": run}
+        return {"ok": True, "run": run}                             # the live one: ROUTINE FORGE waits on it (forge.py)
 
     def stop(self) -> bool:
         """EMERGENCY STOP: end the mission that is running."""
@@ -369,6 +371,7 @@ def build_router(ctx) -> APIRouter:
             return JSONResponse({"ok": False, "error": "commander only"}, status_code=403)
         res = get(ctx["state"]).start(req.goal, request.app, req.agents)
         if res.get("ok"):
+            res = {**res, "run": {k: v for k, v in res["run"].items() if k != "dev"}}
             try:
                 a = ctx["audit"]("swarm.run", req.goal[:120])
                 if asyncio.iscoroutine(a):

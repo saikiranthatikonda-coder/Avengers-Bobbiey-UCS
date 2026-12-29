@@ -8,6 +8,7 @@ import android.database.Cursor;
 import android.hardware.camera2.*;
 import android.media.*;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.*;
 import android.text.format.DateFormat;
 import java.io.IOException;
@@ -43,11 +44,11 @@ final class Orders {
                 case "battery": return new Did("The phone's battery is at " + Here.battery() + " percent" + (Here.charging() ? " and charging." : "."));
                 case "time": return new Did("It is " + DateFormat.getTimeFormat(c).format(new Date()) + ".");
                 case "date": return new Did("Today is " + new java.text.SimpleDateFormat("EEEE, d MMMM", Locale.ENGLISH).format(new Date()) + ".");
-                case "weather": { JSONObject d = Here.forecast(), n = d.getJSONObject("current"), y = d.getJSONObject("daily"); int k = Integer.parseInt(w[1]); String rest = "up to " + Math.round(y.getJSONArray("temperature_2m_max").getDouble(k)) + " degrees, with a rain chance of " + y.getJSONArray("precipitation_probability_max").optInt(k) + " percent."; return new Did(k == 1 ? "Tomorrow here: " + rest : "It is " + Math.round(n.getDouble("temperature_2m")) + " degrees. Today " + rest).open("p_weather"); }
+                case "weather": { JSONObject d = Here.forecast(), n = d.getJSONObject("current"), y = d.getJSONObject("daily"); int k = Integer.parseInt(w[1]); String rest = "up to " + Math.round(y.getJSONArray("temperature_2m_max").getDouble(k)) + " degrees, with a rain chance of " + y.getJSONArray("precipitation_probability_max").optInt(k) + " percent." + Here.aged(); return new Did(k == 1 ? "Tomorrow here: " + rest : "It is " + Math.round(n.getDouble("temperature_2m")) + " degrees. Today " + rest).open("p_weather"); }
                 case "agenda": { JSONArray a = Here.events(2); return new Did(a.length() == 0 ? "Nothing in this phone's calendar for the next two days." : "Next: " + a.getJSONObject(0).getString("title") + ", " + a.getJSONObject(0).getString("tag") + (a.length() > 1 ? ". Then " + a.getJSONObject(1).getString("title") + ", " + a.getJSONObject(1).getString("tag") : "") + ".").open("p_agenda"); }
                 case "news": { JSONArray a = w[1].isEmpty() ? Here.read("p_news").getJSONArray("blocks").getJSONObject(0).getJSONArray("items") : Here.about(w[1]); StringBuilder b = new StringBuilder(); for (int i = 0; i < Math.min(3, a.length()); i++) b.append(i + 1).append(". ").append(a.getJSONObject(i).getString("title")).append(".\n"); Did d = new Did(b.length() == 0 ? "No headlines came in." : b.toString().trim()); return w[1].isEmpty() ? d.open("p_news") : d; }
                 case "quakes": { JSONArray r = Here.read("p_quakes").getJSONArray("blocks").getJSONObject(1).getJSONArray("items"); return r.length() == 0 ? new Did("No earthquake above magnitude 2.5 in the last 24 hours.") : new Did("The strongest of the last 24 hours: " + r.getJSONObject(0).getString("title").replace(" · ", ", ") + ".").open("p_quakes"); }
-                case "where": { double[] p = Here.place(); return start(c, new Intent(Intent.ACTION_VIEW, Uri.parse(String.format(Locale.ROOT, "geo:%.2f,%.2f?z=14", p[0], p[1]))), "You are about here.", "No map app is installed."); }
+                case "where": { double[] p = Here.place(); return start(c, new Intent(Intent.ACTION_VIEW, Uri.parse(String.format(Locale.ROOT, "geo:%.2f,%.2f?z=14", p[0], p[1]))), Here.aged().isEmpty() ? "You are about here." : "Your last known place." + Here.aged(), "No map app is installed."); }
                 case "search": return start(c, new Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, w[1]), "Searching for " + w[1] + ".", "No browser is installed.");
                 default: return null;
             }
@@ -76,15 +77,20 @@ final class Orders {
         try { for (String id : m.getCameraIdList()) if (Boolean.TRUE.equals(m.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE))) { m.setTorchMode(id, on); return new Did(on ? "The torch is on." : "The torch is off."); } return new Did("This phone has no torch."); }
         catch (CameraAccessException | IllegalArgumentException e) { return new Did("The torch is in use by another app."); }
     }
-    private static Ringtone bell; private static int was; private static final Runnable quiet = () -> { if (bell == null) return; bell.stop(); bell = null; App.me.getSystemService(AudioManager.class).setStreamVolume(AudioManager.STREAM_ALARM, was, 0); };
-    private static synchronized Did ring() {
-        AudioManager a = App.me.getSystemService(AudioManager.class); Net.UI.removeCallbacks(quiet);
-        if (bell == null) {                                                                        // pressed twice: the volume of before is known already
-            Ringtone r = RingtoneManager.getRingtone(App.me, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)); if (r == null) return new Did("This phone has no alarm sound.");
-            was = a.getStreamVolume(AudioManager.STREAM_ALARM); r.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()); a.setStreamVolume(AudioManager.STREAM_ALARM, a.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0); r.play(); bell = r;
-        }
-        Net.UI.postDelayed(quiet, 12000); return new Did("Ringing for 12 seconds.");
+    private static Ringtone bell; private static int was; private static final Runnable still = Orders::quiet;
+    static synchronized void quiet() { Net.UI.removeCallbacks(still); if (bell == null) return; bell.stop(); bell = null; try { App.me.getSystemService(AudioManager.class).setStreamVolume(AudioManager.STREAM_ALARM, was, 0); } catch (SecurityException e) { /* Do Not Disturb came on meanwhile: the volume stays */ } }
+    /** The alarm sound at full volume. null = it rings; otherwise why not. */
+    static synchronized String bell(int ms) {
+        AudioManager a = App.me.getSystemService(AudioManager.class); Net.UI.removeCallbacks(still);
+        try {
+            if (bell == null) {                                                                    // pressed twice: the volume of before is known already
+                Ringtone r = RingtoneManager.getRingtone(App.me, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)); if (r == null) return "This phone has no alarm sound.";
+                was = a.getStreamVolume(AudioManager.STREAM_ALARM); r.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()); if (Build.VERSION.SDK_INT >= 28) r.setLooping(true); a.setStreamVolume(AudioManager.STREAM_ALARM, a.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0); r.play(); bell = r;
+            }
+        } catch (SecurityException e) { return "The phone is in Do Not Disturb, so it stays quiet."; }
+        Net.UI.postDelayed(still, ms); return null;
     }
+    private static Did ring() { String no = bell(12000); return new Did(no == null ? "Ringing for 12 seconds." : no); }
     private static Did volume(String w) {
         AudioManager a = App.me.getSystemService(AudioManager.class); int s = AudioManager.STREAM_MUSIC;
         try { int how = w.equals("mute") ? AudioManager.ADJUST_MUTE : w.equals("unmute") ? AudioManager.ADJUST_UNMUTE : w.equals("up") ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER; a.adjustStreamVolume(s, how, AudioManager.FLAG_SHOW_UI); if (!w.endsWith("mute")) a.adjustStreamVolume(s, how, 0); }

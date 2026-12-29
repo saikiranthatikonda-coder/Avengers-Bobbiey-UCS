@@ -16,10 +16,15 @@
     return (field ? [e.getAttribute("aria-label"), labelOf(e), e.placeholder, e.title, e.name || e.id] : [shown(e), e.getAttribute("aria-label"), e.title]).map(x => String(x || "").replace(/\s+/g, " ").trim()).filter(Boolean);
   }
   // how it is called when BUCS speaks about it: the bold word of a card, without signs and explanations
-  const called = e => { const b = !e.matches("input, textarea, select") && e.querySelector("b"), n = (b && shown(b)) || names(e)[0] || ""; return n.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})%?!.]+$/gu, "").replace(/\s*\([^)]*\)$/, "").slice(0, 48); };
+  const called = e => { const b = !e.matches("input, textarea, select") && e.querySelector("b"), all = [b ? shown(b) : "", ...names(e)], n = all.find(x => /[\p{L}\p{N}]/u.test(x)) || "";      // a button that shows only a sign has its name in the label
+     return n.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})%?!.]+$/gu, "").replace(/\s*\([^)]*\)$/, "").slice(0, 48); };
   const kindOf = e => e.matches("select") ? "list" : e.matches("input[type=checkbox], input[type=radio], [role=switch], [aria-pressed], [aria-checked]") ? "switch" : e.matches("input, textarea, [contenteditable=true]") ? "field" : e.matches("a[href]") ? "link" : "button";
   const isOn = e => e.matches("input[type=checkbox], input[type=radio]") ? e.checked : ["aria-pressed", "aria-checked", "aria-selected"].map(a => e.getAttribute(a)).find(Boolean) === "true";
-  const controls = box => [...box.querySelectorAll(KIND)].filter(e => (seen(e) || (e.matches("input[type=checkbox], input[type=radio]") && e.labels && e.labels[0] && seen(e.labels[0]))) && !e.closest(".ca-menu"));
+  // an order from another device (dashhands.py): never inside a card about keys, rights or money, also when it stands in the same row
+  const FAR = /pass ?word|\bkeys?\b|token|permission|\bpair|\bupdate|shut ?down|auto ?pilot|full control|\ballow\b|approve|\bcode\b/i, AT_PC = "That is done at the PC itself: it is about keys, rights or money.";
+  let shut = [];
+  const closed = e => shut.some(x => x.contains(e));
+  const controls = box => [...box.querySelectorAll(KIND)].filter(e => !closed(e) && (seen(e) || (e.matches("input[type=checkbox], input[type=radio]") && e.labels && e.labels[0] && seen(e.labels[0]))) && !e.closest(".ca-menu"));
 
   // one letter wrong in a long word is the same word
   function near(a, b) {
@@ -39,6 +44,12 @@
     let hit = 0; for (const x of a) hit += Math.max(0, ...b.map(y => near(x, y)));
     const cover = hit / a.length; if (cover < .74) return 0;
     return .5 + .3 * cover + .14 * Math.min(1, a.length / b.length) + (n.startsWith(w) ? .03 : 0);
+  }
+  // from another device nobody sees the page: of several controls with the same name none is guessed. The one that alone has the wanted name in full is no guess
+  function several(all, e, want) {
+    const me = words(called(e)); if (!me || all.filter(x => words(called(x)) === me).length < 2) return false;
+    const exact = all.filter(x => names(x).some(n => words(n) === words(want)));
+    return !(exact.length === 1 && exact[0] === e);
   }
   function find(box, want, kinds) {
     const all = controls(box).filter(e => !kinds || kinds.includes(kindOf(e))).map(e => {
@@ -71,10 +82,12 @@
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
   async function work(m) {
-    const el = place(m.target), box = m.target ? boxOf(el) : document.body;
+    shut = m.far ? (m.shut || []).map(place).filter(Boolean).map(x => x.closest(".bs-card") || x) : [];
+    const el = place(m.target), box = m.target ? boxOf(el) : m.far ? null : document.body;
+    if (el && closed(el)) return { ok: false, error: AT_PC };
     if (!box) return { ok: false, error: "That section isn't on this page." };
     try { const SS = window.SectionShell, sec = el && (el.closest(".ss-shell > section") || el); if (SS && sec) SS.collapse(sec, false); } catch (e) { /* no frame around it */ }
-    if (m.do === "list") return { ok: true, items: controls(box).filter(e => kindOf(e) !== "link").slice(0, 90).map(e => {
+    if (m.do === "list") return { ok: true, items: controls(box).filter(e => kindOf(e) !== "link" && !(m.far && (e.closest("[data-own]") || FAR.test(called(e))))).slice(0, 90).map(e => {
       const k = kindOf(e), o = { kind: k, name: called(e) };
       if (k === "switch") o.on = !!isOn(e); if (k === "field") o.value = String(e.value || "").slice(0, 40); if (k === "list") o.options = [...e.options].slice(0, 20).map(x => x.text.slice(0, 30));
       return o; }).filter(o => o.name) };
@@ -87,7 +100,9 @@
     const e = f.e;
     if (m.do === "open") { flash(box); return { ok: true, say: "Here it is." }; }
     if (e.closest("[data-own]") || OWN.test(f.name)) return { ok: false, error: `“${f.name}” is your own click: I don't press that one.` };
-    if (m.do === "press" && !m.sure && WEIGHTY.test(f.name)) return { ok: false, needs: f.name };
+    if (m.far && /^(press|on|off|choose)$/.test(m.do) && several(controls(box), e, m.name || m.text)) return { ok: false, error: `There are several “${f.name}” there. Press the right one at the PC.` };
+    if (m.far && m.do !== "type" && FAR.test(names(e).join(" "))) return { ok: false, error: AT_PC };
+    if ((m.do === "press" || m.do === "choose" && !e.matches("select")) && !m.sure && WEIGHTY.test(f.name)) return { ok: false, needs: f.name };
     await wait(140); if (!e.isConnected) return { ok: false, error: "The section was just redrawn. Say it again." };
     if (window.goSee && e.getClientRects().length) { const r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) window.goSee(e); }
     flash(e);
@@ -128,7 +143,9 @@
     if (m.ts && Date.now() / 1000 - m.ts > 5) return;                                             // an old one, kept while the line was away
     if (document.hidden) await wait(260);
     if (!(await post("/api/dash/claim", { id: m.id })).yours) return;
+    if (m.far) { window.bucsFor = m.id; clearTimeout(window.bucsForEnd); }                       // what this press sends is the other device's order (app.js, main.auth_gate)
     let r; try { r = await work(m); } catch (e) { r = { ok: false, error: "The section did not take it: " + e.message }; }
+    if (m.far) window.bucsForEnd = setTimeout(() => { window.bucsFor = ""; }, 2500);
     post("/api/dash/answer", { id: m.id, ...r });
   });
   window.DashHands = { work, controls, names, score, find };

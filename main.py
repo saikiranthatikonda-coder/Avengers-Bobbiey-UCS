@@ -24,6 +24,7 @@ import browser
 import intents
 import connectivity
 import pagefiles
+import rights
 from agenda import Agenda
 from audit import Audit
 from auth import SESSION_TTL, AuthManager
@@ -400,11 +401,24 @@ mimetypes.add_type("text/javascript", ".mjs")          # Windows may map it to t
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
+def _guest_writes(request: Request, path: str) -> JSONResponse | None:
+    """Signed in means see, ask and stop (rights.py). Anything else that writes needs this PC, a phone with FULL CONTROL, or a program with a token made at this PC."""
+    if request.method in ("GET", "HEAD", "OPTIONS") or not path.startswith("/api/") or rights.may(path) or _hands(request):
+        return None
+    hdr = request.headers.get("authorization", "")
+    if hdr.startswith("Bearer ") and AUTH.verify_api_token(hdr[7:].strip()):
+        return None
+    p = AUTH.phone(request.cookies.get("bucs_phone", ""))
+    plain = bool(p and p["control"])                                  # it has the right, only the address is not encrypted
+    return JSONResponse({"ok": False, "error": rights.HTTPS if plain else rights.CONTROL, "needs": "https" if plain else "control"}, status_code=403)
+
+
 @app.middleware("http")
 async def auth_gate(request: Request, call_next):
     """The remote-access perimeter. Loopback (the host console) is always
     trusted; remote requests need a login session or an API bearer token.
-    With no password set, remote access is fully DISABLED (secure default)."""
+    With no password set, remote access is DISABLED (secure default) for everybody
+    except a phone that the operator let in at this PC (pairing.py)."""
     client = request.client.host if request.client else ""
     path = request.url.path
 
@@ -417,7 +431,12 @@ async def auth_gate(request: Request, call_next):
         return resp
 
     if _is_loopback(client):
+        far = state["dashhands"].whose(request.headers.get("x-bucs-for", "")) if "dashhands" in state else None      # it can only take rights away
+        rights.ORIGIN.set(far or ("", "", _commander()))
         return await _pass()
+    p, bearer = AUTH.phone(request.cookies.get("bucs_phone", "")), request.headers.get("authorization", "")
+    program = not p and bearer.startswith("Bearer ") and AUTH.verify_api_token(bearer[7:].strip())                    # made at this PC, for a program
+    rights.ORIGIN.set((p["id"], p["name"], _hands(request) and _commander()) if p else ("program", "a program", _commander()) if program else ("web", "a browser", False))
     if any(path == p or path.startswith(p) for p in PUBLIC_PATHS):
         return await _pass()
     if path == "/display" or path.startswith("/api/screens/display/"):
@@ -427,7 +446,14 @@ async def auth_gate(request: Request, call_next):
     if path in ("/api/fleet/report", "/api/fleet/pair"):
         # node agents authenticate with their own token / the pairing code
         return await _pass()
+    if path in ("/pair", "/api/pair"):            # ONE SCAN (pairing.py) checks its own one-time code; exactly these two addresses
+        return await _pass()
     if not AUTH.password_set:
+        phone = request.cookies.get("bucs_phone", "")
+        if AUTH.phone(phone) is not None:         # let in at this PC, one by one: that needs no password
+            return no if (no := _guest_writes(request, path)) else await _pass()
+        if phone and path.startswith("/api/"):    # removed at the PC: the app must hear that its pass is over
+            return JSONResponse({"ok": False, "error": "authentication required"}, status_code=401)
         _perimeter_event("remote_off", client, path)
         if path.startswith("/api/"):
             return JSONResponse({"ok": False, "error":
@@ -436,7 +462,7 @@ async def auth_gate(request: Request, call_next):
                                 status_code=403)
         return RedirectResponse("/login")
     if _authed(request):
-        return await _pass()
+        return no if (no := _guest_writes(request, path)) else await _pass()
     _perimeter_event("unauth", client, path)
     if path.startswith("/api/"):
         return JSONResponse({"ok": False, "error": "authentication required"},
@@ -682,7 +708,7 @@ async def ask(req: Ask, request: Request):
                 "available": list(team.keys())}
 
     # ── browser intent fast-path ──────────────────────────────────
-    intent = intents.browser_intent(req.prompt)
+    intent = intents.browser_intent(req.prompt) if _hands(request) else None
     if intent:
         try:
             result = await asyncio.to_thread(browser.open_url, intent["url"], intent["fullscreen"])
@@ -715,7 +741,7 @@ async def ask(req: Ask, request: Request):
         reply = await target.handle(req.prompt)
         return {"reply": reply, "agent": target.name, "codename": target.codename}
     cmd = await engine.submit(req.prompt, source="api", agent=target.name if req.agent else None,
-                              wait=True, speak=bool(state["tts"].enabled), host=_host_only(request))
+                              wait=True, speak=bool(state["tts"].enabled), host=_hands(request))
     who = team.get(cmd.handled_by) or target
     return {"reply": cmd.reply, "agent": who.name, "codename": who.codename,
             "id": cmd.id, "path": cmd.path, "intent": cmd.intent, "marks": cmd.marks,
@@ -2134,7 +2160,7 @@ def _hands(request: Request) -> bool:
     if _host_only(request):
         return True
     p = AUTH.phone(request.cookies.get("bucs_phone", ""))
-    return bool(AUTH.password_set and p and p["control"] and request.url.scheme == "https")
+    return bool(p and p["control"] and request.url.scheme == "https")
 
 
 def _exit_soon(reason: str) -> None:
@@ -2183,7 +2209,7 @@ state["exit_soon"] = _exit_soon                                # SELF-HEALING re
 import importlib  # noqa: E402
 
 FEATURE_MODULES = ("addons", "disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
-                   "dashboard_context", "mobilesections", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "autopilot", "dashhands", "links", "scout", "watchtower", "skills", "sidekick", "hotline", "eyes", "mouth", "homelink", "reflex", "webhands", "programs", "connection", "liveline", "mobile")
+                   "dashboard_context", "together", "tray", "mobilesections", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "autopilot", "dashhands", "links", "scout", "watchtower", "skills", "sidekick", "hotline", "eyes", "mouth", "homelink", "reflex", "webhands", "programs", "connection", "liveline", "mobile", "quote")
 state["app"] = app            # v9.17: section readers (dashboard_context) need the ASGI app for live snapshots
 _feature_ctx = {"state": state, "app": app, "audit": lambda action, detail="": _audit(action, detail),
                 "commander": lambda: _commander(), "host_only": lambda request: _host_only(request),
@@ -2585,6 +2611,8 @@ async def fleet_endpoint():
         n["site"] = geo.get("city")
     snap["site"] = {"city": geo.get("city"), "region": geo.get("region"),
                     "country": geo.get("country"), "lat": base_lat, "lon": base_lon}
+    if not rights.origin()["full"]:                       # who may only see gets the figures, not the addresses and what is plugged in
+        snap["nodes"] = [{k: v for k, v in n.items() if k not in ("ip", "net", "volumes", "peripherals", "node_id")} for n in snap["nodes"]]
     return snap
 
 
@@ -2617,7 +2645,7 @@ async def cluster_endpoint():
             total_models += oll.get("count", 0)
             providers.append({
                 "node_id": n.get("node_id"), "name": n.get("name"),
-                "ip": n.get("ip"), "status": n.get("status"),
+                "ip": n.get("ip") if rights.origin()["full"] else None, "status": n.get("status"),
                 "gpu": gpu, "models": oll.get("models", []),
                 "count": oll.get("count", 0), "is_local": n.get("is_local"),
                 "port": oll.get("port", 11434),
@@ -2685,9 +2713,10 @@ async def fleet_token(request: Request):
 
 
 @app.get("/api/fleet/paircode")
-async def fleet_paircode():
-    """The short access code shown on the commander dashboard. Only reachable
-    by an authenticated request (the auth middleware already gated remotes)."""
+async def fleet_paircode(request: Request):
+    """The short access code for another computer: shown on this PC only."""
+    if not _host_only(request):
+        return {"code": None, "server": "", "error": "The code is shown on the PC only."}
     import socket as _s
     return {"code": state.get("pair_code"), "server": _s.gethostname()}
 
@@ -2938,8 +2967,7 @@ def _ws_refused(ws: WebSocket) -> int:
     if not _is_loopback(client):
         cookie = ws.cookies.get("bucs_session", "")
         token = ws.query_params.get("token", "")
-        if not (AUTH.password_set and (AUTH.verify_session(cookie) or AUTH.phone(ws.cookies.get("bucs_phone", "")) is not None
-                                       or AUTH.verify_api_token(token))):
+        if AUTH.phone(ws.cookies.get("bucs_phone", "")) is None and not (AUTH.password_set and (AUTH.verify_session(cookie) or AUTH.verify_api_token(token))):
             return 1008
     lic = state.get("licensing")
     return 4402 if lic is not None and not lic.paid else 0       # 4402: unlicensed customer install
@@ -2959,6 +2987,9 @@ async def ws_endpoint(ws: WebSocket):
         # a send that can't finish in 30 s means the other end is gone: close, the tab reconnects
         await asyncio.wait_for(ws.send_json(msg), WS_SEND_TIMEOUT)
 
+    cards, own = state.get("phone_cards"), AUTH.phone(ws.cookies.get("bucs_phone", ""))
+    if cards and own and cards.line(own["id"], True):      # this phone listens now: its card on the dashboard says so
+        await hub.broadcast({"type": "mobile"})
     try:
         await send({
             "type": "snapshot",
@@ -2981,6 +3012,8 @@ async def ws_endpoint(ws: WebSocket):
         pass
     finally:
         hub.unsubscribe(q)
+        if cards and own and cards.line(own["id"], False):
+            await hub.broadcast({"type": "mobile"})
         try:
             await ws.close()
         except Exception:

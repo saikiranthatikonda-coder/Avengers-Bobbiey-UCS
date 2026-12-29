@@ -79,7 +79,7 @@
   fetch('/api/auth/status').then(r=>r.json()).then(s=>{
     if (s.authenticated) { location.href = NEXT; return; }
     if (!s.password_set) {
-      msg.textContent = 'remote access is disabled — set a password on the host machine first';
+      msg.textContent = 'On your PC open MOBILE COMMAND, press CONNECT A PHONE and scan the code. Or set an access password there.';
       document.getElementById('go').disabled = true;
       document.getElementById('pw').disabled = true;
     }

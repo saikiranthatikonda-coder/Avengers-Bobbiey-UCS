@@ -1,6 +1,7 @@
 # GitHub sometimes has no free machine, mostly no Mac. After 15 minutes it gives such a job up without having run a
 # single step, and one missing Mac would hold back a whole release. This starts those jobs again, at most five times.
-# A job that ran and failed is a real failure: then nothing is repeated.
+# A job that ran and failed is a real failure: then nothing is repeated. Nor is a run that has a newer one
+# on its branch: it would stop that one.
 name: Try again when no machine was free
 
 on:
@@ -23,6 +24,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN: ${{ github.event.workflow_run.id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          WF: ${{ github.event.workflow_run.workflow_id }}
         run: |
           set -euo pipefail
           field() { gh run view "$RUN" --json "$1" --jq ".$1"; }
@@ -36,6 +40,11 @@ jobs:
             fi
             echo "::notice::No machine was free. Attempt $((n + 1)) starts in 4 minutes."
             sleep 240
+            newest=$(gh api --method GET "repos/$GH_REPO/actions/workflows/$WF/runs" -f branch="$BRANCH" -f event="$EVENT" -f per_page=1 --jq '.workflow_runs[0].id // 0') || newest=0
+            if [ "$newest" -gt "$RUN" ]; then
+              echo "::notice::$BRANCH has a newer run. Nothing is repeated."
+              exit 0
+            fi
             gh run rerun "$RUN" --failed || gh run rerun "$RUN"
             sleep 60
             until [ "$(field status)" = completed ]; do sleep 60; done

@@ -43,6 +43,7 @@ from agentos_router import POLICIES, TASKS, ProviderHub, Router
 from agentos_tools import Tool, ToolContext, ToolRegistry, builtin_tools, run_tool_loop
 from agentos_workflows import Studio
 import plain
+import rights
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / ".update" / "agentos"
@@ -480,6 +481,8 @@ def build_router(ctx) -> APIRouter:
         if not commander():
             return _locked()
         b = await _body(request)
+        if b.get("approve") and not (ctx.get("hands") or ctx["host_only"])(request):      # a NO is taken from everybody who is signed in
+            return JSONResponse({"ok": False, "error": rights.CONTROL, "needs": "control"}, status_code=403)
         res = await core().decide_approval(aid, bool(b.get("approve")), True)
         await core().broadcast_change()
         return res
