@@ -1021,7 +1021,8 @@ def with_pc(harness, mobilesections, w, h):
         p = srv.dir / "main.py"
         t, a = p.read_text(encoding="utf-8"), "async def _resolve_geo() -> dict:\n"
         page = srv.dir / "static" / "index.html"                    # only in the test's copy: the page tells where its camera button is now
-        page.write_text(page.read_text(encoding="utf-8").replace("</body>", """<script>{ let n = 0; addEventListener("pointerdown", e => console.log("SPOT-HIT " + Math.round(e.clientX) + " " + Math.round(e.clientY) + " " + (e.target.id || e.target.className || e.target.tagName) + " END"), true);
+        if PART == "camera":                                        # there alone: in every other part the press would bring Android's question for the camera over whatever is being checked
+            page.write_text(page.read_text(encoding="utf-8").replace("</body>", """<script>{ let n = 0; addEventListener("pointerdown", e => console.log("SPOT-HIT " + Math.round(e.clientX) + " " + Math.round(e.clientY) + " " + (e.target.id || e.target.className || e.target.tagName) + " END"), true);
           setInterval(() => { const b = document.getElementById("cam-frame"), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, at = document.elementFromPoint(x, y), t = document.getElementById("cam-toggle"), says = document.getElementById("cam-status").textContent.trim();
           if (scrollY > 100 && r.width && (r.top < 60 || r.bottom > innerHeight - 90)) b.scrollIntoView({ block: "center" });
           console.log("SPOT," + [x, y, devicePixelRatio, at === b || b.contains(at) ? 1 : 0, ++n, says].join(",") + ",END");
@@ -1101,10 +1102,10 @@ def with_pc(harness, mobilesections, w, h):
             section("system")                                       # a short page: its last button is on the screen
             until("HOW IS THIS PC")
             ok = tap("OPEN THE FULL SECTION")
-            s = until(r"HAWKEYE|AI DIAGNOSTICS|LIVE OPERATIONS|RESOURCE MONITOR|Live link to BUCS: connected", 80)                 # words of the page itself, neither of the frame around it nor of its loading screen
+            s = until(r"(?s)‹ APP.*(?:HAWKEYE|AI DIAGNOSTICS|LIVE OPERATIONS|RESOURCE MONITOR|Live link to BUCS: connected)", 80)                 # words of the page itself, neither of the frame around it nor of its loading screen; and the app's own bar in the same reading: the page never rests, so a second reading often gives nothing
             pic("10-full")
             log = srv.log_path.read_text(errors="replace")          # all of it: log() gives the end only
-            note("the full section opens inside the app", ok and "‹ APP" in screen() and bool(re.search(r'"GET /\?go=system[^"]*" 200', log)) and bool(s), "the page: " + (s or screen())[:120].replace("\n", " | "))
+            note("the full section opens inside the app", ok and bool(re.search(r'"GET /\?go=system[^"]*" 200', log)) and bool(s), "the page: " + (s or screen())[:120].replace("\n", " | "))
             sh("input", "keyevent", "4")
             sh("input", "keyevent", "4")
             sh("am", "start", "-n", "app.bucs/.Pick", "-a", "android.intent.action.SEND", "-t", "text/plain", "--es", "android.intent.extra.TEXT", "'Your account will be blocked today. Share the OTP now.'")
