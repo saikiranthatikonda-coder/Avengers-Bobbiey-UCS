@@ -84,3 +84,30 @@ button.dv-name:hover { color: var(--accent); text-decoration: underline; }
 .dv-edit .mb-actions, .dv-edit .mb-row { grid-column: 1 / -1; }
 .dv-lbl { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.68rem; color: var(--text-dim); }
 .dv-edit-msg { font-size: 0.72rem; color: var(--error); margin-left: 0.4rem; }
+
+/* v10.9 · the buttons of a device (devcontrols.js) */
+.dc { width: 100%; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0.45rem 0.9rem; align-items: start; margin-top: 0.2rem; }
+.dc-g { min-width: 0; }
+.dc-h { display: block; font-family: var(--font-mono); font-size: 0.56rem; letter-spacing: 0.12em; color: var(--text-dim); margin-bottom: 0.2rem; }
+.dc-r { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; min-width: 0; }
+.dc .dv-mini { min-height: 30px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; text-decoration: none; }
+.dc-t b { font-weight: 600; color: var(--text-dim); }
+.dc-t.on { border-color: var(--success); }
+.dc-t.on b { color: var(--success); }
+.dc-slide, .dc-pick { display: grid; grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; width: 100%; font-size: 0.7rem; min-width: 0; }
+.dc-pick { grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr); }
+.dc-slide input { width: 100%; min-width: 0; height: 28px; accent-color: var(--cyan, #22e6ff); }
+.dc-slide output { font-family: var(--font-mono); min-width: 2.2rem; text-align: right; }
+.dc-pick select { width: 100%; min-width: 0; }
+.dc-text { display: flex; gap: 0.3rem; width: 100%; flex-wrap: wrap; }
+.dc-text .dv-in { flex: 1 1 9rem; min-width: 0; }
+.dc-media label { position: relative; overflow: hidden; } .dc-media input[type=file] { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 0; } .dc-media label:focus-within { outline: 2px solid var(--cyan, #22e6ff); outline-offset: 2px; }
+.dc-pad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-areas: ". up ." "left ok right" ". down ."; gap: 0.25rem; margin-bottom: 0.35rem; }
+.dc-pad .dc-up { grid-area: up; } .dc-pad .dc-left { grid-area: left; } .dc-pad .dc-ok { grid-area: ok; } .dc-pad .dc-right { grid-area: right; } .dc-pad .dc-down { grid-area: down; }
+.dc-say { grid-column: 1 / -1; margin: 0; font-size: 0.72rem; color: var(--success); }
+.dc-say.bad { color: var(--warn, #ffb454); }
+.dc-sure { grid-column: 1 / -1; width: 100%; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.5rem 0.6rem; border: 1px solid var(--warn, #ffb454); border-radius: 8px; font-size: 0.74rem; }
+.dc-sure span { color: var(--text-dim); flex: 1 1 12rem; }
+.dc.busy { cursor: progress; }
+.dv-pair { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; width: 100%; }
+.dv-pair [hidden] { display: none; }

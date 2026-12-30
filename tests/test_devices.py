@@ -15,6 +15,8 @@ from unittest import mock
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import os  # noqa: E402
+os.environ.setdefault("BUCS_NO_SCAN", "1")
 import devices  # noqa: E402
 import devices_link  # noqa: E402
 import devices_net  # noqa: E402
@@ -213,10 +215,12 @@ class Api(unittest.TestCase):
         self.assertEqual(r.status_code, 400)
         self.assertIn("refused", self.audits[-1][1])
 
-    def test_read_only_adapters_cannot_be_controlled(self):
-        r = self.c.post("/api/devices", json={"kind": "cast", "host": "192.168.1.70", "name": "TV"})
-        did = r.json()["device"]["id"]
-        self.assertEqual(self.c.post(f"/api/devices/{did}/control", json={"action": "on"}).status_code, 400)
+    def test_a_web_device_without_addresses_has_no_switch_to_press(self):
+        dev = self.c.post("/api/devices", json={"kind": "http", "url": "http://192.168.1.70", "name": "Box"}).json()["device"]
+        self.assertEqual(dev["controls"], [])
+        r = self.c.post(f"/api/devices/{dev['id']}/control", json={"action": "on"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("does not know the address", r.json()["error"])
 
     def test_offline_is_honest(self):
         def boom(req):
@@ -263,6 +267,7 @@ class RealServerPersistence(unittest.TestCase):
     survive a restart, and the token never comes back unmasked."""
 
     def test_device_and_accepted_rule_survive_restart(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
         from harness import IsolatedServer
         srv = IsolatedServer().start(timeout=180)
         try:

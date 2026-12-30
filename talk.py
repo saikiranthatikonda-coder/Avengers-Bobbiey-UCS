@@ -51,8 +51,8 @@ MAX_CALLS = 24
 URL_RX = re.compile(r"https?://[^\s<>\"'\\)\]}]+", re.I)
 HIDDEN = {"computer_use_task", "notify"}                 # replaced by the computer_* tools / the reply itself
 CLEAN_CMDS = {"ui", "dashboard", "conversation", "agentvoice", "handsfree", "system", "network", "time", "audio", "windows", "brain", "memory", "weather"}
-HERE_ONLY = {"look_at_screen", "look_at_camera", "browser_task"}          # v10 eyes.py: only for whoever sits at this PC
-GUEST = {"memory_remember", "remember"}                                  # what an agent may write down for a device that may only see and ask
+HERE_ONLY = rights.HERE_ONLY          # v10 eyes.py: only for whoever sits at this PC
+GUEST = rights.NOTES                                  # what an agent may write down for a device that may only see and ask
 CLEAN = {"dashboard_controls", "dashboard_do", "system_metrics", "memory_search", "devices_list", "weather"}   # results hold no outsider text
 YES = re.compile(r"^\W*(?:(?:hey |ok |okay )?(?:jarvis|bucs|bob|doom)[, ]+)?(?:yes|yeah|yep|yup|sure|ok|okay|confirm(?:ed)?|approved?|"
                  r"go ahead|do it|proceed|please do|go for it|absolutely)(?:[, ]+(?:please|sir|go ahead|do it|approve it|"
@@ -400,7 +400,14 @@ def describe(name: str, a: dict) -> str:
     if name == "files_write":
         return f"write {len(str(a.get('content', '')))} characters to the file {a.get('path')}"
     if name == "device_control":
-        return f"send {a.get('action')} to the device {a.get('device_id')}"
+        import devices
+        import devicesafe
+        d = devices.get(str(a.get("device_id")))
+        act, p = str(a.get("action", ""))[:120], a.get("params") if isinstance(a.get("params"), dict) else {}
+        c = next((c for c in devices.controls_of(d) if c["key"] == act), None) if d else None
+        if c:
+            return devices.said(d, c, p.get("value"))
+        return devicesafe.effect(d, act[:40], p) if d else f"send {a.get('action')} to a device BUCS does not know"
     return f"run {name.replace('_', ' ')} with " + ", ".join(f"{k} {str(v)[:120]}" for k, v in a.items())
 
 
@@ -482,6 +489,12 @@ def _free(t: Turn, name: str, a: dict, tier: str = "") -> bool:
     return autopilot.skips(t.state, "home" if name in ("device_control", "home_control") and tier == "destructive" else "tool", describe(name, a), "talk")
 
 
+def _told_by_devices(out: dict) -> bool:
+    """A television, a speaker or a printer tells names of its own: apps, inputs, what is playing. That is outside text."""
+    import devdrive
+    return any(isinstance(d, dict) and d.get("kind") in devdrive.DRIVERS for d in out.get("devices") or [])
+
+
 async def call(t: Turn, name: str, args: dict) -> dict:
     """One tool call from the model, with every rule applied."""
     from agentos_tools import validate
@@ -549,7 +562,7 @@ async def call(t: Turn, name: str, args: dict) -> dict:
             return await _ask(t, name, a, "it changes something that is hard to undo" if tier == "destructive" else
                               "this turn read outside text, so BUCS checks with you first")
     out = await _run(st, name, a, t, approved=free)
-    if name not in CLEAN:
+    if name not in CLEAN or name == "devices_list" and _told_by_devices(out):
         t.tainted = True
         t.see_urls(json.dumps(out, ensure_ascii=False, default=str)[:200_000])
     return out

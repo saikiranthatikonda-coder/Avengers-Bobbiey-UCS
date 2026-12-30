@@ -74,6 +74,7 @@ Tried with the real service: ntfy, feeds, MCP, Chess.com, Lichess, Codeforces, n
 | **SHARED TASKS** (v10.8) | What runs, what waits and what is done, on the PC and the phone, with who asked for it. STOP, YES and NO from either side | `together.py` |
 | **RUN IT ON MY PC** (v10.8) | A section shows its buttons on the PC and presses them there. Needs FULL CONTROL; keys, rights and money stay at the PC | `dashhands.py` |
 | **CONTINUE THERE** (v10.8) | Pages, texts, photos and files from phone to PC and back, up to 100 MB each. Nothing opens by itself | `tray.py` |
+| **SCREENS AND PRINTERS** (v10.9) | Real controls for Samsung, LG, Sony, Android TV, Chromecast and DLNA screens, network printers and the monitors of this PC. Only what the device says it can do, each press waits for its answer, and BUCS asks before it matters. By button, by sentence, by agent | `devdrive.py`, `drv_*.py`, `pcscreens.py` |
 | **WIDGET, TILE, SHARE** | Talk or see the day from the home screen, a tile beside Wi-Fi, "share" a text to BUCS | |
 
 No tracking, no BUCS server in between. The only code of others inside is the engine of the optional AI: llama.cpp (MIT) and the C++ library of LLVM (Apache 2.0). Android 8 or newer. On an iPhone the web app does the job: a native one needs Apple's paid developer account.

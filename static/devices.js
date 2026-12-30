@@ -132,6 +132,10 @@
 
   function controlsFor(d) {
     const st = d.status || {};
+    const own = d.controls && window.bucsControls ? window.bucsControls.html(d) : "";
+    const pair = d.pair && d.kind !== "hue" && st.auth === false ? pairBox(d) : "";
+    if (own || pair) return pair + own;
+    if (d.controls && !["homeassistant", "mqtt"].includes(d.kind) && !(d.kind === "hue" && !d.has_token)) return `<div class="dv-ro">${esc(nothing(d))}</div>`;
     if (!d.control) return `<div class="dv-ro">read-only presence</div>`;
     switch (d.kind) {
       case "homeassistant": {
@@ -170,6 +174,19 @@
     return "";
   }
 
+  function nothing(d) {
+    const st = d.status || {};
+    if (["gas", "medical"].includes(d.load)) return `You said this is ${d.behind}. BUCS only shows what it reads from it and never switches it. You can change that under EDIT, What is behind it.`;
+    if (st.online === false) return "Its buttons come back when it answers again.";
+    if (st.auth === false) return `${st.detail ? st.detail + " " : ""}Press its name, then EDIT, to add it.`;
+    if (d.kind === "http") return "BUCS does not know how to switch this one. If it has addresses for ON and OFF, add them: press its name, then EDIT.";
+    return "This device offers nothing to press now.";
+  }
+  function pairBox(d) {
+    return `<form class="dv-pair" data-pair="${esc(d.id)}"><button type="button" class="cmd-btn dv-mini" data-act="pair">${d.pair === "code" ? "PAIR: SHOW THE CODE ON THE TV" : "PAIR"}</button>
+      ${d.pair === "code" ? `<input class="dv-in" name="code" maxlength="12" autocomplete="off" placeholder="the code on the TV" aria-label="Code from the TV" hidden/><button type="submit" class="cmd-btn dv-mini" hidden>CONNECT</button>` : ""}<span class="dv-ro" role="status">Once, then its buttons are here.</span></form>`;
+  }
+
   function haService(eid) {
     const dom = eid.split(".")[0];
     if (dom === "scene" || dom === "script") return "turn_on";
@@ -182,6 +199,12 @@
     const list = document.getElementById("dv-list");
     document.getElementById("dv-count").textContent = data.devices.length;
     renderTiles();
+    const mine = data.pc || [], cu = window.bucsControls;
+    if (cu && cu.held(list)) return;
+    const pcs = !cu ? "" : mine.map((d) => `<div class="dv-dev heal-chk ok" data-pc="${esc(d.id)}"><span class="hc-dot"></span>
+        <div class="dv-dev-head"><b class="hc-name">${esc(d.name)}</b><span class="dv-kind">This PC</span></div>
+        <div class="hc-detail">${esc((d.status || {}).detail || "")}</div><div class="dv-ctl">${cu.html(d) || `<div class="dv-ro">This one can't be set from a program.</div>`}</div></div>`).join("");
+    if (!data.devices.length && pcs) { list.innerHTML = pcs + `<div class="dv-empty-a"><button type="button" class="cmd-btn" data-act-scan="1">⌕ FIND MORE IN THIS NETWORK</button></div>`; return; }
     if (!data.devices.length) {
       list.innerHTML = `<div class="dv-empty">
         <div class="dv-empty-t">No devices yet</div>
@@ -198,7 +221,9 @@
         if (i.value) kept[card.dataset.id + "|" + (i.dataset.mq || "filter")] = i.value;
       });
     });
-    list.innerHTML = data.devices.map((d) => {
+    const pairs = [...list.querySelectorAll("[data-pair][data-on]")], at = document.activeElement;      // a TV is being asked: its form stays as it is
+    const field = list.contains(at) && at.matches("[data-mq], [data-filter]") ? [at.closest("[data-id]").dataset.id, at.dataset.mq ? `[data-mq="${at.dataset.mq}"]` : "[data-filter]", at.selectionStart, at.selectionEnd] : null;
+    const draw = () => { list.innerHTML = pcs + data.devices.map((d) => {
       const st = d.status || {};
       const cls = st.online === true ? (st.auth === false ? "warn" : "ok") : st.online === false ? "fail" : "off";
       const where = d.host || d.url || "";
@@ -210,7 +235,9 @@
         <div class="hc-detail" title="${esc(st.detail)}">${esc(st.online === false ? "OFFLINE · " : "")}${esc(st.detail || "")}${st.checked ? " · " + ago(st.checked) : ""}</div>
         <div class="dv-ctl">${controlsFor(d)}</div>
       </div>`;
-    }).join("");
+    }).join(""); };
+    if (cu) cu.redraw(list, draw); else draw();
+    pairs.forEach((f) => { const n = list.querySelector(`[data-pair="${CSS.escape(f.dataset.pair)}"]`); if (n) n.replaceWith(f); if (f.contains(at)) at.focus({ preventScroll: true }); });
     list.querySelectorAll("[data-id]").forEach((card) => {
       card.querySelectorAll("input[data-mq], input[data-filter]").forEach((i) => {
         const v = kept[card.dataset.id + "|" + (i.dataset.mq || "filter")];
@@ -219,6 +246,7 @@
         if (i.dataset.filter) i.dispatchEvent(new Event("input", { bubbles: true }));
       });
     });
+    const i = field && list.querySelector(`[data-id="${CSS.escape(field[0])}"] ${field[1]}`); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(field[2], field[3]); }
   }
 
   // ── add form ────────────────────────────────────────────
@@ -239,7 +267,7 @@
       `<input class="dv-in" name="${esc(f.key)}" type="${f.type === "password" ? "password" : f.type === "number" ? "number" : "text"}"
          placeholder="${esc(f.label)}${f.required ? " *" : ""}" value="${esc(prefill[f.key] || "")}" maxlength="2000"/>`).join("");
     document.getElementById("dv-note").textContent = a.note || "";
-    document.getElementById("dv-submit").textContent = a.pair ? "PAIR BRIDGE" : "ADD DEVICE";
+    document.getElementById("dv-submit").textContent = a.pair === true ? "PAIR BRIDGE" : "ADD DEVICE";
   }
 
   async function submitAdd(ev) {
@@ -279,11 +307,17 @@
         <span class="dv-badge">${esc(it.via)}</span>
         <span class="dv-found-n" title="${esc(it.service)}">${esc(it.name)}</span>
         <span class="dv-kind">${esc(it.label)} · ${esc(it.host)}${it.port ? ":" + esc(it.port) : ""}${it.model ? " · " + esc(it.model) : ""}</span>
+        ${it.note ? `<span class="dv-ro dv-note-in">${esc(it.note)}</span>` : ""}
         ${it.added ? `<span class="dv-ro">added</span>` : it.addable ? btn("disc-add", "ADD", ` data-i="${i}"`) :
           `<span class="dv-ro">${it.kind === "homekit" ? "pair via Home Assistant" : "info only"}</span>`}
       </div>`).join("");
   }
 
+  async function addFound(it) {      // nothing more to ask: one press and it is there
+    const r = await api("/api/devices", { kind: it.kind, host: it.host, name: it.name || it.host });
+    if (!r.ok) { log(`${it.name}: ${r.error || "not added"}`, "warn"); if (typeof orderNote === "function") orderNote(it.name || "DEVICE", r.error || "It was not added."); return; }
+    log(`Device added: ${r.device.name}`); await load(); showTab("devices");
+  }
   function prefillFromDiscovery(it) {
     const sel = document.getElementById("dv-kind");
     sel.value = it.kind;
@@ -291,6 +325,7 @@
     if (it.kind === "homeassistant") pre.url = `http://${it.host}:${it.port || 8123}`;
     if (it.kind === "http") pre.url = `http://${it.host}${it.port && it.port !== 80 ? ":" + it.port : ""}`;
     if ((it.kind === "mqtt" || it.kind === "dlna") && it.port) pre.port = it.port;
+    if (window.bucsControls && data.pc && it.kind !== "homeassistant" && it.kind !== "http" && !(data.adapters[it.kind] || { fields: [] }).fields.some(f => f.required && f.key !== "host")) return addFound(it);
     renderFields(pre);
     document.querySelector("#dv-form input[name=name]").value = it.name || "";
     showTab("add");
@@ -333,6 +368,7 @@
     const dis = data.commander ? "" : " disabled";
     form.innerHTML = `<label class="dv-lbl">Name<input class="dv-in" name="name" maxlength="60" value="${esc(dev.name || "")}" required${dis}/></label>
       <label class="dv-lbl">Room / group<input class="dv-in" name="room" maxlength="40" value="${esc(dev.room || "")}" placeholder="e.g. Living room"${dis}/></label>` +
+      (data.loads && ["shelly", "tasmota", "http", "esphome", "mqtt"].includes(dev.kind) ? `<label class="dv-lbl">What is behind it<select class="dv-in" name="load"${dis}>${Object.entries(data.loads).map(([k, v]) => `<option value="${esc(k)}" ${k === (dev.load || "") ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>` : "") +
       a.fields.map(f => {
         const secret = f.secret || f.type === "password";
         const val = secret ? "" : (dev[f.key] == null ? "" : dev[f.key]);
@@ -355,7 +391,7 @@
     if (!form) return;
     ev.preventDefault();
     const body = {};
-    form.querySelectorAll("input[name]").forEach(i => { body[i.name] = i.type === "number" && i.value !== "" ? +i.value : i.value; });
+    form.querySelectorAll("input[name], select[name]").forEach(i => { body[i.name] = i.type === "number" && i.value !== "" ? +i.value : i.value; });
     const btn = form.querySelector("button[type=submit]"), msg = form.querySelector(".dv-edit-msg");
     btn.disabled = true; btn.textContent = "SAVING…"; msg.textContent = "";
     const res = await api(`/api/devices/${encodeURIComponent(form.dataset.id)}`, body);
@@ -389,6 +425,17 @@
     const dev = data.devices.find((d) => d.id === id);
     b.disabled = true;
     try {
+      if (act === "pair") {
+        const box = b.closest("form"); box.dataset.on = "1"; const out = box.querySelector("[role=status]");
+        out.textContent = dev.pair === "code" ? "A code appears on the TV…" : "Look at the TV and choose Allow…";
+        let r = await api(`/api/devices/${encodeURIComponent(id)}/pair`, {});
+        if (!r.ok) { out.textContent = r.error || "The TV did not agree. Try again."; return; }
+        out.textContent = r.wait || out.textContent;
+        if (dev.pair === "code") { box.querySelectorAll("[hidden]").forEach((x) => { x.hidden = false; }); const i = box.querySelector("input"); if (i) i.focus(); return; }
+        r = await api(`/api/devices/${encodeURIComponent(id)}/pair`, { code: "" });      // the question stands on the TV during this call
+        if (!r.ok) { out.textContent = r.error || "The TV did not agree. Try again."; return; }
+        log(`${dev.name} is connected`); return load();
+      }
       if (act === "remove") {
         if (!confirm(`Remove ${dev.name} from BUCS? (the device itself is not changed)`)) return;
         const r = await api(`/api/devices/${encodeURIComponent(id)}/remove`, {});
@@ -413,14 +460,17 @@
         action = act === "mq-publish" ? "publish" : "read";
         card.querySelectorAll("[data-mq]").forEach((i) => { params[i.dataset.mq] = i.value; });
       }
-      const r = await api(`/api/devices/${encodeURIComponent(id)}/control`, { action, params });
+      const u = `/api/devices/${encodeURIComponent(id)}/control`;
+      let r = await api(u, { action, params });
+      if (r.ask) r = window.bucsControls && await window.bucsControls.sure(card.querySelector(".dv-ctl") || card, r) ? await api(u, { action, params, yes: true }) : { ok: false, error: "Nothing was done.", no: true };
       const what = params.entity_id || params.topic || params.entity || (params.light ? "light " + params.light : "") ||
                    (params.channel !== undefined ? "ch " + params.channel : "");
       log(`${dev.name}: ${action} ${what} → ${r.ok ? "OK" : (r.error || "failed")}`, r.ok ? "info" : "warn");
-      if (r.device) {
+      if (r.device || r.no) {
         const i = data.devices.findIndex((d) => d.id === id);
-        if (i >= 0) data.devices[i] = r.device;
+        if (i >= 0 && r.device) data.devices[i] = r.device;
         renderDevices();
+        const n = r.no && [...document.querySelectorAll(`#dv-list [data-id="${CSS.escape(id)}"] [data-act="${act}"]`)].find((x) => x.dataset.p === b.dataset.p); if (n) n.focus({ preventScroll: true });
       }
       if (act === "mq-read" || act === "mq-publish") {
         const out = mount.querySelector(`[data-out="${CSS.escape(id)}"]`);
@@ -440,6 +490,19 @@
     if (box) box.querySelectorAll(".dv-ent").forEach((r) => { r.hidden = q && !r.dataset.name.includes(q); });
   });
 
+  mount.addEventListener("submit", async (ev) => {
+    const f = ev.target.closest("[data-pair]"); if (!f) return; ev.preventDefault();
+    const out = f.querySelector("[role=status]"), code = f.code.value.trim(); if (!code) { out.textContent = "Type the code that the TV shows."; return; }
+    out.textContent = "Connecting…";
+    const r = await api(`/api/devices/${encodeURIComponent(f.dataset.pair)}/pair`, { code });
+    if (!r.ok) { out.textContent = r.error || "That code was not right. Ask for a new one."; return; }
+    f.code.blur(); load();
+  });
+  addEventListener("bucs-device", (e) => {
+    const x = e.detail, put = (l) => { const i = (l || []).findIndex((d) => d.id === x.id); if (i >= 0 && x.device) l[i] = x.device; };
+    put(data.devices); put(data.pc); if (/^pc-/.test(x.id) && x.ok) setTimeout(load, 18000); log(x.text, x.ok ? "info" : "warn"); renderDevices();
+  });
+  addEventListener("bucs-msg", (e) => { if (e.detail && e.detail.type === "devices" && !document.hidden) load(); });
   document.getElementById("dv-kind").addEventListener("change", () => renderFields());
   document.getElementById("dv-form").addEventListener("submit", submitAdd);
   document.getElementById("dv-scan").addEventListener("click", async (ev) => {
@@ -469,7 +532,7 @@
       if (first) renderKinds();
       // don't wipe the device list while the operator is typing into it
       const active = document.activeElement;
-      if (!(active && active.closest && active.closest("#dv-list"))) renderDevices();
+      if (!(active && active.closest && active.closest("#dv-list") && active.matches("input, select, textarea") && !active.closest(".dc, [data-pair][data-on]"))) renderDevices();
       renderDiscovery();
     } catch (e) {
       document.getElementById("dv-card").classList.add("is-error");

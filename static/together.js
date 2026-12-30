@@ -7,7 +7,7 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const ICON = { pc: "M4 5h16v10H4zM9 19h6M12 15v4", computer: "M5 6h14v9H5zM3 18h18", phone: "M8 3h8v18H8zM11 18h2", camera: "M3 8h12v9H3zM15 11l6-3v9l-6-3z", smart: "M12 3a6 6 0 0 1 4 10v3H8v-3a6 6 0 0 1 4-10zM9 20h6" };
   const icon = k => `<svg class="tg-i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k] || ICON.smart}"/></svg>`;
-  const STATE = { on: "ON", away: "AWAY", off: "OFF", unknown: "NOT CHECKED" }, KIND = { pc: "THIS PC", computer: "COMPUTER", phone: "PHONE", camera: "CAMERA", smart: "SMART DEVICE" };
+  const STATE = { on: "ON", away: "AWAY", off: "OFF", unknown: "NOT CHECKED" }, KIND = { pc: "THIS PC", computer: "COMPUTER", phone: "PHONE", camera: "CAMERA", smart: "SMART DEVICE", screen: "THIS PC'S SCREEN OR SOUND" };
   const FROM = { fleet: "FLEET", phone: "MOBILE COMMAND", mesh: "DEVICE MESH", devices: "DEVICES", tailscale: "Tailscale" };
   const ago = s => s == null ? "" : s < 90 ? "a moment ago" : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 172800 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`;
   const ago1 = t => t ? ago(Math.max(0, Date.now() / 1000 - t)) : "";
@@ -35,22 +35,24 @@
   const facts = m => [m.battery != null && `battery ${m.battery}%${m.charging ? " ⚡" : ""}`, m.cpu != null && `processor ${m.cpu}%`, m.mem != null && `memory ${m.mem}%`, m.disk != null && `disk ${m.disk}%`, m.gpu != null && `graphics ${m.gpu}%`, m.models ? `${m.models} AI model${m.models > 1 ? "s" : ""}` : "", m.net && m.state === "on" && m.net, m.label].filter(Boolean);
   const chosen = () => d.devices.filter(m => show === "all" || show === "look" ? show === "all" || m.look.length : show === "on" ? m.state === "on" : m.state !== "on");
   function sky() {
-    const xs = d.devices.slice(0, 12), n = xs.length, at = i => { const a = -Math.PI / 2 + i * 2 * Math.PI / Math.max(1, n); return [50 + 37 * Math.cos(a), 50 + 37 * Math.sin(a)]; };
+    const all = d.devices.filter(m => m.kind !== "screen"), xs = all.slice(0, 12), n = xs.length, at = i => { const a = -Math.PI / 2 + i * 2 * Math.PI / Math.max(1, n); return [50 + 37 * Math.cos(a), 50 + 37 * Math.sin(a)]; };
     $("tg-sky").innerHTML = `<div class="tg-map"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="orbit" cx="50" cy="50" r="37"/><circle class="orbit in" cx="50" cy="50" r="24"/>${xs.map((m, i) => { const [x, y] = at(i); return `<line class="${m.state}" x1="50" y1="50" x2="${x}" y2="${y}" pathLength="10" style="animation-delay:-${i * .37}s"/>`; }).join("")}</svg>
       <div class="tg-orb" aria-hidden="true"><b></b><b></b></div>${xs.map((m, i) => { const [x, y] = at(i); return `<button type="button" class="tg-dot ${m.state} ${m.look.length ? "look" : ""} ${hit.includes(m.id) ? "hit" : ""}" data-see="${esc(m.id)}" style="left:${x}%;top:${y}%" title="${esc(m.name)} · ${STATE[m.state]}" aria-label="${esc(m.name)}, ${STATE[m.state]}">${icon(m.kind)}</button>`; }).join("")}</div>
-      <div class="tg-nums"><span><b>${d.totals.on}</b>ON</span><span><b>${d.totals.all}</b>ALL</span><span class="${d.totals.look ? "warn" : ""}"><b>${d.totals.look}</b>NEED A LOOK</span></div>${d.devices.length > 12 ? `<p class="tg-dim">The 12 first ones are shown here, all ${d.devices.length} in the list.</p>` : ""}`;
+      <div class="tg-nums"><span><b>${d.totals.on}</b>ON</span><span><b>${d.totals.all}</b>ALL</span><span class="${d.totals.look ? "warn" : ""}"><b>${d.totals.look}</b>NEED A LOOK</span></div>${all.length > 12 ? `<p class="tg-dim">The 12 first ones are shown here, all ${all.length} in the list.</p>` : ""}`;
   }
   const button = (c, m) => `<button type="button" class="hd-chip ${c.do === "ring" || c.do === "hush" ? "go" : ""}" data-do="${c.do || "say"}" data-id="${esc(c.id || "")}" data-say="${esc(c.say || "")}" data-name="${esc(m.name)}">${esc(c.label)}</button>`;
   const card = m => `<article class="tg-d ${m.state} ${hit.includes(m.id) ? "hit" : ""}" data-card="${esc(m.id)}"><header>${icon(m.kind)}<div><b>${esc(m.name)}</b><span>${KIND[m.kind]}${m.control && m.kind === "phone" ? " · FULL CONTROL" : ""}</span></div><em class="${m.state}">${STATE[m.state]}</em></header>
-      <p>${facts(m).map(esc).join(" · ") || (m.state === "on" ? "It is there. It tells no figures." : "–")}</p><small>${m.look.length ? `<i>${esc(m.look.join(", ").toUpperCase())}</i>` : ""}${m.state !== "on" && m.seen_s != null ? `heard ${ago(m.seen_s)} · ` : ""}${m.parts.map(p => FROM[p]).join(" · ")}</small>${m.can.length ? `<footer>${m.can.map(c => button(c, m)).join("")}</footer>` : ""}</article>`;
+      <p>${facts(m).map(esc).join(" · ") || (m.state === "on" ? "It is there. It tells no figures." : "–")}</p><small>${m.look.length ? `<i>${esc(m.look.join(", ").toUpperCase())}</i>` : ""}${m.state !== "on" && m.seen_s != null ? `heard ${ago(m.seen_s)} · ` : ""}${m.parts.map(p => FROM[p]).join(" · ")}</small>${m.dev && window.bucsControls ? window.bucsControls.html({ id: m.dev, name: m.name, controls: m.controls }, true) : ""}${m.can.length ? `<footer>${m.can.filter(c => !(m.controls && m.controls.length && c.say)).map(c => button(c, m)).join("")}</footer>` : ""}</article>`;
   function drawDevices() {
     if (!d) return;
     sky();
     $("tg-tabs").innerHTML = [["all", "ALL", d.totals.all], ["on", "ON", d.totals.on], ["look", "NEED A LOOK", d.totals.look], ["off", "NOT ON", d.totals.all - d.totals.on]].map(([k, t, n]) => `<button type="button" class="hd-chip ${show === k ? "go" : ""}" data-show="${k}" aria-pressed="${show === k}">${t} ${n}</button>`).join("");
-    const list = $("tg-list"), top = list.scrollTop;
-    list.innerHTML = d.ask.map(q => `<div class="tg-same"><span><b>${esc(q.name)}</b> is here twice: once from ${FROM[q.parts[0]]}, once from ${FROM[q.parts[1]]}. Is that the same machine?</span><button type="button" class="hd-chip go" data-same="1" data-a="${esc(q.a)}" data-b="${esc(q.b)}" data-own>YES, THE SAME</button><button type="button" class="hd-chip" data-same="" data-a="${esc(q.a)}" data-b="${esc(q.b)}" data-own>NO, TWO</button></div>`).join("")
+    const list = $("tg-list"), top = list.scrollTop, cu = window.bucsControls;
+    if (cu && cu.held(list)) return;
+    const draw = () => { list.innerHTML = d.ask.map(q => `<div class="tg-same"><span><b>${esc(q.name)}</b> is here twice: once from ${FROM[q.parts[0]]}, once from ${FROM[q.parts[1]]}. Is that the same machine?</span><button type="button" class="hd-chip go" data-same="1" data-a="${esc(q.a)}" data-b="${esc(q.b)}" data-own>YES, THE SAME</button><button type="button" class="hd-chip" data-same="" data-a="${esc(q.a)}" data-b="${esc(q.b)}" data-own>NO, TWO</button></div>`).join("")
       + (chosen().map(card).join("") || `<p class="tg-dim">${show === "look" ? "None of them needs you now." : "None now."}</p>`)
-      + (show === "all" ? `<div class="tg-add"><button type="button" class="hd-chip" data-do="go" data-id="mobile">+ PHONE</button><button type="button" class="hd-chip" data-do="go" data-id="fleet">+ COMPUTER</button><button type="button" class="hd-chip" data-do="go" data-id="mesh">+ CAMERA</button><button type="button" class="hd-chip" data-do="go" data-id="devices">+ SMART DEVICE${d.found ? ` · ${d.found} FOUND` : ""}</button></div>` : "");
+      + (show === "all" ? `<div class="tg-add"><button type="button" class="hd-chip" data-do="go" data-id="mobile">+ PHONE</button><button type="button" class="hd-chip" data-do="go" data-id="fleet">+ COMPUTER</button><button type="button" class="hd-chip" data-do="go" data-id="mesh">+ CAMERA</button><button type="button" class="hd-chip" data-do="go" data-id="devices">+ SMART DEVICE${d.found ? ` · ${d.found} FOUND` : ""}</button></div>` : ""); };
+    if (cu) cu.redraw(list, draw); else draw();
     list.scrollTop = top;
   }
   async function ask(q) {
@@ -114,6 +116,7 @@
     else if (["mobile", "mesh", "ring", "devices"].includes(t)) soon("devs", () => { loadDevices(); loadTray(); }, 600);
     else if (t === "tray") { loadTray().then(() => { if (tray && tray.items.length && e.detail.to === "pc" && Date.now() / 1000 - tray.items[0].ts < 20) orderNote("ARRIVED", `${tray.items[0].title || tray.items[0].name || "A text"} from ${tray.items[0].from}. It is in ALL DEVICES.`); }); }
   });
+  addEventListener("bucs-device", () => { if (near.devs) setTimeout(loadDevices, 1200); });
   addEventListener("bucs-reboot", () => { if (near.devs) { loadDevices(); loadTray(); } if (near.tasks) loadTasks(); });
   const watch = (el, k, f, every) => { new IntersectionObserver(x => { near[k] = x.some(i => i.isIntersecting); if (near[k]) f(); }, { rootMargin: "300px" }).observe(el); setInterval(() => { if (near[k] && !document.hidden) f(); }, every); };
   watch(devs, "devs", () => { loadDevices(); loadTray(); }, 15000); watch(work, "tasks", loadTasks, 12000);

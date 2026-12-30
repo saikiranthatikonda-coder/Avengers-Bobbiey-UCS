@@ -117,3 +117,4 @@ mobile.py          v10.3: BUCS on the phone; what a phone may do is decided at t
 mobilesections.py  v10.5: what each section consists of, for the native Android app. android/ = the app (plain Java), tools/android_sign.py = its signature, tools/real_android.py = its test
 pairing.py, phonecard.py  v10.7: one scan connects a phone; its battery, and ringing it. static/pair.* = the page behind the code.
 - `together.py`, `tray.py`: ALL DEVICES, SHARED TASKS, RUN IT ON MY PC (static/together.js, farhands.js); pages, texts and files between phone and PC
+- `devdrive.py`, `drv_*.py`, `devicesafe.py`, `devspeak.py`, `pcscreens.py` (v10.9): drivers for screens, televisions, speakers and printers in one shape, what an order does, orders by name, this PC's own monitors and sound (static/devcontrols.js draws the buttons everywhere). `hearsout.py`: a refusal is always heard. `rights.tool_ok`: the one door every tool of every agent passes

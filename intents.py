@@ -1392,6 +1392,13 @@ async def i_tray(ctx, text, low):
     return {"say": None, "agent": "captain", "slow": True, "run": run, "ui": [], "action": act, "intent": "tray"}
 
 
+async def i_device(ctx, text, low):
+    """v10.9: an order to one connected device by its name, or to the screens of this PC (devspeak.py)."""
+    import devspeak
+    r = await devspeak.intent(ctx, text)
+    return {**_r(r["say"]), "agent": "stark", "action": {"name": "devices.press"}, "intent": "devices"} if r else None
+
+
 async def i_devices_all(ctx, text, low):
     """v10.8: one question, one answer from every connected device (together.py). No AI is needed for it."""
     import rights
@@ -1491,7 +1498,7 @@ async def i_autopilot(ctx, text, low):
     return autopilot.understand(ctx, text)
 
 
-HANDLERS = [i_autopilot, i_phone, i_devices_all, i_tray, i_links, i_watch, i_scout, i_note, i_swarm, i_conversation, i_agentvoice, i_handsfree, i_remember, i_home, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_facts, i_intel93, i_osint_mesh,
+HANDLERS = [i_autopilot, i_phone, i_devices_all, i_tray, i_links, i_watch, i_scout, i_note, i_swarm, i_conversation, i_agentvoice, i_handsfree, i_remember, i_home, i_device, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_facts, i_intel93, i_osint_mesh,
             i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_dashdo, i_native, i_ui, i_windows, i_browser, i_network, i_privacy, i_memory, i_vision, i_missions, i_dashboard, i_programs, i_section_near]
 
 

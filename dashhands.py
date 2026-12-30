@@ -26,7 +26,7 @@ import rights
 WAIT_S, CLAIM_S = 7.0, 2.5
 VERBS = ("press", "type", "choose", "on", "off", "list", "find", "open", "enter")
 WEIGHTY = re.compile(r"\b(?:delete|remove|erase|clear|reset|wipe|send|pay|buy|purchase|publish|post|ship|deploy|install|uninstall|restart|reboot|shut ?down|log ?out|sign ?out|"
-                     r"disconnect|revoke|unlink|call|dial|emergency|transfer|rotate|forget)\b", re.I)
+                     r"disconnect|revoke|unlink|call|dial|emergency|transfer|rotate|forget|unlock|disarm|print)\b", re.I)
 MONEY = re.compile(r"\b(?:pay|buy|purchase|transfer|call|dial|emergency)\b", re.I)
 _SEC = r"(?: section| panel| page| card| tab)"
 _GO = re.compile(r"^(?:please )?(?:(?:go to|open|show(?: me)?|take me to|bring up|pull up|jump to|scroll to|in|on|at|inside|under|from|within) )?(?:the |my )?")

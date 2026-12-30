@@ -359,6 +359,12 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        for _fm in state.get("feature_modules", {}).values():     # what a section holds open (a line to a television, a monitor on a trial input)
+            if hasattr(_fm, "stop") and asyncio.iscoroutinefunction(_fm.stop):
+                try:
+                    await asyncio.wait_for(_fm.stop(), 4)
+                except Exception as e:      # noqa: BLE001 - the end must come
+                    print(f"[features] stop: {type(e).__name__}")
         for t in list(state.get("runtime_tasks", {}).values()):
             t.cancel()
         for t in tasks:
@@ -2224,6 +2230,10 @@ for _name in FEATURE_MODULES:
             app.middleware("http")(_m.timing_middleware)
     except Exception as _e:      # one broken module must never take the dashboard down
         print(f"[features] {_name} not loaded: {type(_e).__name__}: {_e}")
+
+
+from hearsout import HearsOut  # noqa: E402
+app.add_middleware(HearsOut)          # the outermost one: it has to come after every other
 
 
 # ═══ SELF-HEALING (selfheal.py) ═══

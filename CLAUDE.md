@@ -110,6 +110,8 @@ Flat Python layout. Everything runs in one process from `main.py`.
 | `plain.py` | `why(error)` and `many(n, "alert")`: errors and counts in plain words |
 | `pagefiles.py` | Page files carry their own time in their address, so the browser keeps them until they change |
 | `connectivity.py` | Wi-Fi / Bluetooth / ping / active-uplink detection |
+| `devdrive.py`, `drv_*.py`, `devicesafe.py`, `devspeak.py`, `pcscreens.py` | Real controls for screens, televisions, speakers, printers and this PC's monitors; what an order does; orders by name (§6t) |
+| `hearsout.py` | Reads a request to its end before the answer goes out; without it Windows loses some refusals |
 | `peripherals.py` | What is plugged in, asked from the system directly (milliseconds) |
 | `connection.py` | HOMOSAPIEN × SUPER INTELLIGENCE: the six senses, the work and the emergency stop in one place (§6k lists the sense modules) |
 | `addons.py` | Optional parts the owner adds with one click: OCR, objects, voices, browser hands |
@@ -592,6 +594,19 @@ The senses are separate modules; `connection.py` only collects what they say.
 - `tray.py`: a received file is never opened or started; unknown types get `.file` behind their name; links are https into the open internet only; a text is shown and copied, never read as an order. The live line says "look", never what. Test servers get their own folder (`BUCS_RECEIVED` in `tests/harness.py`): never the operator's Downloads.
 - The small buttons in the app's lists are words of a fixed table (`Main.act`). An unknown word does nothing.
 - An input box in the app brings its whole card into view when the keyboard opens (`Main.room`), and what a button answers uses `tell`/`show`: nothing that belongs to the box may stand behind the keyboard. `bars()` runs inside the insets listener, before the layout: a page of height 0 loses the cursor. The RIGHTS check measures it on a normal, a small and a sideways phone, the OLD check on Android 8, where the insets come another way.
+
+### 6t. v10.9 — drivers for real devices — rules that must hold
+- One file per protocol (`drv_*.py`), one shape for all (`devdrive.py`: KINDS, status, order, pair_*, find). **A control exists only when this device said it can do it.** Read back after an order; where the protocol never confirms, answer `sure: False`. A broken driver is left out, the others go on.
+- `devices.controls_of(d)` is the one list, `devices.press()` the one way to press: page, phone, sentence (`devspeak.py`) and agent (`device_control`). A new kind of device needs a driver and nothing else.
+- **`devicesafe.asks()` judges by the effect, never by the word** (ESPHome "off" unlocks). `LOADS` says what hangs on a plug: free, ask, off only, read only. Printing, input and power off carry `ask`.
+- **A file of this PC reaches a device only through `POST /api/devices/{id}/file`**, where a person chose it. `devices.outside()` refuses every other path, for pages, phones and agents alike. `devdrive.Shelf` gives out that one file, to that one device, for a limited time.
+- Keys and certificates from pairing are in `SECRET_KEYS`: never in a status, an error, a log line or a control.
+- Drivers are tested against emulators that follow the specification. That proves how we read it, not a real model: never write "works with …" for a model nobody tried.
+- **The question under a device is the operator's own click** (`data-own`), and `ToolRegistry.check` asks `rights.tool_ok` for every tool of every agent: a device that may only see and ask gets reading tools, from whatever route the agent was started.
+- Whether a control has to ask is known only after the device was read. Not read yet means: ask.
+- `devices._pc["live"]` is true only in the running dashboard: a test or a script never gets a hand on the sound and the screen of its computer.
+- `BUCS_NO_SCAN` keeps test servers from looking around in the network they run in. `pcscreens.py` changes nothing of the PC in a test: every setter sits behind one replaceable object.
+- LGPL and GPL libraries (samsungtvws, python-kasa) are not used and not copied. Roku is left out: its terms do not allow control by such programs.
 
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 

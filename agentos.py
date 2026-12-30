@@ -455,7 +455,8 @@ def build_router(ctx) -> APIRouter:
         c = core()
         is_cmd = commander()
         if b.get("tools"):
-            out = await c.run_tools(prompt, commander=is_cmd, policy=b.get("policy") or None,
+            only = None if rights.origin()["full"] else {t.name for t in c.tools.list() if rights.tool_ok(t.name, t.tier)}      # a phone that may only see and ask is not even offered the others
+            out = await c.run_tools(prompt, commander=is_cmd, allowed=only, policy=b.get("policy") or None,
                                     use_memory=bool(b.get("memory", True)), requester="operator (AI CORE)")
             answer = out.get("answer", "")
         else:

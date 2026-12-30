@@ -88,6 +88,23 @@ def _resolve_token(args) -> str:
     return token
 
 
+class Refused(Exception):
+    """The commander answered, and the answer was no."""
+
+
+def report(url: str, token: str, sample: dict) -> None:
+    """One report. The commander answers 200 even when it refuses, so the answer itself is read."""
+    req = urllib.request.Request(url, data=json.dumps(sample).encode("utf-8"), method="POST",
+                                 headers={"Content-Type": "application/json", "X-Fleet-Token": token})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        try:
+            d = json.loads(r.read() or b"{}")
+        except ValueError:
+            d = {}
+    if isinstance(d, dict) and d.get("ok") is False:
+        raise Refused(str(d.get("error") or "no reason given"))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Bobbiey UCS fleet node agent")
     ap.add_argument("--server", default=os.getenv("JARVIS_SERVER", "http://127.0.0.1:8765"),
@@ -116,17 +133,22 @@ def main() -> int:
     ok_streak, fail_streak = 0, 0
     while True:
         try:
-            payload = json.dumps(probe.sample()).encode("utf-8")
-            req = urllib.request.Request(
-                url, data=payload, method="POST",
-                headers={"Content-Type": "application/json",
-                         "X-Fleet-Token": args.token})
-            with urllib.request.urlopen(req, timeout=10) as r:
-                r.read()
+            report(url, token, probe.sample())
             ok_streak += 1
             fail_streak = 0
             if ok_streak == 1 or ok_streak % 12 == 0:
                 print(f"[node-agent] reporting OK ({ok_streak} sent)")
+        except Refused as e:
+            fail_streak += 1
+            ok_streak = 0
+            if "token" in str(e) and not args.token:
+                try:
+                    os.remove(TOKEN_CACHE)
+                except OSError:
+                    pass
+                print("[node-agent] The commander does not know this computer any more. Start this program again and type the access code from the dashboard.", file=sys.stderr)
+                return 1
+            print(f"[node-agent] refused: {e}", file=sys.stderr)
         except urllib.error.HTTPError as e:
             fail_streak += 1
             ok_streak = 0

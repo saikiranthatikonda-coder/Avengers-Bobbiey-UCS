@@ -46,3 +46,25 @@ jobs:
       - name: What failed
         if: failure()
         run: python tools/ci_failed.py tests.log
+
+  # start-jarvis.sh takes Python 3.10 too (many Macs and Ubuntu 22.04): it has to start there, and the device drivers have to work
+  oldest:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+          cache: pip
+      - run: pip install -r requirements.txt numpy==2.2.0
+      - name: The dashboard starts, and the devices
+        shell: bash
+        run: |
+          set -o pipefail
+          cd tests && python -m unittest -v test_smoke test_devices test_v109 test_devdrive test_drv_dlna test_drv_cast test_drv_samsung test_drv_webos test_drv_bravia test_drv_androidtv test_drv_printer test_pcscreens 2>&1 | tee ../tests.log
+      - name: What failed
+        if: failure()
+        run: python tools/ci_failed.py tests.log

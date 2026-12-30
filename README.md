@@ -6,7 +6,7 @@
 
 **BUCS is a command center for one person: ten AI agents behind one face, your whole world on one live dashboard.<br>You talk. It listens, sees, thinks, speaks and acts, with your approval, on your own computer.**
 
-[![Release](https://img.shields.io/badge/release-v10.8.0-00d9ff?style=for-the-badge&labelColor=06121d)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v10.9.0-00d9ff?style=for-the-badge&labelColor=06121d)](CHANGELOG.md)
 [![Tests](https://img.shields.io/github/actions/workflow/status/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/tests.yml?branch=main&style=for-the-badge&label=tests&labelColor=06121d)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 [![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-3b82f6?style=for-the-badge&labelColor=06121d)](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/#get)
 [![Local-first](https://img.shields.io/badge/privacy-local--first-a78bfa?style=for-the-badge&labelColor=06121d)](#-private-by-design)
@@ -142,6 +142,9 @@ Telegram, WhatsApp Business, Slack, Teams, Todoist, Notion, Airtable, Jira, n8n,
 
 ### 🔗 One system of all your devices
 Every PC, phone, camera and smart device in one list, and one question to all of them: "which device is low on battery?" Start a task on one, follow it or stop it on the other. Press your PC's buttons from your phone. Send a page, a photo or a file across.
+
+### 📺 Your screens and printers, from one place
+Samsung, LG, Sony, Android TV, Chromecast and DLNA screens, network printers, and the monitors of your own PC. Volume, input, power, a picture on the TV, a page from the printer. Only the buttons that your device really offers, and it asks before it matters.
 
 </td>
 </tr>

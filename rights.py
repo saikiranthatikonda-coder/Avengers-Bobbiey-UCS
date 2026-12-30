@@ -25,7 +25,7 @@ def may(path: str) -> bool:
 
 # ── 2. sentences ──
 # these handlers act while they match (they switch, take an open question, start a task): such a caller never reaches them
-ACTING = {"i_autopilot", "i_conversation", "i_agentvoice", "i_handsfree", "i_remember", "i_home", "i_sidekick", "i_webhands", "i_hyperdrive", "i_computeruse", "i_brain", "i_dev", "i_travel", "i_audio", "i_screens", "i_dashdo", "i_native", "i_vision"}
+ACTING = {"i_autopilot", "i_conversation", "i_agentvoice", "i_handsfree", "i_remember", "i_home", "i_device", "i_sidekick", "i_webhands", "i_hyperdrive", "i_computeruse", "i_brain", "i_dev", "i_travel", "i_audio", "i_screens", "i_dashdo", "i_native", "i_vision"}
 # … except to stop: that is open to every signed-in device
 STOPS = {"i_computeruse", "i_autopilot"}
 STOP = re.compile(r"^(?:please |jarvis |bucs |hey |[, ])*(?:(?:stop|cancel|abort|halt|kill) (?:the )?computer[- ]use(?: task)?|(?:stop|end|switch off|turn off|disable) (?:the )?auto ?pilot|auto ?pilot off)[ .!]*$", re.I)
@@ -38,6 +38,15 @@ ORDER = re.compile(r"^(?:please |can you |could you |will you |jarvis |bucs |sid
 
 # which device asks: set by main.auth_gate for each request, and inherited by everything that this request starts. ("", "") = this PC itself.
 ORIGIN: contextvars.ContextVar = contextvars.ContextVar("bucs_origin", default=("", "", True))
+
+
+# what an AI may use for a device that may only see and ask: reading tools and a note; never the eyes at this PC, its browser or the buttons of its page
+NOTES = {"memory_remember", "remember"}
+HERE_ONLY = {"look_at_screen", "look_at_camera", "browser_task"}
+
+
+def tool_ok(name: str, tier: str) -> bool:
+    return origin()["full"] or (tier == "read" or name in NOTES) and name not in HERE_ONLY | {"dashboard_controls"}
 
 
 def origin() -> dict:

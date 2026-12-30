@@ -66,6 +66,7 @@ class IsolatedServer:
             "JARVIS_SPEEDTEST_MIN": "0",                 # never burn bandwidth in tests
             "PYTHONIOENCODING": "utf-8",
             "BUCS_OWNER": "1" if self.owner else "0",
+            "BUCS_NO_SCAN": "1",                              # nor looks for devices in the network it runs in
             "BUCS_PROGRAMS": "off",                           # a test never reads, let alone starts, the programs of this computer
         })
         return env

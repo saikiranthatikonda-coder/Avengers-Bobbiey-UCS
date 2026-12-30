@@ -155,6 +155,9 @@ class ToolRegistry:
         if tctx.allowed is not None and tool.name not in tctx.allowed:
             return False, f"tool '{tool.name}' is not in this agent's allowed tools", False
         tier = tool.tier_for(args)
+        import rights
+        if not rights.tool_ok(tool.name, tier):                     # here, because every tool of every agent passes here
+            return False, rights.CONTROL, False
         if tier == "read":
             return True, "read-only", False
         if not tctx.commander:
@@ -535,29 +538,51 @@ def builtin_tools(state: dict, memory=None, folders_fn=lambda: []) -> list[Tool]
         return {"connected": connected, "events": ev,
                 "note": "" if connected else "Google Calendar not connected — events may be empty"}
 
-    def devices_list(a, t):
+    async def devices_list(a, t):
         import devices
         return {"devices": [{k: v for k, v in devices.public(d).items() if k in
-                             ("id", "name", "kind", "label", "control", "status", "host")}
-                            for d in list(devices._devices.values())]}
+                             ("id", "name", "kind", "label", "control", "status", "host")} | {"can": [{k: c[k] for k in ("key", "label", "type", "value", "min", "max", "options") if c.get(k) is not None} for c in devices.controls_of(d)][:40]}
+                            for d in [*devices._devices.values(), *(devices.get(x["id"]) for x in await devices.pc())]]}
 
     async def device_control(a, t):
         import devices
-        d = devices._devices.get(str(a["device_id"]))
+        await devices.pc()
+        d = devices.get(str(a["device_id"]))
         if not d:
             return {"error": "unknown device id — call devices_list first"}
-        res = await devices.control(d, str(a["action"])[:40], a.get("params") if isinstance(a.get("params"), dict) else {})
+        p = dict(a["params"]) if isinstance(a.get("params"), dict) else {}
+        try:
+            if "value" in p:
+                p["value"] = devices.outside(p["value"])
+            key = str(a["action"])[:120]
+            c = next((c for c in devices.controls_of(d) if c["key"] == key), None)
+            if c and c["type"] == "toggle" and not isinstance(p.get("value"), bool):
+                raise ValueError('this one needs params {"value": true} or {"value": false}')
+            res = await devices.press(d, key, p.get("value"), yes=True) if c else await devices.control(d, key, p)      # device_tier has asked already
+        except ValueError as e:
+            return {"device": d["name"], "ok": False, "error": str(e)}
         try:
             await devices.refresh(d["id"])
         except Exception:
             pass
+        if not res.get("ok") and not res.get("error"):
+            res["error"] = res.get("say") or "it did not work and the device gave no reason"
         return {"device": d["name"], **res}
 
     def device_tier(a):
-        act = (str(a.get("action", "")) + " " + str((a.get("params") or {}).get("service", ""))).lower()
-        if re.search(r"unlock|open_cover|open\b|disarm|alarm|publish", act):
+        """By what the order does, not by its word: "off" unlocks an ESPHome lock."""
+        import devices
+        import devicesafe
+        act = str(a.get("action", ""))[:120]
+        p = a.get("params") if isinstance(a.get("params"), dict) else {}
+        if re.search(r"unlock|open_cover|open\b|disarm|alarm|publish", f"{act} {p.get('service', '')}".lower()):
             return "destructive"
-        return "action"
+        d = devices.get(str(a.get("device_id")))
+        own = next((c for c in devices.controls_of(d) if c["key"] == act), None) if d else None
+        unknown = d is None and str(a.get("device_id")).startswith("pc-") or d and own is None and (d["kind"] == "pc" or d["kind"] in devices.devdrive.DRIVERS)      # nothing read yet: BUCS can't say what it does
+        if own:                                                     # controls_of has asked devicesafe already, with the right entity or channel
+            return "destructive" if own.get("ask") or own["type"] == "toggle" and own["key"] == "power" and p.get("value") is False else "action"
+        return "destructive" if unknown or d and devicesafe.asks(d, act, p) else "action"
 
     def disaster_events(a, t):
         d = state.get("disaster")
@@ -661,7 +686,7 @@ def builtin_tools(state: dict, memory=None, folders_fn=lambda: []) -> list[Tool]
         Tool("calendar_upcoming", "Upcoming Google Calendar events (if the calendar is connected).",
              S({"limit": {"type": "integer", "minimum": 1, "maximum": 30}}), "read", calendar),
         Tool("devices_list", "Smart-home / LAN devices registered in BUCS with their live status.", S({}), "read", devices_list),
-        Tool("device_control", "Control a registered device (on/off/toggle/brightness…). Unlock/open/disarm need approval.",
+        Tool("device_control", "Control a registered device. devices_list says what each one can do: use a key from its 'can' as the action and {'value': …} as params (volume, input, mute, show, print_text…). What matters needs approval.",
              S({"device_id": st, "action": st, "params": {"type": "object"}}, ["device_id", "action"]), "action",
              device_control, tier_fn=device_tier),
         Tool("disaster_events", "Live disaster / outage events (USGS, GDACS, NASA EONET, NDMA, status pages), nearest first.",

@@ -114,6 +114,11 @@ MDNS_TYPES = {
     "_wled._tcp.local":           ("wled", "WLED"),
     "_home-assistant._tcp.local": ("homeassistant", "Home Assistant"),
     "_mqtt._tcp.local":           ("mqtt", "MQTT broker"),
+    "_ipp._tcp.local":           ("printer", "Printer"),
+    "_printer._tcp.local":       ("printer", "Printer"),
+    "_androidtvremote2._tcp.local": ("androidtv", "Android TV"),
+    "_airplay._tcp.local":       ("airplay", "AirPlay device"),
+    "_sonos._tcp.local":         ("dlna", "Sonos speaker"),
     "_http._tcp.local":           ("http", "HTTP device"),
 }
 
@@ -307,8 +312,10 @@ def classify_ssdp(h: dict, desc: dict | None = None) -> tuple[str, str]:
                      desc.get("modelName", "")]).lower()
     if "hue-bridgeid" in h or "ipbridge" in blob or "philips hue" in blob:
         return "hue", "Philips Hue bridge"
-    if "mediarenderer" in blob or "mediaserver" in blob or "dial" in blob:
-        return "dlna", "DLNA / UPnP media"
+    if "mediarenderer" in blob or "dial" in blob:
+        return "dlna", "Screen or speaker (DLNA)"
+    if "mediaserver" in blob:
+        return "upnp", "Media library (DLNA server)"
     if "internetgatewaydevice" in blob:
         return "upnp", "Router (UPnP IGD)"
     if "wled" in blob:
@@ -383,7 +390,7 @@ def ssdp_scan(timeout: float = 3.0, describe: int = 15) -> list[dict]:
             port = (urlsplit(loc).port or 0) if loc.startswith("http") else 0
         except ValueError:
             port = 0
-        found.append({"kind": kind, "label": label, "via": "ssdp", "host": ent["host"], "port": port,
+        found.append({"kind": kind, "label": label, "via": "ssdp", "host": ent["host"], "port": port, **({"location": loc} if kind == "dlna" and loc.startswith("http") else {}),
                       "name": (desc.get("friendlyName") or h.get("server") or ent["host"])[:80],
                       "model": " ".join(x for x in (desc.get("manufacturer"), desc.get("modelName")) if x)[:60],
                       "service": (desc.get("deviceType") or "")[:80]})

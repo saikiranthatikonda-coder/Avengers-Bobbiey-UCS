@@ -392,7 +392,7 @@ class Site(unittest.TestCase):
     def test_explorer_uses_real_screenshots(self):
         js = read("docs/assets/bucs-site.js")
         shots = re.findall(r'^    \["[^"]+", "(\w+)", (?:"#|[A-Z]{2},)', js, re.M)
-        self.assertEqual(len(shots), 16)
+        self.assertEqual(len(shots), 17)
         for f in shots:
             self.assertTrue((ROOT / f"docs/assets/readme/{f}.jpg").exists(), f)
 

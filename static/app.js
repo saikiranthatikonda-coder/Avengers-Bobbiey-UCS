@@ -23,9 +23,9 @@
   for (const ev of ["click", "change", "submit"]) window.addEventListener(ev, seen, true);
   async function refusal(r) {
     let d = null; try { d = await r.json(); } catch (e) { return r.ok ? "" : `HTTP ${r.status}`; }
-    if (r.ok && !(d && d.ok === false)) return "";
-    const w = d && (d.error || d.detail || d.message);
-    return String((Array.isArray(w) ? (w[0] || {}).msg : w) || (r.ok ? "BUCS refused this without a reason." : `HTTP ${r.status}`));
+    if (r.ok && !(d && d.ok === false) || d && d.ask) return "";                       // a question is no refusal: the section asks it
+    const w = d && (d.error || d.detail || d.message || d.say || d.reason || d.summary || d.text);
+    return String((Array.isArray(w) ? (w[0] || {}).msg : w) || (r.ok ? "It did not work, and the part that tried did not say why. Try it once more." : `HTTP ${r.status}`));
   }
   const told = (by, why) => [by.isConnected && by.closest(".ss-shell, section, .panel, dialog, [role=dialog]"), document.getElementById("modal-body"), document.getElementById("alert-stack")]
     .some(x => x && x.getClientRects().length && x.textContent.includes(why.slice(0, 60)));

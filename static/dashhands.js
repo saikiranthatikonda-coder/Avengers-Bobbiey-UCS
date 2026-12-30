@@ -8,7 +8,7 @@
   const place = t => (typeof DASH_TARGETS !== "undefined" && DASH_TARGETS[t] && document.querySelector(DASH_TARGETS[t])) || null;      // eslint-disable-line no-undef
   const boxOf = el => el && (el.closest("#weather-card") || el.closest(".ss-shell") || el.closest("section.panel, [id$='-mount'], .bs-card") || el);
   const seen = e => !e.disabled && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden" && !e.closest("[aria-hidden=true]");
-  const OWN = /\b(approve|allow|authori[sz]e|grant|autopilot)\b/i, WEIGHTY = /\b(delete|remove|erase|clear|reset|wipe|send|pay|buy|purchase|publish|post|ship|deploy|install|uninstall|restart|reboot|shut ?down|log ?out|sign ?out|disconnect|revoke|unlink|call|dial|emergency|transfer|rotate|forget)\b/i;
+  const OWN = /\b(approve|allow|authori[sz]e|grant|autopilot)\b/i, WEIGHTY = /\b(delete|remove|erase|clear|reset|wipe|send|pay|buy|purchase|publish|post|ship|deploy|install|uninstall|restart|reboot|shut ?down|log ?out|sign ?out|disconnect|revoke|unlink|call|dial|emergency|transfer|rotate|forget|unlock|disarm|print)\b/i;
   const labelOf = e => (e.labels && e.labels[0] && e.labels[0].innerText) || "";
   const shown = e => (e.innerText || "").replace(/\s+/g, " ").trim();
   function names(e) {
@@ -99,7 +99,7 @@
     if (f.rival) return { ok: false, error: `Which one: ${f.name}, or ${f.rival}?` };
     const e = f.e;
     if (m.do === "open") { flash(box); return { ok: true, say: "Here it is." }; }
-    if (e.closest("[data-own]") || OWN.test(f.name)) return { ok: false, error: `“${f.name}” is your own click: I don't press that one.` };
+    if (e.closest("[data-own], [role=alertdialog]") || OWN.test(f.name)) return { ok: false, error: `“${f.name}” is your own click: I don't press that one.` };
     if (m.far && /^(press|on|off|choose)$/.test(m.do) && several(controls(box), e, m.name || m.text)) return { ok: false, error: `There are several “${f.name}” there. Press the right one at the PC.` };
     if (m.far && m.do !== "type" && FAR.test(names(e).join(" "))) return { ok: false, error: AT_PC };
     if ((m.do === "press" || m.do === "choose" && !e.matches("select")) && !m.sure && WEIGHTY.test(f.name)) return { ok: false, needs: f.name };

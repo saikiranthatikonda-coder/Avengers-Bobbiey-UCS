@@ -5,6 +5,24 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-30 — v10.9.0 · buttons that really control your screens, televisions, speakers and printers
+- **Real controls for connected devices**, in DEVICES and in ALL DEVICES. Each device shows only what it says it can do, and nothing changes on the page before the device has answered.
+  - **Screens and televisions:** Samsung signage displays (QBR, QMR, OMR and similar) and Samsung TVs, LG, Sony, Android TV and Google TV, Chromecast, and any screen or speaker with DLNA. Power, volume, mute, input, apps, arrows, brightness, and showing a picture, a film or a web address, as far as the device offers it.
+  - **Printers:** print a test page, a text or a file, with copies, colour, both sides and paper. Toner, paper and faults in plain words. BUCS says how much it prints before it does.
+  - **This PC:** exact volume, the brightness of its own screen, and for monitors that allow it brightness, contrast, input and power. With two screens: arrange them and move a window over. A new input goes back by itself after 15 seconds if you don't keep it.
+- **BUCS finds out what a device really is.** A printer that was added as a web device, or a display that was only "there", gets its own buttons by itself.
+- **Say it:** "mute the living room TV", "volume of the bedroom TV to 30", "brightness 40", "switch the TV to HDMI 2", "print a test page". The agents have the same controls.
+- **No more "refused without a reason".** What did not work says why, and what helps.
+- **BUCS judges what an order does, not its word.** With locks and gates connected through ESPHome, "off" unlocked and "on" opened, and an agent could do that without asking you. Now BUCS asks. The buttons there are called LOCK and UNLOCK.
+- **What is behind a plug?** Say it once under EDIT: a lamp needs no question, a geyser asks each time, a room heater can only be switched off from afar, and for gas and medical devices BUCS only reads.
+- A second computer that joined with the access code reported nothing and still said that all is well. It works now, and says so when it is refused.
+- Philips Hue bridges with newer software, which answer only over a secure connection, work again.
+- **An agent never answers BUCS's own question.** YES, DO IT under a device is your click alone.
+- **SEE AND ASK means see and ask.** With a hand-made request, a phone without FULL CONTROL could still make an agent switch a device. That door is closed.
+- A phone or a second computer that is refused always hears why. About one refusal in 140 got lost on Windows and looked like "no connection".
+- BUCS starts and controls devices with Python 3.10 too, as some Macs and Linux computers have it.
+- All of this was tested with devices that a program imitates, not with every model. If a button does not do what it says on yours, tell us the model.
+
 ## 2026-12-29 — v10.8.0 · all your devices are one system
 - **ALL DEVICES.** Every computer, phone, camera and smart device in one place, each one once: on or off, battery, processor, memory, disk, and the buttons that work for it. The same list is on the phone.
   - Two entries with the same name are joined only when Tailscale proves it, or when you say so at the PC.

@@ -398,3 +398,9 @@ phone|connect my phone
 phone|stop ringing my phone
 AI|which phone should I buy
 AI|find my phone number in the contacts
+AI/devices|mute the living room tv
+AI/devices|turn off the samsung display
+AI/devices|open youtube on the tv
+AI/devices|volume up on the tv
+AI/devices|print a test page
+AI/devices|make the bedroom tv louder

@@ -112,7 +112,9 @@ class Together:
             p = devices.public(d)
             s = p.get("status") or {}
             out.append({"id": tag("dev", d["id"]), "where": "devices", "kind": "smart", "name": d.get("name") or p.get("label") or "device", "state": {True: "on", False: "off"}.get(s.get("online"), "unknown"),
-                        "seen_s": None, "label": str(p.get("label") or "")[:40], "control": bool(p.get("control"))})
+                        "seen_s": None, "label": str(p.get("label") or "").split(" (")[0][:40], "control": bool(p.get("control")), "dev": d["id"], "controls": p.get("controls") or []})
+        for p in devices.pc_public():
+            out.append({"id": tag("own", p["id"]), "where": "devices", "kind": "screen", "name": p["name"], "state": "on", "seen_s": None, "label": "This PC", "control": p["control"], "dev": p["id"], "controls": p["controls"]})
         old = self.now() - self.tail_ts > 120                     # what Tailscale said long ago is no news
         for p in self.tail.get("peers") or []:
             out.append({"id": tag("tail", p["id"]), "where": "tailscale", "kind": p["kind"], "name": p["name"], "state": "unknown" if old else "on" if p["online"] else "off", "seen_s": None, "os": p["os"], "ips": p["ips"]})
@@ -148,7 +150,7 @@ class Together:
         out, ask = [], []
         for g in groups:
             first = g[0]                                         # the richest one: fleet, then phone, comes first in _parts
-            m = {k: next((q[k] for q in g if q.get(k) not in (None, "", [])), None) for k in ("battery", "charging", "disk", "mem", "cpu", "gpu", "net", "os", "label", "control", "models", "ring", "rings")}
+            m = {k: next((q[k] for q in g if q.get(k) not in (None, "", [])), None) for k in ("battery", "charging", "disk", "mem", "cpu", "gpu", "net", "os", "label", "control", "models", "ring", "rings", "dev", "controls")}
             live = [q["state"] for q in g if q["where"] != "tailscale"] or [first["state"]]
             m.update(id=first["id"], name=first["name"], kind=first["kind"], seen_s=first["seen_s"], state=next((s for s in ("on", "away", "off") if s in live), "unknown"),
                      parts=[q["where"] for q in g], agent=any(q["where"] in ("fleet", "phone", "mesh", "devices") for q in g), keys=[key[q["id"]] for q in g])
@@ -158,7 +160,7 @@ class Together:
                 if a["kind"] in ("pc", "computer", "phone") and b["kind"] in ("computer", "phone") and a["parts"][0] != b["parts"][0] and _norm(a["name"]) and _norm(a["name"]) == _norm(b["name"]) \
                         and not any(tuple(sorted((x, y))) in apart for x in a["keys"] for y in b["keys"]):
                     ask.append({"a": a["id"], "b": b["id"], "name": a["name"], "parts": [a["parts"][0], b["parts"][0]]})
-        order = {"pc": 0, "computer": 1, "phone": 2, "camera": 3, "smart": 4}
+        order = {"pc": 0, "screen": 1, "computer": 2, "phone": 3, "camera": 4, "smart": 5}
         out.sort(key=lambda m: (order.get(m["kind"], 9), m["state"] != "on", str(m["name"]).lower()))
         return out, ask[:3]
 
@@ -195,8 +197,9 @@ class Together:
         for m in ms:
             low = [w for w, bad in (("battery low", m["state"] == "on" and m["battery"] is not None and m["battery"] <= LOW_BAT and not m["charging"]), ("disk nearly full", (m["disk"] or 0) >= FULL_DISK), ("offline", m["state"] == "off" and m["agent"])) if bad]
             d = {k: m[k] for k in ("id", "name", "kind", "state", "seen_s", "battery", "charging", "disk", "mem", "cpu", "gpu", "net", "os", "label", "control", "rings")}
-            d.update(models=len(m["models"] or []), parts=m["parts"], look=low, can=self.can(m))
+            d.update(models=len(m["models"] or []), parts=m["parts"], look=low, can=self.can(m), dev=m.get("dev"), controls=m.get("controls") or [])
             if not full:
+                d.update(dev=None, controls=[])
                 n += m["kind"] == "phone"
                 d = {**d, "can": [], "net": None, **({"id": f"phone:{n}", "name": "a phone" if n == 1 else f"phone {n}", "battery": None, "charging": None, "disk": None, "mem": None, "rings": "", "look": []} if m["kind"] == "phone" else {})}
             out.append(d)
@@ -204,7 +207,7 @@ class Together:
         known = {d.get("host") for d in devices._devices.values()}
         found = sum(1 for i in devices._discovery.get("items", []) if i.get("host") not in known)
         return {"ok": True, "full": full, "devices": out, "ask": ask if full else [], "found": found, "tailscale": bool(self.tail.get("ok")),
-                "totals": {"all": len(out), "on": sum(d["state"] == "on" for d in out), "off": sum(d["state"] == "off" for d in out), "look": sum(bool(d["look"]) for d in out)}}
+                "totals": {"all": sum(d["kind"] != "screen" for d in out), "on": sum(d["state"] == "on" and d["kind"] != "screen" for d in out), "off": sum(d["state"] == "off" for d in out), "look": sum(bool(d["look"]) for d in out)}}
 
     @staticmethod
     def can(m: dict) -> list[dict]:
@@ -216,8 +219,9 @@ class Together:
             return [{"label": "LOCK IT", "say": "lock the computer"}, {"label": "HOW IS IT?", "say": "how is my computer doing?"}]
         if m["kind"] == "camera":
             return [{"label": "SEE IT", "do": "go", "id": "mesh"}]
-        if m["kind"] == "smart":
-            return [{"label": "OPEN", "do": "go", "id": "devices"}]
+        if m["kind"] in ("smart", "screen"):
+            import devspeak
+            return devspeak.sentences(m, devspeak.all_devices()) + [{"label": "ALL ITS BUTTONS" if m.get("controls") else "OPEN", "do": "go", "id": "devices"}]
         return [{"label": "CONNECT IT", "do": "go", "id": "fleet"}] if m["parts"] == ["tailscale"] and m["kind"] == "computer" else []
 
 
@@ -269,12 +273,13 @@ def _aged(m: dict) -> str:
     return f" ({'%d minutes' % max(1, round(s / 60)) if s < 5400 else '%d hours' % round(s / 3600) if s < 172800 else '%d days' % round(s / 86400)} ago)"
 
 
-NAMES = {"phone": ("phone", "phones"), "computer": ("computer", "computers"), "camera": ("camera", "cameras"), "smart": ("smart device", "smart devices"), "": ("device", "devices")}
+NAMES = {"phone": ("phone", "phones"), "computer": ("computer", "computers"), "camera": ("camera", "cameras"), "smart": ("smart device", "smart devices"), "screen": ("screen of this PC", "screens of this PC"), "": ("device", "devices")}
 
 
 def tell(want: dict, ms: list[dict]) -> dict:
     """The answer from what is known now, in one or two sentences, and the devices it is about. Nothing is guessed: who told nothing is named."""
     k = want["kind"]
+    ms = [m for m in ms if m["kind"] != "screen"]              # the screens of this PC are part of it, not devices to count
     ms = [m for m in ms if not k or m["kind"] == k or k == "computer" and m["kind"] == "pc"]
     one, many = NAMES[k]
     if not ms:
