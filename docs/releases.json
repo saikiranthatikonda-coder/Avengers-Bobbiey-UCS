@@ -1,16 +1,13 @@
 {
   "kind": "bucs-release",
-  "version": "10.8.0",
+  "version": "10.9.0",
   "date": "2026-12-30",
-  "commit": "9d5fa50",
+  "commit": "c21cfe1",
   "notes": [
-    "All your devices as one system: every computer, phone and smart device in one list, one list of shared tasks, and pages, texts and files that go from one to the other.",
-    "What the phone can't do, your PC does: press a section's buttons from the app and they run on your PC (needs FULL CONTROL).",
-    "The Android app: SIDEKICK in every app, one scan connects the phone, a scam check, and an AI model that runs on the phone itself. The camera works in the full sections. Install the new app once, with the QR code in MOBILE COMMAND.",
-    "Safer: a phone without FULL CONTROL can only see and ask, and AUTOPILOT never covers a task that came from a phone."
+    "Buttons that really control your screens, televisions, speakers and printers. BUCS asks before it matters, says why when something did not work, and an agent never answers its question."
   ],
-  "url": "releases/bucs-10.8.0.zip",
-  "sha256": "19a6dcf5026e7349b736e9d806d2b794a257579284af26f0db66b16e4c855674",
-  "size": 3194116,
-  "sig": "wIbZzrRRSTi6C47LNzsR5Ki0Fi8jCoifKrhErMJRp5GzhUco7pfdle3ecYUQ3MozvPomlKSAbaeRLfxQHvHSCA"
+  "url": "releases/bucs-10.9.0.zip",
+  "sha256": "853c1e7365cb345a0a37ba617ad8d032e9f1d695b6b2e5a0d35b16c930f45c5b",
+  "size": 3352598,
+  "sig": "E4CRXzuIGrGM3nGrUNcgqRwVddJ1yyWFFUjHIvd8G38sJ76CN09XDrJJv1NUMVBI4KJY6l_rQOtxTjMx8JuBCg"
 }
