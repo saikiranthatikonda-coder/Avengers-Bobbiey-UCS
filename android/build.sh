@@ -7,8 +7,8 @@ BT=$(ls -d "$ANDROID_HOME"/build-tools/3[5-9]* | sort -V | tail -1); PF=$(ls -d 
 VERSION=$(tr -d '[:space:]' < ../VERSION); CODE=$(echo "$VERSION" | awk -F. '{print $1*10000+$2*100+$3}'); echo "BUCS $VERSION ($CODE) · $(basename "$BT") · $(basename "$PF")"
 # letters (Open Font License, licence texts included), land shapes, and the list of sections as the PC defines it
 F=https://raw.githubusercontent.com/google/fonts/main/ofl
-curl -fsSL "$F/orbitron/Orbitron%5Bwght%5D.ttf" -o "$OUT/assets/orbitron-all.ttf"; curl -fsSL "$F/orbitron/OFL.txt" -o "$OUT/assets/orbitron-OFL.txt"
-curl -fsSL "$F/rajdhani/Rajdhani-Medium.ttf" -o "$OUT/assets/rajdhani-medium.ttf"; curl -fsSL "$F/rajdhani/Rajdhani-Bold.ttf" -o "$OUT/assets/rajdhani-bold.ttf"; curl -fsSL "$F/rajdhani/OFL.txt" -o "$OUT/assets/rajdhani-OFL.txt"
+curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 "$F/orbitron/Orbitron%5Bwght%5D.ttf" -o "$OUT/assets/orbitron-all.ttf"; curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 "$F/orbitron/OFL.txt" -o "$OUT/assets/orbitron-OFL.txt"
+curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 "$F/rajdhani/Rajdhani-Medium.ttf" -o "$OUT/assets/rajdhani-medium.ttf"; curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 "$F/rajdhani/Rajdhani-Bold.ttf" -o "$OUT/assets/rajdhani-bold.ttf"; curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 "$F/rajdhani/OFL.txt" -o "$OUT/assets/rajdhani-OFL.txt"
 python3 -m fontTools.varLib.instancer "$OUT/assets/orbitron-all.ttf" wght=700 -o "$OUT/assets/orbitron.ttf" -q; rm "$OUT/assets/orbitron-all.ttf"
 cp notices.txt "$OUT/assets/notices.txt"; cp ../static/vendor/land-110m.json "$OUT/assets/land.json"; (cd .. && python3 -c "import json, mobilesections as m; print(json.dumps(m.listing()))") > "$OUT/assets/sections.json"
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"

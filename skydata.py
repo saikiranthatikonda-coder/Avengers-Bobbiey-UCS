@@ -829,6 +829,9 @@ def _day(rows: list[dict], day0: float, lat: float, lon: float) -> dict:
             "precipitation_sum": round(sum(mm), 1) if mm else None, "uv_index_max": top("uv_index"), "sunrise": up, "sunset": down, "wind_speed_10m_max": top("wind_speed_10m")}
 
 
+SOON = 4.0                                                               # seconds the first source has for itself
+
+
 async def forecast(lat: float, lon: float, p: dict, wait: float | None = None) -> dict:
     now, unix = time.time(), p.get("timeformat") == "unixtime"
     name = await asyncio.to_thread(zone, lat, lon) if p.get("timezone") == "auto" else "Etc/GMT"
@@ -848,14 +851,26 @@ async def forecast(lat: float, lon: float, p: dict, wait: float | None = None) -
         if t is not None:
             t.add_done_callback(lambda t: t.cancelled() or t.exception())      # looked at below, or not needed any more
     by = PAGES["forecast"][0]
-    try:
-        rows = await hours(lat, lon, a, min(b, now + 7.2 * 86400), wait)
-    except Silent:
-        try:
-            rows, by = await alone(lat, lon, a, b, wait), MODELS["noaa"]["name"]
-        except Silent:
+    first = asyncio.ensure_future(hours(lat, lon, a, min(b, now + 7.2 * 86400), wait))
+    first.add_done_callback(lambda t: t.cancelled() or t.exception())
+    await asyncio.wait({first}, timeout=SOON)                            # after that the second source starts beside the first
+    if first.done() and not first.exception():
+        rows = first.result()
+    else:
+        second = asyncio.ensure_future(alone(lat, lon, a, b, wait))
+        second.add_done_callback(lambda t: t.cancelled() or t.exception())
+        left = {first, second}
+        rows = None
+        while left and rows is None:
+            done, left = await asyncio.wait(left, return_when=asyncio.FIRST_COMPLETED)
+            for t in (first, second):
+                if t in done and rows is None and not t.exception():
+                    rows, by = t.result(), by if t is first else MODELS["noaa"]["name"]
+        if rows is None:
+            if not isinstance(e := first.exception(), Silent):
+                raise e
             if want is None:
-                raise
+                raise e
             rows = []                                                    # the airport alone still says what it is like now
     if more is not None:
         try:

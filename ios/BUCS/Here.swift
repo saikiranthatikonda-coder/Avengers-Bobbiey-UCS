@@ -12,7 +12,7 @@ import Foundation
         var out: [String: Any] = ["ok": true, "key": key, "as_of": stamp("HH:mm:ss", Date()), "source": "this phone"]
         switch key {
         case "p_phone": out["blocks"] = [Phone.figures().raw!]
-        case "p_weather": out["source"] = "NOAA GFS"; out["blocks"] = try await weather()
+        case "p_weather": let (b, age) = try await weather(); out["source"] = "NOAA GFS" + (age.isEmpty ? "" : ", read " + age); out["blocks"] = b
         case "p_news": out["source"] = "Google News"; out["blocks"] = [rows("", try await news("https://news.google.com/rss?" + local()))]
         case "p_quakes": out["source"] = "USGS"; out["blocks"] = try await quakes()
         case "p_agenda": out["source"] = "this phone's calendar"; let a = try await events(7); out["blocks"] = a.isEmpty ? [text("Nothing in the next seven days.")] : [rows("next seven days", a)]
@@ -45,13 +45,25 @@ import Foundation
     static func forecast() async throws -> (J, Double, Double) {
         let p = try await Place.me.now()
         let now = Int(Date().timeIntervalSince1970), off = TimeZone.current.secondsFromGMT()
-        guard let s = Sky.read(String(decoding: try await Net.open(Sky.url(p.lat, p.lon, now, off)), as: UTF8.self), p.lat, p.lon, now, off) else { throw URLError(.cannotParseResponse) }
-        let d: [String: Any] = ["current": ["temperature_2m": s.temp, "apparent_temperature": s.feels, "relative_humidity_2m": s.humidity.rounded(), "wind_speed_10m": s.wind, "weather_code": s.code],
+        // a forecast covers seven days: when the source is silent, the last one still says what it is like now
+        let my = UserDefaults.standard, box = "\(Int((p.lat * 2).rounded())),\(Int((p.lon * 2).rounded()))"; var at = my.integer(forKey: "sky_at"), got: Sky?
+        let kept = my.string(forKey: "sky_box") == box && at <= now && now - at < 86400 ? my.string(forKey: "sky") ?? "" : ""
+        if now - at >= 1800 || kept.isEmpty {
+            do {
+                let t = String(decoding: try await Net.open(Sky.url(p.lat, p.lon, now, off)), as: UTF8.self)
+                got = Sky.read(t, p.lat, p.lon, now, off)
+                if got != nil { at = now; my.set(t, forKey: "sky"); my.set(box, forKey: "sky_box"); my.set(now, forKey: "sky_at") }
+            } catch { if kept.isEmpty { throw error } }
+        }
+        if got == nil { got = Sky.read(kept, p.lat, p.lon, now, off) }
+        guard let s = got else { throw URLError(.cannotParseResponse) }
+        let h = (now - at) / 3600
+        let d: [String: Any] = ["age": h < 1 ? "" : h == 1 ? "1 hour ago" : "\(h) hours ago", "current": ["temperature_2m": s.temp, "apparent_temperature": s.feels, "relative_humidity_2m": s.humidity.rounded(), "wind_speed_10m": s.wind, "weather_code": s.code],
             "daily": ["time": s.days.map(\.date), "weather_code": s.days.map(\.code), "temperature_2m_max": s.days.map(\.high), "temperature_2m_min": s.days.map(\.low), "precipitation_probability_max": s.days.map(\.chance), "sunrise": s.days.map(\.up), "sunset": s.days.map(\.down)]]
         return (J(d), p.lat, p.lon)
     }
     static func deg(_ j: J) -> String { j.num.map { "\(Int($0.rounded()))" } ?? "?" }
-    private static func weather() async throws -> [[String: Any]] {
+    private static func weather() async throws -> ([[String: Any]], String) {
         let (d, lat, lon) = try await forecast(), n = d["current"], y = d["daily"], rain = y["precipitation_probability_max"]
         var f = [fig("now", deg(n["temperature_2m"]) + " °C"), fig("sky", sky(n["weather_code"])), fig("feels like", deg(n["apparent_temperature"]) + " °C"), share("humidity", n["relative_humidity_2m"]), share("rain today", rain[0]), fig("wind", deg(n["wind_speed_10m"]) + " km/h"), fig("sunrise", String(y["sunrise"][0].str.suffix(5))), fig("sunset", String(y["sunset"][0].str.suffix(5)))]
         if let b = try? await Net.open(Sky.air(lat, lon)), let q = Sky.index(String(decoding: b, as: UTF8.self), Int(Date().timeIntervalSince1970)) { f.append(fig("air quality (US)", "\(q)")) }
@@ -60,7 +72,7 @@ import Foundation
             let r = rain[i]
             return row(i == 0 ? "Today" : iso.date(from: t.str).map { stamp("EEEE", $0, zone: zone) } ?? t.str, sky(y["weather_code"][i]) + (r.has ? " · rain \(r.int)%" : ""), tag: "\(deg(y["temperature_2m_max"][i]))° / \(deg(y["temperature_2m_min"][i]))°", tone: r.int > 60 ? "warn" : "")
         }
-        return [["t": "figures", "title": "", "items": f], rows("seven days", days)]
+        return ([["t": "figures", "title": "", "items": f], rows("seven days", days)], d["age"].str)
     }
 
     // ── headlines and earthquakes ──

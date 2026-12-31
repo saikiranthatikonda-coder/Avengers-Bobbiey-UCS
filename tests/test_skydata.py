@@ -225,5 +225,36 @@ class Clouds(unittest.TestCase):
         self.assertEqual((len(asked), asked[1]["latitude"]), (2, 18.52))
 
 
+class TwoSources(unittest.TestCase):
+    """The first source was gone for minutes on the day this was written: the second one starts beside it, and nobody waits for a time-out."""
+    ROW = {"t": 1798700400, "temperature_2m": 21.0, "precipitation": 0.0, "cloud_cover": 5}
+
+    def ask(self, first, second):
+        async def go():
+            with mock.patch.multiple(sky, SOON=.05, hours=first, alone=second, zone=lambda a, b: "Etc/GMT"), mock.patch("time.time", lambda: 1798700400.0):
+                return await sky.forecast(50.0, 8.0, {"hourly": "temperature_2m", "runs": False}, 5.0)
+        return asyncio.run(go())
+
+    def source(self, wait, temp):
+        async def f(*a, **k):
+            await asyncio.sleep(wait)
+            if temp is None:
+                raise sky.Silent("no answer")
+            return [{**self.ROW, "temperature_2m": temp}]
+        return f
+
+    def test_who_answers(self):
+        for first, second, temp, by in (((0, 1.0), (0, 2.0), 1.0, sky.PAGES["forecast"][0]), ((3, 1.0), (0, 2.0), 2.0, sky.MODELS["noaa"]["name"]), ((0, None), (.1, 2.0), 2.0, sky.MODELS["noaa"]["name"]),
+                                        ((.15, 1.0), (0, None), 1.0, sky.PAGES["forecast"][0]), ((.1, 1.0), (.6, 2.0), 1.0, sky.PAGES["forecast"][0])):
+            t = time.monotonic()
+            d = self.ask(self.source(*first), self.source(*second))
+            self.assertEqual((d["hourly"]["temperature_2m"], d["by"]), ([temp], by), (first, second))
+            self.assertLess(time.monotonic() - t, 2)
+
+    def test_nobody_answers(self):
+        with self.assertRaises(sky.Silent):
+            self.ask(self.source(0, None), self.source(.1, None))
+
+
 if __name__ == "__main__":
     unittest.main()

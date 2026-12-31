@@ -14,7 +14,7 @@ were reconstructed from git history. See `git log` for full detail.
   - The weather now says which airport measured it and how far away that is. Without one nearby it is the model's value, and BUCS says so.
   - ODDS works at once, without a choice of access.
   - Thunderstorms are known only when an airport nearby reports one. The chance of rain is the share of 31 model runs that bring rain. For places in the tropics it can differ noticeably from what other services show.
-  - The apps for Android and iPhone work out their own forecast from the same NOAA data.
+  - The apps for Android and iPhone work out their own forecast from the same NOAA data. When that source is silent, they use the last forecast of the past 24 hours and say how old it is. On the PC a second source steps in after 4 seconds.
 
 ## 2026-12-31 — v11.0.1 · free cloud models that answer
 - **Your free OpenRouter questions belong to you.** An account without credit gets 50 free questions a day, for all free models together. BUCS's own background work used them up, and then every model looked broken. Now a free model answers only what you ask. Background work goes to your local model or to Claude.

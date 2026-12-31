@@ -89,15 +89,19 @@ final class Here {
     }
     private static String sky(int c) { return c == 0 ? "clear" : c <= 2 ? "partly cloudy" : c == 3 ? "cloudy" : c <= 48 ? "fog" : c <= 57 ? "drizzle" : c <= 67 ? "rain" : c <= 77 ? "snow" : c <= 82 ? "showers" : c <= 86 ? "snow showers" : "thunderstorm"; }
     static JSONObject forecast() throws Missing, IOException, JSONException {
-        double[] p = place(); long now = System.currentTimeMillis() / 1000; TimeZone z = TimeZone.getDefault(); Sky s;
-        try { s = Sky.read(new String(Net.open(Sky.url(p[0], p[1], now, z)), StandardCharsets.UTF_8), p[0], p[1], now, z); } catch (IllegalArgumentException e) { throw new IOException(e.getMessage()); }
+        double[] p = place(); long now = System.currentTimeMillis() / 1000, at = Net.P.getLong("sky_at", 0); TimeZone z = TimeZone.getDefault(); Sky s = null;
+        String box = Math.round(p[0] * 2) + "," + Math.round(p[1] * 2), kept = box.equals(Net.P.getString("sky_box", "")) && at <= now && now - at < 86400 ? Net.P.getString("sky", "") : "";      // a forecast covers seven days: when the source is silent, the last one still says what it is like now
+        if (now - at >= 1800 || kept.isEmpty()) try {
+            String t = new String(Net.open(Sky.url(p[0], p[1], now, z)), StandardCharsets.UTF_8); s = Sky.read(t, p[0], p[1], now, z); at = now; Net.P.edit().putString("sky", t).putString("sky_box", box).putLong("sky_at", now).apply();
+        } catch (IOException | IllegalArgumentException e) { if (kept.isEmpty()) throw new IOException(e.getMessage()); }
+        try { if (s == null) s = Sky.read(kept, p[0], p[1], now, z); } catch (IllegalArgumentException e) { throw new IOException(e.getMessage()); }
         JSONArray t = new JSONArray(), c = new JSONArray(), hi = new JSONArray(), lo = new JSONArray(), r = new JSONArray(), up = new JSONArray(), down = new JSONArray();
         for (int i = 0; i < s.date.length; i++) { t.put(s.date[i]); c.put(s.codes[i]); hi.put(s.high[i]); lo.put(s.low[i]); r.put(s.chance[i]); up.put(s.up[i]); down.put(s.down[i]); }
-        return Net.obj("lat", p[0], "lon", p[1], "current", Net.obj("temperature_2m", s.temp, "apparent_temperature", s.feels, "relative_humidity_2m", (int) Math.round(s.humidity), "wind_speed_10m", s.wind, "weather_code", s.code),
+        long h = (now - at) / 3600; return Net.obj("lat", p[0], "lon", p[1], "age", h < 1 ? "" : h == 1 ? "1 hour ago" : h + " hours ago", "current", Net.obj("temperature_2m", s.temp, "apparent_temperature", s.feels, "relative_humidity_2m", (int) Math.round(s.humidity), "wind_speed_10m", s.wind, "weather_code", s.code),
                 "daily", Net.obj("time", t, "weather_code", c, "temperature_2m_max", hi, "temperature_2m_min", lo, "precipitation_probability_max", r, "sunrise", up, "sunset", down));
     }
     private static void weather(JSONObject out, JSONArray b) throws Missing, IOException, JSONException {
-        JSONObject d = forecast(), n = d.getJSONObject("current"), y = d.getJSONObject("daily"); out.put("source", "NOAA GFS"); JSONArray f = new JSONArray(), r = new JSONArray();
+        JSONObject d = forecast(), n = d.getJSONObject("current"), y = d.getJSONObject("daily"); out.put("source", "NOAA GFS" + (d.getString("age").isEmpty() ? "" : ", read " + d.getString("age"))); JSONArray f = new JSONArray(), r = new JSONArray();
         f.put(fig("now", Math.round(n.getDouble("temperature_2m")) + " °C")); f.put(fig("sky", sky(n.getInt("weather_code")))); f.put(fig("feels like", Math.round(n.getDouble("apparent_temperature")) + " °C")); f.put(fig("humidity", n.getInt("relative_humidity_2m"))); f.put(fig("rain today", y.getJSONArray("precipitation_probability_max").optInt(0))); f.put(fig("wind", Math.round(n.getDouble("wind_speed_10m")) + " km/h"));
         if (!y.getJSONArray("sunrise").getString(0).isEmpty()) f.put(fig("sunrise", y.getJSONArray("sunrise").getString(0))); if (!y.getJSONArray("sunset").getString(0).isEmpty()) f.put(fig("sunset", y.getJSONArray("sunset").getString(0)));
         try { int q = Sky.index(new String(Net.open(Sky.air(d.getDouble("lat"), d.getDouble("lon"))), StandardCharsets.UTF_8), System.currentTimeMillis() / 1000); if (q >= 0) { f.put(fig("air quality (US)", q)); f.getJSONObject(f.length() - 1).put("v", String.valueOf(q)).remove("pct"); } } catch (IOException e) { /* the weather is worth showing without it */ }
