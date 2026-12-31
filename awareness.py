@@ -82,6 +82,9 @@ def _brain_and_mic(state) -> str:
     brain = {"llm": "Claude", "local-llm": "a local model (Ollama)"}.get(mode, "offline templates (no AI model connected)")
     if prov:
         brain = f"{prov} (chosen in the LLM switch)"
+        now, why = b.stand_in() if hasattr(b, "stand_in") else ("", "")
+        if why:
+            brain = f"{now}, because {prov} does not answer: {why}"
     mic = ""
     v = state.get("voice")
     if v is not None:

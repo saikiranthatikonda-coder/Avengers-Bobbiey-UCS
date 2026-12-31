@@ -3187,7 +3187,8 @@ function renderModelManager(d, reg) {
   for (const p of provs) {
     const h = p.health;
     const health = h ? (h.ok ? `<span class="llm-ok">✓ ${h.latency_ms} ms</span>`
-      : `<span class="llm-bad" title="${escapeHTML(h.reply || "")}">✕ failed</span>`) : "";
+      : `<span class="llm-bad">✕ failed</span>`) : "";
+    const why = p.note || (h && !h.ok ? h.reply : "");
     const avail = p.available === false ? '<span class="llm-bad">offline</span>' : "";
     const spec = [p.tier.toUpperCase(), p.model, p.api_key ? "key " + p.api_key : ""].filter(Boolean).join(" · ");
     html += `<div class="llm-row${p.active ? " selected" : ""}${p.locked ? " locked" : ""}" data-id="${escapeHTML(p.id)}">
@@ -3195,6 +3196,7 @@ function renderModelManager(d, reg) {
         <span class="mr-name">${escapeHTML(p.name)}</span>
         <span class="mr-spec">${escapeHTML(spec)}</span>
         <span class="llm-meta">${health} ${avail}</span>
+        ${why ? `<span class="llm-why">${escapeHTML(why)}</span>` : ""}
       </div>
       <div class="llm-acts">
         ${p.active ? '<span class="mr-status loaded">ACTIVE</span>'
@@ -3259,7 +3261,7 @@ function renderModelManager(d, reg) {
       msg.textContent = "saved — testing…";
       const t = await _llmPost(`/api/llm/providers/${encodeURIComponent(r.id)}/test`).catch(err => ({ ok: false, error: err.message }));
       msg.textContent = t.ok ? `✓ reachable · ${t.latency_ms} ms` : `✕ ${t.reply || t.error || "no reply"}`;
-      await new Promise(res => setTimeout(res, 1200));          // let the operator read the result
+      await new Promise(res => setTimeout(res, t.ok ? 1200 : 4000));          // let the operator read the result
       reload();
     });
   });
@@ -4180,9 +4182,10 @@ async function refreshRouter() {
       <span class="rt-bar"><i style="width:${pct}%"></i></span>
       <span class="rt-n">${n} · ${pct}%${u.last_ms && u.last_ms[k] != null ? ` · ${u.last_ms[k]} ms` : ""}</span></div>`;
   }).join("") : `<div class="tf-empty">no replies yet this session: ask JARVIS anything</div>`;
+  if (act && act.note) routes.insertAdjacentHTML("afterbegin", `<div class="llm-why">${escapeHTML(act.note)}</div>`);
   provs.innerHTML = (d.providers || []).map(p => `
     <button class="rt-prov${p.active ? " on" : ""}" data-id="${escapeHTML(p.id)}" ${p.locked ? "disabled" : ""}
-      title="${escapeHTML(p.name)}${p.health ? (p.health.ok ? " · ✓ " + p.health.latency_ms + " ms" : " · last test failed") : ""}">
+      title="${escapeHTML(p.name)}${p.health ? (p.health.ok ? " · ✓ " + p.health.latency_ms + " ms" : " · last test failed: " + escapeHTML(p.health.reply || "")) : ""}">
       ${p.health ? (p.health.ok ? "●" : "○") : "◌"} ${escapeHTML(p.name.split(" (")[0])}</button>`).join("");
 }
 $("#rt-provs")?.addEventListener("click", async (e) => {

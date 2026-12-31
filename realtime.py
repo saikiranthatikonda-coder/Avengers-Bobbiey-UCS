@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 
 import intents
 import rights
+from brain import OWN_WORK
 
 SENTENCE_END = re.compile(r"([.!?…])(\s+|$)")
 _MD = [(re.compile(r"```.*?```", re.S), " "), (re.compile(r"`([^`]*)`"), r"\1"),
@@ -246,6 +247,7 @@ class Engine:
     # ── pipeline ──────────────────────────────────────────────────
     async def _run(self, cmd: Command, speak: bool, on_done) -> None:
         CURRENT_CMD.set(cmd)                                   # task-local: this command only
+        OWN_WORK.set(False)                                    # somebody asked, also when the microphone loop passed it on
         try:
             if rights.words(cmd.text, self.state):
                 rights.mark(self.state)

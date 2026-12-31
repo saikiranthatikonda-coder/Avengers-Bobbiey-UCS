@@ -5,6 +5,13 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-31 — v11.0.1 · free cloud models that answer
+- **Your free OpenRouter questions belong to you.** An account without credit gets 50 free questions a day, for all free models together. BUCS's own background work used them up, and then every model looked broken. Now a free model answers only what you ask. Background work goes to your local model or to Claude.
+- **A refusal says why, and until when.** LLM SWITCH, AI BRAIN ROUTER, CONNECTION and the agents say, for example, "Today's free questions of your OpenRouter account are used up. They come back at 05:30." Until then BUCS stops asking and another brain answers. Before, all you saw was "failed".
+- **FREE IN THE CLOUD** in MODEL LIBRARY shows how many free questions are left today, and has a new first choice: any free model that answers right now.
+- Models that think before they write get room for both, and think briefly where they can. When a free model is overloaded, another free one takes that question, never a paid one.
+- A new OpenRouter key starts with a free model instead of one that costs money.
+
 ## 2026-12-31 — v11.0.0 · movement, tactics, extraordinary intelligence, and every kind of device
 - **MOVEMENT PATTERNS.** BUCS remembers the aircraft it has seen, for 7 days at most, and plays the last hours again on a map. Worldwide it keeps military aircraft. Around your place it keeps all of them, but only while SURROUNDINGS RADAR is open, and only there it can see a holding pattern.
   - It points out possible holding patterns, orbits and flights that turned back, with the numbers behind each. It says "possible" and never claims to know why somebody flies.

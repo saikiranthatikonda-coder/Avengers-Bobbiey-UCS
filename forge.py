@@ -38,6 +38,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from brain import OWN_WORK
+
 ROOT = Path(__file__).parent
 FILE = ROOT / ".update" / "forge.json"
 MAX_ROUTINES = 12
@@ -284,6 +286,7 @@ class Routines:
         return fired
 
     async def _fire(self, r: dict, manual: bool = False) -> dict:
+        OWN_WORK.set(False)                                    # the operator ordered this question, for this hour
         self.running.add(r["id"])
         t0 = time.perf_counter()
         await self._emit(phase="start", id=r["id"], summary=r["summary"])

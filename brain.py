@@ -3,6 +3,7 @@ import re
 import shutil
 import tempfile
 import time
+from contextvars import ContextVar
 from pathlib import Path
 
 from hotline import Line, Session, config_file, fit_picture, read_answer
@@ -26,6 +27,11 @@ def resolve_claude_bin(name: str = "claude") -> str:
 # server runs from the repo, whose CLAUDE.md is the *developer* manual — it must
 # never leak into operator-facing agent replies, so calls run from a neutral dir.
 BRAIN_CWD = Path(tempfile.gettempdir()) / "bobbiey-ucs-brain"
+
+
+# v11.0.1: True for what BUCS does by itself (main.py's lifespan sets it, and every task started there inherits it), False for what somebody asked
+# (requests of a page, orders in realtime.py). A free cloud model with 50 questions a day answers only the second kind.
+OWN_WORK: ContextVar = ContextVar("own_work", default=False)
 
 
 class Brain:
@@ -77,6 +83,20 @@ class Brain:
         self.mode = "local" if self.local else "offline"
         return self.mode
 
+    def picked(self):
+        """The provider the operator chose, unless this is BUCS's own work and that provider counts its questions."""
+        p = self.provider
+        return None if p is not None and OWN_WORK.get() and getattr(p, "limited", False) is True else p
+
+    def stand_in(self) -> tuple[str, str]:
+        """(who answers, why the chosen provider does not). The reason is empty while it answers itself."""
+        p = self.provider
+        until = getattr(p, "rests_until", 0) if p is not None else 0
+        if not isinstance(until, (int, float)) or until <= time.time():
+            return self.provider_name or "", ""
+        who = "Claude" if self.mode == "llm" and not self.cloud_locked else "the local model" if self.local_llm and self.local_llm.available else "BUCS without an AI model"
+        return who, str(p.last_error or "It does not answer right now.")
+
     async def think(
         self,
         prompt: str,
@@ -85,8 +105,9 @@ class Brain:
         timeout: float = 120.0,
         fast: bool = False,
     ) -> str:
-        if self.provider is not None:                    # operator-selected provider first
-            alt = await self.provider.chat(prompt, system=system, timeout=timeout)
+        p = self.picked()
+        if p is not None:                                # operator-selected provider first
+            alt = await p.chat(prompt, system=system, timeout=timeout)
             if alt:
                 return alt
         # Forced-local: the operator explicitly picked a local model in the UI,
@@ -263,8 +284,9 @@ class Brain:
             if on_delta and txt:
                 await on_delta(txt)
 
-        if self.provider is not None:                    # operator-selected provider first
-            r = await self.provider.chat_stream(prompt, system=system, on_delta=on_delta, timeout=timeout)
+        p = self.picked()
+        if p is not None:                                # operator-selected provider first
+            r = await p.chat_stream(prompt, system=system, on_delta=on_delta, timeout=timeout)
             if r:
                 return r, f"provider:{self.provider_name}"
         llm = self.local_llm
@@ -283,6 +305,9 @@ class Brain:
                 return r, "local-llm"
         if self.local:
             r = self.local.for_agent(agent, prompt)
+            why = getattr(p, "last_error", None)
+            if isinstance(why, str) and why:                # no AI is left: the reason helps more than a fixed phrase
+                r = f"{why} Start Ollama or sign in to Claude, and that one answers meanwhile."
             await _emit_all(r)
             return r, "template"
         return "[brain offline]", "offline"

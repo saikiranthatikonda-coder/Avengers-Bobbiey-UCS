@@ -30,6 +30,8 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+import openrouter
+
 # Free models that run on a normal PC. RAM is total system memory; sizes and licences were read from Ollama's registry on 2026-12-28.
 def _m(name, size_gb, min_ram_gb, kind, maker, licence, good_for) -> dict:
     return {"name": name, "size_gb": size_gb, "min_ram_gb": min_ram_gb, "kind": kind, "maker": maker, "licence": licence, "good_for": good_for}
@@ -223,19 +225,23 @@ class OfflineAI:
         so it is read, never shipped. Using one needs the operator's own key, and then every question goes to that model's provider."""
         c = self.cloud
         if not c.get("models") or self.now() - c["t"] > 6 * 3600:
-            import httpx
             try:
-                async with httpx.AsyncClient(timeout=12) as h:
-                    d = (await h.get("https://openrouter.ai/api/v1/models", headers={"User-Agent": "Mozilla/5.0"})).json()["data"]
+                d = list((await openrouter.models()).values())
+                if not d:
+                    raise ConnectionError
                 free = [m for m in d if m["id"].endswith(":free") and not m["id"].startswith("~") and "tools" in (m.get("supported_parameters") or [])]
                 free.sort(key=lambda m: -(m.get("created") or 0))
                 c.update(t=self.now(), error="", models=[{"id": m["id"], "name": m["id"].split("/")[-1][:-5], "maker": m["id"].split("/")[0], "context": m.get("context_length"),
                                                           "sees": "image" in ((m.get("architecture") or {}).get("input_modalities") or [])} for m in free[:16]])
+                c["models"].insert(0, {"id": openrouter.FREE, "name": "any free model", "maker": "OpenRouter picks one that answers", "context": None, "sees": False})
             except Exception as e:
                 c.update(error=type(e).__name__)
         prov = self.state.get("providers")
         mine = next((p for p in getattr(prov, "custom", None) or [] if p.get("id") == "openrouter"), None)
-        return {"models": c.get("models") or [], "as_of": c.get("t"), "error": c.get("error", ""), "key": bool(mine and mine.get("api_key")),
+        client = prov.client("openrouter") if mine and mine.get("api_key") and hasattr(prov, "client") else None
+        left = await client.left() if hasattr(client, "left") else None
+        return {"left": left, "note": client.last_error if client is not None and client.rests_until > self.now() else "",
+                "models": c.get("models") or [], "as_of": c.get("t"), "error": c.get("error", ""), "key": bool(mine and mine.get("api_key")),
                 "using": mine["model"] if mine and getattr(prov, "active", None) == "openrouter" else None, "source": "openrouter.ai"}
 
     async def connect(self, eid: str, model: str = "") -> dict:

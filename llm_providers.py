@@ -22,6 +22,7 @@ import re
 import time
 from pathlib import Path
 
+import openrouter
 from llm_local import LocalLLM
 
 FILE = Path(__file__).parent / "providers.json"
@@ -31,7 +32,7 @@ PRESETS = {
     "anthropic":  {"name": "Anthropic API",      "base_url": "https://api.anthropic.com/v1",                            "model": "claude-haiku-4-5-20251001", "key": True},
     "gemini":     {"name": "Google Gemini",      "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-flash-latest",          "key": True},
     "groq":       {"name": "Groq",               "base_url": "https://api.groq.com/openai/v1",                          "model": "llama-3.3-70b-versatile",   "key": True},
-    "openrouter": {"name": "OpenRouter",         "base_url": "https://openrouter.ai/api/v1",                            "model": "openrouter/auto",           "key": True},
+    "openrouter": {"name": "OpenRouter",         "base_url": "https://openrouter.ai/api/v1",                            "model": openrouter.FREE,             "key": True},
     "deepseek":   {"name": "DeepSeek",           "base_url": "https://api.deepseek.com/v1",                             "model": "deepseek-chat",             "key": True},
     "mistral":    {"name": "Mistral",            "base_url": "https://api.mistral.ai/v1",                               "model": "mistral-small-latest",      "key": True},
     "together":   {"name": "Together AI",        "base_url": "https://api.together.xyz/v1",                             "model": "meta-llama/Llama-3.3-70B-Instruct-Turbo", "key": True},
@@ -69,6 +70,7 @@ class ProviderRegistry:
         self.active = "auto"
         self.clients: dict[str, LocalLLM] = {}
         self.health: dict[str, dict] = {}
+        self.hub = None           # main.py: a refusal of a provider reaches the log
         self.gate = None          # licensing.allows — None = everything allowed (tests, owner)
         self._load()
         self._apply()
@@ -109,13 +111,19 @@ class ProviderRegistry:
             out.append({"id": p["id"], "name": p["name"], "kind": "openai-compatible",
                         "tier": LOCAL if _is_local(p["base_url"]) else CLOUD,
                         "model": p.get("model", ""), "base_url": p["base_url"],
-                        "api_key": mask(p.get("api_key")), "builtin": False})
+                        "api_key": mask(p.get("api_key")), "builtin": False, **self.rest(p["id"])})
         cloud_ok = self.cloud_allowed()
         for p in out:
             p["active"] = p["id"] == self.active
             p["health"] = self.health.get(p["id"])
             p["locked"] = p["tier"] == CLOUD and not cloud_ok
         return out
+
+    def rest(self, pid: str) -> dict:
+        """v11.0.1: a provider that said no, with its reason and until when. Empty while it answers."""
+        c = self.client(pid)
+        at = c.rests_until if c is not None else 0
+        return {"rests_until": at, "note": c.last_error or ""} if at > time.time() else {}
 
     def cloud_allowed(self) -> bool:
         return self.gate is None or bool(self.gate("cloud_brain"))
@@ -168,8 +176,9 @@ class ProviderRegistry:
             return None
         c = self.clients.get(pid)
         if c is None:
-            c = LocalLLM(base_url=p["base_url"], model=p["model"], api_key=p.get("api_key") or None,
-                         isolated=True)
+            kind = openrouter.OpenRouter if openrouter.ours(p["base_url"]) else LocalLLM
+            c = kind(base_url=p["base_url"], model=p["model"], api_key=p.get("api_key") or None, hub=self.hub, isolated=True)
+            c.name = p["name"]
             c.available = True                       # trust until a call fails
             self.clients[pid] = c
         return c
@@ -226,10 +235,11 @@ class ProviderRegistry:
             c = self.client(pid)
             if c is None:
                 return {"ok": False, "error": "unknown provider"}
-            reply = await c.chat("Reply with exactly: OK", timeout=45, max_tokens=8)
+            c.wake()                                 # somebody asks on purpose: not the answer of before
+            reply = await c.chat("Reply with exactly: OK", timeout=45, max_tokens=40)
             ok = bool(reply)
             reply = reply or (c.last_error or "no reply")
-        res = {"ok": ok, "latency_ms": round((time.perf_counter() - t) * 1000), "reply": (reply or "")[:120],
+        res = {"ok": ok, "latency_ms": round((time.perf_counter() - t) * 1000), "reply": (reply or "")[:320],
                "ts": time.time()}
         self.health[pid] = res
         return res

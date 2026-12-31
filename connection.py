@@ -156,6 +156,9 @@ def think(st: dict) -> dict:
     local = _ollama(st)
     who = prov or {"llm": "Claude", "local-llm": "A local model (Ollama)"}.get(mode)
     first = (_med(hot.first["ready"]) or _med(hot.first["cold"])) if hot else None
+    now, why = b.stand_in() if hasattr(b, "stand_in") else ("", "")
+    if why:
+        return _s("need", f"{why} {now} answers meanwhile.", first, who=now, local=local[:6], ready=bool(hot and hot.lines))
     kw = {"who": who, "local": local[:6], "ready": bool(hot and hot.lines)}
     if who is None:
         return _s("need", "No AI is connected: sign in to Claude, or start Ollama to think on this computer.", **kw)

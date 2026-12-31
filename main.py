@@ -32,7 +32,7 @@ from auth import SESSION_TTL, AuthManager
 from billing import Billing
 from web3mod import Web3Service
 from agents import build_team
-from brain import Brain
+from brain import OWN_WORK, Brain
 from decisions import DecisionEngine
 from fleet import Fleet
 from google_sync import GoogleCalendar
@@ -107,6 +107,7 @@ def _authed(request: Request) -> bool:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    OWN_WORK.set(True)                        # whatever starts from here is BUCS's own work (brain.py); requests and orders are not
     hub = Hub()
     licensing = Licensing()                   # pay-to-use gate (licensing.py)
     state["licensing"] = licensing
@@ -268,6 +269,7 @@ async def lifespan(app: FastAPI):
     state["dev"] = DevAgent(state)            # JARVIS engineering mode (devagent.py)
     state["commander"] = CommanderMemory()    # long-form private operator profile
     state["providers"] = ProviderRegistry(brain, local_llm)   # LLM switch (llm_providers.py)
+    state["providers"].hub = hub
     state["providers"].gate = licensing.allows                # cloud brains need the paid plan
     state["providers"]._apply()
 
@@ -312,6 +314,7 @@ async def lifespan(app: FastAPI):
         if state.get("runtime_started"):
             return
         state["runtime_started"] = True
+        OWN_WORK.set(True)                    # also when a licence is activated later, inside a request
         if os.getenv("JARVIS_TTS", "1") != "0" and not tts.enabled and tts.start():
             tts.warm()
         # named, restartable background tasks (the self-healing watchdog revives crashed ones)
@@ -1824,6 +1827,7 @@ async def models_endpoint():
         "cloud_claude": brain.mode == "llm",
         "brain_mode": brain.mode,
         "active_brain": active,
+        "resting": dict(zip(("who", "why"), brain.stand_in())) if brain.stand_in()[1] else None,
         "force_local": getattr(brain, "force_local", False),
     }
 

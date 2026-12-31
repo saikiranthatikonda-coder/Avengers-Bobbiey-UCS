@@ -309,6 +309,10 @@ X isn't working, fix it", or the ENGINEERING panel's input). Contract, never wea
   issues the key in LICENSE → ISSUE KEY. An empty `upi_id` shows "opening soon". Never invent
   a UPI ID or email. Keep `site/` mirrored.
 - Gates also apply on paid installs when a licence expires mid-run (`providers._apply()` hourly).
+- **Free cloud models have few questions a day (v11.0.1, `openrouter.py`).** `brain.OWN_WORK` is True for everything the lifespan starts (loops, schedules) and False for requests, orders (`realtime._run`) and the operator's own routines (`forge._fire`). `Brain.picked()` leaves a `limited` provider out of own work. New work that BUCS does by itself needs nothing; a new entrance that passes on somebody's order from a loop sets it to False.
+- A refusal of a service keeps its reason: `LocalLLM._why` turns it into plain words in `last_error`, `rests_until` stops further questions, `Brain.stand_in()` names who answers meanwhile. Never show a bare "failed", and never quote a key.
+- A free model is never replaced by a paid one. What a model can (thinking on or off) is read from OpenRouter's public list, never guessed.
+- `tests/test_openrouter.py` imitates the service on 127.0.0.1 with the answers the real one gave. A test never spends the operator's questions.
 
 ### 6g. Security invariants (2026-10-30, keep them true)
 
