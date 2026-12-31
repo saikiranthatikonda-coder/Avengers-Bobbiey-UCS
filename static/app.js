@@ -2749,7 +2749,7 @@ const DASH_TARGETS = {
   insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", movement: "#movement-mount", audio: "#audio-mount", screens: "#screens-mount", travel: "#travel-mount",
   roster: "#avengers-panel", readiness: "#intel-readiness",
   core: "#core-mount", connection: "#core-mount", computeruse: "#computeruse-mount", hyperdrive: "#hyperdrive-mount", forge: "#forge-mount", mind: "#mind-mount", frontier: "#frontier-mount", arena: "#arena-mount", swarm: "#swarm-mount", models: "#models-mount", mobile: "#mobile-mount", together: "#together-mount", shared: "#shared-mount", horizon: "#horizon-mount", truth: "#truth-mount", phone: "#phone-mount", disaster: "#disaster-mount",
-  tactical: "#tactical-mount", tripwires: "#tripwires-mount",
+  futures: "#futures-mount", tactical: "#tactical-mount", tripwires: "#tripwires-mount",
   watch: "#watch-mount", intelligence: "#intelligence-mount", things: "#things-mount", scout: "#scout-mount", skills: "#skills-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",
   agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", osint: "#osint-mount", mesh: "#mesh-mount", smartgear: "#smartgear-mount", incidents: "#incidents-mount", zones: "#incidents-mount", timemachine: "#timemachine-mount", brief: "#brief-mount", trips: "#brief-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount",

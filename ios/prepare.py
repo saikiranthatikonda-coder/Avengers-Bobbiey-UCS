@@ -1,6 +1,6 @@
 """What the iPhone app takes from the rest of BUCS, before Xcode builds it:  python3 ios/prepare.py
   BUCS/made/        the list of sections as the PC defines it, the land shapes, the letters (Open Font License, licence texts with them), the notices
-  BUCSTests/made/   the sentences the Android app is tested with: both apps read the same orders
+  BUCSTests/made/   the sentences the Android app is tested with: both apps read the same orders; a saved forecast and what the PC makes of it
   made.xcconfig     the version
 Nothing of this is kept in git. Python 3.10 or newer, no packages."""
 import ast
@@ -78,6 +78,7 @@ def main() -> None:
     (made / "notices.txt").write_bytes((HERE / "notices.txt").read_bytes())
     put(tests / "words.json", words(read("android/test/WordsTest.java")))
     put(tests / "chat.json", chat(read("android/test/ChatTest.java")))
+    put(tests / "sky.json", {"csv": read("tests/fixtures/sky/gfs_phone.csv"), "want": read("tests/fixtures/sky/phone_expected.txt").split(), "air": read("tests/fixtures/sky/air_pune.txt")})
     v = read("VERSION").strip()
     if not re.fullmatch(r"\d+(\.\d+){1,2}", v):
         raise SystemExit("VERSION is no version")

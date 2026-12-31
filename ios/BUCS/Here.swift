@@ -12,7 +12,7 @@ import Foundation
         var out: [String: Any] = ["ok": true, "key": key, "as_of": stamp("HH:mm:ss", Date()), "source": "this phone"]
         switch key {
         case "p_phone": out["blocks"] = [Phone.figures().raw!]
-        case "p_weather": out["source"] = "Open-Meteo"; out["blocks"] = try await weather()
+        case "p_weather": out["source"] = "NOAA GFS"; out["blocks"] = try await weather()
         case "p_news": out["source"] = "Google News"; out["blocks"] = [rows("", try await news("https://news.google.com/rss?" + local()))]
         case "p_quakes": out["source"] = "USGS"; out["blocks"] = try await quakes()
         case "p_agenda": out["source"] = "this phone's calendar"; let a = try await events(7); out["blocks"] = a.isEmpty ? [text("Nothing in the next seven days.")] : [rows("next seven days", a)]
@@ -38,21 +38,23 @@ import Foundation
     static func stamp(_ f: String, _ d: Date, zone: TimeZone? = nil) -> String { let x = DateFormatter(); x.locale = Locale(identifier: "en_GB"); x.dateFormat = f; if let zone { x.timeZone = zone }; return x.string(from: d) }
 
     // ── weather ──
-    nonisolated static func sky(_ c: Int) -> String { c == 0 ? "clear" : c <= 2 ? "partly cloudy" : c == 3 ? "cloudy" : c <= 48 ? "fog" : c <= 57 ? "drizzle" : c <= 67 ? "rain" : c <= 77 ? "snow" : c <= 82 ? "showers" : c <= 86 ? "snow showers" : "thunderstorm" }      // WMO codes as listed at open-meteo.com/en/docs
+    nonisolated static func sky(_ c: Int) -> String { c == 0 ? "clear" : c <= 2 ? "partly cloudy" : c == 3 ? "cloudy" : c <= 48 ? "fog" : c <= 57 ? "drizzle" : c <= 67 ? "rain" : c <= 77 ? "snow" : c <= 82 ? "showers" : c <= 86 ? "snow showers" : "thunderstorm" }      // WMO codes
     /// What the source left out is not told: never "clear", never 0%.
     nonisolated static func sky(_ c: J) -> String { c.has ? sky(c.int) : "not told" }
     nonisolated static func share(_ k: String, _ v: J) -> [String: Any] { v.has ? ["k": k, "v": "\(v.int)%", "pct": v.int] : ["k": k, "v": "not told"] }
     static func forecast() async throws -> (J, Double, Double) {
         let p = try await Place.me.now()
-        let d = J(data: try await Net.open(String(format: "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=7", p.lat, p.lon)))
-        if d["current"]["temperature_2m"].num == nil { throw URLError(.cannotParseResponse) }
-        return (d, p.lat, p.lon)
+        let now = Int(Date().timeIntervalSince1970), off = TimeZone.current.secondsFromGMT()
+        guard let s = Sky.read(String(decoding: try await Net.open(Sky.url(p.lat, p.lon, now, off)), as: UTF8.self), p.lat, p.lon, now, off) else { throw URLError(.cannotParseResponse) }
+        let d: [String: Any] = ["current": ["temperature_2m": s.temp, "apparent_temperature": s.feels, "relative_humidity_2m": s.humidity.rounded(), "wind_speed_10m": s.wind, "weather_code": s.code],
+            "daily": ["time": s.days.map(\.date), "weather_code": s.days.map(\.code), "temperature_2m_max": s.days.map(\.high), "temperature_2m_min": s.days.map(\.low), "precipitation_probability_max": s.days.map(\.chance), "sunrise": s.days.map(\.up), "sunset": s.days.map(\.down)]]
+        return (J(d), p.lat, p.lon)
     }
     static func deg(_ j: J) -> String { j.num.map { "\(Int($0.rounded()))" } ?? "?" }
     private static func weather() async throws -> [[String: Any]] {
         let (d, lat, lon) = try await forecast(), n = d["current"], y = d["daily"], rain = y["precipitation_probability_max"]
         var f = [fig("now", deg(n["temperature_2m"]) + " °C"), fig("sky", sky(n["weather_code"])), fig("feels like", deg(n["apparent_temperature"]) + " °C"), share("humidity", n["relative_humidity_2m"]), share("rain today", rain[0]), fig("wind", deg(n["wind_speed_10m"]) + " km/h"), fig("sunrise", String(y["sunrise"][0].str.suffix(5))), fig("sunset", String(y["sunset"][0].str.suffix(5)))]
-        if let b = try? await Net.open(String(format: "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.2f&longitude=%.2f&current=us_aqi", lat, lon)), let q = J(data: b)["current"]["us_aqi"].num { f.append(fig("air quality (US)", "\(Int(q))")) }
+        if let b = try? await Net.open(Sky.air(lat, lon)), let q = Sky.index(String(decoding: b, as: UTF8.self), Int(Date().timeIntervalSince1970)) { f.append(fig("air quality (US)", "\(q)")) }
         let zone = TimeZone(identifier: "UTC")!, iso = DateFormatter(); iso.locale = Locale(identifier: "en_US_POSIX"); iso.timeZone = zone; iso.dateFormat = "yyyy-MM-dd"
         let days = y["time"].list.enumerated().map { i, t -> [String: Any] in
             let r = rain[i]

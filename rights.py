@@ -34,7 +34,7 @@ STOPS = {"i_computeruse", "i_autopilot"}
 STOP = re.compile(r"^(?:please |jarvis |bucs |hey |[, ])*(?:(?:stop|cancel|abort|halt|kill) (?:the )?computer[- ]use(?: task)?|(?:stop|end|switch off|turn off|disable) (?:the )?auto ?pilot|auto ?pilot off)[ .!]*$", re.I)
 # what the others may do for it: move the view, read, and write a note
 ACTIONS = re.compile(r"computeruse\.stop|autopilot\.off|devices\.ask|dashboard\.(?:open|scroll|section|fullscreen|map_\w+|region_\w+|lens)|(?:radar|movement|sentinel|incidents|privacy|tactical)\.report|brief\.now|connections\.\w+|mesh\.status|trips\.status|timeline\.summary|osint\.brief"
-                     r"|network\.speedtest|zones\.open|note\.add|scout\.run|lens\.sweep|smartgear\.way|odds\.ask|things\.ask")
+                     r"|network\.speedtest|zones\.open|note\.add|scout\.run|lens\.sweep|smartgear\.way|odds\.ask|futures\.ask|things\.ask")
 ORDER = re.compile(r"^(?:please |can you |could you |will you |jarvis |bucs |sidekick |hey )*(?:open|launch|close|quit|exit|lock|unlock|mute|unmute|louder|quieter|turn (?:on|off|up|down|it|the)|switch|set (?:the|my|a|volume)|use (?:my|the|claude|gpt|gemini|ollama)|play|pause|next (?:song|track)|"
                    r"type|click|press|scroll|minimi[sz]e|maximi[sz]e|shut ?down|restart|reboot|sleep|enable|disable|activate|dim|brighten|delete|remove|install|uninstall|apply|ship|undo|approve|allow|forget|remember|project|cast|hyperdrive|autopilot|camera|volume|new tab|take a screen ?shot|start (?:a |the )?(?:task|swarm|call)|call )\b", re.I)
 

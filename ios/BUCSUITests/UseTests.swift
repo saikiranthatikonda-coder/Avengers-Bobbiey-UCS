@@ -84,7 +84,7 @@ final class UseTests: XCTestCase {
         say("call Kate Bell"); allow(3); note("a name out of the contacts", app.buttons["CALL KATE BELL"].waitForExistence(timeout: 12), words())
         say("open the camera"); note("what iOS forbids is said", sees("lets no app open the Camera"))
         say("weather today"); allow(3); note("the weather comes from its open source", sees("degrees", 30), words()); pic("10-weather")
-        tab(1); app.buttons["s:p_weather"].tap(); note("the week", sees("seven days", 30) && sees("Open-Meteo"), words()); pic("11-week"); clean("Weather Here")
+        tab(1); app.buttons["s:p_weather"].tap(); note("the week", sees("seven days", 30) && sees("NOAA GFS"), words()); pic("11-week"); clean("Weather Here")
         tab(1); app.buttons["s:p_quakes"].tap(); note("earthquakes on a map", sees("Map with", 30), words()); Thread.sleep(forTimeInterval: 1); pic("12-quakes"); clean("Earthquakes")
         app.buttons["Zoom in"].tap(); app.buttons["Zoom in"].tap(); pic("13-zoom")
         tab(1); app.buttons["s:p_news"].tap(); note("headlines with their source", sees("OPEN THE SOURCE", 30) || sees("not available now", 1), words()); pic("14-news")

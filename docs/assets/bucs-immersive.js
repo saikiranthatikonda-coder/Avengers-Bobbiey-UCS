@@ -6,7 +6,7 @@
    2. Location: the browser's own permission prompt is shown when the page opens. Allowed → the
       background flies to the visitor's exact position; declined / unavailable → a demo landmark.
       Coordinates stay in memory (never stored, never in the URL, never sent to our servers).
-      Weather comes from Open-Meteo for the shown target.
+      Weather comes from NOAA's GFS (served by PacIOOS) for the shown target.
    3. DOOM emblem, hands-free / map blocks and small, harmless easter eggs.
    Honesty rule: imagery is archival ("not a live feed"); every live reading names its source and
    shows "unavailable" when its source cannot be reached. Nothing is simulated. */
@@ -35,8 +35,14 @@
       attribution: "Terrain: Mapzen/AWS Open Data",
     },
     weather: {
-      url: (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto`,
-      label: "Open-Meteo.com (CC BY 4.0)",
+      // NOAA's world model GFS, one point of its half-degree grid, the two steps around now; free for any use
+      url: (lat, lon) => {
+        const s = 10800e3, a = Math.floor(Date.now() / s) * s, iso = (t) => new Date(t).toISOString().slice(0, 19) + "Z";
+        const y = (Math.round(lat * 2) / 2).toFixed(1), x = (((Math.round(lon * 2) / 2) + 360) % 360).toFixed(1);
+        const box = `%5B(${iso(a)}):1:(${iso(a + s)})%5D%5B(${y})%5D%5B(${x})%5D`;
+        return "https://pae-paha.pacioos.hawaii.edu/erddap/griddap/ncep_global.json?" + ["tmp2m", "ugrd10m", "vgrd10m", "pratesfc"].map((v) => v + box).join(",");
+      },
+      label: "NOAA GFS via PacIOOS",
     },
   };
   const DEMO = { name: "Midtown Manhattan, New York", lat: 40.7484, lon: -73.9857, tz: "America/New_York" };
@@ -83,12 +89,6 @@
     const H = (gmst * 15 + lon) * rad - ra;
     return Math.asin(Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(H)) / rad;
   }
-  const WMO = { 0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Rime fog",
-    51: "Light drizzle", 53: "Drizzle", 55: "Dense drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle",
-    61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain",
-    71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains", 80: "Rain showers", 81: "Rain showers",
-    82: "Violent rain showers", 85: "Snow showers", 86: "Snow showers", 95: "Thunderstorm", 96: "Thunderstorm with hail", 99: "Thunderstorm with hail" };
-
   (() => {
     const R = { where: $("#orb-where"), time: $("#orb-time"), sun: $("#orb-sun"), wx: $("#orb-wx") };
     if (!R.where) return;
@@ -108,7 +108,7 @@
       R.sun.innerHTML = `<span class="${state[0]}">${state[1]}</span> · ${el.toFixed(1)}° elevation <small>computed from solar position</small>`;
     };
     const weather = async () => {
-      // ~1 km precision is plenty for current weather and keeps the request coarse
+      // the request carries only the nearest point of the model's grid, about 50 km apart
       const lat = target.lat.toFixed(2), lon = target.lon.toFixed(2), key = lat + "," + lon;
       if (key === wxFor) return;
       wxFor = key; const seq = ++wxSeq;
@@ -118,13 +118,15 @@
         const r = await fetch(PROVIDERS.weather.url(lat, lon), { signal: ctl.signal, referrerPolicy: "no-referrer", credentials: "omit" });
         clearTimeout(to);
         if (!r.ok) throw new Error("http " + r.status);
-        const j = await r.json(), c = j && j.current;
+        const rows = ((await r.json()).table || {}).rows || [];
         if (seq !== wxSeq) return;
-        if (!c || typeof c.temperature_2m !== "number") throw new Error("no data");
-        const u = j.current_units || {};
-        const desc = WMO[c.weather_code] || ("WMO code " + c.weather_code);
-        R.wx.innerHTML = `${Math.round(c.temperature_2m)}${u.temperature_2m || "°C"} · ${desc} · wind ${Math.round(c.wind_speed_10m)} ${u.wind_speed_10m || "km/h"}
-          <small>source: ${PROVIDERS.weather.label} · model reading for ${String(c.time || "").replace("T", " ")} local</small>`;
+        const a = rows[0], b = rows[rows.length - 1];
+        if (!a || ![a, b].every((v) => v.slice(3).every((n) => typeof n === "number"))) throw new Error("no data");
+        const t0 = Date.parse(a[0]), t1 = Date.parse(b[0]), k = t1 > t0 ? Math.min(1, Math.max(0, (Date.now() - t0) / (t1 - t0))) : 0;
+        const at = (n) => a[n] * (1 - k) + b[n] * k, mm = b[6] * 3600;
+        const desc = mm < 0.1 ? "dry" : (at(3) < 273.65 ? "snow" : "rain");
+        R.wx.innerHTML = `${Math.round(at(3) - 273.15)}°C · ${desc} · wind ${Math.round(Math.hypot(at(4), at(5)) * 3.6)} km/h
+          <small>source: ${PROVIDERS.weather.label} · the model's value for now, on a grid of about 50 km</small>`;
       } catch (e) {
         if (seq !== wxSeq) return;
         wxFor = "";

@@ -38,7 +38,8 @@ One command centre around SIDEKICK's face: six senses, the conversation, running
 | **TACTICAL ANALYSIS** | What changed since you last looked, what matters, your options, your next moves. Every rank shows its sum. Works without an AI; a silent source is named | 14 sources of your other sections (`tactical.py`, `correlate.py`) |
 | **TRIPWIRES** | A plan becomes a list of what it rests on. Armed, code watches it and speaks up once when something no longer holds, and once when it holds again | time, weather, air, hazards, agenda, connection, devices (`tripwires.py`) |
 | **PROOF MODE** | Every sentence keeps its source or is struck out | plain comparison of figures, names, quotes and words (`proof.py`) |
-| **ODDS** | How many of up to 82 runs of two weather models meet up to three conditions at once | Open-Meteo: ECMWF 51 runs, NOAA GFS 31 (`odds.py`). Off until you choose the access: free for private use, or your own key for work |
+| **ODDS** | How many of up to 82 runs of two weather models meet up to three conditions at once | ECMWF 51 runs, NOAA GEFS 31, through dynamical.org (`odds.py`). Free for business use too |
+| **82 FUTURES** (v11.1) | All 82 runs of two weather centres drawn as lines over the next two days. Pick a walk, a run, a ride, eating outside, laundry, a drone or the stars: BUCS counts in how many futures it works, names what ends the others, and gives the three best times. Set your own limits; see how your appointments fare | ECMWF 51 runs, NOAA GEFS 31 (`futures.py`) |
 | **TRACK RECORD** | Dated predictions with a score from 20 settled ones on; weather ones settle themselves | `trackrecord.py` |
 | **DAY PREMORTEM** | Takes one thing out of your day and shows what falls with it. Travel times it doesn't know are asked for, never guessed | your calendar (`premortem.py`) |
 | **PERSONAL NORMAL** | What is usual for you on this weekday at this hour. Off by default, 120 days, and you can delete it at any time | this PC (`normal.py`) |
@@ -82,7 +83,7 @@ Tried with the real service: ntfy, feeds, MCP, Chess.com, Lichess, Codeforces, n
 |---|---|---|
 | **EVERY SECTION, NATIVE** | 63 sections of the dashboard, drawn by the phone itself: figures, bars, lists, a map you can zoom, and the section's own buttons. OPEN THE FULL SECTION shows the complete one | `android/`, `mobilesections.py`: the PC says what a section consists of, so a new section appears without a new app |
 | **TALK** | The phone's own speech recognition (on the phone where Android offers it) and voice; after a spoken answer it listens again. Without recognition the PC writes it down | Android, `/api/dictate` |
-| **WITHOUT THE PC** | Phone status, weather and air here, headlines, earthquakes on a map, the phone's calendar, notes | Open-Meteo, Google News, USGS; your place rounded to about a kilometre |
+| **WITHOUT THE PC** | Phone status, weather and air here, headlines, earthquakes on a map, the phone's calendar, notes | NOAA, NASA, Google News, USGS; the question about weather names a box of about 100 km around you, the one about air a point within about 14 km |
 | **ORDERS TO THE PHONE** | Torch, timer, alarm, call, message, way to a place, camera, any app, volume, settings, notes. A call or a message is prepared; you press the last button | `Orders.java`, no AI, no internet |
 | **STAY CONNECTED** | Alerts and what waits for your yes as notifications, with YES and NO, while the app is closed. YES only on an unlocked phone. Off until you switch it on | `Stay.java` |
 | **AI ON THIS PHONE** (v10.6) | Optional, one download of 0.5 to 2.6 GB for phones with 4 GB of memory or more. Explains, writes and translates without internet. It only talks and can be wrong | llama.cpp; Qwen 3.5 or Gemma 4 |
@@ -118,7 +119,7 @@ No tracking, no BUCS server in between. The only code of others inside is the en
 | Feature | What it does | Data / engine |
 |---|---|---|
 | **INSTANT ANSWERS** | "Do I need an umbrella tomorrow?", "weather in Goa this weekend", "time in Tokyo", "when is my next meeting?", "any earthquakes near me?", "is my battery charging?": answered at once, without an AI. Only when BUCS understood the whole sentence; one unknown word, and the agent answers | BUCS's own live data (`facts.py`) |
-| **ONE PLACE FINDER** | The same finder for weather, time, TRAVEL MODE, the maps and the agents. It knows countries, states, towns and older names, and forgives typing errors | OpenStreetMap (Nominatim, Photon), Open-Meteo (`places.py`) |
+| **ONE PLACE FINDER** | The same finder for weather, time, TRAVEL MODE, the maps and the agents. It knows countries, states, towns and older names, and forgives typing errors | OpenStreetMap (Nominatim, Photon; `places.py`) |
 | **HOW SURE IS IT?** | Every distance says what it is measured from: your GPS position, the middle of a place, or an estimate from your internet address. A feed that is silent is called unknown, never "all clear" | `travel.py`, `disaster.py`, every section's reader |
 | **BATTERY WARNINGS** | At 15% and once more at 7%, by voice and on the page | `alwayson.py` |
 | **A PAGE THAT RESTS** | Whatever is off the screen stops moving and wakes just before you see it, so the browser has its strength for what you look at | `static/sectionshell.js`, `static/app.js` |
@@ -137,13 +138,13 @@ No tracking, no BUCS server in between. The only code of others inside is the en
 | **AGENT MIND** | What every agent knows before answering (location and how it was set, connected accounts, the answering AI, microphone state, 40+ readable sections) and a live trace of each request: agent, sections read, time to first word and to done. Voice: "take me to agent mind" | `/api/awareness`; the real-time engine's own timings |
 | **Basic awareness** | A short block of live facts given to every agent on every request, with an answer-first rule (no unrelated dashboard filler). Agents can now read Truth Engine, Horizon, Mission Swarm, HYPERDRIVE, AI Frontier, Model Arena and Routine Forge | BUCS's own state; slow readers warm in the background |
 | **AI LENS** | A ✦ LENS button on every section: VISION explains what the panel shows right now (in short, what stands out, next step). Uses only the panel's on-screen text; offline it lists readings and warnings word for word. Ask it a question about the panel and it answers from that panel only, with the next step as a button. Also `explain <section>` in Ctrl+K and **L** in focus view | The panel's own text; your selected model |
-| **ROUTINE FORGE** | Plain-English schedules ("every weekday at 8am brief me", "every 2 hours ask doom…", "on mondays at 9 plan my week"), parsed and shown before saving; runs a sourced live briefing, an agent question or a Mission Swarm on time; 24-hour timeline and a live ROUTINE INBOX. Device actions are refused | BUCS's own feeds (agenda, Open-Meteo, threats, Truth Engine, AI Frontier) |
+| **ROUTINE FORGE** | Plain-English schedules ("every weekday at 8am brief me", "every 2 hours ask doom…", "on mondays at 9 plan my week"), parsed and shown before saving; runs a sourced live briefing, an agent question or a Mission Swarm on time; 24-hour timeline and a live ROUTINE INBOX. Device actions are refused | BUCS's own feeds (agenda, weather, threats, Truth Engine, AI Frontier) |
 | **COMMAND NEXUS** | Ctrl+K (or /) anywhere: jump to any section by the name you'd say, the small cards (weather, news, camera, network) included; open a program; send what you typed to HYPERDRIVE, MISSION SWARM or MODEL ARENA; ask any agent with `@name …` and read the answer inline; a live pulse (Truth score, new in AI, HYPERDRIVE speed, swarm readiness) when empty. Ranking is plain rules shown as hints | BUCS's own API; PC actions go through HYPERDRIVE's safety gate |
 | **HYPERDRIVE** | Talk or type, it clicks. Simple commands (scroll, shortcuts, open or switch to a program, open a site, search, type) run instantly with no AI call and are timed, also in a chain: "open notepad then type hello"; it types only into the window it opened; anything else becomes a COMPUTER USE task at PRECISE, FAST or FASTEST speed. Hold the mic orb or Ctrl+Space; say "Hyperdrive, …" anywhere. | COMPUTER USE gate on every action: sends wait 4 s with CANCEL, sensitive steps go to supervised mode, secrets never typed |
 | **AI FRONTIER** | Rising AI repos of the week, latest releases of the projects you watch, trending models; NEW since your last look; each item tagged with the BUCS section it relates to; one-click Ollama pull for GGUF models; weekly brief by BLACK WIDOW | GitHub search + releases APIs, Hugging Face Hub API (keyless) |
 | **MODEL ARENA** | One prompt to every connected model at once; answers side by side with measured time; you vote; personal scoreboard | Claude login, Ollama, every LLM-switch provider |
 | **MISSION SWARM** | One goal → all ten agents, or the team you tap together, read their live data in parallel → VISION merges one answer citing every fact. Tap a name to see what that agent knows right now; STOP, READ ALOUD, COPY, RUN AGAIN | BUCS's own live feeds + your AI model |
-| **HORIZON** | Next 24 hours: agenda over hourly forecast, rain, UV, air quality, gusts; clear windows and clashes flagged | Open-Meteo forecast + CAMS air quality |
+| **HORIZON** | Next 24 hours: agenda over hourly forecast, rain, UV, air quality, gusts; clear windows and clashes flagged | NOAA forecast and runs, nearest airport report, NASA air quality |
 | **TRUTH ENGINE** | Every feed graded fresh / aging / stale / down against its refresh budget; clock drift checked; one score with the arithmetic | BUCS's own API, public time reference |
 
 ### 🧠 The Agent Army: ten AI agents
@@ -178,7 +179,7 @@ No tracking, no BUCS server in between. The only code of others inside is the en
   - Live speed, heading, accuracy, altitude and distance.
   - It keeps the screen awake during a journey where the browser allows it.
   - **Your position never leaves the browser tab.**
-- **India and Telangana maps:** satellite maps with all imagery modes, the official boundaries (36 states/UTs, 33 districts) and live weather and air quality (Open-Meteo / CAMS) at every state and district.
+- **India and Telangana maps:** satellite maps with all imagery modes, the official boundaries (36 states/UTs, 33 districts) and live weather and air quality (NOAA / NASA) at every state and district.
   - A live choropleth: temperature, rain, air, wind or alerts.
   - **▲ 3D DATA** towers whose height is the live reading.
   - Search, NDMA/USGS/GDACS/EONET alerts inside each border, aircraft overhead and a fly-through tour.
@@ -318,7 +319,7 @@ Details are in [`ARCHITECTURE.md`](ARCHITECTURE.md), and every release is in [`C
 ## 🔒 Security & privacy
 
 - **Local-first:** telemetry, camera, voice and your live position are processed on your device.
-- **Your place:** without GPS and without a place you set, BUCS asks ip-api.com once an hour in which town your internet connection seems to be. A place you ask about goes to OpenStreetMap or Open-Meteo as a name only, never together with where you are.
+- **Your place:** without GPS and without a place you set, BUCS asks ip-api.com once an hour in which town your internet connection seems to be. A place you ask about goes to OpenStreetMap as a name only, never together with where you are.
 - **Secure by default:** the server binds `127.0.0.1`. Remote access is off until you set a password, then needs a login or token. Cross-site and DNS-rebinding requests are refused, and DOOM records every refusal.
 - **Signed updates:** releases are signed on the owner's machine only (`updater.verify_manifest`).
 - **No secrets in git:** `.env`, credentials, tokens, licences, memory files and the `.update/` state are git-ignored. The cyber analyst checks this continuously.

@@ -104,9 +104,11 @@ Flat Python layout. Everything runs in one process from `main.py`.
 | `voice.py` | Wake phrases, faster-whisper STT, intent router (optional deps); `ears.py` (Silero VAD) decides what is a voice |
 | `tts.py` | Cross-platform TTS (Windows System.Speech via PowerShell, macOS `say`, Linux `spd-say`) with mute/volume in `audio_pref.json`; `mouth.py` adds Piper and CosyVoice |
 | `services.py` | `SystemMonitor` (psutil telemetry every 2 s) + `NewsService` (NewsAPI) |
-| `weather.py` | Open-Meteo client |
+| `skydata.py`, `unzstd.py` | v11.1: the one door to weather, air and model runs (§6w); reads Zarr pieces packed with Zstandard and Blosc |
+| `weather.py` | The weather now and today, from `skydata.py` |
+| `futures.py` | v11.1: 82 FUTURES, every run of two weather centres as one line, and the best time for a plan (§6w) |
 | `facts.py` | Instant answers from live data, only when the whole sentence is understood (§6l) |
-| `places.py` | The one place finder: a name → coordinates (OpenStreetMap, Photon, Open-Meteo) |
+| `places.py` | The one place finder: a name → coordinates (OpenStreetMap, Photon) |
 | `plain.py` | `why(error)` and `many(n, "alert")`: errors and counts in plain words |
 | `pagefiles.py` | Page files carry their own time in their address, so the browser keeps them until they change |
 | `connectivity.py` | Wi-Fi / Bluetooth / ping / active-uplink detection |
@@ -204,7 +206,7 @@ needs setup. **PLANNED** = not built.
 | Google Calendar + Gmail | OPTIONAL, not connected here | Read-only OAuth. See §9 |
 | News | IMPLEMENTED | Keyless open feeds (`open_news.py`: BBC World, The Hindu, Al Jazeera, The Hacker News RSS + Hacker News API) every 10 min. `NEWSAPI_KEY` optional (falls back to open feeds on failure) |
 | Network truth (`netspeed.py`) | IMPLEMENTED | TCP-RTT latency + rolling packet loss every 15 s. Real speed test vs speed.cloudflare.com (adaptive 5–25 MB, `JARVIS_SPEEDTEST_MIN`, default 60) |
-| Weather | IMPLEMENTED | Open-Meteo, no key |
+| Weather | IMPLEMENTED | NOAA GFS and GEFS, ECMWF, airport reports, NASA GEOS-CF: no key, free for business use |
 | Fleet (multi-node) | IMPLEMENTED | Nodes push to `/api/fleet/report` with a token or pairing code. Host registers itself |
 | Auth perimeter | IMPLEMENTED | Loopback trusted. Remote denied until a password is set. Sessions + API tokens + lockout |
 | Audit trail / RBAC / export | IMPLEMENTED | Commander/observer roles enforced server-side (optional `JARVIS_PIN`) |
@@ -629,7 +631,6 @@ The senses are separate modules; `connection.py` only collects what they say.
 - Infrared never answers: say "sent", never "done".
 - No agent ever presses an asking button ("SURE?", "TAKE AWAY?") and none lets private files into a question. `dashhands.js` is that door.
 - `webpush.py`: the private key stays in `.update/webpush.json`. Only a phone with FULL CONTROL hears that something waits for a yes. Alerts marked private go only to the commander's phones with FULL CONTROL; other alerts go to every phone that switched them on, with their words unless it chose not to show them.
-- Open-Meteo's free access is for non-commercial use: ODDS (`odds.Odds.ready`) asks nothing until the operator pressed I USE IT PRIVATELY or entered an own key or address. No sentence, agent or default makes that choice.
 - Built against documentation and emulators: never write "works with …" for a model nobody tried.
 - Private files of these parts, all in `.update/`: adsb_gate.json, adsb_key.json, tracks.db, movement_private.json, movement_storms.json, tactical.json, tripwires.json, odds.json, predictions.json, premortem.json, intelligence.json, normal.db, finder.db, health.db, healthlink.json, smartgear.json, irremotes.json, powersense.json, things.json, webpush.json.
 
@@ -640,6 +641,15 @@ The senses are separate modules; `connection.py` only collects what they say.
 - The rules of §6p hold: the pass is kept in the Keychain only, https except for private addresses, which are named as unencrypted, calls and messages are prepared and never made, a text from outside never becomes an order, YES needs the right and 0.6 s. A right is named only after the PC has told it.
 - `Words.swift` decides what a sentence means, with Android's test sentences. **Patterns on both phones run on ICU, not on Java's engine: write `[.:]`, never `[:.]`.** `tools/real_android.py` runs all sentences on Android itself.
 - A job that never got a Mac is no result. Pictures of a branch `ios/<name>` land on the branch `ios/shots`.
+
+### 6w. v11.1 — weather without a licence question, 82 FUTURES — rules that must hold
+- **`skydata.py` is the only door to weather, air and model runs.** BUCS is sold, so every source must allow business use at no cost: PacIOOS (NOAA GFS), aviationweather.gov (airport reports), NASA GEOS-CF, dynamical.org (NOAA GEFS and ECMWF runs, CC BY 4.0, both named). Open-Meteo's free access is not for business: it never comes back. A new source is checked for its licence first.
+- What a source does not say is an estimate and says so: cloud comes from radiation, the chance of rain is the share of the 31 NOAA runs. Thunderstorms are known only when an airport nearby reports one.
+- A measured value (`measured`) names its station, distance and time. No station within 60 km and 100 minutes: the value is the model's.
+- Every question goes through `_once`: shared, kept, and 45 seconds of silence after a failure. PacIOOS answers with an error for times beyond its end, so the end is asked as `last`. NASA's time axis contains single wrong dates; they are dropped.
+- NOAA's own file server (NOMADS) blocks after about 25 pieces: not used.
+- The phones compute the same forecast themselves (`Sky.java`, `Sky.swift`): change the sums in all three; the tests hold them against one saved answer in `tests/fixtures/sky/`.
+- 82 FUTURES counts, it does not judge: "works in 62 of 82 futures", with what ends the others. One run is one future only if every hour of it came in. Outdoor plans get hours from 06 to 22 only, on the place's own clock. The operator's appointments are shown by `rights.own` only.
 
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 

@@ -1015,6 +1015,15 @@ async def r_tripwires(state, q, cmd):
             "plans": [{"plan": p["name"], "state": p["state"], "assumptions": [{"says": w["says"], "state": w["state"], "now": w["now"], "source": w["source"], "at": _ts(w["at"])} for w in p["wires"]]} for p in t.plans if p["state"] != "over"][:5]}
 
 
+async def r_futures(state, q, cmd):
+    import futures
+    e = futures.get(state)
+    d = e.data
+    if d is None or e.now() - d["read"] > 7200:
+        raise Unavailable("the 82 runs have not been looked at in the last two hours; opening 82 FUTURES reads them")
+    return {"source": "82 FUTURES (/api/futures) · ECMWF and NOAA, dynamical.org", "as_of": _ts(d["read"]), "picture": futures.summary(d, e.now()), "best_hours": [w["say"] for a in ("walk", "run", "laundry") if (w := e.weigh(d, a))["ok"]], "limit": futures.LIMIT}
+
+
 async def r_intelligence(state, q, cmd):
     import intelligence
     import rights
@@ -1172,6 +1181,7 @@ SECTIONS: dict[str, tuple[str, object, str]] = {
                   r"is (my )?(home|family|office) (safe|ok|affected))\b"),
     "tactical": ("Tactical Analysis · what changed, what matters, options, next moves", r_tactical, r"\b(tactical (?:analysis|picture|report|summary|overview|situation)|since i last looked|what matters most (?:now|right now))\b"),
     "tripwires": ("Tripwires · the assumptions of a plan", r_tripwires, r"\b(" + NAMED.format("tripwires") + r"|(?:my|our|your) trip ?wires?|(?:the|all|armed|broken) trip ?wires|show (?:me )?trip ?wires|(?:which|any) trip ?wires? (?:(?:is|are|has|have) )?(?:still |already |now )*(?:armed|broken|set|on|dark|holds?|holding|gone off)|the trip ?wire (?:for|of) (?:the|my)|trip ?wires? (?:section|panel|status|armed|broken)|my assumptions|assumptions of my plan)\b"),
+    "futures": ("82 Futures · every weather run of the next two days", r_futures, r"\b(82 futures|(?:my|possible|which|how many) futures|best (?:time|hour) (?:for|to) (?:go )?(?:for )?(?:a |an |my |the )?(?:walk|run|jog|ride|picnic|barbecue|drone|laundry))\b"),
     "intelligence": ("Extraordinary Intelligence · proof, odds, track record, day premortem", r_intelligence,
                      r"\b(extraordinary intelligence|proof mode|(?:my|your) track record|(?:my|day|today's|tomorrow's) pre-?mortem|pre-?mortem (?:for|of) (?:today|tomorrow|my day)|(?:my|your|bucs'?s?) predictions|"
                      r"what (?:breaks|could break) my day|(?:weak(?:est)?|single) point (?:of failure )?(?:of|in) my day|(?:my|your|the last) (?:last )?rival explanations|weather odds|weather runs)\b"),

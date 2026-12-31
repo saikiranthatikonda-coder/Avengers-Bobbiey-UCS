@@ -22,9 +22,9 @@
 │  voice.py          faster-whisper STT, wake-phrases, intent router, memory      │
 │  tts.py            SAPI voice output (per-utterance process)                    │
 │  services.py       psutil telemetry + NewsAPI                                   │
-│  weather.py        Open-Meteo                                                   │
+│  weather.py        skydata.py: NOAA, NASA …                                     │
 │  facts.py          instant answers, only for sentences understood completely    │
-│  places.py         one place finder (OpenStreetMap, Photon, Open-Meteo)         │
+│  places.py         one place finder (OpenStreetMap, Photon)                     │
 │  connectivity.py   netsh WiFi / Bluetooth / ping                                │
 │  routines.py       APScheduler: agent rotation, syncs, ticks, 08:30 briefing    │
 └─────────────────────────────────────────────────────────────────────────────────┘

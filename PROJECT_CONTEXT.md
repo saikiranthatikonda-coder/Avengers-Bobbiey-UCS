@@ -92,7 +92,10 @@ roadmap.py         live Product Evolution — probes the RUNNING system
 routines.py        APScheduler: agent ticks, syncs, orchestration, decisions
 services.py        SystemMonitor + NewsService
 connectivity.py    wifi/bluetooth/ping/active-uplink detection
-weather.py         Open-Meteo client
+skydata.py         v11.1: the one door to weather, air and model runs (NOAA, ECMWF, NASA, airports)
+unzstd.py          own reader for Zstandard and Blosc pieces
+futures.py         v11.1: 82 FUTURES
+weather.py         the weather now, from skydata.py
 facts.py           v10.1: instant answers, only when the whole sentence is understood
 places.py          v10.1: the one place finder (name → coordinates)
 plain.py           v10.1: errors and counts in plain words

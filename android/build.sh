@@ -16,11 +16,12 @@ cp notices.txt "$OUT/assets/notices.txt"; cp ../static/vendor/land-110m.json "$O
 javac -Xlint:all,-options,-serial,-deprecation -source 17 -target 17 -XDstringConcat=inline -encoding UTF-8 -classpath "$JAR" -d "$OUT/classes" $(find src "$OUT/gen" -name '*.java')
 javac -encoding UTF-8 -classpath "$OUT/classes" -d "$OUT/test" test/WordsTest.java      # on a line of its own: a failure must end the build
 java -cp "$OUT/classes:$OUT/test" app.bucs.WordsTest
-javac -encoding UTF-8 -classpath "$OUT/classes" -d "$OUT/test" test/ChatTest.java test/PullTest.java test/PairTest.java test/MoodTest.java
+javac -encoding UTF-8 -classpath "$OUT/classes" -d "$OUT/test" test/ChatTest.java test/PullTest.java test/PairTest.java test/MoodTest.java test/SkyTest.java
 java -cp "$OUT/classes:$OUT/test" app.bucs.ChatTest
 java -cp "$OUT/classes:$OUT/test" app.bucs.PullTest
 java -cp "$OUT/classes:$OUT/test" app.bucs.PairTest
 java -cp "$OUT/classes:$OUT/test" app.bucs.MoodTest
+java -cp "$OUT/classes:$OUT/test" app.bucs.SkyTest ../tests/fixtures/sky/gfs_phone.csv ../tests/fixtures/sky/phone_expected.txt ../tests/fixtures/sky/air_pune.txt      # the phone's forecast is the PC's
 "$BT/d8" --release --min-api 26 --lib "$JAR" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
 # the same sentences once more on Android itself: its patterns are read by another engine (ICU) than Java's on this machine
 "$BT/d8" --min-api 26 --lib "$JAR" --output "$OUT/words.jar" $(find "$OUT/classes" "$OUT/test" -name '*.class' ! -name 'PullTest*')

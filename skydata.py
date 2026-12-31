@@ -356,9 +356,10 @@ async def grid(south: float, north: float, west: float, east: float, a: float, b
     s, n = max(-90.0, snap(south, math.floor)), min(90.0, snap(north, math.ceil))
     w, e = snap(west, math.floor) % 360, snap(east, math.ceil) % 360
     parts = [(w, e)] if w <= e else [(w, 359.5), (0.0, e)]
+    end = "last" if b > time.time() + 5 * 86400 else f"({_iso(b)})"      # how far it reaches changes with every run of the model; a time behind its end is an error there
 
     async def one(p):
-        q = ",".join(f"{v}[({_iso(a)}):1:({_iso(b)})][({s}):{step}:({n})][({p[0]}):{step}:({p[1]})]" for v in names)
+        q = ",".join(f"{v}[({_iso(a)}):1:{end}][({s}):{step}:({n})][({p[0]}):{step}:({p[1]})]" for v in names)
         d = await asyncio.to_thread(read_grid, await _text(f"{GFS}?{q}".replace("[", "%5B").replace("]", "%5D").replace("(", "%28").replace(")", "%29"), 25))
         heard["forecast"] = time.time()
         return d

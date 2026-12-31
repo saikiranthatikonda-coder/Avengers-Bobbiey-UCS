@@ -478,3 +478,12 @@ AI|is the market open
 AI|is the report done
 AI|when did I last call Asha
 AI|write a poem about the washing machine
+futures|best time for a run tomorrow
+futures|when should I dry my laundry?
+futures|show my futures
+futures|best time to see the stars tonight
+futures|when can I fly my drone in Goa tomorrow
+futures|in how many futures does my day hold
+AI|best time to buy a phone
+AI|best time to visit Goa
+AI|what are futures in finance

@@ -19,7 +19,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 | Data | From | Licence |
 |---|---|---|
-| Weather, air quality, weather model runs | [Open-Meteo.com](https://open-meteo.com/); the runs come from ECMWF and NOAA | CC BY 4.0. The free access is for non-commercial use |
+| Weather forecast | NOAA / NCEP, Global Forecast System, served by [PacIOOS](https://www.pacioos.hawaii.edu/), University of Hawaiʻi | free for any use. PacIOOS is funded in part by NOAA and gives no warranty for the data |
+| Weather measured at airports | METAR reports through NOAA's [Aviation Weather Center](https://aviationweather.gov/) | public domain |
+| Weather model runs | NOAA GEFS and ECMWF IFS ENS, provided by [dynamical.org](https://dynamical.org/). Contains modified ECMWF open data; ECMWF does not accept liability for errors in it | CC BY 4.0 |
+| Air quality | NASA Global Modeling and Assimilation Office, [GEOS-CF](https://gmao.gsfc.nasa.gov/weather_prediction/GEOS-CF/) | free for any use; a research product, not a health warning |
 | Aircraft positions | [adsb.lol](https://adsb.lol) | ODbL 1.0 |
 | Ships in the northern Baltic | Source: Fintraffic / [digitraffic.fi](https://www.digitraffic.fi) | CC BY 4.0 |
 | Storm paths and natural events | NASA EONET, GDACS, USGS | public data, named in each section |

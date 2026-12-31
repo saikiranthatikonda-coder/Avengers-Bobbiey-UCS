@@ -433,7 +433,7 @@ class Rights(unittest.TestCase):
                     r = self.said(q, **w)
                 self.assertFalse(r and r.get("do"), q)
                 if r and r.get("run"):
-                    self.assertRegex(r["action"]["name"], r"^(?:network\.speedtest|note\.add|scout\.run|lens\.sweep|tactical\.report|odds\.ask|smartgear\.way)$", q)
+                    self.assertRegex(r["action"]["name"], r"^(?:network\.speedtest|note\.add|scout\.run|lens\.sweep|tactical\.report|odds\.ask|futures\.ask|smartgear\.way)$", q)
                 self.assertEqual(ask["res"]["say"], "x")
         import rights
         self.assertFalse(set(ran) & rights.ACTING - rights.STOPS)

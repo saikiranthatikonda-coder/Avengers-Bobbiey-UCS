@@ -48,7 +48,7 @@ tracks both.
 | News feed | IMPLEMENTED | ✅ keyless open feeds (BBC, The Hindu, Al Jazeera, The Hacker News, HN) every 10 min. NewsAPI optional |
 | Internet speed / latency / loss | IMPLEMENTED | ✅ measured (~500↓ / 40–240↑ Mbps, ~13 ms on T-Hub Wi-Fi) |
 | Header tiles + orb readouts | IMPLEMENTED | ✅ all bound to live data (were hardcoded until 2026-09-30) |
-| Weather (Open-Meteo) | IMPLEMENTED | ✅ |
+| Weather (NOAA, ECMWF, NASA) | IMPLEMENTED | ✅ |
 
 ## Foundation — Real-Time Interaction & Action Engine (2026-10-05)
 
