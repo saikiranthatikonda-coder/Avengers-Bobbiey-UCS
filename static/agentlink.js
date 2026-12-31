@@ -16,11 +16,20 @@
   const log = (t, lvl) => { try { logEvent(`<span class="tag">[agents]</span> ${t}`, lvl); } catch (e) { /* app.js not ready */ } };
 
   // ── 1. screen report ──
+  // every signed-in device can read the report, so lines that are the commander's own stay out of it: innerText leaves out what is not visible, and nothing is painted in between
+  function shown(n) {
+    if (n.closest("[data-stays]")) return "";
+    const stays = [...n.querySelectorAll("[data-stays]")];
+    stays.forEach(x => x.style.setProperty("visibility", "hidden", "important"));
+    const t = n.innerText || "";
+    stays.forEach(x => x.style.removeProperty("visibility"));
+    return t;
+  }
   function panels() {
     const out = [], seen = new Set();
-    const vh = innerHeight;
+    const vh = innerHeight, own = "#smartgear-mount, #tripwires-mount, #intelligence-mount, #things-mount, #tactical-mount, #movement-mount";      // agents read these from the server, each with the rights of whoever asks
     document.querySelectorAll("section.panel, [id$='-mount']").forEach(sec => {
-      if (seen.has(sec) || sec.closest("[hidden]")) return;
+      if (seen.has(sec) || sec.closest("[hidden]") || sec.closest(own)) return;
       seen.add(sec);
       const heads = sec.querySelectorAll(".panel-title, h2, h3");
       const r = sec.getBoundingClientRect();
@@ -28,15 +37,16 @@
       if (!heads.length) return;
       // a tall column holds several titled blocks: report each block under its own title
       heads.forEach((h, i) => {
+        if (h.closest(own)) return;
         const title = (h.textContent || "").replace("◇ ASK", "").replace(/[ⓘ⚙↻⟳✕×↗⤢★◎+]+/g, " ").replace(/\s+/g, " ").trim();
         if (!title || title.length > 70) return;
         let txt = "", n = h.nextElementSibling, guard = 0;
         while (n && guard++ < 12 && !(heads[i + 1] && (n === heads[i + 1] || n.contains(heads[i + 1])))) {
-          if (!n.hidden && n.offsetParent !== null) txt += " " + (n.innerText || "");
+          if (!n.hidden && n.offsetParent !== null && !n.matches(own) && !n.querySelector(own)) txt += " " + shown(n);
           if (txt.length > 900) break;
           n = n.nextElementSibling;
         }
-        if (!txt.trim() && heads.length === 1) txt = sec.innerText || "";
+        if (!txt.trim() && heads.length === 1) txt = shown(sec);
         const hr = h.getBoundingClientRect();
         out.push({ title, visible: visible && hr.bottom > 0 && hr.top < vh, text: txt.replace(/\s+/g, " ").trim().slice(0, 900) });
       });
@@ -172,7 +182,7 @@
     }
     if (!best) return tell(`There is no button called “${m.label}”${m.target ? " in that section" : " on this page"}.`, true);
     const name = (best.getAttribute("aria-label") || best.innerText || "").replace(/\s+/g, " ").trim().slice(0, 60);
-    if (best.closest("[data-own]") || /\b(approve|allow|authori[sz]e|grant)\b/i.test(name)) return tell(`“${name}” is an approval: that is your click.`, true);
+    if (best.closest("[data-own]") || window.DashHands && window.DashHands.own(best) || /\b(approve|allow|authori[sz]e|grant)\b/i.test(name)) return tell(`“${name}” is an approval: that is your click.`, true);
     if (!m.sure && /\b(delete|remove|erase|reset|wipe|send|pay|buy|publish|ship|uninstall|restart|shut ?down|revoke|emergency|rotate)\b/i.test(name)) return tell(`“${name}” changes something for good. Say its full name to be asked first.`, true);
     goSee(best); flash(best); best.click(); tell(`Pressed “${name}”.`);
   }

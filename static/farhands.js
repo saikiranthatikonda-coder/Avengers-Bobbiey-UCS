@@ -4,7 +4,7 @@
 (() => {
   "use strict";
   if (/^(127\.|localhost$|\[?::1)/.test(location.hostname) || typeof DASH_TARGETS !== "object") return;
-  const SHUT = new Set(["mobile", "together", "decisions", "enterprise", "licence", "fleet", "connections", "phone", "brain", "evolution", "selfheal", "screens"]);      // dashhands.PC_ONLY
+  const SHUT = new Set(["mobile", "together", "decisions", "enterprise", "licence", "fleet", "connections", "phone", "brain", "evolution", "selfheal", "screens", "smartgear"]);      // dashhands.PC_ONLY
   const FAR = /pass ?word|\bkeys?\b|token|permission|\bpair|\bupdate|shut ?down|auto ?pilot|full control|\ballow\b|approve|\bcode\b/i;
   let last = null, box = null, gone = 0; const typed = new Set();
   const label = b => (b.getAttribute("aria-label") || b.innerText || b.title || "").replace(/\s+/g, " ").trim().slice(0, 100);

@@ -6,7 +6,7 @@
 <script>document.documentElement.classList.add("js-reveal")</script>
 <title>BUCS · Unified Command System · Homosapien × Super Intelligence</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2714.5%27 fill=%27%2302060d%27 stroke=%27%2300d9ff%27 stroke-width=%272.4%27/%3E%3Crect x=%2710%27 y=%2711%27 width=%274%27 height=%2710%27 rx=%272%27 fill=%27%23fff%27/%3E%3Crect x=%2718%27 y=%2711%27 width=%274%27 height=%2710%27 rx=%272%27 fill=%27%23fff%27/%3E%3C/svg%3E">
-<meta name="description" content="BUCS is the Unified Command System by Stark Industries × Bobbiey: Homosapien × Super Intelligence, a system that listens, sees, thinks, speaks and acts with you. Ten AI agents and 40+ live sections on your own Windows, Mac or Linux PC, with any model."/>
+<meta name="description" content="BUCS is the Unified Command System by Stark Industries × Bobbiey: Homosapien × Super Intelligence, a system that listens, sees, thinks, speaks and acts with you. Ten AI agents and 50+ live sections on your own Windows, Mac or Linux PC, with any model."/>
 <meta property="og:type" content="website"/>
 <meta property="og:title" content="BUCS · Homosapien × Super Intelligence"/>
 <meta property="og:description" content="The Unified Command System that listens, sees, thinks, speaks and acts with you: ten AI agents behind one face, on your own PC, with any model."/>
@@ -897,7 +897,7 @@ html.js-reveal .mbar.go i{transform:none}
   <div class="wrap">
     <p class="hx-eye"><b>BUCS</b> Unified Command System</p>
     <h1 class="hx-h1">Homosapien × <span class="grad">Super Intelligence</span></h1>
-    <p class="hx-sub">A live command dashboard with 40+ sections that listens, sees, thinks, speaks and acts with you. Ten AI agents behind one face, on your own computer and now on your phone.</p>
+    <p class="hx-sub">A live command dashboard with 50+ sections that listens, sees, thinks, speaks and acts with you. Ten AI agents behind one face, on your own computer and now on your phone.</p>
     <div class="hx-cmd glass" aria-hidden="true"><canvas data-orb="hero" width="116" height="116"></canvas><div><b id="hx-type">Jarvis, what's on today?</b><span id="hx-who">JARVIS reads your agenda and answers</span></div></div>
     <div class="cta-row">
       <a class="btn primary" id="hero-dl" href="#get">GET BUCS</a>
@@ -934,10 +934,24 @@ html.js-reveal .mbar.go i{transform:none}
   <div class="wrap">
     <div class="mid reveal">
       <h2 class="sect">The whole army.<br><span class="grad">Now in your pocket.</span></h2>
-      <p class="sect-sub">A real Android app. Speak to it, open 57 live sections, answer it and stop it. Phone, PC and every other device are one system: start on one, finish on the other. Press your PC's buttons from your phone, or turn the TV down. SIDEKICK can stay beside you in every other app. With your PC off it still does weather, news, notes, timers and calls, and it can carry an AI of its own.</p>
+      <p class="sect-sub">A real Android app, and a web app for your iPhone. Speak to it, open 63 live sections, answer it and stop it. Phone, PC and every other device are one system: start on one, finish on the other. Press your PC's buttons from your phone, or turn the TV down. On Android, SIDEKICK can stay beside you in every other app, and with your PC off the app still does weather, news, notes, timers and calls. The iPhone web app needs your PC to be on.</p>
     </div>
     <div class="pk reveal" id="pk"></div>
-    <div class="pk-get reveal"><a class="btn primary" href="releases/bucs-android.apk">GET THE ANDROID APP</a><span>Android 8 or newer. Open the file after the download and allow your browser to install it. On an iPhone, BUCS runs as a web app.</span></div>
+    <div class="pk-two reveal">
+      <div class="glass pk-dl" style="--c:#2bd46f">
+        <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16a7 7 0 0 1 14 0zM8 9.500 6.300 6.500M16 9.500l1.700-3M9.500 13v.200M14.500 13v.200"/></svg>Android</h3>
+        <p>The native app. It draws the sections itself, floats over your other apps and works without the PC too.</p>
+        <a class="btn primary" href="releases/bucs-android.apk">GET THE ANDROID APP</a>
+        <ol class="pk-steps"><li><b>Install</b>Open the file and allow your browser to install it.</li><li><b>Connect</b>Switch Tailscale on, on both with the same account, then scan the code MOBILE COMMAND shows on your PC.</li></ol>
+        <small>Android 8 or newer.</small>
+      </div>
+      <div class="glass pk-dl" style="--c:#00d9ff" id="iphone">
+        <h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.500" y="2.500" width="11" height="19" rx="2.800"/><path d="M10.500 5h3"/></svg>iPhone</h3>
+        <p>A web app with its own icon. It comes straight from your PC, and needs the free Tailscale app on both, with the same account.</p>
+        <ol class="pk-steps"><li><b>Scan</b>MOBILE COMMAND on your PC shows a code. With Tailscale on, scan it with the camera.</li><li><b>Connect</b>Press CONNECT in Safari.</li><li><b>Add</b>Share, Add to Home Screen, Add.</li><li><b>Open</b>Start BUCS from its new icon.</li></ol>
+        <small>Alerts need iOS 16.4 or newer. New in this version: tell us how it runs on yours. For developers: the <a href="https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/tree/main/ios">source of a native iPhone app</a>. Installing that one takes an Apple developer account.</small>
+      </div>
+    </div>
     <p class="cx-note">The phone shows an example. BUCS keeps running on your PC, and your phone reaches it encrypted, through the free Tailscale app: scan one code, press CONNECT. The phone's own AI is optional: one download of 0.5 to 2.6 GB for phones with 4 GB of memory or more. The more memory, the better it is: with 4 GB it manages simple English, good Hindi and Telugu need 8 GB. It talks and writes, it does not act, and it can be wrong.</p>
   </div>
 </section>

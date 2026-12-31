@@ -16,6 +16,7 @@ from pathlib import Path
 from apscheduler.triggers.interval import IntervalTrigger
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -403,6 +404,15 @@ class SameComputer:
 
 
 app.add_middleware(SameComputer)
+
+
+@app.exception_handler(RequestValidationError)
+async def _refused_fields(request: Request, e: RequestValidationError) -> JSONResponse:
+    """Which field was refused, and why. What was sent isn't repeated: it may be a password, and half a letter in it once ended in a server fault."""
+    clean = lambda x: x if isinstance(x, int) else str(x).encode("utf-8", "replace").decode()
+    return JSONResponse({"detail": [{"loc": [clean(x) for x in d.get("loc", ())], "msg": clean(d.get("msg", "")), "type": d.get("type", "")} for d in e.errors()]}, 422)
+
+
 mimetypes.add_type("text/javascript", ".mjs")          # Windows may map it to text/plain, and browsers then refuse the map engine
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -417,6 +427,14 @@ def _guest_writes(request: Request, path: str) -> JSONResponse | None:
     p = AUTH.phone(request.cookies.get("bucs_phone", ""))
     plain = bool(p and p["control"])                                  # it has the right, only the address is not encrypted
     return JSONResponse({"ok": False, "error": rights.HTTPS if plain else rights.CONTROL, "needs": "https" if plain else "control"}, status_code=403)
+
+
+def _from_afar(c, token: str = "") -> tuple:
+    """rights.ORIGIN of a request or a live line that does not come from this PC."""
+    p = AUTH.phone(c.cookies.get("bucs_phone", ""))
+    if p:
+        return p["id"], p["name"], _hands(c) and _commander()
+    return ("program", "a program", _commander()) if token and AUTH.verify_api_token(token) else ("web", "a browser", False)      # a token is made at this PC, for a program
 
 
 @app.middleware("http")
@@ -440,9 +458,8 @@ async def auth_gate(request: Request, call_next):
         far = state["dashhands"].whose(request.headers.get("x-bucs-for", "")) if "dashhands" in state else None      # it can only take rights away
         rights.ORIGIN.set(far or ("", "", _commander()))
         return await _pass()
-    p, bearer = AUTH.phone(request.cookies.get("bucs_phone", "")), request.headers.get("authorization", "")
-    program = not p and bearer.startswith("Bearer ") and AUTH.verify_api_token(bearer[7:].strip())                    # made at this PC, for a program
-    rights.ORIGIN.set((p["id"], p["name"], _hands(request) and _commander()) if p else ("program", "a program", _commander()) if program else ("web", "a browser", False))
+    bearer = request.headers.get("authorization", "")
+    rights.ORIGIN.set(_from_afar(request, bearer[7:].strip() if bearer.startswith("Bearer ") else ""))
     if any(path == p or path.startswith(p) for p in PUBLIC_PATHS):
         return await _pass()
     if path == "/display" or path.startswith("/api/screens/display/"):
@@ -452,8 +469,13 @@ async def auth_gate(request: Request, call_next):
     if path in ("/api/fleet/report", "/api/fleet/pair"):
         # node agents authenticate with their own token / the pairing code
         return await _pass()
+    if path in ("/healthlink/setup", "/api/healthlink/in", "/glance", "/api/glance/feed", "/api/glance/hello", "/api/glance/claim"):
+        # HEALTH LINK (healthlink.py) and GLANCE (smartgear.py) check their own key or pass; exactly these addresses
+        return await _pass()
     if path in ("/pair", "/api/pair"):            # ONE SCAN (pairing.py) checks its own one-time code; exactly these two addresses
         return await _pass()
+    if path == "/m" and not _authed(request):     # the icon of an iPhone without a pass: there it gets one, by itself or with a number (pairing.py). The browser keeps what stands behind the #
+        return RedirectResponse("/pair")
     if not AUTH.password_set:
         phone = request.cookies.get("bucs_phone", "")
         if AUTH.phone(phone) is not None:         # let in at this PC, one by one: that needs no password
@@ -466,14 +488,14 @@ async def auth_gate(request: Request, call_next):
                                  "remote access disabled — set an access password "
                                  "on the host machine (Remote Access panel)"},
                                 status_code=403)
-        return RedirectResponse("/login")
+        return RedirectResponse("/login?next=/label" if path == "/label" else "/login")
     if _authed(request):
         return no if (no := _guest_writes(request, path)) else await _pass()
     _perimeter_event("unauth", client, path)
     if path.startswith("/api/"):
         return JSONResponse({"ok": False, "error": "authentication required"},
                             status_code=401)
-    return RedirectResponse("/login")
+    return RedirectResponse("/login?next=/label" if path == "/label" else "/login")
 
 
 # ═══ Browser-origin guard ═══════════════════════════════════════════
@@ -741,7 +763,7 @@ async def ask(req: Ask, request: Request):
         return {"reply": reply, "agent": target.name, "browser": result}
 
     # ── normal agent flow (via the real-time engine) ───────────────
-    await _audit("agent.ask", f"@{target.name}: {req.prompt[:80]}")
+    await _audit("agent.ask", f"@{target.name}: {'(private)' if rights.words(req.prompt, state) else req.prompt[:80]}")
     engine = state.get("engine")
     if engine is None:                       # engine unavailable → legacy path
         reply = await target.handle(req.prompt)
@@ -1044,8 +1066,12 @@ async def conversation_set(req: ConversationReq):
 @app.get("/api/voice/diagnostics")
 async def voice_diagnostics():
     v = state.get("voice")
-    return v.diagnostics() if v is not None else {"enabled": False,
-                                                    "hint": "set JARVIS_VOICE=1 in .env"}
+    if v is None:
+        return {"enabled": False, "hint": "set JARVIS_VOICE=1 in .env"}
+    d = v.diagnostics()
+    if not rights.own(state):
+        d["utterances"] = [{**u, "text": ""} if rights.words(u.get("text") or "", state) else u for u in d["utterances"]]
+    return d
 
 
 class BrowserReq(BaseModel):
@@ -2166,7 +2192,7 @@ def _hands(request: Request) -> bool:
     if _host_only(request):
         return True
     p = AUTH.phone(request.cookies.get("bucs_phone", ""))
-    return bool(p and p["control"] and request.url.scheme == "https")
+    return bool(p and p["control"] and request.url.scheme in ("https", "wss"))
 
 
 def _exit_soon(reason: str) -> None:
@@ -2215,7 +2241,7 @@ state["exit_soon"] = _exit_soon                                # SELF-HEALING re
 import importlib  # noqa: E402
 
 FEATURE_MODULES = ("addons", "disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
-                   "dashboard_context", "together", "tray", "mobilesections", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "autopilot", "dashhands", "links", "scout", "watchtower", "skills", "sidekick", "hotline", "eyes", "mouth", "homelink", "reflex", "webhands", "programs", "connection", "liveline", "mobile", "quote")
+                   "dashboard_context", "together", "tray", "mobilesections", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "adsbgate", "movement", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "tactical", "tripwires", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "autopilot", "dashhands", "links", "scout", "watchtower", "skills", "sidekick", "hotline", "eyes", "mouth", "homelink", "reflex", "webhands", "programs", "connection", "liveline", "mobile", "quote", "healthlink", "smartgear", "intelligence", "dumbthings")
 state["app"] = app            # v9.17: section readers (dashboard_context) need the ASGI app for live snapshots
 _feature_ctx = {"state": state, "app": app, "audit": lambda action, detail="": _audit(action, detail),
                 "commander": lambda: _commander(), "host_only": lambda request: _host_only(request),
@@ -2994,6 +3020,10 @@ async def ws_endpoint(ws: WebSocket):
     q = hub.subscribe()
 
     async def send(msg):
+        # what is the commander's own goes only to who may read it in its section (asked for each message: a right can be taken away meanwhile)
+        rights.ORIGIN.set(("", "", _commander()) if _host_only(ws) else _from_afar(ws, ws.query_params.get("token", "")))
+        if (msg := rights.heard(state, msg)) is None:
+            return
         # a send that can't finish in 30 s means the other end is gone: close, the tab reconnects
         await asyncio.wait_for(ws.send_json(msg), WS_SEND_TIMEOUT)
 

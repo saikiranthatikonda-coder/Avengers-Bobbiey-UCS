@@ -9,6 +9,7 @@
 .is-away::before, .is-away::after, .is-away *, .is-away *::before, .is-away *::after { animation-play-state: paused !important; transition: none !important; }
 
 :root {
+  color-scheme: dark;      /* the browser's own parts too: the page's scrollbar, checkboxes, calendars */
   --bg: #02060d;
   --bg-deep: #000206;
   --panel: rgba(6, 18, 31, 0.6);

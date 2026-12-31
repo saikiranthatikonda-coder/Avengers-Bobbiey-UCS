@@ -1,0 +1,87 @@
+# The iPhone app (ios/): built with Xcode, tested, then used on a simulated iPhone beside a real BUCS server (tools/real_iphone.py), and archived as a device build without a signature.
+# Nobody can install the result: that needs an Apple account that signs it. A branch ios/<anything> also puts the pictures on the branch ios/shots, to be looked at.
+name: iPhone app
+on:
+  push:
+    branches: [main, "ios/**", "!ios/shots"]
+    paths: ["ios/**", "mobilesections.py", "mobile.py", "pairing.py", "android/test/*.java", "tools/real_iphone.py", ".github/workflows/ios.yml", "VERSION"]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
+env: { PYTHONUTF8: "1", NSUnbufferedIO: "YES" }
+jobs:
+  iphone:                                                            # one job for everything: GitHub has few Macs, and each new job waits for one again
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ios: "26", on: macos-26, xcode: Xcode, kind: "", small: e }                 # the newest iOS, a plain iPhone and one that is 390 points wide
+          - { ios: "18", on: macos-15, xcode: Xcode_26.3, kind: SE, small: SE }           # an older iOS without AlarmKit and without Apple's model, on the smallest iPhone
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 100
+    env: { DEVELOPER_DIR: "/Applications/${{ matrix.xcode }}.app/Contents/Developer", IOS: "${{ matrix.ios }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11", cache: pip }
+      - name: Build for the simulator
+        id: build
+        run: |
+          set -o pipefail
+          python ios/prepare.py
+          # signed "to run locally": without any signature a simulated app has no Keychain
+          if ! xcodebuild build-for-testing -project ios/BUCS.xcodeproj -scheme BUCS -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=YES > build.log 2>&1; then python tools/real_iphone.py --errors build.log; exit 1; fi
+          echo "::notice title=BUILT $IOS::$(xcodebuild -version | head -1), warnings in the source: $(grep -E 'ios/BUCS[A-Za-z]*/[^ ]*: warning: ' build.log | sort -u | sed 's/^.*ios\///;s/%/%25/g' | cut -c1-220 | head -20 | sed ':a;N;$!ba;s/\n/%0A/g')"
+      - name: Unit tests
+        timeout-minutes: 18
+        run: |
+          python tools/real_iphone.py --boot sim.txt "$IOS" "${{ matrix.kind }}"
+          if ! xcodebuild test-without-building -xctestrun "$(ls dd/Build/Products/*.xctestrun)" -destination "id=$(cat sim.txt)" -only-testing:BUCSTests -parallel-testing-enabled NO -resultBundlePath unit.xcresult > unit.log 2>&1; then python tools/real_iphone.py --errors unit.log; exit 1; fi
+          echo "::notice title=UNIT TESTS $IOS::$(grep -E 'Executed [0-9]+ tests' unit.log | tail -1 | tr -s ' \t')"
+      - name: The build for a real iPhone, without a signature
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          if ! xcodebuild archive -project ios/BUCS.xcodeproj -scheme BUCS -destination 'generic/platform=iOS' -archivePath BUCS.xcarchive CODE_SIGNING_ALLOWED=NO > archive.log 2>&1; then python tools/real_iphone.py --errors archive.log; exit 1; fi
+          A=BUCS.xcarchive/Products/Applications/BUCS.app
+          test "$(lipo -archs "$A/BUCS")" = arm64; test -f "$A/land.json"; test -f "$A/Orbitron.ttf"
+          if codesign -v "$A" 2>/dev/null; then echo "::error::it is signed"; exit 1; fi
+          echo "::notice title=ARCHIVE $IOS::version $(plutil -extract CFBundleShortVersionString raw "$A/Info.plist"), iOS $(plutil -extract MinimumOSVersion raw "$A/Info.plist") or newer, $(du -sh "$A" | cut -f1 | tr -d ' '), not signed: no iPhone installs it as it is"
+      - name: A server beside it
+        if: always() && steps.build.outcome == 'success'
+        id: server
+        run: pip install -q -r requirements.txt
+      - name: Use it without a PC
+        if: always() && steps.server.outcome == 'success'
+        timeout-minutes: 28
+        run: |                                                       # on the smaller iPhone
+          python tools/real_iphone.py --boot small.txt "$IOS" "${{ matrix.small }}"; R=0
+          python tools/real_iphone.py "$PWD/$(ls dd/Build/Products/*.xctestrun)" "$(cat small.txt)" shots/alone alone || R=$?
+          cmp -s small.txt sim.txt || xcrun simctl shutdown "$(cat small.txt)"; exit $R
+      - name: Use it with a PC, ONE SCAN
+        if: always() && steps.server.outcome == 'success'
+        timeout-minutes: 28
+        run: python tools/real_iphone.py "$PWD/$(ls dd/Build/Products/*.xctestrun)" "$(cat sim.txt)" shots/pc pc
+      - name: Use it in the home network
+        if: always() && steps.server.outcome == 'success'
+        timeout-minutes: 28
+        run: python tools/real_iphone.py "$PWD/$(ls dd/Build/Products/*.xctestrun)" "$(cat sim.txt)" shots/wifi wifi
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "shots-${{ matrix.ios }}", path: shots, if-no-files-found: ignore }
+  show:
+    needs: iphone
+    if: always() && startsWith(github.ref, 'refs/heads/ios/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v5
+        continue-on-error: true
+        with: { path: all, pattern: "shots-*" }
+      - name: Pictures to a branch, to be looked at
+        env: { URL: "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" }
+        run: |
+          sudo apt-get install -y -q imagemagick > /dev/null 2>&1 || true
+          git clone -q --depth 1 --branch ios/shots "$URL" r 2>/dev/null || git init -q -b ios/shots r
+          cd r; rm -f ./*; printf 'commit %s\nresult %s\n' "${{ github.sha }}" "${{ needs.iphone.result }}" > build.txt
+          for d in ../all/shots-*/*; do for f in "$d"/*.png; do [ -f "$f" ] && convert "$f" -resize 40% -quality 80 "$(basename "$(dirname "$d")" | cut -c7-)-$(basename "$d")-$(basename "$f" .png).jpg" || true; done; done
+          git add -A .; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "pictures of ${{ github.ref_name }}"; git push -q "$URL" HEAD:refs/heads/ios/shots

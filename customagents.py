@@ -236,13 +236,8 @@ class CustomAvenger(Avenger):
         finally:
             await self.set_status("idle")
         self.last["path"] = path
-        self.history.append({"q": q, "a": reply, "ts": time.time()})
         self.actions_completed += 1
-        if (self.team_memory is not None and reply and len(reply) > 40 and not reply.lstrip().startswith("[")):
-            try:
-                await self.team_memory.write(self.name, "reply", f"{q[:70]} → {reply[:130]}")
-            except Exception:
-                pass
+        await self._keep(q, q, reply)
         self.confidence = (max(40, self.confidence - 8) if reply.lstrip().startswith("[")
                            else min(99, self.confidence + 2))
         await self._emit("reply", q=q[:140], a=reply[:400])

@@ -56,7 +56,7 @@ final class Pull {
                 if (!see.at(had, false)) return false;                    // it may have been stopped, even deleted, while we waited
                 try (InputStream in = c.getInputStream(); RandomAccessFile f = new RandomAccessFile(part, "rw")) {
                     f.setLength(had); f.seek(had); byte[] b = new byte[131072]; long n = had, told = 0; int k;
-                    while ((k = in.read(b)) > 0) { if (n + k > bytes) throw new No("More came than expected.", true); f.write(b, 0, k); n += k; if (n - told > 1_500_000) { told = n; if (!see.at(n, false)) { f.getFD().sync(); return false; } } }
+                    while ((k = in.read(b)) > 0) { if (n + k > bytes) throw new No("More came than expected.", true); f.write(b, 0, k); n += k; if (n - told > 200_000) { told = n; if (!see.at(n, false)) { f.getFD().sync(); return false; } } }
                     f.getFD().sync();
                 }
                 return true;

@@ -28,3 +28,4 @@
 @media (max-width: 1250px) { .ph-ready { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .ph { grid-template-columns: 1fr; } .ph-list { grid-template-columns: 1fr; } .ph-other > div { grid-template-columns: 1fr; justify-items: center; } .ph-qr { width: 160px; } }
 @media (prefers-reduced-motion: reduce) { .ph-idle i, .ph-idle b, .ph-p.rings::before { animation: none; } .ph-left i { transition: none; } }
+.ph-num strong { display: block; margin-top: .25rem; font: 700 1.5rem/1.2 var(--font-mono); letter-spacing: .1em; color: var(--accent); }

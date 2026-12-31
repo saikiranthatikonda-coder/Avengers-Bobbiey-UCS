@@ -496,6 +496,16 @@ async def i_osint_mesh(ctx, text, low):
     return None
 
 
+async def i_movement(ctx, text, low):
+    """v11 · "any movement patterns?", "what is circling?" (movement.py)."""
+    if _only(r"\b(movement (?:patterns?|report|status|summary)|patterns? of movement|(?:what(?:'s| is)|any(?:thing| aircraft| planes?)?) circling|storm (?:tracks?|paths?))\b", low.rstrip(" .!?")):
+        m = ctx.get("movement")
+        if m is None:
+            return _r("Movement Patterns isn't loaded on this install.", "hawkeye")
+        return _r(await m.summary(), "hawkeye", ui=[{"type": "dash-cmd", "target": "movement"}], action={"name": "movement.report"})
+    return None
+
+
 async def i_connections(ctx, text, low):
     """v9.1 · Connections Hub: "what changed in my agenda", "connect my outlook", "any new notifications"."""
     low = low.rstrip(" .!?")
@@ -542,7 +552,7 @@ def normalize(text: str) -> str:
     the usual Whisper mis-hearings of BUCS commands corrected."""
     low = re.sub(r"\b([a-z])#", r"\1 sharp", re.sub(r"(?<=\w)\+\+", " plus plus", (text or "").lower()))      # v10.2: "open notepad++" opened Notepad
     low = re.sub(r"[^\w\s'.:/-]", " ", low)
-    low = re.sub(r"\s+", " ", low).strip(" .")
+    low = re.sub(r"(?<=\w) please$", "", re.sub(r"\s+", " ", low).strip(" ."))                          # "arm the tripwires please"
     for _ in range(4):
         new = _POLITE.sub("", _LEAD_NAME.sub("", _FILLER.sub("", low))).strip(" .")
         if new == low:
@@ -560,15 +570,21 @@ VOICE_SECTIONS = {
     "india map": "india", "india": "india", "national grid": "india", "telangana map": "telangana", "telangana": "telangana",
     "osint": "osint", "osint theatre": "osint", "osint theater": "osint", "world monitor": "osint", "intelligence theatre": "osint",
     "disaster": "disaster", "disasters": "disaster", "disaster response": "disaster", "disaster map": "disaster",
+    "smart devices": "smartgear", "smart gear": "smartgear", "wearables": "smartgear", "wearable devices": "smartgear",
     "device mesh": "mesh", "mesh": "mesh", "devices": "devices", "camera": "camera", "operator camera": "camera", "webcam": "camera",
     "agenda": "agenda", "calendar": "agenda", "schedule": "agenda", "news": "news", "news feed": "news",
     "threats": "threats", "threat": "threats", "security": "threats", "incidents": "incidents", "watch zones": "zones",
+    "tactical analysis": "tactical", "tactical": "tactical", "tactical picture": "tactical", "civil situational awareness": "tactical",
+    "tripwires": "tripwires", "trip wires": "tripwires", "tripwire": "tripwires", "my assumptions": "tripwires",
+    "extraordinary intelligence": "intelligence", "super powers": "intelligence", "proof mode": "intelligence", "track record": "intelligence", "day premortem": "intelligence", "find anything": "intelligence", "rival explanations": "intelligence", "personal normal": "intelligence",
+    "everyday things": "things", "my things": "things", "household things": "things",
     "zones": "zones", "time machine": "timemachine", "brief": "brief", "situation brief": "brief", "trips": "trips",
     "flights": "trips", "connections": "connections", "connections hub": "connections", "roster": "roster",
     "agents": "roster", "avengers": "roster", "agent army": "roster", "army": "roster", "insights": "insights", "readiness": "readiness",
     "travel mode": "travel", "travel": "travel", "my trip location": "travel", "new location": "travel",
     "screen link": "screens", "screens": "screens", "displays": "screens", "digital screens": "screens",
     "audio link": "audio", "audio": "audio", "audio devices": "audio", "bluetooth": "audio", "headset": "audio",
+    "movement patterns": "movement", "movement": "movement", "patterns of movement": "movement",
     "radar": "radar", "situational awareness": "radar", "situation awareness": "radar", "surroundings": "radar",
     "security agent": "secagent", "evolution": "evolution", "computer use": "computeruse", "phone": "phone",
     "privacy": "privacy", "sentinel": "sentinel", "ai control center": "agentos", "control center": "agentos",
@@ -1392,6 +1408,12 @@ async def i_tray(ctx, text, low):
     return {"say": None, "agent": "captain", "slow": True, "run": run, "ui": [], "action": act, "intent": "tray"}
 
 
+async def i_things(ctx, text, low):
+    """v11: the operator's own things without an app: "is the washing machine finished", "set the bedroom AC to 23", "I cleaned the AC filter" (dumbthings.py)."""
+    import dumbthings
+    return await dumbthings.intent(ctx, text, low)
+
+
 async def i_device(ctx, text, low):
     """v10.9: an order to one connected device by its name, or to the screens of this PC (devspeak.py)."""
     import devspeak
@@ -1421,10 +1443,34 @@ async def i_links(ctx, text, low):
     return await links.intent(ctx, text, low)
 
 
+async def i_tactical(ctx, text, low):
+    """v11: "tactical analysis", "what changed since I last looked", "what matters most now" (tactical.py). Reads only."""
+    import tactical
+    return await tactical.intent(ctx, text, low)
+
+
+async def i_tripwires(ctx, text, low):
+    """v11: "set a tripwire for the site visit tomorrow 3 to 6 pm" drafts, "arm the tripwires" arms (tripwires.py)."""
+    import tripwires
+    return await tripwires.intent(ctx, text, low)
+
+
+async def i_intelligence(ctx, text, low):
+    """v11: "what are the odds it stays dry tomorrow", "what breaks my day", "find the invoice in my files" (intelligence.py)."""
+    import intelligence
+    return await intelligence.intent(ctx, text, low)
+
+
 async def i_watch(ctx, text, low):
     """v10.4: "tell me when example.com changes" (watchtower.py)."""
     import watchtower
     return await watchtower.intent(ctx, text, low)
+
+
+async def i_gear(ctx, text, low):
+    """v11: "what's my heart rate?" and "can I connect my Oura ring?" (smartgear.py). It only reads."""
+    import smartgear
+    return await smartgear.intent(ctx, text, low)
 
 
 # dictated for sure: with a colon, "that", "saying", or "note to self". "Note that …" alone belongs to the team's memory (i_remember).
@@ -1498,7 +1544,7 @@ async def i_autopilot(ctx, text, low):
     return autopilot.understand(ctx, text)
 
 
-HANDLERS = [i_autopilot, i_phone, i_devices_all, i_tray, i_links, i_watch, i_scout, i_note, i_swarm, i_conversation, i_agentvoice, i_handsfree, i_remember, i_home, i_device, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_facts, i_intel93, i_osint_mesh,
+HANDLERS = [i_autopilot, i_phone, i_devices_all, i_tray, i_links, i_tactical, i_tripwires, i_watch, i_intelligence, i_gear, i_scout, i_note, i_swarm, i_conversation, i_agentvoice, i_handsfree, i_remember, i_things, i_home, i_device, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_facts, i_intel93, i_movement, i_osint_mesh,
             i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_dashdo, i_native, i_ui, i_windows, i_browser, i_network, i_privacy, i_memory, i_vision, i_missions, i_dashboard, i_programs, i_section_near]
 
 
@@ -1513,6 +1559,11 @@ async def match(ctx: dict, text: str) -> dict | None:
     return rights.judge(res) if res else rights.refusal() if rights.order(normalize(text)) or rights.order(text) else None
 
 
+def no_please(text: str) -> str:
+    """The sentence without a last "please". rights.words() reads it the same way: what is understood in this form is private in this form."""
+    return re.sub(r"(?<=\S),? please\W*$", "", re.sub(r"\s+", " ", text or "").strip(), flags=re.I)
+
+
 async def _match(ctx: dict, text: str) -> dict | None:
     """First matching fast-path intent, or None (→ agent/LLM path). Tried as said first, then in
     normalised form (fillers, a leading agent name and known mis-hearings removed)."""
@@ -1521,10 +1572,14 @@ async def _match(ctx: dict, text: str) -> dict | None:
         return None
     if _HOWTO.search(low) and not re.search(r"\bhow do i look\W*$", low):      # v10.1: "how do I lock my computer automatically?" used to lock it
         for t, l in ((text, low), (normalize(text), normalize(text))):      # "take a note: ask Ben how to fix it": the how belongs to the note, not to the question
-            if l and (res := await _match_once(ctx, t, l, [i_note, i_swarm, i_scout])):
+            if l and (res := await _match_once(ctx, t, l, [i_note, i_swarm, i_scout, i_gear])):
                 return res
         return await _match_once(ctx, text, low, [i_dev]) if not rights.guest() and re.match(r"\W*(?:\w+\W+)?why\b", low) and dev_request(low) else None
     res = await _match_once(ctx, text, low)
+    whole = re.sub(r"\s+", " ", text).strip()
+    said = no_please(whole)
+    if res is None and said != whole:                                       # "... with 70% by Friday please": the normalised form below has no % and no degrees
+        res = await _match_once(ctx, said, said.lower())
     if res is None:
         norm = normalize(text)
         if norm and norm != low.strip(" .!?"):

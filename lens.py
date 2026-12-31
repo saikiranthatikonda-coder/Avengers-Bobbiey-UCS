@@ -26,6 +26,9 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+import proof
+import rights
+
 MAX_TEXT = 6000
 CACHE_S = 90
 AI_TIMEOUT = 60.0
@@ -72,6 +75,7 @@ class Lens:
         self.count = 0
         self.task: asyncio.Task | None = None                  # the running scan
         self.last: dict | None = None                          # the last finished scan
+        self.open: dict = {"task": None, "last": None}         # the same for a device that may only see and ask: its scan reads less
 
     def _ai(self) -> bool:
         brain = self.st.get("brain")
@@ -229,12 +233,18 @@ async def read_all(state) -> tuple[list[dict], int]:
 async def scan(state) -> dict:
     """SCAN EVERYTHING. The button, the voice and every open page share one scan; a second request joins the running one."""
     l = get(state)
+    if not rights.own(state):
+        if l.open["task"] is None or l.open["task"].done():
+            l.open["task"] = asyncio.create_task(_scan(state, l, False))
+        return await asyncio.shield(l.open["task"])
     if l.task is None or l.task.done():
         l.task = asyncio.create_task(_scan(state, l))
-    return await asyncio.shield(l.task)
+    r = await asyncio.shield(l.task)
+    rights.mark(state)                                         # the commander's scan has read his plans, too
+    return r
 
 
-async def _scan(state, l: Lens) -> dict:
+async def _scan(state, l: Lens, own: bool = True) -> dict:
     hub = state.get("hub")
     if hub:
         await hub.broadcast({"type": "sweep", "stage": "start"})
@@ -243,10 +253,12 @@ async def _scan(state, l: Lens) -> dict:
         r = {**await sweep(l, secs), "missed": missed, "ts": time.time()}
     except Exception as e:
         r = {"ok": False, "error": f"the scan failed ({type(e).__name__})"}
-    if r["ok"]:
+    if r["ok"] and own:
         l.last = r
+    elif r["ok"]:
+        l.open["last"] = r
     if hub:
-        await hub.broadcast({"type": "sweep", "stage": "done", **r})
+        await hub.broadcast({"type": "sweep", "stage": "done", **r, **({"private": rights.OWN, "others": {"type": "sweep", "stage": "done", "ok": False, "error": "The commander's scan is over. SCAN EVERYTHING reads what this device may see."}} if own else {})})
     return r
 
 
@@ -291,12 +303,15 @@ def build_router(ctx) -> APIRouter:
     @r.get("/api/lens")
     async def lens_state():
         l = get(ctx["state"])
-        return {"ok": True, "ai": l._ai(), "explained": l.count, "last": l.last if ctx["commander"]() else None}
+        return {"ok": True, "ai": l._ai(), "here": proof.thinks_here(ctx["state"].get("brain")), "explained": l.count, "last": None if not ctx["commander"]() else l.last if rights.own(ctx["state"]) else l.open["last"]}
 
     @r.post("/api/lens")
     async def lens_explain(req: LensReq, request: Request):
         if not ctx["commander"]():
             return JSONResponse({"ok": False, "error": "commander only"}, status_code=403)
+        st = ctx["state"]
+        if (req.id == "smartgear-mount" or req.title.strip().upper() == "SMART DEVICES") and st.get("healthlink") and get(st)._ai() and not proof.thinks_here(st.get("brain")) and await asyncio.to_thread(st["healthlink"].withheld):
+            return {"ok": False, "error": "This section shows readings of your body, and LENS would send them to a cloud model. Switch on AGENTS MAY READ for every source under PRIVACY there first."}
         try:
             a = ctx["audit"]("lens.explain", (req.id or req.title)[:80])
             if asyncio.iscoroutine(a):

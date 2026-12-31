@@ -6,7 +6,7 @@
 
 **BUCS is a command center for one person: ten AI agents behind one face, your whole world on one live dashboard.<br>You talk. It listens, sees, thinks, speaks and acts, with your approval, on your own computer.**
 
-[![Release](https://img.shields.io/badge/release-v10.9.0-00d9ff?style=for-the-badge&labelColor=06121d)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v11.0.0-00d9ff?style=for-the-badge&labelColor=06121d)](CHANGELOG.md)
 [![Tests](https://img.shields.io/github/actions/workflow/status/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/tests.yml?branch=main&style=for-the-badge&label=tests&labelColor=06121d)](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/tests.yml)
 [![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-3b82f6?style=for-the-badge&labelColor=06121d)](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/#get)
 [![Local-first](https://img.shields.io/badge/privacy-local--first-a78bfa?style=for-the-badge&labelColor=06121d)](#-private-by-design)
@@ -91,7 +91,7 @@ Knows your voice from a fan, reads your screen, photos and scanned PDFs, names w
 <td valign="top">
 
 ### 📱 A real Android app
-Scan one code to connect it. Talk to it, open 57 live sections, answer approvals, stop everything. SIDEKICK can float over every other app, explain a text you marked and check a message for a scam. With the PC off it still does weather, news, notes, timers and calls, and if you like it carries an AI model of its own that answers without internet. [Download the app](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/releases/bucs-android.apk). On an iPhone the web app does the job.
+Scan one code to connect it. Talk to it, open 63 live sections, answer approvals, stop everything. SIDEKICK can float over every other app, explain a text you marked and check a message for a scam. With the PC off it still does weather, news, notes, timers and calls, and if you like it carries an AI model of its own that answers without internet. [Download the app](https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/releases/bucs-android.apk). On an iPhone BUCS runs as a web app with its own icon: switch on the free Tailscale app on both, with the same account, then scan, connect, Share, Add to Home Screen. The web app needs your PC to be on. The source of a native iPhone app is in `ios/`, used so far on simulated iPhones only. Installing it takes an Apple developer account that signs it.
 
 </td>
 </tr>
@@ -138,6 +138,34 @@ Telegram, WhatsApp Business, Slack, Teams, Todoist, Notion, Airtable, Jira, n8n,
 </td>
 </tr>
 <tr>
+<td valign="top">
+
+### 🎯 Knows what changed, and what it means for you
+TACTICAL ANALYSIS ranks what matters and shows the sum behind each rank. Write down a plan, and TRIPWIRES speak up when something it rests on no longer holds. MOVEMENT PATTERNS plays the last hours of the sky again.
+
+</td>
+<td valign="top">
+
+### 🧠 Intelligence that shows its work
+PROOF MODE strikes out every sentence without a source. ODDS counts up to 82 weather runs instead of trusting one forecast. DAY PREMORTEM names the weak point of your day before it breaks.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### ⌚ New smart devices
+Rings, watches, headsets, glasses, scales. Of 73 kinds BUCS shows how to connect 65, and why it can't connect the other 8. Readings of your body stay in a file on your PC.
+
+</td>
+<td valign="top">
+
+### 🧺 And things with no internet at all
+An infrared box presses the old remotes, a plug that measures power tells when the washing machine is done, a label on the boiler knows its manual and its next service. Say what is behind a plug: a heater or a cooker can then only be switched off from afar.
+
+</td>
+</tr>
+<tr>
 <td colspan="2" align="center" valign="top">
 
 ### 🔗 One system of all your devices
@@ -169,7 +197,7 @@ It asks before it sends, deletes or buys. In a hurry? AUTOPILOT lets one task ru
 
 ## 📏 Measured, not promised
 
-Eight open-source projects are wired into BUCS. Each was tested with the real program, and [every result is public](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml). More than 1,500 automated tests run on Windows, macOS and Linux.
+Eight open-source projects are wired into BUCS. Each was tested with the real program, and [every result is public](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml). More than 2,400 automated tests run on Windows, macOS and Linux.
 
 | Project | What it does in BUCS | Measured |
 |---|---|---|
@@ -184,10 +212,16 @@ Eight open-source projects are wired into BUCS. Each was tested with the real pr
 
 ## 📸 A look inside
 
+Real screenshots of the dashboard, with example data.
+
 <table>
 <tr>
 <td width="50%"><img src="docs/assets/readme/core.jpg" alt="Six senses around SIDEKICK's face, the conversation, running work and a YES or NO that waits for you"><br><sub><b>🤝 HOMOSAPIEN × SUPER INTELLIGENCE</b>: six senses, one conversation, your yes or no</sub></td>
 <td width="50%"><img src="docs/assets/readme/regions.jpg" alt="India and Telangana live grids"><br><sub><b>🗺️ INDIA · TELANGANA</b>: live weather and air quality as 3D data</sub></td>
+</tr>
+<tr>
+<td><img src="docs/assets/readme/tactical.jpg" alt="TACTICAL ANALYSIS with what changed, what matters, options and next moves, and a plan with its tripwires"><br><sub><b>🎯 TACTICAL ANALYSIS</b>: what changed, what matters, what next</sub></td>
+<td><img src="docs/assets/readme/movement.jpg" alt="MOVEMENT PATTERNS with aircraft tracks on a map"><br><sub><b>🛩️ MOVEMENT PATTERNS</b>: the last hours again, with the numbers behind each pattern</sub></td>
 </tr>
 <tr>
 <td><img src="docs/assets/readme/earth.jpg" alt="The 3D globe with today's clouds, day and night, and live events"><br><sub><b>🌍 EARTH</b>: today's clouds, the real sun, live events</sub></td>
@@ -211,7 +245,7 @@ Eight open-source projects are wired into BUCS. Each was tested with the real pr
 </tr>
 </table>
 
-<div align="center"><b><a href="FEATURES.md">See all 40+ sections, each with the source of its data →</a></b></div>
+<div align="center"><b><a href="FEATURES.md">See all 50+ sections, each with the source of its data →</a></b></div>
 
 ## 🚀 Quick start
 

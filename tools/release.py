@@ -24,7 +24,7 @@ import updater  # noqa: E402
 
 # app files only: the website, tests, owner tooling, planning docs and owner-only
 # scripts never reach a customer (keep in sync with .gitattributes export-ignore)
-EXCLUDE = ["docs", "tests", "tools", "android", "desktop.png", ".claude", ".github", ".gitignore", ".gitattributes",
+EXCLUDE = ["docs", "tests", "tools", "android", "ios", "desktop.png", ".claude", ".github", ".gitignore", ".gitattributes",
            "ARCHITECTURE.md", "CLAUDE.md", "MIGRATION.md", "PROJECT_CONTEXT.md", "ROADMAP.md", "SAAS_PLAN.md",
            "restore-data.ps1", "restore-data.sh"]
 KEEP = 2   # packages kept on the site (the latest is all an install needs)

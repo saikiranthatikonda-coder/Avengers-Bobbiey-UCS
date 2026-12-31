@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 import autopilot
+import rights
 import talk
 
 ROOT = Path(__file__).parent
@@ -93,6 +94,8 @@ def core_waiting(state, age: float) -> dict | None:
     ap = next((a for a in reversed(tools.pending()) if time.time() - a["created"] < age), None) if tools is not None else None
     if ap is None:
         return None
+    if not rights.hears(state, ap.get("private")):
+        return {"id": "core:" + ap["id"], "kind": "approval", "text": rights.VEILED}
     if ap["kind"] != "tool":
         return {"id": "core:" + ap["id"], "kind": "approval", "text": (ap.get("message") or f"continue the workflow {(ap.get('args') or {}).get('workflow', '')}")[:400]}
     args = ", ".join(f"{k}: {v}" for k, v in list((ap.get("args") or {}).items())[:4])
@@ -108,7 +111,7 @@ def pending(state, age: float = 900) -> dict | None:
         return {"id": f"cu:{int(p.get('since', 0) * 1000)}", "kind": "approval", "text": f"{p.get('action')} · {p.get('reason')}"[:400]}
     p = state.get("talk_pending")
     if p and time.time() - p["ts"] < talk.PENDING_S:
-        return {"id": p["id"], "kind": "approval", "text": p["desc"][:400]}
+        return {"id": p["id"], "kind": "approval", "text": p["desc"][:400] if rights.hears(state, p.get("private")) else rights.VEILED}
     hd = state.get("hyperdrive")
     if hd is not None and getattr(hd, "pending", None):
         q = hd._pend_pub()

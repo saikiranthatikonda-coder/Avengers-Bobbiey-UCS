@@ -155,7 +155,7 @@
   const nice = a => (a || "jarvis").toUpperCase();
   function talk() {
     const log = $("#hc-log"), ts = (d.turns || []).filter(t => t.id !== liveId);
-    const h = ts.map(t => `<article>${t.you ? `<p class="hc-you">${t.voice ? '<i title="spoken">🎙</i>' : ""}${esc(t.you)}</p>` : ""}
+    const h = ts.map(t => `<article${t.private ? " data-stays" : ""}>${t.you ? `<p class="hc-you">${t.voice ? '<i title="spoken">🎙</i>' : ""}${esc(t.you)}</p>` : ""}
       <p class="hc-ai" style="--a:${COL[t.agent] || "#00d9ff"}"><b>${esc(nice(t.agent))}</b>${esc(t.reply || (t.stage === "cancelled" ? "Stopped." : t.error || "—"))}${t.ms ? `<small>${sec(t.first_ms || t.ms)}</small>` : ""}</p></article>`).join("");
     const end = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
     const empty = d.full ? "Say something, or type below. What you say and every answer appears here. It is kept in memory only and is gone when BUCS stops." : "The conversation is shown to the commander, on the computer BUCS runs on.";
@@ -171,7 +171,7 @@
     html($("#hc-jobs"), ws.map(w => {
       const x = w.direct && w.direct.steps ? `${w.direct.steps} step${w.direct.steps > 1 ? "s" : ""} in ${sec((w.direct.total_s || 0) * 1000 || w.direct.ms)}, by hand about ${Math.round(w.direct.hand_s)} s (estimate)` : "";
       const pct = w.pct != null ? w.pct : w.max && !w.ended ? Math.min(100, 100 * w.n / w.max) : null;
-      return `<div class="hc-job" data-state="${esc(w.state)}"><div class="hc-jh"><i>${esc(w.kind)}</i><b>${esc(DOING[w.state] || String(w.state).toUpperCase())}</b>${w.started ? `<em data-t="${w.started}" data-e="${w.ended || ""}">${span(w)}</em>` : pct != null ? `<em>${Math.round(pct)} %</em>` : ""}</div>
+      return `<div class="hc-job"${w.private ? " data-stays" : ""} data-state="${esc(w.state)}"><div class="hc-jh"><i>${esc(w.kind)}</i><b>${esc(DOING[w.state] || String(w.state).toUpperCase())}</b>${w.started ? `<em data-t="${w.started}" data-e="${w.ended || ""}">${span(w)}</em>` : pct != null ? `<em>${Math.round(pct)} %</em>` : ""}</div>
         <p>${esc(w.title)}</p>${w.line ? `<small>${esc(w.line)}</small>` : ""}${x ? `<small class="hc-fast">⚡ ${x}</small>` : ""}${pct != null ? `<span class="hc-pct"><i style="width:${pct.toFixed(0)}%"></i></span>` : ""}
         ${!w.ended && (w.id === "cu" || w.kind === "ANSWER") ? `<button type="button" class="ft-link" data-hc="${w.id === "cu" ? "stopcu" : "stopone"}" data-id="${esc(w.id)}">■ STOP</button>` : ""}</div>`;
     }).join("") || `<div class="core-empty hc-idle">Nothing is running. Try “click Save” with LIVE CONTROL on, or “use your browser to find …”.</div>`);

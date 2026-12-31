@@ -33,7 +33,7 @@ import httpx
 import devices_net
 
 TYPES = {"button", "toggle", "slider", "choice", "text", "media"}
-MODULES = ("drv_dlna", "drv_cast", "drv_samsung", "drv_webos", "drv_androidtv", "drv_bravia", "drv_printer")
+MODULES = ("drv_dlna", "drv_cast", "drv_samsung", "drv_webos", "drv_androidtv", "drv_bravia", "drv_printer", "drv_ir")
 MAX_ANSWER = 16 * 1024 * 1024
 SECRETS = ("token", "password", "client_key", "psk", "cert", "cert_key", "tls_pin", "pin")
 

@@ -430,7 +430,8 @@ def popup():
     sh("input", "tap", str(W // 2), str(int(H * .9)))
     note("a tap beside it folds it", bool(wait_window("SIDEKICK window", False, 6)))
     x, y = mid()
-    print("    · Android leaves it alone at:", (re.findall(r"xclusion[^\n]*", sh("dumpsys", "window", "displays")) or ["?"])[:4])
+    took = claimed(x, y)[0]
+    time.sleep(2)                                                      # as further down: in the first half second Android still takes some drags at the edge for its own "back"
     sh("logcat", "-c")
     slow = threading.Thread(target=sh, args=("input", "swipe", str(x), str(y), str(int(W * .3)), str(int(H * .55)), "1500"))
     slow.start()
@@ -438,10 +439,11 @@ def popup():
     while slow.is_alive() and len(way) < 20:
         way.append((windows().get("SIDEKICK") or (0, 0))[:2])
     slow.join()
-    print("    · its way:", way, "|", " / ".join(ln[-150:] for ln in sh("logcat", "-d").splitlines() if re.search(r"pilfer|ACTION_CANCEL|EdgeBack|bucs.*(?:Exception|WARN)", ln, re.I))[:900])
+    log = " / ".join(ln[-150:] for ln in sh("logcat", "-d").splitlines() if re.search(r"pilfer|ACTION_CANCEL|EdgeBack|bucs.*(?:Exception|WARN)", ln, re.I))[:700]
     time.sleep(1.5)
     o = windows().get("SIDEKICK")
-    note("dragged away it rests at the other edge", bool(o) and o[0] <= 0 and abs((o[1] + o[3]) / 2 - H * .55) < H * .12, str(o))
+    ok = bool(o) and o[0] <= 0 and abs((o[1] + o[3]) / 2 - H * .55) < H * .12
+    note("dragged away it rests at the other edge", ok, str(o) if ok else f"from {x},{y}, left to it after {took} s: {way[:12]} then {o} | {log}")
     pic("37-dragged")
     x, y = mid()
     sh("input", "tap", str(x), str(y))
@@ -509,7 +511,10 @@ def popup():
         if len(way) == 5:
             pic("42-to-the-cross")
     slow.join()
-    note("dropped on the cross it is closed", bool(wait_window("SIDEKICK", False)) and "app.bucs/.Side" not in sh("dumpsys", "activity", "services", "app.bucs"), f"from {x},{y}: {' '.join(way)} then {windows().get('SIDEKICK')}")
+    gone, t0 = bool(wait_window("SIDEKICK", False)), time.time()
+    while (runs := "app.bucs/.Side" in sh("dumpsys", "activity", "services", "app.bucs")) and time.time() < t0 + 10:      # Android ends a service a moment after its window
+        time.sleep(.5)
+    note("dropped on the cross it is closed", gone and not runs, f"its service ended {time.time() - t0:.1f} s after the window" if gone and not runs else f"from {x},{y}: {' '.join(way)} then {windows().get('SIDEKICK')}, service still there: {runs}")
     pic("43-after-the-cross")
     sh("am", "start", "-n", "app.bucs/.Main")
     tap("PHONE")
@@ -584,7 +589,8 @@ def brain():
         a = size()
         time.sleep(5)
         s = until("GO ON: ", 10)
-        note("it pauses and stays paused", bool(s) and 0 < a == size(), f"{a} bytes, " + line(s, r"GO ON: \d+ MB"))
+        b = size()
+        note("it pauses and stays paused", bool(s) and 0 < a == b, f"{a} bytes, later {b}, " + line(s, r"GO ON: \d+ MB"))
         tap("GO ON:")
         note("it goes on from there", bool(until(going, 15)) and size() >= a, line(screen(), r"\d+% · [^\n]*"))
     else:
@@ -729,6 +735,16 @@ def drags():
         notes.insert(0, f"    {k}: {sum(v)} of {len(v)}")
 
 
+def words():
+    """Every sentence of android/test on Android itself: the engine that reads patterns there (ICU) refuses some that Java on a computer accepts."""
+    adb("push", str(Path(APK).with_name("words.jar")), "/data/local/tmp/words.jar")
+    for t, good in (("WordsTest", "ok: "), ("ChatTest", "ok: "), ("PairTest", "PairTest: every link"), ("MoodTest", "MoodTest: every mood")):
+        out = adb("shell", f"CLASSPATH=/data/local/tmp/words.jar app_process /system/bin app.bucs.{t} 2>&1", wait=180).strip()
+        if good not in out:                                          # a pattern that is refused ends the program: Android writes the reason to its log
+            out += " " + " / ".join(ln[31:260] for ln in sh("logcat", "-d", "-t", "400").splitlines() if re.search(r"PatternSyntax|Exception|AndroidRuntime", ln))[:700]
+        note(f"on Android itself: {t}", out.startswith(good), out[-900:].replace("\n", " | "))
+
+
 def main():
     import harness
     import mobilesections
@@ -738,6 +754,8 @@ def main():
     note("it installs", "Success" in adb("install", "-r", APK, wait=180), f"{os.path.getsize(APK) // 1024} KB, screen {w}x{h}, Android {sh('getprop', 'ro.build.version.release').strip()}")
     for p in ("ACCESS_COARSE_LOCATION", "READ_CALENDAR", "RECORD_AUDIO", "POST_NOTIFICATIONS", "READ_CONTACTS"):
         sh("pm", "grant", "app.bucs", "android.permission." + p)
+    if PART in ("alone", "old"):
+        words()
     adb("emu", "geo", "fix", "73.86", "18.52")
     adb("logcat", "-c")
     t = sh("am", "start", "-W", "-n", "app.bucs/.Main")

@@ -22,10 +22,10 @@ CACHE_S = 15.0
 _cache: dict = {"t": 0.0, "key": None, "text": ""}
 
 SECTIONS = ("HOMOSAPIEN × SUPER INTELLIGENCE with SIDEKICK CORE (listen, see, think, speak, act, home; the conversation, running work, add-ons; scan everything: what needs you)", "HYPERDRIVE (voice computer control)", "ROUTINE FORGE (scheduled AI)", "AI FRONTIER", "MODEL ARENA",
-            "MISSION SWARM", "HORIZON (next 24 hours)", "TRUTH ENGINE", "Computer Use", "Phone agent", "Evolution",
+            "MISSION SWARM", "EXTRAORDINARY INTELLIGENCE (proof mode, weather odds, track record, day premortem, personal normal, find anything, rival explanations)", "Everyday things (old remotes, plugs, meters, labels, chores)", "TACTICAL ANALYSIS (what changed, what matters and why, options, next moves; rival explanations)", "TRIPWIRES (the assumptions of a plan, watched by code)", "HORIZON (next 24 hours)", "TRUTH ENGINE", "Computer Use", "Phone agent", "Evolution",
             "AI Control Center", "Custom agents", "Open intelligence", "Situation brief", "Connections hub",
-            "Disaster response", "Audio link", "Screen link", "Travel mode", "Radar / surroundings", "OSINT theatre",
-            "Watch zones & incidents", "Time machine", "Device mesh", "Devices", "Cyber analyst", "Privacy shield",
+            "Disaster response", "Audio link", "Screen link", "Travel mode", "Radar / surroundings", "Movement patterns (sky, storms, satellites, ships, my camera, my rhythm)", "OSINT theatre",
+            "Watch zones & incidents", "Time machine", "Device mesh", "Devices", "Smart devices (health, wearables, headsets, glasses)", "Cyber analyst", "Privacy shield",
             "DOOM sentinel", "Global activity map", "India & Telangana maps", "Threat matrix", "Fleet", "Self-healing",
             "Agenda & inbox", "Weather", "News", "Insights", "Agent Army (the ten agents)")
 

@@ -22,6 +22,8 @@ java -cp "$OUT/classes:$OUT/test" app.bucs.PullTest
 java -cp "$OUT/classes:$OUT/test" app.bucs.PairTest
 java -cp "$OUT/classes:$OUT/test" app.bucs.MoodTest
 "$BT/d8" --release --min-api 26 --lib "$JAR" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
+# the same sentences once more on Android itself: its patterns are read by another engine (ICU) than Java's on this machine
+"$BT/d8" --min-api 26 --lib "$JAR" --output "$OUT/words.jar" $(find "$OUT/classes" "$OUT/test" -name '*.class' ! -name 'PullTest*')
 (cd "$OUT/dex" && zip -q -X ../base.apk classes.dex)
 for l in arm64-v8a/libbrain.so x86_64/libbrain.so armeabi-v7a/libnone.so; do [ -f "$NATIVE/lib/$l" ] || { echo "error: $l is not in $NATIVE"; exit 1; }; done      # phones; and Chromebooks and the emulator that tries it
 mkdir "$OUT/n"; cp -r "$NATIVE/lib" "$OUT/n/lib"; rm -rf "$OUT/n/lib/host"; (cd "$OUT/n" && zip -q -X -9 -r ../base.apk lib)

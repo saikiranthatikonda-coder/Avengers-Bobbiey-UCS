@@ -161,7 +161,7 @@
         <div class="cu-row cu-ask-btns">
           <button class="cmd-btn cu-ok" type="button" data-decide="approve">APPROVE</button>
           <button class="cmd-btn" type="button" data-decide="deny">DENY</button>
-          <button class="cmd-btn" type="button" data-decide="takeover">TAKE OVER</button>
+          <button class="cmd-btn" type="button" data-own data-decide="takeover">TAKE OVER</button>
           <button class="cmd-btn cu-stop" type="button" data-decide="stop">STOP</button></div>`;
     } else { box.hidden = true; box.innerHTML = ""; }
     if (p && p.kind === "question") {

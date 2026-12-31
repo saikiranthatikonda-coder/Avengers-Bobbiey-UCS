@@ -6,7 +6,10 @@
 <meta name="robots" content="noindex"/>
 <title>BUCS · CONNECT THIS PHONE</title>
 <meta name="theme-color" content="#02060d"/>
-<link rel="stylesheet" href="/static/pair.css?v=10.9.0"/>
+<meta name="mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/><meta name="apple-mobile-web-app-title" content="BUCS"/>
+<link rel="apple-touch-icon" href="/static/icons/bucs-180.png"/>
+<link rel="stylesheet" href="/static/pair.css?v=11.0.0"/>
 </head>
 <body>
 <main>
@@ -14,9 +17,34 @@
   <p class="k" id="k">CONNECT THIS PHONE TO</p>
   <h1 id="pc">YOUR PC</h1>
   <p id="say" aria-live="polite">One moment…</p>
+
+  <!-- the icon has no pass: a number is typed -->
+  <form id="type" hidden autocomplete="off">
+    <label for="num">NUMBER</label>
+    <input id="num" inputmode="numeric" pattern="[0-9 ]*" maxlength="9" placeholder="0000 0000" autocomplete="off" enterkeyhint="go"/>
+    <button type="submit" class="main" id="join">CONNECT</button>
+    <div class="where">
+      <p><b>On this phone</b>Open BUCS in Safari, go to LINK and press SHOW ME A NUMBER.</p>
+      <p><b>Or at your PC</b>MOBILE COMMAND, CONNECT A PHONE. The number stands below the picture.</p>
+    </div>
+  </form>
+
+  <!-- how it gets onto the Home Screen: support.apple.com, "Turn a website into an app in Safari on iPhone" -->
+  <section id="steps" hidden>
+    <h2>Now make it an app</h2>
+    <ol>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4l4 4M7 10H5v11h14V10h-2"/></svg><p>Press <b>Share</b> in Safari. No such button? Press <b>•••</b> first, then Share.</p></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg><p>Scroll down and press <b>Add to Home Screen</b>.</p></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="5"/><circle class="full" cx="17" cy="12" r="3.200"/></svg><p>Leave <b>Open as Web App</b> switched on, then press <b>Add</b>. An older iPhone does not show this switch.</p></li>
+      <li><img src="/static/icons/bucs-180.png" width="34" height="34" alt=""/><p>Open <b>BUCS</b> from its new icon. It is connected already, and there you can switch on notifications.</p></li>
+    </ol>
+    <button type="button" id="ask">THE ICON ASKS FOR A NUMBER</button>
+    <div id="given" hidden><p>Type this in the icon:</p><strong id="digits"></strong><p class="small" id="left"></p></div>
+  </section>
+
   <div id="go"></div>
   <p class="small" id="small"></p>
 </main>
-<script src="/static/pair.js?v=10.9.0"></script>
+<script src="/static/pair.js?v=11.0.0"></script>
 </body>
 </html>

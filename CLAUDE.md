@@ -111,6 +111,9 @@ Flat Python layout. Everything runs in one process from `main.py`.
 | `pagefiles.py` | Page files carry their own time in their address, so the browser keeps them until they change |
 | `connectivity.py` | Wi-Fi / Bluetooth / ping / active-uplink detection |
 | `devdrive.py`, `drv_*.py`, `devicesafe.py`, `devspeak.py`, `pcscreens.py` | Real controls for screens, televisions, speakers, printers and this PC's monitors; what an order does; orders by name (§6t) |
+| `adsbgate.py`, `tracks.py`, `movement.py`, `tactical.py`, `tripwires.py` | v11: kept tracks and patterns, what changed and what matters, watched plans |
+| `intelligence.py`, `proof.py`, `odds.py`, `trackrecord.py`, `premortem.py`, `normal.py`, `finder.py` | v11: EXTRAORDINARY INTELLIGENCE, seven powers |
+| `smartgear.py`, `healthlink.py`, `dumbthings.py`, `drv_ir.py`, `ircodes.py`, `powersense.py`, `labels.py`, `webpush.py` | v11: smart and everyday devices, private readings, infrared, alerts to the web app |
 | `hearsout.py` | Reads a request to its end before the answer goes out; without it Windows loses some refusals |
 | `peripherals.py` | What is plugged in, asked from the system directly (milliseconds) |
 | `connection.py` | HOMOSAPIEN × SUPER INTELLIGENCE: the six senses, the work and the emergency stop in one place (§6k lists the sense modules) |
@@ -529,7 +532,8 @@ The senses are separate modules; `connection.py` only collects what they say.
 - **FOLLOW ME stands still while the pointer is on the window** (`App.hold`, `clear`, `near_hand`). Never move the popup under a hand; `tools/real_sidekick.py`
   reaches for every option while it follows.
 - **`dashhands.py`**: the page does it and reports it; nothing is said that the page did not answer. One page claims one order. `data-own` marks what only the
-  operator may press; new approval buttons need it. `WEIGHTY` is in both files and must stay the same. `parse()` must leave ordinary questions alone (test list).
+  operator may press; new approval buttons need it. The page's `own()` also knows every "are you sure" (alertdialog, `data-sure`, `data-armed`, `.sure`, its words) and switches that
+  give private files to a question: a new question button uses one of these marks, and `tests/test_v11_page.py` reads the words of all of them. `WEIGHTY` is in both files and must stay the same. `parse()` must leave ordinary questions alone (test list).
 - **`section_guess` only where nothing but a section can be meant.** "Show me my notes" is a question for the agents.
 - **A new section** also needs a line in `MORE` (static/sectiontools.js) and a reader in `dashboard_context`.
 - **`links.py` is a table.** A new service = one `S(...)` with `check`/`read`/`send` written from its documentation, plus a stand-in test. No redirects, fixed hosts
@@ -607,6 +611,31 @@ The senses are separate modules; `connection.py` only collects what they say.
 - `devices._pc["live"]` is true only in the running dashboard: a test or a script never gets a hand on the sound and the screen of its computer.
 - `BUCS_NO_SCAN` keeps test servers from looking around in the network they run in. `pcscreens.py` changes nothing of the PC in a test: every setter sits behind one replaceable object.
 - LGPL and GPL libraries (samsungtvws, python-kasa) are not used and not copied. Roku is left out: its terms do not allow control by such programs.
+
+### 6u. v11 — movement, tactics, intelligence, new and everyday devices — rules that must hold
+- **`adsbgate.py` is the only door to adsb.lol.** No other module calls it. The allowance of a day is shared; a 429 is waited out.
+- **An estimate looks like one.** Every line onward, pattern and time left says "possible", "estimate" or "measured", with its numbers. BUCS never says why somebody flies, sails or moves, and never identifies a person. MOVEMENT keeps no PIA or LADD aircraft.
+- **A silent source is "not known".** It never makes an event "gone", an assumption "broken" or a day "normal". `tactical.py` reads what other sections hold; it starts no request of its own.
+- A tripwire calls out once when it breaks and once when it holds again. The AI may add lines to a draft only from the fixed table, and only the operator arms it.
+- "No hazard near" holds only while every feed that could report that hazard (`tripwires.FEEDS`) has answered within 90 minutes; a feed that never answered counts like an old one. A broken line keeps its reason while nobody knows.
+- **What is private leaves by one rule**: what a route refuses a device or a role, no sentence, reader, agent tool, live message, log line, timeline entry, push message or stored conversation gives it. Private replies are marked `private` and never enter a later prompt.
+- Health readings: kept only with KEEP READINGS on, read by an AI only with AGENTS MAY READ on, no judgement, no alarm. The address for a phone only takes in, never gives out.
+- FIND reads only folders picked at the PC. BUCS's own files are never read; password and key files are known by their name (`finder.SECRET`) and lines that look like a password are hidden. A list with an ordinary name can slip through: never promise more.
+- **Heaters, irons and cookers: OFF only, from anywhere but the device itself. Gas and medical: read only.** The operator says what is behind a plug or a remote; for Home Assistant its name or its entity ID there says it (`devicesafe.load_by_name`, checked in `homelink.Home.call`, `devicesafe.blocked` and `devices.control`). This holds for infrared too, where the operator marks which button is a pure OFF.
+- Infrared never answers: say "sent", never "done".
+- No agent ever presses an asking button ("SURE?", "TAKE AWAY?") and none lets private files into a question. `dashhands.js` is that door.
+- `webpush.py`: the private key stays in `.update/webpush.json`. Only a phone with FULL CONTROL hears that something waits for a yes. Alerts marked private go only to the commander's phones with FULL CONTROL; other alerts go to every phone that switched them on, with their words unless it chose not to show them.
+- Open-Meteo's free access is for non-commercial use: ODDS (`odds.Odds.ready`) asks nothing until the operator pressed I USE IT PRIVATELY or entered an own key or address. No sentence, agent or default makes that choice.
+- Built against documentation and emulators: never write "works with …" for a model nobody tried.
+- Private files of these parts, all in `.update/`: adsb_gate.json, adsb_key.json, tracks.db, movement_private.json, movement_storms.json, tactical.json, tripwires.json, odds.json, predictions.json, premortem.json, intelligence.json, normal.db, finder.db, health.db, healthlink.json, smartgear.json, irremotes.json, powersense.json, things.json, webpush.json.
+
+### 6v. v11 — the native iPhone app — rules that must hold
+- `ios/` is Swift and SwiftUI with Apple's frameworks only: no package, iOS 17 or newer. `python ios/prepare.py` comes first (version, letters, land shapes, test sentences from `android/test`). There is no Swift on the owner's PC: `.github/workflows/ios.yml` builds it and uses it (`tools/real_iphone.py`, simulated iPhones with iOS 26 and iOS 18).
+- **It is source.** Nobody can install it without an Apple account that signs it, and it never ran on a real iPhone: no page, text or agent says otherwise.
+- The PC says what a section consists of (`mobilesections.py`). A new kind of block needs a drawing in `Blocks.swift`, a new row word a meaning in `Bucs.swift`; `tests/test_ios.py` finds a missing one.
+- The rules of §6p hold: the pass is kept in the Keychain only, https except for private addresses, which are named as unencrypted, calls and messages are prepared and never made, a text from outside never becomes an order, YES needs the right and 0.6 s. A right is named only after the PC has told it.
+- `Words.swift` decides what a sentence means, with Android's test sentences. **Patterns on both phones run on ICU, not on Java's engine: write `[.:]`, never `[:.]`.** `tools/real_android.py` runs all sentences on Android itself.
+- A job that never got a Mac is no result. Pictures of a branch `ios/<name>` land on the branch `ios/shots`.
 
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 

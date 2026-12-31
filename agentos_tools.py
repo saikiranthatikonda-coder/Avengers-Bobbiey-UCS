@@ -212,7 +212,8 @@ class ToolRegistry:
     # ── approvals ─────────────────────────────────────────────
     def request_approval(self, tool: str, args: dict, tctx: ToolContext, kind: str = "tool",
                          run_id: str | None = None, message: str = "") -> dict:
-        ap = {"id": uuid.uuid4().hex[:10], "kind": kind, "tool": tool, "args": args, "run_id": run_id,
+        import rights
+        ap = {**rights.tag(), "id": uuid.uuid4().hex[:10], "kind": kind, "tool": tool, "args": args, "run_id": run_id,
               "requester": tctx.requester if tctx else "workflow", "message": message[:400],
               "created": time.time(), "status": "pending"}
         self.approvals = ([ap] + [a for a in self.approvals if a["status"] == "pending"]
@@ -670,7 +671,7 @@ def builtin_tools(state: dict, memory=None, folders_fn=lambda: []) -> list[Tool]
         hub = state.get("hub")
         msg = str(a["message"])[:300]
         if hub:
-            await hub.broadcast({"type": "log", "level": "info", "msg": f"[ai core] {msg}"})
+            await hub.broadcast({"type": "log", "level": "info", "msg": f"[ai core] {msg}", **rights.tag()})
         return {"notified": True}
 
     S = lambda props, req=(): {"type": "object", "properties": props, "required": list(req)}  # noqa: E731
@@ -702,7 +703,7 @@ def builtin_tools(state: dict, memory=None, folders_fn=lambda: []) -> list[Tool]
              S({"section": {**st, "enum": ["auto", "system", "hardware", "network", "threats", "insights", "decisions",
                                             "missions", "productivity", "agenda", "weather", "news", "fleet", "devices",
                                             "disaster", "globalmap", "secagent", "computeruse", "phone", "evolution",
-                                            "aicore", "selfheal", "enterprise", "licence", "brain", "roadmap", "openintel", "screen", "privacy", "regions", "sentinel", "connections", "together", "shared", "watch", "scout", "skills", "osint", "mesh", "incidents", "timeline", "trips", "truth", "horizon", "swarm", "models", "mobile", "core", "hyperdrive", "frontier", "arena", "forge"]},
+                                            "aicore", "selfheal", "enterprise", "licence", "brain", "roadmap", "openintel", "screen", "privacy", "regions", "sentinel", "connections", "together", "shared", "watch", "scout", "skills", "osint", "movement", "mesh", "smartgear", "intelligence", "things", "incidents", "tactical", "tripwires", "timeline", "trips", "truth", "horizon", "swarm", "models", "mobile", "core", "hyperdrive", "frontier", "arena", "forge"]},
                 "query": {**st, "maxLength": 300}}, ["section"]), "read", dashboard_read),
         Tool("computer_use_task", "Launch a computer-use task on this PC (drives mouse/keyboard). Always needs approval.",
              S({"goal": {**st, "maxLength": 600}}, ["goal"]), "destructive", computer_use,

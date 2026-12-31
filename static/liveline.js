@@ -38,7 +38,7 @@
         const w = eyes.get(h.w); if (!w) return;
         if (h.n) return poll(h.w, w);
         st.pushed++; let d; try { d = JSON.parse(body); } catch (x) { return; }
-        w.last = d; for (const f of [...w.fns]) try { f(d, h.s); } catch (x) { console.error(x); }
+        w.last = d; w.code = h.s; for (const f of [...w.fns]) try { f(d, h.s); } catch (x) { console.error(x); }
         return;
       }
       const q = open.get(h.i); if (!q) return; open.delete(h.i);
@@ -63,12 +63,12 @@
   /* without the line a watched address is simply asked again and again */
   function poll(p, w) {
     if (w.t) return;
-    const go = async () => { if (!document.hidden) try { const d = await (await native(p)).json(), s = JSON.stringify(d); if (s !== w.s0) { w.s0 = s; w.last = d; for (const f of [...w.fns]) f(d, 200); } } catch (e) {} };
+    const go = async () => { if (!document.hidden) try { const r = await native(p), d = await r.json(), s = JSON.stringify(d); if (s !== w.s0) { w.s0 = s; w.last = d; w.code = r.status; for (const f of [...w.fns]) f(d, r.status); } } catch (e) {} };
     w.t = setInterval(go, Math.max(1500, w.s * 1000)); go();
   }
   function watch(p, seconds, fn, on) {
     let w = eyes.get(p);
-    if (w) { w.fns.add(fn); if (w.last !== undefined) fn(w.last, 200); }
+    if (w) { w.fns.add(fn); if (w.last !== undefined) fn(w.last, w.code || 200); }
     else {
       w = { fns: new Set([fn]), s: seconds, on: on || [], last: undefined, t: 0 }; eyes.set(p, w);
       if (up) send({ w: p, s: seconds, on: w.on });

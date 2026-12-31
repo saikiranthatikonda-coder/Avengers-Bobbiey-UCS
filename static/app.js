@@ -13,7 +13,7 @@
 (() => {
   const nativeFetch = window.fetch.bind(window), inflight = new Map();
   const LOST = "BUCS did not answer, so this may not have been done.";
-  const OWN = /\/api\/(dashboard\/screen|livefacts|presence|alert|geo\/device|eyes\/camera|dictate|dash\/(?:claim|answer))\b/;      // the page sends these by itself: nobody waits for them
+  const OWN = /\/api\/(dashboard\/screen|livefacts|presence|alert|geo\/device|eyes\/camera|dictate|tactical\/seen|dash\/(?:claim|answer)|movement\/camera)\b/;      // the page sends these by itself: nobody waits for them
   let press = null;                                                                 // the last thing pressed, with its words from before the press
   const seen = e => {
     const b = e.target && e.target.closest && e.target.closest("button, select, summary, a, form, input, [role=button], [role=switch], [role=tab]"); if (!b) return;
@@ -279,6 +279,7 @@ function logEvent(html, kind = "info") {
   const ev = $("#event-stream");
   const line = document.createElement("div");
   line.className = "event-line " + kind;
+  if (logEvent.own) line.dataset.stays = "";                 // the commander's own: not in the screen report (agentlink.js), nor in what LENS reads for a model somewhere else
   line.innerHTML = `<span class="ts">${new Date().toTimeString().slice(0,8)}</span>${html}`;
   ev.appendChild(line);
   while (ev.children.length > 200) ev.removeChild(ev.firstChild);
@@ -543,7 +544,7 @@ var CommandConsole = {
     if (!m.id) return;
     let r = this.rows.get(m.id);
     if (!r) {
-      if (!m.text && m.stage === "received" && m.source !== "clap" && m.source !== "voice") return;
+      if (!m.text && (m.private || m.stage === "received" && m.source !== "clap" && m.source !== "voice")) return;
       r = { id: m.id, text: m.text || "(summoned)", source: m.source, agent: m.agent, stages: new Set(), reply: "", marks: {}, final: null };
       this.rows.set(m.id, r); this.order.unshift(m.id);
       while (this.order.length > 6) this.rows.delete(this.order.pop());
@@ -556,7 +557,7 @@ var CommandConsole = {
     if (m.stage === "delta") r.reply += m.text || "";
     if (["done", "failed", "cancelled"].includes(m.stage)) {
       r.final = m.stage; r.marks = m.marks || {}; r.path = m.path;
-      if (m.reply) r.reply = m.reply;
+      if (m.reply) r.reply = m.reply; else if (m.private && m.stage === "done") r.reply = "The answer stays where it was asked.";
       if (m.error && m.stage !== "cancelled") r.reply = (r.reply ? r.reply + "\n" : "") + "⚠ " + m.error;
       // live-facts citations: the sources fetched to ground this answer (only exists for time-sensitive questions)
       if (m.stage === "done" && r.text && r.text !== "(summoned)" && !r.sources) {
@@ -846,7 +847,7 @@ setTimeout(async () => { try { renderDigest(await (await fetch("/api/digest")).j
 
 function setHeard(text, routeLabel) {
   const t = $("#heard-text"); const r = $("#heard-route");
-  if (text) { t.classList.remove("empty"); t.textContent = text; }
+  if (text) { t.classList.remove("empty"); t.textContent = text; t.toggleAttribute("data-stays", !!logEvent.own); }
   if (r) r.textContent = routeLabel || "";
 }
 
@@ -2745,12 +2746,13 @@ AlertSystem.init();
 
 const DASH_TARGETS = {
   threats: ".bs-threat", map: ".map-panel", agenda: "#agenda-list",
-  insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", audio: "#audio-mount", screens: "#screens-mount", travel: "#travel-mount",
+  insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", movement: "#movement-mount", audio: "#audio-mount", screens: "#screens-mount", travel: "#travel-mount",
   roster: "#avengers-panel", readiness: "#intel-readiness",
   core: "#core-mount", connection: "#core-mount", computeruse: "#computeruse-mount", hyperdrive: "#hyperdrive-mount", forge: "#forge-mount", mind: "#mind-mount", frontier: "#frontier-mount", arena: "#arena-mount", swarm: "#swarm-mount", models: "#models-mount", mobile: "#mobile-mount", together: "#together-mount", shared: "#shared-mount", horizon: "#horizon-mount", truth: "#truth-mount", phone: "#phone-mount", disaster: "#disaster-mount",
-  watch: "#watch-mount", scout: "#scout-mount", skills: "#skills-mount",
+  tactical: "#tactical-mount", tripwires: "#tripwires-mount",
+  watch: "#watch-mount", intelligence: "#intelligence-mount", things: "#things-mount", scout: "#scout-mount", skills: "#skills-mount",
   devices: "#devices-mount", secagent: "#secagent-mount", evolution: "#evolution-mount",
-  agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", osint: "#osint-mount", mesh: "#mesh-mount", incidents: "#incidents-mount", zones: "#incidents-mount", timemachine: "#timemachine-mount", brief: "#brief-mount", trips: "#brief-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount",
+  agentos: "#agentos-mount", globalmap: "#globalmap-mount", connections: "#connections-mount", osint: "#osint-mount", mesh: "#mesh-mount", smartgear: "#smartgear-mount", incidents: "#incidents-mount", zones: "#incidents-mount", timemachine: "#timemachine-mount", brief: "#brief-mount", trips: "#brief-mount", privacy: "#privacy-mount", sentinel: "#sentinel-mount",
   system: ".bs-resource", hardware: "#hw-card", network: "#avengers-panel", decisions: "#dec-card", missions: "#orch-card", productivity: "#focus-card",
   weather: "#weather-card", predict: "#forecast-text", fleet: "#fleet-card", selfheal: "#heal-card", enterprise: "#ent-card", licence: "#license-card", brain: "#lai-card", openintel: "#openintel-mount",
   india: ".india-panel", telangana: ".telangana-panel",
@@ -3787,7 +3789,7 @@ function connect() {
     let msg; try { msg = JSON.parse(m.data); } catch (e) { return; }
     if (msg.type === "hb") return;           // keep-alive only
     if (msg.type === "snapshot" && msg.boot) onServerBoot(msg.boot, msg.version);
-    try { handle(msg); } catch (e) {}
+    try { handle(msg); } catch (e) {} finally { logEvent.own = false; }
   };
 }
 
@@ -3829,6 +3831,7 @@ try { navigator.locks && navigator.locks.request("bucs-live-link-" + Date.now().
 function handle(msg) {
   // v9.8: every live hub message is also a DOM event, so panel modules (livepulse.js, sections,
   // screen link) can react to real-time data without patching this switch
+  logEvent.own = !!msg.private;
   try { window.dispatchEvent(new CustomEvent("bucs-msg", { detail: msg })); } catch (e) {}
   switch (msg.type) {
     case "snapshot":

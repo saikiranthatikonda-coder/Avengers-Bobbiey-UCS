@@ -99,7 +99,7 @@ class AICore:
     async def _notify(self, msg: str, level: str = "info") -> None:
         hub = self.state.get("hub")
         if hub:
-            await hub.broadcast({"type": "log", "level": level, "msg": f"[ai core] {msg[:300]}"})
+            await hub.broadcast({"type": "log", "level": level, "msg": f"[ai core] {msg[:300]}", **rights.tag()})
 
     async def broadcast_change(self, brain: bool = False) -> None:
         """Tell every open dashboard that AI CORE state changed. brain=True also sends the
@@ -272,6 +272,15 @@ class AICore:
                      (agent.get("system") or "")
             use_mem = agent.get("memory_scope") != "none"
             scope = agent["id"] if agent.get("memory_scope") == "own" else None
+        with rights.reading() as read:
+            out = await self._agent_said(prompt, agent, system, policy, use_mem, scope)
+        if agent and use_mem and out.get("answer") and not read.private:
+            self.memory.add(f"{agent['name']} was asked: {prompt[:300]}\nAnswer: {out['answer'][:900]}",
+                            kind="episode", title=f"agent {agent['name']}", source="agent run",
+                            scope=scope or "global")
+        return out
+
+    async def _agent_said(self, prompt: str, agent: dict | None, system: str, policy: str | None, use_mem: bool, scope: str | None) -> dict:
         if agent and agent.get("tools"):
             out = await self.run_tools(prompt, commander=True, allowed=set(agent["tools"]), system=system,
                                        policy=policy, use_memory=use_mem, memory_scope=scope,
@@ -280,10 +289,6 @@ class AICore:
             r = await self.complete(prompt, system=system, policy=policy, task=(agent or {}).get("task"),
                                     use_memory=use_mem, memory_scope=scope)
             out = {"ok": r["ok"], "answer": r["text"], "error": r.get("error"), "decision": r["decision"], "steps": []}
-        if agent and use_mem and out.get("answer"):
-            self.memory.add(f"{agent['name']} was asked: {prompt[:300]}\nAnswer: {out['answer'][:900]}",
-                            kind="episode", title=f"agent {agent['name']}", source="agent run",
-                            scope=scope or "global")
         return out
 
     async def _workflow_tool(self, name: str, args: dict, run: dict) -> dict:
@@ -318,7 +323,7 @@ class AICore:
                 "cloud_allowed": self._cloud_allowed(),
                 "smart_active": getattr(self.state.get("providers"), "active", None) == "smart",
                 "tools": self.tools.public(), "tool_log": self.tools.log[:20],
-                "approvals": self.tools.pending(), "studio": self.studio.snapshot(),
+                "approvals": [a if rights.hears(self.state, a.get("private")) else {**a, "args": {}, "message": ""} for a in self.tools.pending()], "studio": self.studio.snapshot(lambda r: rights.hears(self.state, r.get("private"))),
                 "plugins": self.plugins.snapshot(), "memory": self.memory.stats(),
                 "folders": self.folders(), "pull_suggestions": PULL_SUGGESTIONS,
                 "pulls": getattr(self.hub.adapters.get("ollama"), "pulls", {})}
@@ -454,6 +459,14 @@ def build_router(ctx) -> APIRouter:
             return {"ok": False, "error": "empty prompt"}
         c = core()
         is_cmd = commander()
+        with rights.reading() as read:
+            out, answer = await chatted(c, b, prompt, is_cmd)
+        if b.get("remember") and is_cmd and answer and not read.private:      # every signed-in device can read the memory
+            c.memory.add(f"Q: {prompt[:400]}\nA: {answer[:900]}", kind="episode", title="AI CORE chat", source="ai core chat")
+        await audit("agentos.chat", f"{(out.get('decision') or {}).get('used') or 'no model'} · {'(private)' if read.private or rights.words(prompt, state) else prompt[:60]}")
+        return out
+
+    async def chatted(c, b: dict, prompt: str, is_cmd: bool) -> tuple[dict, str]:
         if b.get("tools"):
             only = None if rights.origin()["full"] else {t.name for t in c.tools.list() if rights.tool_ok(t.name, t.tier)}      # a phone that may only see and ask is not even offered the others
             out = await c.run_tools(prompt, commander=is_cmd, allowed=only, policy=b.get("policy") or None,
@@ -465,10 +478,7 @@ def build_router(ctx) -> APIRouter:
             out = {"ok": res["ok"], "answer": res["text"] or "", "error": res.get("error"), "decision": res["decision"],
                    "citations": res["citations"], "steps": [], "ms": res.get("ms")}
             answer = out["answer"]
-        if b.get("remember") and is_cmd and answer:
-            c.memory.add(f"Q: {prompt[:400]}\nA: {answer[:900]}", kind="episode", title="AI CORE chat", source="ai core chat")
-        await audit("agentos.chat", f"{(out.get('decision') or {}).get('used') or 'no model'} · {prompt[:60]}")
-        return out
+        return out, answer
 
     # tools & approvals
     @r.post("/api/agentos/tools/{name}/run")
@@ -485,6 +495,8 @@ def build_router(ctx) -> APIRouter:
         if b.get("approve") and not (ctx.get("hands") or ctx["host_only"])(request):      # a NO is taken from everybody who is signed in
             return JSONResponse({"ok": False, "error": rights.CONTROL, "needs": "control"}, status_code=403)
         res = await core().decide_approval(aid, bool(b.get("approve")), True)
+        if not rights.hears(core().state, (res.get("approval") or {}).get("private")):
+            res = {"ok": res["ok"]}
         await core().broadcast_change()
         return res
 
@@ -624,6 +636,8 @@ def build_router(ctx) -> APIRouter:
     @r.get("/api/agentos/runs/{rid}")
     async def run_get(rid: str):
         run = core().studio.get_run(rid)
+        if run and not rights.hears(core().state, run.get("private")):
+            return JSONResponse({"ok": False, "error": "This run read what is the commander's own. " + rights.CONTROL}, status_code=403)
         return run or JSONResponse({"ok": False, "error": "unknown run"}, status_code=404)
 
     # plugins

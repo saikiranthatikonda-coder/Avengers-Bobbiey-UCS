@@ -6,6 +6,8 @@ POST /api/mobile/ask, claim   a signed-in phone asks to be remembered; the same 
 POST /api/mobile/decide, forget   the answer, given at this PC only
      /api/mobile/beat, ring, ring/stop, ringing   the phone's battery and network, and RING (phonecard.py)
      /api/mobile/pair, /pair, /api/pair   ONE SCAN (v10.7, pairing.py): the operator makes a code at the PC, the phone scans it and is in
+     /api/mobile/pair/number, /pair?manifest=1   the icon on an iPhone's Home Screen gets its own pass (v11, pairing.py)
+     /api/mobile/push         notifications (v11, webpush.py)
 
 What a phone may do:
   · signed in with the access password: see every section, ask every agent, stop everything (as any remote browser since v4)
@@ -24,7 +26,7 @@ import secrets
 import time
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 import devices_link
@@ -33,6 +35,8 @@ import pagefiles
 import pairing
 import phonecard
 import qr
+import rights
+import webpush
 
 ASK_SEC, KEEP_SEC = 300, 90 * 86400
 SERVE = f"tailscale serve --bg {devices_link.PORT}"
@@ -79,6 +83,7 @@ class Scan(BaseModel):
     token: str = Field("", max_length=80)
     key: str = Field("", max_length=80)
     name: str = Field("phone", max_length=80)
+    want: str = Field("", max_length=8)      # "" hand in a code · me: does this browser have a pass? · number: eight digits for the icon of this same phone
 
 
 APP = "https://saikiranthatikonda-coder.github.io/Avengers-Bobbiey-UCS/releases/bucs-android.apk"      # v10.5: the native Android app (android/), signed by the owner
@@ -125,6 +130,8 @@ def build_router(ctx) -> APIRouter:
     codes = st["pairing"] = pairing.Pairing(auth, st, ctx.get("commander") or (lambda: False))
 
     cards = st["phone_cards"] = phonecard.Cards()
+    push = webpush.get(ctx)
+    r.include_router(webpush.build_router(ctx))
 
     async def now_links(age: float) -> dict:
         if cache["d"] is None or time.time() - cache["ts"] > age:
@@ -163,21 +170,30 @@ def build_router(ctx) -> APIRouter:
         if host:
             left = codes.left()
             d = await now_links(4 if left else 20)                   # while a code is on the screen, the phone's own Tailscale is watched closely
-            out.update(d, pair={"left": left, "right": codes.live["right"]} if left else None, joined=codes.joined, password_set=auth.password_set, port=devices_link.PORT, phones=[{**x, **cards.card(x["id"])} for x in auth.phone_list()],
+            out.update(d, pair={"left": left, "right": codes.live["right"]} if left else None, joined=codes.joined, password_set=auth.password_set, port=devices_link.PORT, phones=[{**x, **cards.card(x["id"]), "push": push.has(x["id"])} for x in auth.phone_list()],
                        waiting=[{"id": k, "name": w["name"], "code": w["code"], "secure": w["secure"]} for k, w in fresh().items() if w["allow"] is None],
                        qr=qr.svg(d["links"][0]["url"]) if d["links"] else None, app={"url": APP, "qr": qr.svg(APP)})
         elif p:
+            push.live(p["id"])                                       # BUCS is open there: the number on its icon starts again
             w = cards.wanted(p["id"])
             out["phone"].update(id=p["id"], ring=w["n"] if w else 0)
             if p["control"] and out["hands"]:                        # a FULL CONTROL phone may ring the others, for example a lost one
-                out["phones"] = [{"id": x["id"], "name": x["name"], **cards.card(x["id"])} for x in auth.phone_list() if x["id"] != p["id"]]
-        return nethttp.quick_json(out)
+                out["phones"] = [{"id": x["id"], "name": x["name"], **cards.card(x["id"]), "push": push.has(x["id"])} for x in auth.phone_list() if x["id"] != p["id"]]
+        resp = nethttp.quick_json(out)
+        if p and not host and "BUCS Android" not in request.headers.get("user-agent", ""):      # a browser drops a cookie 90 days after it was set, also one that is used every day
+            keep(resp, request.cookies["bucs_phone"], request)
+        return resp
+
+    def keep(resp, raw: str, request: Request) -> None:
+        resp.set_cookie("bucs_phone", raw, max_age=KEEP_SEC, httponly=True, samesite="lax", secure=request.url.scheme == "https", path="/")
 
     @r.get("/api/mobile/reply/{cid}")
     async def reply(cid: str):
         """The whole answer of an order: the live line carries only its first 600 letters."""
         e = st.get("engine")
         c = next((c for c in [*getattr(e, "active", {}).values(), *getattr(e, "recent", [])] if c.id == cid), None) if e else None
+        if c is not None and not rights.hears(st, getattr(c, "private", "")):
+            c = None
         return {"ok": True, "reply": c.reply, "stage": c.stage, "agent": getattr(c, "handled_by", None) or getattr(c, "agent", None), "error": getattr(c, "error", None)} if c else {"ok": False, "error": "that answer is no longer kept"}
 
     @r.post("/api/mobile/ask")
@@ -186,7 +202,7 @@ def build_router(ctx) -> APIRouter:
             return {"ok": False, "error": "this is the PC itself; open BUCS on the phone"}
         if len([w for w in fresh().values() if w["allow"] is None]) >= 3:
             return {"ok": False, "error": "three phones already wait for an answer at the PC"}
-        i, name = secrets.token_hex(6), " ".join(req.name.split())[:32] or "phone"
+        i, name = secrets.token_hex(6), pairing.label(req.name)
         w = waiting[i] = {"ts": time.time(), "name": name, "code": f"{secrets.randbelow(10000):04d}", "key": secrets.token_hex(24), "allow": None, "secure": request.url.scheme == "https"}
         await ctx["audit"]("mobile.ask", f"a phone called '{name}' asks to be remembered")
         await changed()
@@ -195,7 +211,7 @@ def build_router(ctx) -> APIRouter:
     @r.post("/api/mobile/claim")
     async def claim(req: Claim, request: Request):
         w = fresh().get(req.id)
-        if w is None or not secrets.compare_digest(w["key"], req.key):
+        if w is None or not secrets.compare_digest(w["key"].encode(), req.key.encode("utf-8", "replace")):
             return {"ok": False, "error": "that request has ended; ask again"}
         if w["allow"] is None:
             return {"ok": True, "waiting": True}
@@ -204,12 +220,12 @@ def build_router(ctx) -> APIRouter:
             return {"ok": False, "error": "refused at the PC"}
         me, session = its(request), request.cookies.get("bucs_session", "")
         if me:                                                      # the same phone asked for more: it stays one entry, and its old pass ends
-            raw = auth.renew_phone(me["id"], me["name"], w["allow"] == "control")
+            raw = auth.renew_phone(me["id"], me["name"], w["allow"] == "control", *([pairing.sha(request.cookies.get("bucs_phone", ""))] if hasattr(auth, "also_phone") else []))
             auth.join(session, me["id"])
         else:
             raw = auth.add_phone(w["name"], w["allow"] == "control", session)
         resp = JSONResponse({"ok": True, "waiting": False, "control": w["allow"] == "control"})
-        resp.set_cookie("bucs_phone", raw, max_age=KEEP_SEC, httponly=True, samesite="lax", secure=request.url.scheme == "https", path="/")
+        keep(resp, raw, request)
         await changed()
         return resp
 
@@ -232,6 +248,7 @@ def build_router(ctx) -> APIRouter:
         ok = auth.drop_phone(req.id)
         if ok:
             codes.forget(req.id)
+            await push.forget(req.id)
             await ctx["audit"]("mobile.forget", "a phone was removed")
             await changed()
         return {"ok": ok} if ok else {"ok": False, "error": "no such phone"}
@@ -262,6 +279,10 @@ def build_router(ctx) -> APIRouter:
     async def ring(pid: str) -> dict:
         if not any(x["id"] == pid for x in auth.phone_list()):
             return {"ok": False, "error": "no such phone"}
+        if not cards.live(pid) and push.has(pid):                   # its page is closed, so it can't ring; a notification still comes through
+            d = await push.ring(pid)
+            await ctx["audit"]("mobile.ring", "a notification to find a phone: " + ("sent" if d["ok"] else "not sent"))
+            return {**d, "say": "A notification is on its way. The phone makes its usual sound for it once, unless it is muted."} if d["ok"] else d
         d = cards.start(pid)
         if d["ok"]:
             await ctx["audit"]("mobile.ring", "a phone was asked to ring")
@@ -319,6 +340,16 @@ def build_router(ctx) -> APIRouter:
         await ctx["audit"]("mobile.pair", f"a code for a new phone, {'FULL CONTROL' if req.right == 'control' else 'SEE AND ASK'}")
         return JSONResponse({"ok": True, "qr": qr.svg(best["url"][:-2] + "/pair#" + token), "left": codes.left(), "right": req.right}, headers={"Cache-Control": "no-store"})
 
+    @r.post("/api/mobile/pair/number")
+    async def pair_number(request: Request):
+        """The live code as eight digits: for BUCS on an iPhone's Home Screen, which has no camera view of its own."""
+        if g := here(request):
+            return g
+        n = codes.number()
+        if not n:
+            return {"ok": False, "error": "The code is over. Press CONNECT A PHONE again."}
+        return JSONResponse({"ok": True, "number": n, "left": codes.left()}, headers={"Cache-Control": "no-store"})
+
     @r.post("/api/mobile/pair/end")
     async def pair_end(request: Request):
         if g := here(request):
@@ -327,7 +358,12 @@ def build_router(ctx) -> APIRouter:
         return {"ok": True}
 
     @r.get("/pair")
-    def pair_page():
+    async def pair_page(request: Request, manifest: str = ""):
+        if manifest:                                                # read by Safari when the icon is made; it sends the cookie because the page asks for that (crossorigin="use-credentials")
+            d, p = json.loads((pagefiles.STATIC / "bucs.webmanifest").read_text(encoding="utf-8")), its(request)
+            if p and request.url.scheme == "https" and not ctx["host_only"](request):
+                d["start_url"] = "/m#" + codes.hand(p["id"], request.client.host if request.client else "")
+            return Response(json.dumps(d, ensure_ascii=False), media_type="application/manifest+json", headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
         return HTMLResponse(pagefiles.page("pair.html"), headers=pairing.head())
 
     @r.post("/api/pair")
@@ -335,14 +371,23 @@ def build_router(ctx) -> APIRouter:
         ip = request.client.host if request.client else ""
         if ctx["host_only"](request) or request.url.scheme != "https":
             return JSONResponse({"ok": False, "error": "Scan the code with the phone itself; it works over the encrypted address only."}, status_code=403)
+        if req.want:
+            p, bare = its(request), {"Cache-Control": "no-store"}
+            if req.want == "number" and p:
+                return JSONResponse({"ok": True, "number": codes.hand(p["id"], ip, number=True), "left": pairing.HAND_SEC}, headers=bare)
+            return JSONResponse({"ok": bool(p), "control": bool(p and p["control"])} if req.want == "me" else {"ok": False, "error": "This browser is not connected with your PC."}, headers=bare)
         d = await codes.claim(req.token, req.key, req.name, ip, request.cookies.get("bucs_phone", ""), request.cookies.get("bucs_session", ""))
         if not d["ok"]:
             await ctx["audit"]("mobile.pair_refused", f"a code from {ip} was not accepted")
             return JSONResponse(d, status_code=403, headers={"Cache-Control": "no-store"})
         resp = JSONResponse({"ok": True, "control": d["control"], "pc": platform.node()[:40]}, headers={"Cache-Control": "no-store"})
-        resp.set_cookie("bucs_phone", d["raw"], max_age=KEEP_SEC, httponly=True, samesite="lax", secure=True, path="/")
-        await ctx["audit"]("mobile.paired", f"phone '{d['name']}' joined with the code: {'FULL CONTROL' if d['control'] else 'SEE AND ASK'}")
+        keep(resp, d["raw"], request)
+        await ctx["audit"]("mobile.paired", f"the icon of phone '{d['name']}' got its own pass" if d.get("same") else f"phone '{d['name']}' joined with the code: {'FULL CONTROL' if d['control'] else 'SEE AND ASK'}")
         await changed()
         return resp
 
     return r
+
+
+async def start(ctx) -> None:
+    await webpush.start(ctx)

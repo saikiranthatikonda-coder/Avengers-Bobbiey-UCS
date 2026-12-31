@@ -9,7 +9,7 @@
   const mount = document.getElementById("timemachine-mount");
   if (!mount) return;
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const COL = { hazard: "#ff8c42", outage: "#b07cff", osint: "#ff3b5c", security: "#2bd46f", mesh: "#4dd2ff", agenda: "#ffd84d", incident: "#ff6b81", zone: "#00e5ff", camera: "#f2c14e" };
+  const COL = { hazard: "#ff8c42", outage: "#b07cff", osint: "#ff3b5c", security: "#2bd46f", mesh: "#4dd2ff", agenda: "#ffd84d", incident: "#ff6b81", zone: "#00e5ff", camera: "#f2c14e", movement: "#c89bff" };
   const METRICS = [["defcon", "DEFCON", true], ["military_airborne", "MILITARY AIRBORNE"], ["hazards_active", "ACTIVE HAZARDS"], ["incidents_open", "OPEN INCIDENTS"],
                    ["devices_online", "DEVICES ONLINE"], ["privacy_score", "PRIVACY"], ["cyber_score", "CYBER"]];
   let hours = (() => { try { return +localStorage.getItem("tm.hours") || 24; } catch (e) { return 24; } })(), data = null, sel = null, chan = null;

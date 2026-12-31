@@ -75,7 +75,7 @@
 <script>
   if (window.BucsOrb) BucsOrb.mount(document.getElementById('orb'), { color: BucsOrb.AGENTS.jarvis });
   const msg = document.getElementById('msg');
-  const NEXT = new URLSearchParams(location.search).get('next') === '/m' ? '/m' : '/';      // only these two, never an address from outside
+  const WANT = new URLSearchParams(location.search).get('next'), NEXT = WANT === '/m' ? '/m' : WANT === '/label' ? '/label' + location.hash.replace(/[^#\w=]/g, '') : '/';      // only these three, never an address from outside
   fetch('/api/auth/status').then(r=>r.json()).then(s=>{
     if (s.authenticated) { location.href = NEXT; return; }
     if (!s.password_set) {

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleDisplayName</key><string>BUCS</string>
+	<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleName</key><string>BUCS</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key><true/>
+	<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>app.bucs</string><key>CFBundleURLSchemes</key><array><string>bucs</string></array></dict></array>
+	<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+	<key>UILaunchScreen</key><dict><key>UIColorName</key><string>Ground</string></dict>
+	<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+	<key>UIUserInterfaceStyle</key><string>Dark</string>
+	<key>UIFileSharingEnabled</key><true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key><true/>
+	<key>ITSAppUsesNonExemptEncryption</key><false/>
+	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+	<key>NSLocationDefaultAccuracyReduced</key><true/>
+	<key>NSAlarmKitUsageDescription</key><string>So the alarms and timers you ask for ring, also in silent mode.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key><string>To show your next appointments here. BUCS changes nothing in your calendar and sends nothing of it anywhere.</string>
+	<key>NSCameraUsageDescription</key><string>To read the code on your PC that connects this phone.</string>
+	<key>NSContactsUsageDescription</key><string>To find the number when you say “call Mum”. Your contacts stay on this phone.</string>
+	<key>NSLocalNetworkUsageDescription</key><string>To reach BUCS on your own PC in the same Wi-Fi.</string>
+	<key>NSLocationWhenInUseUsageDescription</key><string>For the weather where you are. Your place is rounded to about a kilometre.</string>
+	<key>NSMicrophoneUsageDescription</key><string>So you can speak to BUCS. It listens only after you tap.</string>
+	<key>NSSpeechRecognitionUsageDescription</key><string>To write down what you say to BUCS. Where your language allows it, this happens on the phone itself.</string>
+</dict>
+</plist>

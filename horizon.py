@@ -24,6 +24,7 @@ import plain
 FORECAST = "https://api.open-meteo.com/v1/forecast"
 AIR = "https://air-quality-api.open-meteo.com/v1/air-quality"
 CACHE_S = 600
+SILENT_S = 60
 HOURS = 24
 
 THRESHOLDS = {
@@ -84,7 +85,7 @@ def flags_for(hours: list[dict]) -> list[dict]:
     rp, rmm = mx("rain_prob"), sum(x["rain_mm"] or 0 for x in hours)
     if (rp is not None and rp >= T["rain_prob"]) or rmm >= T["rain_mm"]:
         out.append({"kind": "rain", "icon": "☂", "level": "high" if (rp or 0) >= 80 or rmm >= 5 else "medium",
-                    "text": f"Rain likely: up to {rp:.0f}% chance, {rmm:.1f} mm" if rp is not None else f"Rain: {rmm:.1f} mm"})
+                    "text": f"{'Rain likely' if rp >= T['rain_prob'] else 'Some rain possible'}: up to {rp:.0f}% chance, {rmm:.1f} mm" if rp is not None else f"Rain: {rmm:.1f} mm"})
     uv = max((x["uv"] for x in hours if x.get("uv") is not None and x.get("day")), default=None)
     if uv is not None and uv >= T["uv"]:
         out.append({"kind": "uv", "icon": "☀", "level": "high" if uv >= 11 else "medium", "text": f"Very high UV: index {uv:.0f}"})
@@ -186,6 +187,7 @@ class Horizon:
     def __init__(self, st) -> None:
         self.st = st
         self.cache: dict[str, tuple[float, dict, dict | None]] = {}
+        self.silent: dict[str, float] = {}                     # place → when the service last did not answer
         self.ai: dict[str, tuple[float, dict]] = {}
 
     async def _where(self, app) -> dict:
@@ -207,6 +209,8 @@ class Horizon:
         hit = self.cache.get(key)
         if hit and time.time() - hit[0] < CACHE_S:
             return hit[1], hit[2], hit[0], None
+        if time.monotonic() - self.silent.get(key, -1e9) < SILENT_S:      # just now it did not answer: not everybody waits for that again
+            return (hit[1], hit[2], hit[0], "forecast service unreachable") if hit else (None, None, None, "forecast service unreachable")
         params = {"latitude": round(lat, 2), "longitude": round(lon, 2), "timezone": "auto", "timeformat": "unixtime",
                   "forecast_days": 2, "hourly": "temperature_2m,apparent_temperature,precipitation_probability,precipitation,"
                   "weather_code,wind_speed_10m,wind_gusts_10m,uv_index,is_day,cloud_cover", "daily": "sunrise,sunset"}
@@ -221,9 +225,11 @@ class Horizon:
         aq = ar.json() if isinstance(ar, httpx.Response) and ar.status_code == 200 else None
         if fc is None:
             err = "forecast service unreachable"
+            self.silent[key] = time.monotonic()
             if hit:                                   # last good forecast, marked by its age
                 return hit[1], hit[2], hit[0], err
             return None, None, None, err
+        self.silent.pop(key, None)
         self.cache[key] = (time.time(), fc, aq)
         return fc, aq, time.time(), None
 

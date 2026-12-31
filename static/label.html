@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="robots" content="noindex"/><meta name="referrer" content="no-referrer"/>
+<title>BUCS · LABEL</title>
+<meta name="theme-color" content="#02060d"/>
+<link rel="apple-touch-icon" href="/static/icons/bucs-180.png"/>
+<!-- v11 · LABELS (labels.py): /label#<code> shows the card of one thing, /label#sheet the labels to print. No outside fonts: this page talks to the PC only.
+     Opening it changes nothing. The code behind the # is sent only to this PC's own programming address. -->
+<style>
+* { margin: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; } [hidden] { display: none !important; }
+html { background: #02060d; font: 17px/1.45 system-ui, sans-serif; -webkit-text-size-adjust: 100%; } body { min-height: 100dvh; padding: max(18px, env(safe-area-inset-top)) 16px max(26px, env(safe-area-inset-bottom)); color: #e8f7ff; background: radial-gradient(90% 60% at 50% 0%, #0b2a40, #02060d 72%) fixed; }
+main { width: min(560px, 100%); margin: 0 auto; display: grid; gap: 14px; } .k { color: #ff9f45; font-size: .7rem; font-weight: 700; letter-spacing: .2em; } h1 { font-size: clamp(1.5rem, 7.5vw, 2.1rem); line-height: 1.15; overflow-wrap: anywhere; } .sub { color: #8fb4c8; }
+section { display: grid; gap: 10px; padding: 16px; border-radius: 18px; border: 1px solid rgba(0, 217, 255, .25); background: rgba(4, 18, 30, .8); } h2 { color: #8fb4c8; font-size: .7rem; font-weight: 700; letter-spacing: .18em; } .notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+button, a.b { display: inline-grid; place-items: center; min-height: 48px; padding: 8px 16px; border-radius: 13px; border: 1px solid rgba(0, 217, 255, .5); background: rgba(0, 217, 255, .1); color: #e8f7ff; font: 700 .88rem/1.2 system-ui, sans-serif; letter-spacing: .04em; text-decoration: none; cursor: pointer; } button.main { background: #00d9ff; color: #02060d; } button:disabled { opacity: .55; } :is(a, button, input):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.job { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid rgba(0, 217, 255, .14); } .job:first-of-type { border-top: 0; } .job small { display: block; color: #8fb4c8; } .job.late small, .job.due small, .soon b { color: #ffc37a; }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; } dt { color: #8fb4c8; } dd { overflow-wrap: anywhere; } .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .keys button { padding: 6px; overflow-wrap: anywhere; } .safe { color: #ffc37a; } .small { color: #8fb4c8; font-size: .84rem; } #say { min-height: 1.4em; } #say.bad { color: #ff9db0; }
+form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; } input { min-width: 0; min-height: 48px; padding: 8px 14px; border-radius: 13px; border: 1px solid rgba(0, 217, 255, .4); background: #020a12; color: #fff; font: 600 1.05rem system-ui, sans-serif; }
+/* the sheet: black on white, five centimetres each, so that every camera reads it */
+body.sheet main { width: min(1000px, 100%); } #sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; } .l { display: grid; grid-template-columns: 1fr; justify-items: center; gap: 6px; padding: 12px; border-radius: 12px; background: #fff; color: #000; text-align: center; break-inside: avoid; cursor: pointer; } .l svg { width: 42mm; height: 42mm; } .l b { overflow-wrap: anywhere; line-height: 1.2; } .l small { color: #333; } .l code { font: 600 .82rem ui-monospace, monospace; letter-spacing: .08em; } .l input { position: absolute; opacity: 0; pointer-events: none; } .l:not(:has(:checked)) { opacity: .35; } .l:has(:focus-visible) { outline: 3px solid #00d9ff; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+@media print { @page { margin: 10mm; } body { padding: 0; background: #fff; color: #000; } .noprint { display: none !important; } #sheet { grid-template-columns: repeat(auto-fill, 58mm); gap: 4mm; } .l { border: 1px dashed #999; border-radius: 3mm; padding: 3mm; } .l:not(:has(:checked)) { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="noprint"><p class="k" id="k">LABEL</p><h1 id="name">One moment…</h1><p class="sub" id="sub"></p></header>
+  <p id="say" class="noprint" role="status" aria-live="polite" hidden></p>
+  <div id="card" hidden></div>
+  <form id="type" hidden><input id="code" maxlength="14" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Code on the label" placeholder="K7MP2 WQX4D"/><button class="main" type="submit">OPEN</button></form>
+  <div class="bar noprint" id="bar" hidden><p class="small" id="note"></p><button type="button" class="main" id="print">PRINT</button></div>
+  <div id="sheet" hidden></div>
+</main>
+<script>
+(() => {
+  "use strict";
+  const $ = i => document.getElementById(i), el = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; for (const x of k.flat()) if (x != null && x !== "") e.append(x); return e; };
+  const btn = (t, c, fn) => { const b = el("button", c, t); b.type = "button"; b.addEventListener("click", () => fn(b)); return b; };
+  const say = (t, bad) => { $("say").hidden = !t; $("say").textContent = t || ""; $("say").classList.toggle("bad", !!bad); };
+  const LOGIN = () => { location.href = "/login?next=/label" + location.hash; };
+  async function ask(url, body) {
+    try {
+      const r = await fetch(url, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : undefined);
+      if (r.status === 401) { LOGIN(); return { ok: false, error: "Sign in first." }; }
+      const d = await r.json().catch(() => ({})); return r.ok ? d : { ...d, ok: false, error: d.error || "Your PC could not do it." };
+    } catch (e) { return { ok: false, error: "Your PC does not answer. Is it on, does BUCS run, and is this phone connected to it?" }; }
+  }
+  const web = u => /^https?:\/\/[^\s"'<>\\`]+$/i.test(u || "") ? u : null;
+  let code = "";
+
+  function show(d) {
+    const c = d.card, box = $("card"), out = []; box.hidden = false; box.style.display = "grid"; box.style.gap = "14px"; $("type").hidden = true;
+    document.title = "BUCS · " + c.name; $("k").textContent = c.place ? c.place.toUpperCase() : "LABEL"; $("name").textContent = c.name; $("sub").textContent = c.what.charAt(0).toUpperCase() + c.what.slice(1) + (d.card.power ? " · " + d.card.power : "");
+    if (c.jobs.length) out.push(el("section", "", el("h2", "", "WHAT HAS TO BE DONE"), c.jobs.map(j => {
+      const row = el("div", "job " + j.state, el("div", "", el("b", "", j.what), el("small", "", j.says + (j.last && !/^last done/.test(j.says) ? " · last done " + j.done : ""))));
+      if (d.may) row.append(btn("DONE", "", async b => { b.disabled = true; const r = await ask(`/api/things/label/${code}/done`, { job: j.id }); if (r.ok) { say("Noted as done today."); show({ ...d, card: { ...c, ...r.card } }); } else { say(r.error, true); b.disabled = false; } }));
+      return row; })));
+    const w = c.warranty, m = web(c.manual), facts = [];
+    if (c.model) facts.push(el("dt", "", "Model"), el("dd", "", c.model)); if (w) facts.push(el("dt", "", "Warranty"), el("dd", w.state, el("b", "", w.says)));
+    if (facts.length || m) { const s = el("section", "", el("h2", "", "THE THING")); if (facts.length) s.append(el("dl", "", facts)); if (m) { const a = el("a", "b", "OPEN THE MANUAL"); a.href = m; a.target = "_blank"; a.rel = "noopener noreferrer"; s.append(a); } out.push(s); }
+    if (c.notes) out.push(el("section", "", el("h2", "", "NOTES"), el("p", "notes", c.notes)));
+    if (c.veiled) out.push(el("section", "", el("h2", "", "NOTES"), el("p", "small", "There are notes. They are for the commander, at the PC or on a phone with FULL CONTROL.")));
+    if (c.keys.length) out.push(el("section", "", el("h2", "", "ITS REMOTE"), el("div", "keys", c.keys.map(k => btn(k.label, "", async b => { b.disabled = true; const r = await ask(`/api/things/${encodeURIComponent(c.id)}/press`, { key: k.key }); say(r.ok ? r.say : r.ask ? "This one is pressed at your PC, in EVERYDAY THINGS." : r.error, !r.ok); b.disabled = false; })))));
+    if (c.log.length) out.push(el("section", "", el("h2", "", "DONE SO FAR"), c.log.map(l => el("p", "", new Date(l.t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) + " · " + l.what))));
+    const foot = el("section", "", el("h2", "", "THIS LABEL"), el("p", "small", "Code " + d.code + ". Opening it changed nothing."));
+    if (c.safe) foot.prepend(el("p", "safe", c.safe));
+    if ("NDEFReader" in window && isSecureContext) foot.append(btn("WRITE TO A TAG", "", writeTag));
+    out.push(foot); box.replaceChildren(...out);
+  }
+  // Web NFC, https://w3c.github.io/web-nfc/: only Chrome on Android, only over https, and only after a press. An existing tag is overwritten only after a yes.
+  async function writeTag(b) {
+    b.disabled = true; const stop = new AbortController(), t = setTimeout(() => stop.abort(), 30000), url = `${location.origin}/label#${code}`, reader = new window.NDEFReader();
+    try {
+      say("Hold an empty tag against the back of the phone.");
+      try { await reader.write({ records: [{ recordType: "url", data: url }] }, { overwrite: false, signal: stop.signal }); }
+      catch (e) { if (e.name !== "NotAllowedError") throw e; if (!confirm("This tag is not empty, or the phone did not allow NFC. Write over it?")) { say("Nothing was written."); return; } say("Hold the tag against the phone once more."); await reader.write({ records: [{ recordType: "url", data: url }] }, { signal: stop.signal }); }
+      say("Written. A tap with the phone now opens this card.");
+    } catch (e) { say(e.name === "NotSupportedError" ? "This phone has no NFC, or it is switched off." : e.name === "AbortError" ? "No tag came near. Try it again." : "The tag could not be written. It may be too small, locked or gone too early.", true); }
+    finally { clearTimeout(t); b.disabled = false; }
+  }
+  async function sheet(only) {
+    document.body.classList.add("sheet"); $("k").textContent = "EVERYDAY THINGS"; $("name").textContent = "Labels to print"; $("sub").textContent = "Tap a label to leave it out. Each one is about 6 cm wide.";
+    const d = await ask("/api/things/labels"); if (!d.ok) return say(d.error, true);
+    const rows = d.labels.filter(l => l.qr && (!only || l.id === only)); $("bar").hidden = false; $("note").textContent = d.note; $("print").disabled = !rows.length; if (!d.address) return;
+    if (!rows.length) return say("There is nothing to label yet. Add a thing first.");
+    $("sheet").hidden = false;
+    $("sheet").replaceChildren(...rows.map(l => { const x = el("label", "l"), i = el("input"), pic = new DOMParser().parseFromString(l.qr, "image/svg+xml").documentElement; i.type = "checkbox"; i.checked = true; i.setAttribute("aria-label", "Print " + l.name); x.append(i, document.importNode(pic, true), el("b", "", l.name), l.place ? el("small", "", l.place) : "", el("code", "", l.code)); return x; }));
+    $("print").onclick = () => window.print();
+  }
+  async function open() {
+    let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch (e) { /* a broken scan: read as it is */ } say(""); $("k").textContent = "LABEL"; if (/^sheet(=\w+)?$/.test(h)) return sheet(h.split("=")[1]);
+    code = h.toUpperCase().replace(/[^0-9A-Z]/g, ""); $("card").hidden = true; $("card").style.display = "none";
+    if (!code) { $("name").textContent = "Which label?"; $("sub").textContent = "Scan it with the camera, or type the code that stands below the picture."; $("type").hidden = false; return; }
+    const d = await ask("/api/things/label/" + encodeURIComponent(code)); if (d.ok) return show(d);
+    $("name").textContent = "No card"; $("sub").textContent = ""; say(d.error, true); $("type").hidden = false;
+  }
+  $("type").addEventListener("submit", e => { e.preventDefault(); location.hash = $("code").value.toUpperCase().replace(/[^0-9A-Z]/g, ""); });
+  addEventListener("hashchange", open); open();
+})();
+</script>
+</body>
+</html>

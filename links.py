@@ -25,6 +25,7 @@ from urllib.parse import quote, urlparse
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+import rights
 from atomicio import atomic_write_text
 from links_core import URL, Bad, S, base, basic, bearer, hook, host_is, item, json_hook
 from links_more import MORE
@@ -903,7 +904,7 @@ async def intent(ctx: dict, text: str, low: str) -> dict | None:
     msg = (m["t"] or "").strip("\"' ") if m["t"] else "Started from BUCS."
     if re.fullmatch(r"(?:it|this|that)", msg, re.I):
         eng = ctx.get("engine")
-        last = list(getattr(eng, "context", []) or [])
+        last = [c for c in getattr(eng, "context", []) or [] if rights.hears(ctx, getattr(c, "private", ""))]
         if not last:
             return None
         msg = str(last[-1][1])[:1500]

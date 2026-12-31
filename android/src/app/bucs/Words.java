@@ -15,7 +15,7 @@ final class Words {
     private static final String BARE = PIECE.pattern().replace("(\\d", "(?:\\d").replace("[- ]?((?:", "[- ]?(?:(?:").replace("a (half|", "a (?:half|");
     private static final Pattern CHUNK = Pattern.compile(BARE + "(?:(?:,? and|,)? " + BARE.substring(2) + ")*");
     private static final String NOT = "(?! ?(?:min|sec|hour|hr|people|kids|days?\\b|weeks?|months?\\b|years?|times\\b|percent|%|st\\b|nd\\b|rd\\b|th\\b|jan|feb|mar(?:ch)?\\b|apr|may\\b|jun|jul|aug|sep|oct|nov|dec))";
-    private static final String TIME = "(?<![\\d:.])(?:((?:a )?(?:half|quarter)|\\d{1,2}(?: minutes?)?) (past|to|after|before) (\\d{1,2})(?![\\d:.])|(\\d{1,2})[:.](\\d{2})(?!\\d)|([01]\\d|2[0-3])([0-5]\\d)(?!\\d)|(\\d{1,2}) ([0-5]\\d)(?![\\d:])" + NOT + "|(\\d{1,2})(?![\\d:.])" + NOT + ")(?: ?o'?clock)?(?: ?([ap])\\.?m\\b\\.?)?(?: ?o'?clock)?";
+    private static final String TIME = "(?<![\\d:.])(?:((?:a )?(?:half|quarter)|\\d{1,2}(?: minutes?)?) (past|to|after|before) (\\d{1,2})(?![\\d:.])|(\\d{1,2})[.:](\\d{2})(?!\\d)|([01]\\d|2[0-3])([0-5]\\d)(?!\\d)|(\\d{1,2}) ([0-5]\\d)(?![\\d:])" + NOT + "|(\\d{1,2})(?![\\d:.])" + NOT + ")(?: ?o'?clock)?(?: ?([ap])\\.?m\\b\\.?)?(?: ?o'?clock)?";
     private static final List<String> COUNT = Arrays.asList("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"), TENS = Arrays.asList("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety");
     private static final String PLACE = "\\b(?:section|panel|page|tab|screen)$", NOTE = "(?:(?:take|make|add|write|save)(?: me)? an? (?:quick |new )?note|note)";
 

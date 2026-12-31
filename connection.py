@@ -21,6 +21,7 @@ from pydantic import BaseModel
 
 import addons
 import nethttp
+import rights
 
 NAMES = {"listen": "LISTEN", "see": "SEE", "think": "THINK", "speak": "SPEAK", "act": "ACT", "home": "HOME"}
 ORDER = tuple(NAMES)
@@ -177,11 +178,17 @@ def senses(st: dict) -> dict:
 
 # ═══ THE CONVERSATION, THE WORK, WHAT WAITS ══════════════════════════════════
 
+def said(st: dict, c) -> str:
+    """The words of an order, for whoever may hear them."""
+    return c.text[:200] if rights.hears(st, getattr(c, "private", "")) else rights.VEILED
+
+
 def turns(st: dict) -> list[dict]:
     eng, out = st.get("engine"), []
     for c in list(getattr(eng, "recent", []))[-TURNS:]:
         if c.text or c.reply:
-            out.append({"id": c.id, "ts": round(c.wall), "you": c.text[:600], "agent": (c.handled_by or c.agent or "jarvis").lower(), "reply": c.reply[:1600],
+            shown = rights.hears(st, getattr(c, "private", ""))
+            out.append({"id": c.id, "ts": round(c.wall), "you": c.text[:600] if shown else rights.VEILED, "private": getattr(c, "private", ""), "agent": (c.handled_by or c.agent or "jarvis").lower(), "reply": c.reply[:1600] if shown else "",
                         "stage": c.stage, "error": c.error[:200], "voice": c.source in ("voice", "clap"), "path": c.path, "ms": round(c.marks.get("total_ms") or 0) or None,
                         "first_ms": round(c.marks.get("first_token_ms") or 0) or None})
     return out
@@ -199,7 +206,7 @@ def work(st: dict) -> list[dict]:
                     "n": t["n"], "max": t["max_steps"], "started": t["started"], "ended": t["ended"], "direct": t.get("direct")})
     for c in list(getattr(st.get("engine"), "active", {}).values()):
         if c.text:
-            out.append({"id": c.id, "kind": "ANSWER", "title": c.text[:200], "state": c.stage, "line": ", ".join(str(x) for x in c.tools[-3:])[:120], "started": c.wall, "ended": None})
+            out.append({"id": c.id, "kind": "ANSWER", "title": said(st, c), "private": getattr(c, "private", ""), "state": c.stage, "line": ", ".join(str(x) for x in c.tools[-3:])[:120], "started": c.wall, "ended": None})
     sw = st.get("swarm")
     if getattr(sw, "busy", False) and sw.runs:
         out.append({"id": "swarm", "kind": "SWARM", "title": str(sw.runs[0].get("goal", ""))[:200], "state": "working", "line": str(sw.runs[0].get("status", "")), "started": sw.runs[0].get("started"), "ended": None})
@@ -207,7 +214,7 @@ def work(st: dict) -> list[dict]:
     for r in [r for r in getattr(studio, "runs", [])[:20] if r["status"] in ("running", "waiting_approval")][:4]:
         steps = len((studio.workflows.get(r["ref"]) or {}).get("steps") or []) if r["kind"] == "workflow" else 0
         out.append({"id": r["id"], "kind": "WORKFLOW" if steps else "AGENT", "title": str(r["name"])[:200], "state": "awaiting_approval" if r["status"] != "running" else "working",
-                    "line": (r["log"][-1]["msg"] if r["log"] else "")[:200], **({"n": r["pc"], "max": steps} if steps else {}), "started": r["started"], "ended": None})
+                    "line": (r["log"][-1]["msg"] if r["log"] and rights.hears(st, r.get("private")) else "")[:200], **({"n": r["pc"], "max": steps} if steps else {}), "started": r["started"], "ended": None})
     for aid, b in list(addons.BUSY.items()):
         out.append({"id": aid, "kind": "ADD-ON", "title": addons.CATALOG[aid]["name"], "state": "adding", "pct": b.get("pct"), "line": b.get("step", ""), "started": None, "ended": None})
     return out

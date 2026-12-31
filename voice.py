@@ -799,7 +799,7 @@ class VoiceLoop:
         try:
             mem = self.services.get("memory")
             if mem and command:
-                mem.record_command(command)   # memory learns command habits
+                mem.record_command(command, getattr(self.engine, "state", None))   # memory learns command habits
         except Exception:
             pass
 

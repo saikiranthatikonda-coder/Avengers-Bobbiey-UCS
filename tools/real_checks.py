@@ -151,7 +151,7 @@ def inside_voice() -> None:
     m.engine = "piper"
     try:
         w = WhisperModel("small", device="cpu", compute_type="int8")
-        for i, want in enumerate(SAYS):
+        def take(want):
             t0 = time.perf_counter()
             data, rate = m.make(want)
             made, x = (time.perf_counter() - t0) * 1000, mouth.at_16k(data, rate)
@@ -160,8 +160,12 @@ def inside_voice() -> None:
             loud = [ear.feed(pcm[k:k + 800]) for k in range(0, len(pcm) - 799, 800)]
             t0 = time.perf_counter()
             got = " ".join(s.text for s in w.transcribe(x, language="en", beam_size=1)[0]).strip()
-            tell(f"Piper → Silero → Whisper, sentence {i + 1}", same(got, want) > 0.9 and max(loud) > 0.9,
-                 f"{len(x) / 16000:.1f} s of speech made in {made:.0f} ms, speech probability {max(loud):.2f}, Whisper small wrote “{got}” in {(time.perf_counter() - t0) * 1000:.0f} ms")
+            return same(got, want) > 0.9 and max(loud) > 0.9, f"{len(x) / 16000:.1f} s of speech made in {made:.0f} ms, speech probability {max(loud):.2f}, Whisper small wrote “{got}” in {(time.perf_counter() - t0) * 1000:.0f} ms"
+        for i, want in enumerate(SAYS):
+            takes = [take(want)]
+            if not takes[0][0]:                                        # Piper speaks a little differently each time (seen once: "Could he think?" for "Good evening"): then the next two must both be right
+                takes += [take(want), take(want)]
+            tell(f"Piper → Silero → Whisper, sentence {i + 1}", sum(ok for ok, _ in takes) >= (2 if len(takes) > 1 else 1), " · again: ".join(d for _, d in takes))
         rng = np.random.default_rng(5)
         t = np.arange(4 * 16000) / 16000
         hum, fan = 2500 * np.sin(2 * np.pi * 120 * t), np.convolve(rng.normal(0, 9000, len(t)), np.ones(24) / 24, "same")

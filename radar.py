@@ -9,7 +9,9 @@ Contacts, each with bearing and distance from the centre:
 
 Centre: the same location the Disaster panel uses (saved home > this browser's location > IP
 city > weather config). Before it is sent to adsb.lol it is rounded to 0.1° (~11 km), so the
-query never carries a precise position. Polled only while the panel is on screen (demand-driven).
+query never carries a precise position. Polled only while the panel is on screen (demand-driven),
+and through the one daily allowance for adsb.lol (adsbgate.py): with fewer requests left the looks
+come further apart, and the panel says when the next one is.
 Nothing is simulated: a feed that fails says so, with its error.
 
 v9.8 tracking (all derived from the real ADS-B reports, never invented):
@@ -30,14 +32,17 @@ import time
 
 from fastapi import APIRouter
 
+import adsbgate
 import disaster
 import plain
+import tracks
 import travel
 
 ADSB_POINT = "https://api.adsb.lol/v2/point/{lat}/{lon}/{nm}"
 UA = "BUCS-Radar/1.0 (+local dashboard; read-only)"
 RANGES = (25, 50, 100, 150, 250, 400)
-AIR_TTL = 8.0               # s · one ADS-B query per range bucket per 8 s at most (browser polls every 10 s)
+AIR_TTL = 8.0               # s · one ADS-B query per range bucket per 8 s at most (browser polls every 10 s; adsbgate.py may ask for longer)
+AIR_OLD = 180.0             # s · an answer older than this is not "around you" any more
 MAX_NM = 250                # adsb.lol point-query cap
 KM_PER_NM = 1.852
 TRAIL_S = 240.0             # s · how long a track history point is kept
@@ -171,13 +176,12 @@ class Radar:
         self.tracks: dict = {}                    # hex -> {"seen": t, "pts": [(fix_t, lat, lon, alt_ft), ...]}
         self._lock = asyncio.Lock()
 
+    @property
+    def gate(self) -> adsbgate.AdsbGate:
+        return adsbgate.of(self.state, self._fetch is not None, self.now)
+
     async def _get(self, url: str):
-        if self._fetch:
-            return await self._fetch(url)
-        import httpx
-        async with httpx.AsyncClient(timeout=15.0, headers={"User-Agent": UA}, follow_redirects=True) as c:
-            r = await c.get(url)
-            return r.status_code, (r.json() if "json" in r.headers.get("content-type", "") else r.text)
+        return await self.gate.ask("radar", url, lambda head: self._fetch(url) if self._fetch else adsbgate.fetch(url, head, UA, 15.0))
 
     def centre(self, lat=None, lon=None) -> dict | None:
         d = self.state.get("disaster")
@@ -250,26 +254,36 @@ class Radar:
         nm = min(MAX_NM, max(5, math.ceil((range_km + 15) / KM_PER_NM)))
         key = (qlat, qlon, nm)
         async with self._lock:
-            hit = self.air.get(key)
-            if not hit or self.now() - hit["t"] > AIR_TTL:
+            # an answer for a wider circle around the same point holds this one, too: changing the range costs no request
+            hit = max((v for k, v in self.air.items() if k[:2] == key[:2] and k[2] >= nm), key=lambda v: v["t"], default=None)
+            old = not hit or self.now() - hit["t"] > AIR_TTL
+            if old and not self.gate.due("radar"):
+                if not hit or self.now() - hit["t"] > AIR_OLD:
+                    hit = {"t": hit["t"] if hit else None, "error": self.gate.why("radar"), "waits": self.gate.next_at("radar")}
+            elif old:
+                last = hit
                 try:
                     code, body = await self._get(ADSB_POINT.format(lat=qlat, lon=qlon, nm=nm))
                     hit = {"t": self.now(), "payload": body} if code == 200 and isinstance(body, dict) \
                         else {"t": self.now(), "error": f"HTTP {code}"}
                     if "payload" in hit:
                         self._remember(hit["payload"], hit["t"])
+                        tracks.keep_adsb(self.state, "air", hit["payload"], hit["t"])
                 except Exception as e:
                     hit = {"t": self.now(), "error": plain.why(e)}
-                self.air = {k: v for k, v in self.air.items() if self.now() - v["t"] < 120}
+                if "error" in hit and last and "payload" in last and self.now() - last["t"] <= AIR_OLD:
+                    hit = {**last, "gap": hit["error"]}             # one lost answer does not empty the sky; its positions carry their age
+                self.air = {k: v for k, v in self.air.items() if self.now() - v["t"] < AIR_OLD}
                 self.air[key] = hit
         if "error" in hit:
-            return {"status": "error", "error": hit["error"], "rows": [], "fetched_at": hit["t"]}
+            return {"status": "error", "error": hit["error"], "rows": [], "fetched_at": hit["t"], "next_look": hit.get("waits") or self.gate.next_at("radar")}
         rows = parse_aircraft(hit["payload"], clat, clon, range_km, hit["t"])[:300]
         self.prune_tracks()
         for r in rows:
             r["trail"] = self.trail(r["id"], clat, clon)
-        return {"status": "ok", "rows": rows, "fetched_at": hit["t"], "query_nm": nm, "poll_s": AIR_TTL,
-                "trail_s": TRAIL_S}
+            r["stale"] = r["stale"] or r["fix_t"] is not None and self.now() - r["fix_t"] > 60
+        return {"status": "ok", "rows": rows, "fetched_at": hit["t"], "query_nm": nm, "poll_s": max(AIR_TTL, round(self.gate.interval("radar"))),
+                "trail_s": TRAIL_S, "next_look": self.gate.next_at("radar"), **({"error": hit["gap"]} if hit.get("gap") else {})}
 
     def events(self, clat: float, clon: float, range_km: float) -> list[dict]:
         d = self.state.get("disaster")
@@ -349,7 +363,7 @@ class Radar:
                         "nearest": {k: nearest[k] for k in ("label", "km", "dir", "alt_ft")} if nearest else None,
                         "closing": [{k: r[k] for k in ("label", "km", "dir", "alt_ft", "eta_min")} for r in inb[:5]]},
             "alerts": alerts[:8],
-            "sources": [{"name": "adsb.lol", "what": "live ADS-B (community receivers, ODbL)", "url": "https://adsb.lol/",
+            "sources": [{"name": "adsb.lol", "what": f"live ADS-B (community receivers, ODbL), {self.gate.line()}", "url": "https://adsb.lol/",
                          "status": air["status"], "error": air.get("error"), "fetched_at": air.get("fetched_at"),
                          "privacy": "queried around the centre rounded to 0.1° (~11 km)"},
                         {"name": "Disaster Response feeds", "what": "USGS · GDACS · NASA EONET · NDMA SACHET (already running in BUCS)",

@@ -484,7 +484,7 @@ class SecondReview(unittest.TestCase):
         import mobile
         cmd = types.SimpleNamespace(id="abc", reply="x" * 1500, stage="done")
         r = mobile.build_router({"state": {"engine": types.SimpleNamespace(active={}, recent=[cmd])}, "auth": None})
-        f = next(x.endpoint for x in r.routes if x.path == "/api/mobile/reply/{cid}")
+        f = next(x.endpoint for x in r.routes if getattr(x, "path", "") == "/api/mobile/reply/{cid}")
         self.assertEqual(len(asyncio.run(f("abc"))["reply"]), 1500)
         self.assertFalse(asyncio.run(f("nope"))["ok"])
 

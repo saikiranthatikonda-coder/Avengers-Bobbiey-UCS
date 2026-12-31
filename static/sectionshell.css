@@ -149,12 +149,15 @@ html.ss-lock, html.ss-lock body { overflow: hidden; }
 @keyframes ss-flash { 0% { box-shadow: 0 0 0 2px var(--accent, #00d9ff); } 100% { box-shadow: 0 0 0 2px transparent; } }
 
 @media (max-width: 720px) {
-  .ss-shell { padding: 0 0.5rem; margin-bottom: 0.6rem; }
+  .ss-shell { padding: 0 0.5rem; margin-bottom: 1.5rem; }
   .ss-shell::after { left: 0.5rem; right: 0.5rem; }
-  .ss-bar { right: calc(0.5rem + 12px); }
+  .ss-bar { top: -24px; right: calc(0.5rem + 12px); }                /* a finger needs 32 px; the bar reaches as far into the card as before */
+  .ss-b { height: 32px; min-width: 32px; }
   .ss-bl, .ss-ov-bl, .ss-ov-dots { display: none; }
-  .ss-sum { padding-right: 6.5rem; }
-  .ss-sum-t { max-width: 60%; }
+  .ss-sum { min-height: 44px; padding-right: 10.5rem; }
+  .ss-sum-t { max-width: none; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }      /* the name in two lines; its number stands in front of it already */
+  .ss-collapsed > .ss-bar .ss-idx { display: none; }
+  .ss-shell.ss-collapsed:has(+ .ss-shell.ss-collapsed) { margin-bottom: 0.6rem; }                                                     /* no bar stands between two closed ones */
   .ss-sum-s { display: none; }
   .ss-ov-head { padding: 0.5rem; gap: 0.3rem; }
   .ss-ov-b { padding: 0 0.6rem; }

@@ -148,13 +148,30 @@ class AuthManager:
         self.join(session, self.data["phones"][-1]["id"])
         return raw
 
-    def renew_phone(self, pid: str, name: str, control: bool) -> str:
-        """A new pass for a phone that is already here (it scanned a code again): same entry, and its old pass is over. "" when there is no such phone."""
+    def renew_phone(self, pid: str, name: str, control: bool, old: str = "") -> str:
+        """A new pass for a phone that is already here (it scanned a code again): same entry, and its old pass is over. "" when there is no such phone.
+        `old` is the hash of the pass to replace: the icon on an iPhone's Home Screen has one of its own (also_phone), and that one stays."""
         p = next((p for p in self.data.get("phones", []) if p["id"] == pid), None)
         if p is None:
             return ""
         raw = "phone_" + secrets.token_hex(24)
-        p.update(name=name[:32], control=bool(control), sha256=hashlib.sha256(raw.encode()).hexdigest(), seen=time.time())
+        new, also = hashlib.sha256(raw.encode()).hexdigest(), p.get("also", [])
+        if old and old in also:
+            p["also"] = [new if s == old else s for s in also]
+        else:
+            p["sha256"] = new
+        p.update(name=name[:32], control=bool(control), seen=time.time())
+        self._save()
+        return raw
+
+    def also_phone(self, pid: str, control: bool | None = None) -> str:
+        """One more pass for a phone that is here (v11): BUCS on an iPhone's Home Screen has a storage of its own. Three at most; removing the phone ends them all."""
+        p = next((p for p in self.data.get("phones", []) if p["id"] == pid), None)
+        if p is None:
+            return ""
+        raw = "phone_" + secrets.token_hex(24)
+        p["also"] = [*p.get("also", []), hashlib.sha256(raw.encode()).hexdigest()][-3:]
+        p.update(seen=time.time(), **({} if control is None else {"control": bool(control)}))
         self._save()
         return raw
 
@@ -163,7 +180,7 @@ class AuthManager:
         if not raw or not raw.startswith("phone_"):
             return None
         digest, now = hashlib.sha256(raw.encode()).hexdigest(), time.time()
-        p = next((p for p in self.data.get("phones", []) if hmac.compare_digest(digest, p["sha256"])), None)
+        p = next((p for p in self.data.get("phones", []) if any(hmac.compare_digest(digest, s) for s in (p["sha256"], *p.get("also", [])))), None)
         if p is None or now - p["seen"] > PHONE_TTL:
             return None
         if now - p["seen"] > 300:

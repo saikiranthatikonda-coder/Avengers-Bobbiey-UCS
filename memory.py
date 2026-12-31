@@ -23,6 +23,8 @@ import re
 import time
 from datetime import datetime
 from pathlib import Path
+
+import rights
 from atomicio import atomic_write_text
 
 MEMORY_FILE = Path(__file__).parent / "operator_memory.json"
@@ -138,9 +140,9 @@ class OperatorMemory:
             self.save()
             await self._announce()
 
-    def record_command(self, command: str) -> None:
+    def record_command(self, command: str, state=None) -> None:
         cmd = (command or "").strip().lower()[:60]
-        if not cmd:
+        if not cmd or rights.words(command, state):              # a plan is no habit, and every signed-in device can read these
             return
         vc = self.data["patterns"]["voice_commands"]
         vc[cmd] = vc.get(cmd, 0) + 1

@@ -1,6 +1,6 @@
 /* v10.4 · DASHBOARD HANDS (dashhands.py): works the controls of a section by their names, for spoken orders and for the agents.
    One page answers one order: it asks the server first whether the order is its own, a page in the background a moment later. It reports what it did
-   and read back, never what it hoped. Approvals and AUTOPILOT (data-own) are the operator's own click. */
+   and read back, never what it hoped. Approvals, AUTOPILOT, every "are you sure" and private files are the operator's own click (`own`). */
 (() => {
   "use strict";
   const KIND = "button, a[href], [role=button], [role=tab], [role=switch], [role=option], summary, input:not([type=hidden]):not([type=file]):not([type=password]), textarea, select, [contenteditable=true]";
@@ -20,6 +20,21 @@
      return n.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})%?!.]+$/gu, "").replace(/\s*\([^)]*\)$/, "").slice(0, 48); };
   const kindOf = e => e.matches("select") ? "list" : e.matches("input[type=checkbox], input[type=radio], [role=switch], [aria-pressed], [aria-checked]") ? "switch" : e.matches("input, textarea, [contenteditable=true]") ? "field" : e.matches("a[href]") ? "link" : "button";
   const isOn = e => e.matches("input[type=checkbox], input[type=radio]") ? e.checked : ["aria-pressed", "aria-checked", "aria-selected"].map(a => e.getAttribute(a)).find(Boolean) === "true";
+  // "Are you sure?" is asked of the person at the screen, in every section, old and new. Such a button is known by its frame (data-own, alertdialog), by the mark of a button that
+  // waits for its second press, or by its words. A link only leads somewhere, so its words are a headline and no question. Private files go along with a question only when that person ticks them, and a question with such a tick is sent by that person
+  const ASKS = /\b(?:sure|really|confirm|press (?:it )?again)\b|^(?:deny|refuse|reject|decline)\b|^(?:yes|no)(?:,|!|$)/i, PRIVATE = /\b(?:my|own|private) (?:own|files?|folders?|documents?|photos?|notes?)\b/i;
+  const WH = /^(?:what|why|how|who|whom|whose|when|where|which|is|are|am|was|were|do|does|did|can|could|will|would|should|has|have|had|may|might)\b/i;
+  const UNDO = /^(?:take|throw|switch|turn|drop|discard|stop|overwrite|replace|cancel|leave|empty)\b/i, turned = new WeakSet();      // turned: a press from here made it a question
+  const plain = s => String(s || "").replace(/\s+/g, " ").replace(/^[^\p{L}\p{N}]+/u, "").trim();
+  const says = e => e.matches("input, textarea, select, [contenteditable=true], a[href]:not([role=button])") ? [] : [shown(e), e.getAttribute("aria-label")].map(plain).filter(n => n && n.length < 60);
+  const asks = e => !!e.closest("[role=alertdialog]") || e.matches("[data-sure='1'], [data-armed='1'], .sure") || says(e).some(n => ASKS.test(n) || /\?$/.test(n) && (turned.has(e) || !WH.test(n) && (WEIGHTY.test(n) || UNDO.test(n))));
+  function own(e) {
+    if (e.matches("label") && e.control) e = e.control;
+    if (e.closest("[data-own], [role=alertdialog]") || asks(e) || says(e).some(n => OWN.test(n))) return true;
+    if (kindOf(e) === "switch" && PRIVATE.test(names(e).join(" "))) return true;
+    const near = e.closest("form") || e.parentElement; return !!near && e.matches("button, [role=button], input[type=submit]") && [...near.querySelectorAll("input[type=checkbox]")].some(x => x.checked && own(x));
+  }
+  const YOURS = n => `“${n}” is your own click: I don't press that one.`;
   // an order from another device (dashhands.py): never inside a card about keys, rights or money, also when it stands in the same row
   const FAR = /pass ?word|\bkeys?\b|token|permission|\bpair|\bupdate|shut ?down|auto ?pilot|full control|\ballow\b|approve|\bcode\b/i, AT_PC = "That is done at the PC itself: it is about keys, rights or money.";
   let shut = [];
@@ -99,11 +114,14 @@
     if (f.rival) return { ok: false, error: `Which one: ${f.name}, or ${f.rival}?` };
     const e = f.e;
     if (m.do === "open") { flash(box); return { ok: true, say: "Here it is." }; }
-    if (e.closest("[data-own], [role=alertdialog]") || OWN.test(f.name)) return { ok: false, error: `“${f.name}” is your own click: I don't press that one.` };
+    const go = m.do === "enter" && e.closest("form") && e.closest("form").querySelector("button:not([type=button]):not([type=reset]), input[type=submit]");      // Enter presses the button of its form
+    if (own(e) || OWN.test(f.name)) return { ok: false, error: YOURS(f.name) };
+    if (go && own(go)) return { ok: false, error: YOURS(called(go)) };
     if (m.far && /^(press|on|off|choose)$/.test(m.do) && several(controls(box), e, m.name || m.text)) return { ok: false, error: `There are several “${f.name}” there. Press the right one at the PC.` };
     if (m.far && m.do !== "type" && FAR.test(names(e).join(" "))) return { ok: false, error: AT_PC };
     if ((m.do === "press" || m.do === "choose" && !e.matches("select")) && !m.sure && WEIGHTY.test(f.name)) return { ok: false, needs: f.name };
     await wait(140); if (!e.isConnected) return { ok: false, error: "The section was just redrawn. Say it again." };
+    if (own(e)) return { ok: false, error: YOURS(called(e)) };                                    // it became a question in this very moment
     if (window.goSee && e.getClientRects().length) { const r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) window.goSee(e); }
     flash(e);
     if (m.do === "type") { fill(e, m.text); last = f; return { ok: true, name: f.name, say: `Typed it into ${f.name.toLowerCase()}.` }; }
@@ -120,14 +138,16 @@
     if (m.do === "on" || m.do === "off") {
       if (kindOf(e) === "switch" && isOn(e) === (m.do === "on")) return { ok: true, name: f.name, say: `${f.name} is already ${m.do}.` };
       if (WEIGHTY.test(f.name) && !m.sure) return { ok: false, needs: f.name };
-      e.click(); await wait(500);
+      const name = shown(e); e.click(); await wait(500); if (shown(e) !== name) turned.add(e);
       const now = e.isConnected ? e : (find(box, f.name) || {}).e;
       return now && kindOf(now) === "switch" && isOn(now) !== (m.do === "on") ? { ok: false, error: `I pressed ${f.name}, and it is still ${isOn(now) ? "on" : "off"}.` } : { ok: true, name: f.name, say: `${f.name}: ${m.do}.` };
     }
     // press: what the page says about it in the next moment belongs to the answer
     const note = document.getElementById("order-note"), was = note && !note.hidden ? note.innerText : "";
-    e.click(); await wait(420);
+    const before = controls(box).filter(asks).map(called), name = shown(e);
+    e.click(); await wait(420); if (shown(e) !== name) turned.add(e);
     const n2 = document.getElementById("order-note"), said = n2 && !n2.hidden && n2.innerText !== was ? n2.innerText.replace(/\s+/g, " ").trim() : "";
+    if (!said && controls(box).some(x => asks(x) && !before.includes(called(x)))) return { ok: true, name: f.name, say: `Pressed ${f.name}. It asks once more, and that answer is your own click.` };
     return said ? { ok: false, name: f.name, error: `I pressed ${f.name}, and the page says: ${said}` } : { ok: true, name: f.name, say: `Pressed ${f.name}.` };
   }
   function chosen(box, m) {
@@ -148,5 +168,5 @@
     if (m.far) window.bucsForEnd = setTimeout(() => { window.bucsFor = ""; }, 2500);
     post("/api/dash/answer", { id: m.id, ...r });
   });
-  window.DashHands = { work, controls, names, score, find };
+  window.DashHands = { work, controls, names, score, find, own };
 })();

@@ -20,7 +20,7 @@
   const EXCLUDE_ID = "globalmap-mount";            // the Global Activity Map keeps its full size
   const DEFAULT_CAP = 440;                         // px, compact height for tall sections
   // larger caps where a canvas / map would lose too much at the default height
-  const CAPS = { "disaster-mount": 560, "radar-mount": 600, "osint-mount": 540, "incidents-mount": 540,
+  const CAPS = { "disaster-mount": 560, "radar-mount": 600, "things-mount": 720, "movement-mount": 720, "osint-mount": 540, "incidents-mount": 540,
                  "openintel-mount": 480, "orch-row": 460, "evolution-mount": 460 };
   // related sections laid out two-up on wide screens [first stays in place, second joins it]
   const PAIRS = [["phone-mount", "audio-mount"], ["agentos-mount", "customagents-mount"],
@@ -309,15 +309,20 @@
     e.preventDefault();
     if (!ov.querySelector(".ss-ov-index").hidden) toggleIndex(false); else close();
   }
-  function onKey(e) {
-    if (!ov || ov.hidden) return;
-    const t = e.target;
-    if (t && t !== document.body && !ov.contains(t)) return;          // a window above this view has the keyboard
-    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+  function onArrow(e) {                                               // also the last to hear it: a map, a globe or a row of tabs in here uses the arrows itself
+    if (e.defaultPrevented || !mineKey(e)) return;
     if (e.key === "ArrowRight") { e.preventDefault(); next(); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
-    else if (e.key === "Tab") {                                     // keep focus inside the dialog
+  }
+  function mineKey(e) {
+    if (!ov || ov.hidden) return false;
+    const t = e.target;
+    if (t && t !== document.body && !ov.contains(t)) return false;    // a window above this view has the keyboard
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return false;
+    return !(e.altKey || e.ctrlKey || e.metaKey);
+  }
+  function onKey(e) {
+    if (e.key === "Tab" && mineKey(e)) {                                     // keep focus inside the dialog
       const f = [...ov.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")].filter(x => !x.disabled && x.offsetParent !== null);
       if (!f.length) return;
       if (!ov.contains(document.activeElement)) { e.preventDefault(); f[0].focus(); return; }
@@ -385,6 +390,7 @@
       document.documentElement.classList.add("ss-lock");
       document.addEventListener("keydown", onKey, true);
       window.addEventListener("keydown", onEsc);
+      window.addEventListener("keydown", onArrow);
       ov.querySelector('[data-ov="close"]').focus();
     }
     if (!reduceMotion()) { body.classList.remove("ss-enter"); void body.offsetWidth; body.classList.add("ss-enter"); }
@@ -401,6 +407,7 @@
     document.documentElement.classList.remove("ss-lock");
     document.removeEventListener("keydown", onKey, true);
     window.removeEventListener("keydown", onEsc);
+    window.removeEventListener("keydown", onArrow);
     kickResize();
     try { if (ovPrevFocus && ovPrevFocus.isConnected) ovPrevFocus.focus({ preventScroll: true }); } catch (e) {}
     if (s) s.shell.scrollIntoView({ block: "nearest", behavior: "auto" });

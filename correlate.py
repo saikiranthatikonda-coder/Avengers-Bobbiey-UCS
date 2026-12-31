@@ -151,7 +151,7 @@ class Correlator:
             items = []
         osi = self.state.get("osint")
         if osi is not None:
-            osi.touch()                    # correlation needs the OSINT feeds even when their panel isn't on screen
+            osi.keep()                     # correlation needs the OSINT feeds even when their panel isn't on screen, at the slow rate
         try:
             snap = osi.snapshot() if osi else {}
         except Exception:
@@ -227,7 +227,7 @@ def build_router(ctx) -> APIRouter:
         e = _engine(ctx)
         o = ctx["state"].get("osint")
         if o is not None:
-            o.touch()                                  # the engine needs the OSINT feeds while incidents are watched
+            o.keep()                                   # the engine needs the OSINT feeds while incidents are watched
         if e.ran_at is None:
             e.run()
         return e.snapshot()

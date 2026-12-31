@@ -17,7 +17,9 @@ was verified to answer before it was added. Nothing is simulated; every item nam
              official rating.
   tv         live news channels (official YouTube live streams, privacy-enhanced embed).
 
-Demand-driven: feeds are only polled while a dashboard shows the panel or an agent asked (15 min).
+Demand-driven: feeds are only polled while a dashboard shows the panel, an agent asked (15 min) or the
+correlation engine needs them (`keep`). How often the military picture is asked for is decided by the one
+daily allowance for adsb.lol (adsbgate.py): every 5 minutes while somebody looks, every 10 otherwise.
 
   GET /api/osint            everything (military rows are compact)
   GET /api/osint/cables     cable GeoJSON (large, cached by the browser)
@@ -34,14 +36,16 @@ from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
+import adsbgate
 import plain
+import tracks
 
 HERE = Path(__file__).resolve().parent
 CABLE_CACHE = HERE / ".update" / "osint_cables.json"
 STATE_CACHE = HERE / ".update" / "osint_state.json"      # last pulse + military + coverage baseline (v9.5)
 UA = "BUCS-OSINT/1.0 (+local dashboard; read-only)"
 DEMAND_WINDOW = 900
-MIL_TTL, PULSE_TTL, CABLE_TTL = 60, 1800, 86400
+PULSE_TTL, CABLE_TTL = 1800, 86400
 GDELT_GAP = 12.0          # GDELT asks for ≤1 request / 5 s; shared IPs need more headroom
 PULSE_RETRY = 300         # v10: a topic that got no answer is asked again after 5 min, then 10, 20; the others wait for their turn
 RISK_KM = 250
@@ -122,7 +126,8 @@ def role(t: str) -> str:
     return "other"
 
 
-def parse_mil(payload: dict) -> dict:
+def parse_mil(payload: dict, fetched: float | None = None) -> dict:
+    """fetched: when the answer came; with it every row gets fix_t, the time of its position."""
     rows, by_theatre, by_role, emerg = [], {}, {}, []
     for a in (payload or {}).get("ac") or []:
         lat, lon = a.get("lat"), a.get("lon")
@@ -135,6 +140,8 @@ def parse_mil(payload: dict) -> dict:
         row = {"hex": a.get("hex"), "cs": (a.get("flight") or "").strip(), "reg": a.get("r"), "type": a.get("t"), "role": rl,
                "lat": round(lat, 4), "lon": round(lon, 4), "alt_ft": None if on_ground else a.get("alt_baro"),
                "gs_kt": a.get("gs"), "track": a.get("track"), "ground": on_ground, "theatre": th, "squawk": sq or None, "emergency": em}
+        if fetched is not None and isinstance(a.get("seen_pos"), (int, float)):
+            row["fix_t"] = round(fetched - a["seen_pos"], 1)
         rows.append(row)
         if not on_ground:
             by_theatre[th] = by_theatre.get(th, 0) + 1
@@ -306,7 +313,8 @@ class Osint:
     def __init__(self, state: dict | None = None, fetch=None, now=time.time):
         self.state = state if state is not None else {}
         self._fetch, self.now = fetch, now
-        self.demand = 0.0
+        self.demand = self.needed = 0.0
+        self._mil_saved = 0.0
         self.mil: dict = {"status": "pending"}
         self.pulse: dict[str, dict] = {}
         self.pulse_meta: dict = {"status": "pending"}
@@ -322,6 +330,8 @@ class Osint:
 
     # v9.5 · instant start: the last results are shown (with their age) while fresh data loads
     def _load_state(self) -> None:
+        if self._fetch is not None:                                # made-up answers never mix with the kept picture
+            return
         try:
             d = json.loads(STATE_CACHE.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -336,6 +346,8 @@ class Osint:
             self.baseline = update_baseline(self.baseline_hist, {}, time.strftime("%Y-%m-%d"))
 
     def _save_state(self) -> None:
+        if self._fetch is not None:
+            return
         try:
             STATE_CACHE.parent.mkdir(parents=True, exist_ok=True)
             STATE_CACHE.write_text(json.dumps({"pulse": self.pulse, "pulse_meta": self.pulse_meta,
@@ -353,19 +365,37 @@ class Osint:
             return r.status_code, (r.json() if "json" in r.headers.get("content-type", "") else r.text)
 
     def touch(self) -> None:
+        """Somebody looks."""
         self.demand = self.now()
 
-    def wanted(self) -> bool:
+    def keep(self) -> None:
+        """Another part of BUCS needs the feeds, but nobody looks at them."""
+        self.needed = self.now()
+
+    def looked(self) -> bool:
         return self.now() - self.demand < DEMAND_WINDOW
+
+    def wanted(self) -> bool:
+        return self.looked() or self.now() - self.needed < DEMAND_WINDOW
+
+    @property
+    def gate(self) -> adsbgate.AdsbGate:
+        return adsbgate.of(self.state, self._fetch is not None, self.now)
 
     async def refresh_mil(self) -> None:
         try:
-            code, d = await self._get(MIL_URL)
+            code, d = await self.gate.ask("mil", MIL_URL, lambda head: self._fetch(MIL_URL, None) if self._fetch else adsbgate.fetch(MIL_URL, head, UA, 30.0), self.looked())
             if code != 200 or not isinstance(d, dict):
                 raise RuntimeError(f"HTTP {code}")
-            self.mil = {"status": "ok", "fetched_at": self.now(), **parse_mil(d)}
-            if int(self.now()) % 600 < 60:                     # persist roughly every 10 min, not every minute
+            t = self.now()
+            self.mil = {"status": "ok", "fetched_at": t, **parse_mil(d, t)}
+            tracks.keep_adsb(self.state, "mil", d, t, {"": self.mil["airborne"], **{x[0]: 0 for x in THEATRES}, **self.mil["by_theatre"]})
+            if t - self._mil_saved > 590:
+                self._mil_saved = t
                 self._save_state()
+        except adsbgate.Wait as e:                             # not our turn: what is there stays, with its age
+            if not self.mil.get("fetched_at"):
+                self.mil = {**self.mil, "status": "error", "error": str(e)}
         except Exception as e:
             self.mil = {**self.mil, "status": "stale" if self.mil.get("fetched_at") else "error", "error": plain.why(e)}
 
@@ -491,7 +521,7 @@ class Osint:
                 + (f"; top risk: {top}" if top else "") + (f"; {plain.many(len(s['cables']['at_risk']), 'event')} near submarine cables" if s["cables"]["at_risk"] else "") + ".")
 
     async def loop(self) -> None:
-        last = {"mil": 0.0, "pulse": 0.0, "cables": 0.0}
+        last = {"pulse": 0.0, "cables": 0.0}
         await asyncio.sleep(10)
         while True:
             try:
@@ -500,8 +530,7 @@ class Osint:
                     if t - last["cables"] > CABLE_TTL or not self.cable_idx:
                         last["cables"] = t
                         await self.refresh_cables()
-                    if t - last["mil"] > MIL_TTL:
-                        last["mil"] = t
+                    if self.gate.due("mil", self.looked()):
                         await self.refresh_mil()
                     if self._task is None or self._task.done():
                         if t - last["pulse"] > PULSE_TTL:

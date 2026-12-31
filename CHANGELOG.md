@@ -5,6 +5,38 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-31 — v11.0.0 · movement, tactics, extraordinary intelligence, and every kind of device
+- **MOVEMENT PATTERNS.** BUCS remembers the aircraft it has seen, for 7 days at most, and plays the last hours again on a map. Worldwide it keeps military aircraft. Around your place it keeps all of them, but only while SURROUNDINGS RADAR is open, and only there it can see a holding pattern.
+  - It points out possible holding patterns, orbits and flights that turned back, with the numbers behind each. It says "possible" and never claims to know why somebody flies.
+  - Storms with their official path, the satellites over your place, ships in the northern Baltic. Each line onward is marked as an estimate, with how far such lines were wrong before.
+  - MY CAMERA and MY RHYTHM show when it moves in front of your camera and when you are usually at the PC. Both are off until you switch them on, keep no pictures, and you can delete them at any time.
+- **TACTICAL ANALYSIS** answers four questions: what changed since you last looked, what matters, what your options are, what you could do next. Each rank shows the sum behind it. A source that is silent is called silent.
+- **TRIPWIRES.** Write down a plan: "site visit in Pune on Sunday from 10 to 2". BUCS lists what the plan rests on, you arm it, and BUCS speaks up when one of these things no longer holds. Conditions that nobody can measure are listed openly.
+- **EXTRAORDINARY INTELLIGENCE**, seven powers in one section:
+  - **PROOF MODE:** every sentence of an answer keeps its source or is struck out, with the reason. Code compares figures, names and quotes, not a second AI.
+  - **ODDS:** how many of up to 82 weather runs meet your condition, instead of one forecast. It is off until you choose the access to Open-Meteo: free for private use, or your own key.
+  - **TRACK RECORD:** dated predictions, yours and those of BUCS, scored once 20 of them are settled.
+  - **DAY PREMORTEM:** the one thing that would upset most of your day, and what to do about it now.
+  - **PERSONAL NORMAL:** what is usual for you at this hour. Off until you switch it on.
+  - **FIND ANYTHING:** searches the folders you pick, by words, and by meaning if you have a local model for it. Files whose name says password, key, passport or similar are skipped, and lines that look like a password are hidden. A list with an ordinary name can slip through, so do not pick a folder that holds one.
+  - **RIVAL EXPLANATIONS:** several possible reasons side by side, with what speaks against each.
+- **SMART DEVICES.** Rings, watches, headsets, glasses, scales, speakers, cars. Of 73 kinds BUCS shows how to connect 65, and for the other 8 why it can't.
+  - Sensors that use the standard Bluetooth health services connect with one press in Chrome or Edge: heart rate, blood oxygen, temperature, weight, blood pressure, glucose.
+  - Apple Health through a Shortcut, Health Connect through a helper app, Ultrahuman and Garmin with your own key.
+  - Readings stay in a file on your PC, are kept only when you want, and reach an AI only when you allow it. BUCS is no medical device.
+  - **GLANCE:** large cards for the browser of a headset or of glasses, after you allow it at the PC.
+- **EVERYDAY THINGS**, for what has no internet at all:
+  - An infrared box presses the old remotes: televisions, fans, air conditioners. BUCS learns the buttons with most boxes, and knows the codes of five makers of televisions (Samsung, LG, Sony, Philips, Croma) and of some air conditioners.
+  - A plug that measures power tells BUCS that the washing machine has finished, after BUCS has watched one run, or that the iron is still on.
+  - Labels to print or to write on an NFC tag: point the phone at the boiler and see its manual, warranty and next service. Chores, meters, warranties.
+  - **What stays yours:** say what is behind a plug or a remote. Heaters, irons and cookers can then only be switched off from afar, and gas and medical devices are only read, never switched. For what comes through Home Assistant, BUCS goes by its name there: a plug called "Room heater" can only be switched off, a plug called "Plug 3" is an ordinary plug.
+- **On an iPhone:** the web app got its own first page with four steps, alerts while it is closed (iOS 16.4 or newer), and connects with a number of eight digits when the camera is no help. It needs the free Tailscale app on the iPhone and the PC, with the same account.
+- **A native iPhone app, as source** (`ios/`): talk, sections, agents, questions with YES and NO, files both ways, and timers, notes, weather and news without the PC. GitHub builds it and uses it on simulated iPhones with iOS 18 and iOS 26. It is not in the App Store and nobody can install it as it is: that takes an Apple developer account that signs it.
+- Say it: "what changed since I last looked", "what is circling", "set a tripwire for the picnic tomorrow from 3 to 6 pm", "what is the weak point of my day", "what is the chance of rain on Sunday afternoon", "is the washing machine done", "how do I connect my Oura ring".
+- **Android app:** alarms with a clock time ("wake me at 6:30") were refused by Android itself, which reads patterns differently from our test computers. Fixed, and all 271 test sentences now run on Android 8 and 14 (emulators).
+- BUCS asks the free aircraft service less often now and shows what is left of the day's allowance.
+- **Tested with made-up data, imitated devices and a simulated iPhone.** No real ring, watch, headset, infrared box, plug, iPhone or Android phone was used. If something does not do what it says on yours, tell us the model.
+
 ## 2026-12-30 — v10.9.0 · buttons that really control your screens, televisions, speakers and printers
 - **Real controls for connected devices**, in DEVICES and in ALL DEVICES. Each device shows only what it says it can do, and nothing changes on the page before the device has answered.
   - **Screens and televisions:** Samsung signage displays (QBR, QMR, OMR and similar) and Samsung TVs, LG, Sony, Android TV and Google TV, Chromecast, and any screen or speaker with DLNA. Power, volume, mute, input, apps, arrows, brightness, and showing a picture, a film or a web address, as far as the device offers it.

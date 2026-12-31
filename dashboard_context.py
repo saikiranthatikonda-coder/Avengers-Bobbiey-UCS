@@ -47,6 +47,7 @@ SECTION_CAP = {"screen": 1500}   # sections that legitimately need more room (v8
 SCREEN_TTL = 300                 # a screen report older than this is "no dashboard open"
 MAX_SECTIONS = 4                 # sections per question
 CACHE_S = 5.0
+PAGE = "(for a page)"            # read_section's question when a page of the operator shows the answer and no model reads it
 
 _STATE: dict = {}                # bound at startup (build_router / realtime.Engine)
 LAST: dict = {}                  # last injection: what the reply path received (for tests/UI)
@@ -822,6 +823,23 @@ async def r_trips(state, q, cmd):
                          "altitude_ft": (x.get("live") or {}).get("alt_ft")} for x in t["trips"][:6]]}
 
 
+def _own(state, cmd, here: bool = False) -> bool:
+    """The commander himself, and not a phone or browser that may only see and ask: for that one the role says commander, too. here: only at this PC."""
+    import rights
+    return bool(cmd) and rights.hears(state, rights.HERE if here else rights.OWN)
+
+
+async def r_movement(state, q, cmd):
+    import movement
+    if state.get("movement") is None:
+        raise Unavailable("movement patterns not running")
+    out = await movement.of(state).facts(q, _own(state, cmd, here=True))
+    if "my_rhythm" in out or "my_camera" in out:
+        import rights
+        rights.mark(state, rights.HERE)
+    return out
+
+
 async def r_osint(state, q, cmd):
     o = _need(state, "osint")
     o.touch()
@@ -837,6 +855,11 @@ async def r_osint(state, q, cmd):
             "hotspots": [f"{h['country']} {h['n']}" for h in s["hotspots"][:8]],
             "country_risk": [f"{r['country']} {r['score']} {r['level']}" for r in s["risk"]["countries"][:8]], "risk_note": s["risk"]["note"],
             "cables_at_risk": [f"{r['event']}: {', '.join(c['name'] for c in r['cables'][:3])}" for r in s["cables"]["at_risk"][:5]]}
+
+
+async def r_smartgear(state, q, cmd):
+    import smartgear
+    return await smartgear.read(state, q, cmd)
 
 
 async def r_mesh(state, q, cmd):
@@ -970,6 +993,47 @@ async def r_truth(state, q, cmd):
                           for r in (t.get("feeds") or []) if isinstance(r, dict) and r.get("grade") in ("stale", "down", "aging")][:6]}
 
 
+async def r_tactical(state, q, cmd):
+    import tactical
+    e = tactical.get(state)
+    v = e.view(await e.fresh(60), "look", full=_own(state, cmd))
+    if not v["answering"]:
+        raise Unavailable("no source of the tactical picture answers right now")
+    facts, left = e.facts(v, False)                     # nothing about the operator's own day or area goes into a prompt: those lines stand in the section
+    return {"source": "TACTICAL ANALYSIS (/api/tactical)", "as_of": _ts(v["generated"]), "counts": v["counts"], "lines": [f["text"] + f" ({f['source']})" for f in facts[:8]],
+            "changed_since_last_look": len(v["changes"]), "silent_sources": v["dark"], "note": f"{left} more lines are about the operator's own day or area and stand only in the section." if left else ""}
+
+
+async def r_tripwires(state, q, cmd):
+    import tripwires
+    t = tripwires.get(state)
+    if not _own(state, cmd):
+        return {"source": "TRIPWIRES (/api/tripwires)", "counts": t.counts()}
+    import rights
+    rights.mark(state)
+    return {"source": "TRIPWIRES (/api/tripwires)", "summary": t.summary(), "counts": t.counts(),
+            "plans": [{"plan": p["name"], "state": p["state"], "assumptions": [{"says": w["says"], "state": w["state"], "now": w["now"], "source": w["source"], "at": _ts(w["at"])} for w in p["wires"]]} for p in t.plans if p["state"] != "over"][:5]}
+
+
+async def r_intelligence(state, q, cmd):
+    import intelligence
+    import rights
+    own = _own(state, cmd)
+    if own:
+        rights.mark(state)
+    return await asyncio.to_thread(intelligence.told, state, own, q)
+
+
+async def r_things(state, q, cmd):
+    import dumbthings
+    import rights
+    full = _own(state, cmd)
+    out = dumbthings.summary(dumbthings.get(state), full, None if q is PAGE else q or "")
+    if any("power_now_w" in t for t in out["things"]):
+        rights.mark(state)
+    return {"source": "EVERYDAY THINGS (/api/things)", "as_of": _now_s(), **out}
+
+
 async def r_horizon(state, q, cmd):
     import horizon
     h = await horizon.get(state).snapshot(_app(state))
@@ -1012,6 +1076,8 @@ async def r_shared(state, q, cmd):
     import rights
     import together
     d = together.tasks(state, rights.device()[0] or "pc", cmd and not rights.guest() and rights.origin()["full"])
+    for x in d["running"] + d["done"]:
+        rights.mark(state, x.get("private") if x.get("title") != rights.VEILED else "")
     slim = lambda xs, *k: [{"title": x.get("title") or x.get("text"), "started_by": (x.get("from") or {}).get("name") or None, **{i: x[i] for i in k if x.get(i) not in (None, "")}} for x in xs]      # noqa: E731
     return {"source": "SHARED TASKS (/api/together/tasks)", "as_of": _now_s(), "running": slim(d["running"], "state", "line"), "waiting_for_the_operator": slim(d["waiting"], "kind"), "done_since_start": slim(d["done"][:6], "ok")}
 
@@ -1049,7 +1115,11 @@ async def r_hyperdrive(state, q, cmd):
 async def r_core(state, q, cmd):
     import lens
     import sidekick
-    s, last = sidekick.get(state), lens.get(state).last
+    l, own = lens.get(state), _own(state, cmd)
+    s, last = sidekick.get(state), l.last if own else l.open["last"]      # the commander's scan has read his plans, too (lens.scan)
+    if own and last:
+        import rights
+        rights.mark(state)
     import connection
     out = {"source": "HOMOSAPIEN × SUPER INTELLIGENCE (/api/connection, /api/lens/sweep)", "as_of": _now_s(), "live_agent": s["agent"] or "jarvis", "doing": s["doing"],
            "floating_window_open": sidekick.is_open(state), "senses": connection.lines(state)}
@@ -1092,18 +1162,34 @@ async def r_forge(state, q, cmd):
         out["last_result"] = {"routine": r0.get("summary"), "at": _ts(r0.get("ts")), "text": (r0.get("text") or "")[:400]}
     return out
 
+# What is the operator's own (things, hours, plans, readings) goes to the model only for a question about THEIR things: "my dishwasher", never "the best dishwasher".
+MY_HOURS = r"(?:when|how long) do i (?:(?:usually )?(?:start|stop) (?:work(?:ing)?(?! on\b)|(?:using )?(?:the|this|my) (?:computer|pc|laptop))|usually (?:start|stop)(?=\W*$)|(?:usually )?work(?= (?:a|per|each|every) (?:day|week)|\W*$)|(?:usually )?use (?:the|this|my) computer)"
+MY_RHYTHM = r"my (?:(?:own|usual|daily|weekly|work(?:ing|day)?|computer) )?rhythm"            # never "my heart rhythm"
+NAMED = r"about (?:the )?{}(?=:)"                                                             # the button ASK of a section begins like this
 SECTIONS: dict[str, tuple[str, object, str]] = {
     "incidents": ("Watch Zones & Incidents", r_incidents,
                   r"\b(incidents?|correlat\w*|watch zones?|zones?|geofence|near (my )?home|near (the )?office|cable (cut|damage)|"
                   r"is (my )?(home|family|office) (safe|ok|affected))\b"),
+    "tactical": ("Tactical Analysis · what changed, what matters, options, next moves", r_tactical, r"\b(tactical (?:analysis|picture|report|summary|overview|situation)|since i last looked|what matters most (?:now|right now))\b"),
+    "tripwires": ("Tripwires · the assumptions of a plan", r_tripwires, r"\b(" + NAMED.format("tripwires") + r"|(?:my|our|your) trip ?wires?|(?:the|all|armed|broken) trip ?wires|show (?:me )?trip ?wires|(?:which|any) trip ?wires? (?:(?:is|are|has|have) )?(?:still |already |now )*(?:armed|broken|set|on|dark|holds?|holding|gone off)|the trip ?wire (?:for|of) (?:the|my)|trip ?wires? (?:section|panel|status|armed|broken)|my assumptions|assumptions of my plan)\b"),
+    "intelligence": ("Extraordinary Intelligence · proof, odds, track record, day premortem", r_intelligence,
+                     r"\b(extraordinary intelligence|proof mode|(?:my|your) track record|(?:my|day|today's|tomorrow's) pre-?mortem|pre-?mortem (?:for|of) (?:today|tomorrow|my day)|(?:my|your|bucs'?s?) predictions|"
+                     r"what (?:breaks|could break) my day|(?:weak(?:est)?|single) point (?:of failure )?(?:of|in) my day|(?:my|your|the last) (?:last )?rival explanations|weather odds|weather runs)\b"),
     "timeline": ("Time Machine", r_timeline,
                  r"\b(what happened|overnight|while i was (away|asleep|out)|last night|earlier today|yesterday|this week|"
                  r"time machine|history of|replay|timeline)\b"),
     "trips": ("My Trips", r_trips, r"\b(my (flight|flights|trip|trips)|flight status|is my flight|where is my flight|boarding|my plane)\b"),
+    "movement": ("Movement Patterns", r_movement,
+                 r"\b(movement patterns?|patterns? of movement|circling|holding pattern|storm (tracks?|paths?)|storms? (is|are) moving|straight line error|adsb requests?|"
+                 + MY_RHYTHM + r"|" + MY_HOURS + r"|my camera (movement|heat|sectors?))\b"),
     "osint": ("OSINT Theatre", r_osint,
               r"\b(osint|intel(ligence)? (brief|picture|summary)|military (aircraft|flights?|air)|tankers?|awacs|isr|"
               r"news (surge|pulse)|surges?|hotspots?|country risk|risk index|instability|submarine cables?|undersea cables?|"
               r"geopolitic\w*|world monitor|gdelt)\b"),
+    "smartgear": ("Smart Devices", r_smartgear,
+                  r"\b(" + NAMED.format("smart devices") + r"|show (me )?(the )?smart ?(devices|gear)|(my|our|connected|paired) (smart ?(devices?|gear|glasses|watch(es)?|rings?)|wearables?|fitness (band|tracker)s?|(vr|ar) headsets?|health connect|apple health)|smart ?(devices?|gear) (section|panel|page)|"
+                  r"(smart ?(devices?|gear|glasses|watch(es)?|rings?)|wearables?|(vr|ar) headsets?) ((is|are) )?(connected|paired|online|offline|do (i|we) have|works? with (bucs|you))|my (heart ?rate|pulse|sleep|steps|weight|blood (pressure|oxygen|sugar)|hrv|glucose)|"
+                  r"(how|did) (well |long |much )?(did )?i sle(ep|pt))\b"),
     "mesh": ("Device Mesh", r_mesh,
              r"\b(device mesh|mesh|my devices|connected devices|cameras?|ip cam\w*|cctv|sensors?|bluetooth|serial|"
              r"what('s| is) (connected|online|offline)|anything offline|nodes? (status|online))\b"),
@@ -1146,6 +1232,15 @@ SECTIONS: dict[str, tuple[str, object, str]] = {
     "weather": ("Weather", r_weather, r"\b(weather|temperature|forecast|rain(ing)?|humidity|wind)\b"),
     "news": ("News / intel ticker", r_news, r"\b(news|headlines?|ticker|intel feed|what'?s happening)\b"),
     "fleet": ("Fleet / nodes", r_fleet, r"\b(fleet|nodes?|other machines?|cluster)\b"),
+    "things": ("Everyday things", r_things,
+               r"\b(" + NAMED.format("everyday things") + r"|(?:my|our) (?:everyday things|household (?:things|chores)|washing machine|dishwasher|chores?|warrant(?:y|ies)|(?:electricity|water|gas) meter|(?:last )?meter readings?|infrared|old remotes?)|"
+               r"(?:show|list|all|about|are|is one of)(?: me)? my things|everyday things (?:section|panel|page|list)|(?:show|list|open|does|(?:is|due|new|anything) in) everyday things|household (?:things|chores) (?:do (?:i|we) have|are due)|"
+               r"chores? (?:(?:are |is )?(?:due|open|left|today)|do (?:i|we) have)|old remotes? do (?:i|we) have|"
+               r"(?:is|has|did|does|will) the (?:washing machine|dishwasher) (?:(?:still|already|be|going to) )*(?:finish(?:ed)?|done|ready|running|run|on|start(?:ed)?|stop(?:ped)?)(?! (?:on|sale|offer|cleaner|without|with)\b)|how long (?:does|did|will|has) the (?:washing machine|dishwasher)|(?:how|what) is the (?:washing machine|dishwasher) doing|"
+               r"(?:power|electricity|energy) (?:is|has|did|does|will) the (?:washing machine|dishwasher)|"
+               r"last (?:clean|descale|service|check|change|replace)(?:ed|d)? the (?:washing machine|dishwasher)|is (?:the|my) (?:(?!covered|replaced|repaired)\w+ ){1,4}(?:under|in) warranty|"
+               r"does (?:(?:the|my) (?:\w+ ){1,3}still|my (?:\w+ ){1,3}) ?have (?:a )?warranty|when does (?:the|my) (?:(?:\w+ ){1,3}warranty (?:end|expire|run out)|warranty (?:of|for|on) (?:the|my))|warranty (?:of|for|on) my|which warranties (?:of my things )?(?:are|end|expire|run out)|"
+               r"(?:last|latest) meter reading|the (?:electricity|water|gas) meter (?:is|was|at|stand|says?|shows?|reading))\b"),
     "devices": ("Devices", r_devices, r"\b(devices?|smart home|lights?|plugs?|cameras?|thermostat|home assistant|iot)\b"),
     "disaster": ("Disaster events", r_disaster,
                  r"\b(disasters?|earthquakes?|quakes?|cyclones?|floods?|wildfires?|tsunami|volcan(o|oes|ic)|"
@@ -1353,18 +1448,20 @@ async def context_for(state: dict | None, question: str, commander: bool | None 
         cmd = _role(state) if commander is None else bool(commander)
         import rights
         full = rights.origin()["full"] and not rights.guest()
-        key = (tuple(secs), cmd, full, "" if full else rights.device()[0], (question or "").strip().lower()[:200])
+        key = (tuple(secs), cmd, full, ("a phone" if rights.device()[0] else "") if full else rights.device()[0], (question or "").strip().lower()[:200])
         hit = _cache.get(key)
         if hit and time.time() - hit[0] < CACHE_S:
-            block = hit[1]
+            block, private = hit[1:]
+            rights.mark(state, private)
         else:
-            entries = await read_sections(state, secs, question, cmd)
-            block = render_block(entries)
+            with rights.reading() as read:
+                entries = await read_sections(state, secs, question, cmd)
+            block, private = render_block(entries), read.private
             _cache.clear() if len(_cache) > 64 else None
-            _cache[key] = (time.time(), block)
+            _cache[key] = (time.time(), block, private)
         LAST.clear()
         LAST.update({"ts": time.time(), "question": (question or "")[:200], "sections": secs, "chars": len(block),
-                     "commander": cmd, "block": block, **(meta or {})})
+                     "commander": cmd, "block": block, "private": private, **(meta or {})})
         return block + updates
     except Exception:
         return ""
@@ -1453,8 +1550,10 @@ def build_router(ctx):
         """What the reply path last received (sections + size; the facts themselves for the commander)."""
         out = {k: v for k, v in LAST.items() if k != "block"}
         import rights
-        if ctx["commander"]() and rights.origin()["full"] and LAST.get("block"):
+        if ctx["commander"]() and rights.origin()["full"] and rights.hears(st, LAST.get("private")) and LAST.get("block"):
             out["block"] = LAST["block"]
+        if not rights.hears(st, LAST.get("private") or rights.words(LAST.get("question") or "", st) and rights.OWN):
+            out["question"] = ""
         return out
 
     return r

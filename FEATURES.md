@@ -31,6 +31,25 @@ One command centre around SIDEKICK's face: six senses, the conversation, running
 - **Live line:** the data of every section arrives over one open connection and is pushed when it changes.
 - **Tested with the real programs** on Windows, macOS and Linux: [the latest run](https://github.com/saikiranthatikonda-coder/Avengers-Bobbiey-UCS/actions/workflows/integrations.yml) lists every result with its measured time.
 
+### 🛰 Movement, tactics, extraordinary intelligence, every device (new in v11)
+| Section | What it does | Data / engine |
+|---|---|---|
+| **MOVEMENT PATTERNS** | Replays the aircraft tracks BUCS has kept, up to 24 hours, and points out possible holding patterns, orbits and turn-backs with their numbers. Worldwide it keeps military aircraft; around your place all of them, but only while SURROUNDINGS RADAR is open, and only there it can see a holding pattern. Storm paths, satellites over your place, ships in the northern Baltic. Lines onward are estimates with their measured error. MY CAMERA and MY RHYTHM are off until you switch them on | adsb.lol, NASA EONET, CelesTrak or AMSAT, Fintraffic (`movement.py`, `tracks.py`, `adsbgate.py`) |
+| **TACTICAL ANALYSIS** | What changed since you last looked, what matters, your options, your next moves. Every rank shows its sum. Works without an AI; a silent source is named | 14 sources of your other sections (`tactical.py`, `correlate.py`) |
+| **TRIPWIRES** | A plan becomes a list of what it rests on. Armed, code watches it and speaks up once when something no longer holds, and once when it holds again | time, weather, air, hazards, agenda, connection, devices (`tripwires.py`) |
+| **PROOF MODE** | Every sentence keeps its source or is struck out | plain comparison of figures, names, quotes and words (`proof.py`) |
+| **ODDS** | How many of up to 82 runs of two weather models meet up to three conditions at once | Open-Meteo: ECMWF 51 runs, NOAA GFS 31 (`odds.py`). Off until you choose the access: free for private use, or your own key for work |
+| **TRACK RECORD** | Dated predictions with a score from 20 settled ones on; weather ones settle themselves | `trackrecord.py` |
+| **DAY PREMORTEM** | Takes one thing out of your day and shows what falls with it. Travel times it doesn't know are asked for, never guessed | your calendar (`premortem.py`) |
+| **PERSONAL NORMAL** | What is usual for you on this weekday at this hour. Off by default, 120 days, and you can delete it at any time | this PC (`normal.py`) |
+| **FIND ANYTHING** | Searches folders you pick, and names the page. PDF files need the add-on "Open PDF files". Files whose name says password, key, passport or similar are skipped, and lines that look like a password are hidden; a list with an ordinary name can slip through | an index on this PC (`finder.py`) |
+| **RIVAL EXPLANATIONS** | Several reasons, what speaks against each, and the check that would tell them apart | your facts; an AI may propose, code counts (`intelligence.py`) |
+| **SMART DEVICES** | 73 kinds of rings, watches, bands, headsets, glasses, speakers, scales, homes and cars, with the way to connect 65 of them and the reason why BUCS can't connect the other 8. Live readings of sensors with the standard Bluetooth health services | mostly the pages of the maker or of the standard, linked in most entries; 15 entries stand on what users report, and say so (`smartgear.py`, `healthlink.py`) |
+| **GLANCE** | Large, read-only cards for the browser of a headset or glasses, after your yes at the PC | `static/glance.*` |
+| **EVERYDAY THINGS** | Old remotes through an infrared box, what a machine does by its power, labels and NFC tags, chores, meters, warranties | Broadlink, Tasmota, ESPHome or Home Assistant for infrared; Shelly, Tasmota or Home Assistant for power (`dumbthings.py`, `drv_ir.py`, `ircodes.py`, `powersense.py`, `labels.py`) |
+
+Built from the published protocols and tested with imitated devices and made-up data, not with real ones.
+
 ### 🚀 Fewer questions, more hands, more connections (new in v10.4)
 | Feature | What it does | Source |
 |---|---|---|
@@ -61,7 +80,7 @@ Tried with the real service: ntfy, feeds, MCP, Chess.com, Lichess, Codeforces, n
 ### 🤖 The Android app (new in v10.5)
 | Feature | What it does | Data / engine |
 |---|---|---|
-| **EVERY SECTION, NATIVE** | 57 sections of the dashboard, drawn by the phone itself: figures, bars, lists, a map you can zoom, and the section's own buttons. OPEN THE FULL SECTION shows the complete one | `android/`, `mobilesections.py`: the PC says what a section consists of, so a new section appears without a new app |
+| **EVERY SECTION, NATIVE** | 63 sections of the dashboard, drawn by the phone itself: figures, bars, lists, a map you can zoom, and the section's own buttons. OPEN THE FULL SECTION shows the complete one | `android/`, `mobilesections.py`: the PC says what a section consists of, so a new section appears without a new app |
 | **TALK** | The phone's own speech recognition (on the phone where Android offers it) and voice; after a spoken answer it listens again. Without recognition the PC writes it down | Android, `/api/dictate` |
 | **WITHOUT THE PC** | Phone status, weather and air here, headlines, earthquakes on a map, the phone's calendar, notes | Open-Meteo, Google News, USGS; your place rounded to about a kilometre |
 | **ORDERS TO THE PHONE** | Torch, timer, alarm, call, message, way to a place, camera, any app, volume, settings, notes. A call or a message is prepared; you press the last button | `Orders.java`, no AI, no internet |
@@ -77,7 +96,7 @@ Tried with the real service: ntfy, feeds, MCP, Chess.com, Lichess, Codeforces, n
 | **SCREENS AND PRINTERS** (v10.9) | Real controls for Samsung, LG, Sony, Android TV, Chromecast and DLNA screens, network printers and the monitors of this PC. Only what the device says it can do, each press waits for its answer, and BUCS asks before it matters. By button, by sentence, by agent | `devdrive.py`, `drv_*.py`, `pcscreens.py` |
 | **WIDGET, TILE, SHARE** | Talk or see the day from the home screen, a tile beside Wi-Fi, "share" a text to BUCS | |
 
-No tracking, no BUCS server in between. The only code of others inside is the engine of the optional AI: llama.cpp (MIT) and the C++ library of LLVM (Apache 2.0). Android 8 or newer. On an iPhone the web app does the job: a native one needs Apple's paid developer account.
+No tracking, no BUCS server in between. The only code of others inside is the engine of the optional AI: llama.cpp (MIT) and the C++ library of LLVM (Apache 2.0). Android 8 or newer. On an iPhone the web app does the job. The source of a native app is in `ios/`: GitHub builds it and uses it on simulated iPhones with iOS 18 and iOS 26. It is not in the App Store and cannot be installed as it is, that takes an Apple developer account that signs it.
 
 ### 📱 On your phone, by a word, with any model (new in v10.3)
 | Feature | What it does | Data / engine |

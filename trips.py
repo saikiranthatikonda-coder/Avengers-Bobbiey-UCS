@@ -6,7 +6,9 @@ number is only accepted for a known airline AND when the same text has a travel 
 boarding, PNR, itinerary, e-ticket, departure, check-in …).
 
 Live position: adsb.lol /v2/callsign/<ICAO callsign> (airline ICAO code + flight number, e.g. 6E 2134
-→ IGO2134), polled every 2 minutes for flights in the next 36 hours. Many airlines use their flight
+→ IGO2134), for flights in the next 36 hours: every 15 minutes from an hour before departure until 14 hours
+after it, every 30 minutes in the hours before, every 3 hours earlier. All lookups go through the one daily
+allowance for adsb.lol (adsbgate.py); with a key they come more often. Many airlines use their flight
 number as the radio callsign; some don't — the card says "not visible on ADS-B" rather than guess.
 Nothing leaves this machine except the callsign lookup itself.
 
@@ -21,6 +23,9 @@ import time
 from datetime import datetime
 
 from fastapi import APIRouter
+
+import adsbgate
+import plain
 
 AIRLINES = {  # IATA → (ICAO, name)
     "6E": ("IGO", "IndiGo"), "AI": ("AIC", "Air India"), "IX": ("AXB", "Air India Express"), "SG": ("SEJ", "SpiceJet"),
@@ -41,7 +46,7 @@ AIRLINES = {  # IATA → (ICAO, name)
 _FLT = re.compile(r"\b(" + "|".join(sorted(map(re.escape, AIRLINES), key=len, reverse=True)) + r")[\s-]?(\d{1,4})\b")
 _TRAVEL = re.compile(r"\b(flight|flights|boarding|pnr|itinerary|e-?ticket|departure|departs|depart|check-?in|booking confirm\w*|"
                      r"trip|travel|airport|terminal|gate|arrival|arrives|web check)\b", re.I)
-POLL_EVERY = 120
+POLL_EVERY = 120                      # s · how often the list is gone through; `every` says how often one flight is looked up
 WINDOW_H = 36
 
 
@@ -58,6 +63,13 @@ def find_flights(text: str) -> list[tuple[str, str]]:
 
 def callsign(code: str, num: str) -> str:
     return AIRLINES[code][0] + num
+
+
+def every(when: float | None, now: float, part: float = 1.0) -> float:
+    """Seconds between two lookups of a flight that leaves at `when`. part: 500 ÷ today's allowance, smaller with a key."""
+    to = None if when is None else when - now
+    s = 10800 if to is None or to > 6 * 3600 or to < -14 * 3600 else 1800 if to > 3600 else 900
+    return max(120.0, s * part)
 
 
 class Trips:
@@ -91,18 +103,18 @@ class Trips:
                                      "mail_ts": m.received.timestamp()})
         return sorted(found.values(), key=lambda t: (t["when"] is None, t["when"] or 0))[:10]
 
+    @property
+    def gate(self) -> adsbgate.AdsbGate:
+        return adsbgate.of(self.state, self._fetch is not None, self.now)
+
     async def _lookup(self, cs: str) -> dict:
         url = f"https://api.adsb.lol/v2/callsign/{cs}"
         try:
-            if self._fetch:
-                code, d = await self._fetch(url)
-            else:
-                import httpx
-                async with httpx.AsyncClient(timeout=15, headers={"User-Agent": "BUCS-Trips/1.0 (+local dashboard)"}) as c:
-                    r = await c.get(url)
-                    code, d = r.status_code, r.json()
+            code, d = await self.gate.ask("trips", url, lambda head: self._fetch(url) if self._fetch else adsbgate.fetch(url, head, "BUCS-Trips/1.0 (+local dashboard)", 15.0))
+        except adsbgate.Wait:
+            raise
         except Exception as e:
-            return {"status": "error", "error": type(e).__name__, "checked_at": self.now()}
+            return {"status": "error", "error": plain.why(e), "checked_at": self.now()}
         if code != 200 or not isinstance(d, dict):
             return {"status": "error", "error": f"HTTP {code}", "checked_at": self.now()}
         ac = [a for a in d.get("ac") or [] if a.get("lat") is not None]
@@ -122,7 +134,12 @@ class Trips:
             if t["when"] is None and self.now() - (t.get("mail_ts") or 0) > 3 * 86400:
                 continue                       # undated flights are only checked for mail from the last 3 days
             prev = self.live.get(t["callsign"], {})
-            cur = await self._lookup(t["callsign"])
+            if prev and self.now() - prev["checked_at"] < every(t["when"], self.now(), adsbgate.PLANS["none"] / self.gate.limit):
+                continue
+            try:
+                cur = await self._lookup(t["callsign"])
+            except adsbgate.Wait:
+                break                          # no request left for flights now: the last answers stay, with their time
             self.live[t["callsign"]] = cur
             if cur.get("emergency") and not prev.get("emergency"):
                 hub = self.state.get("hub")

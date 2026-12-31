@@ -6,7 +6,7 @@ name: Try again when no machine was free
 
 on:
   workflow_run:
-    workflows: ["Desktop installers", "Tests", "Integrations"]
+    workflows: ["Desktop installers", "Tests", "Integrations", "iPhone app"]
     types: [completed]
 
 permissions:

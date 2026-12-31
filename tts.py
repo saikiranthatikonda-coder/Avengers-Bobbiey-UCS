@@ -535,6 +535,7 @@ class TTSPlayer:
             on_start = item[2] if len(item) > 2 else None
             self.speaking_channel = item[3] if len(item) > 3 else "ambient"
             voice = item[4] if len(item) > 4 else None
+            own = item[5] if len(item) > 5 else {}               # {"private": …}: these words are the commander's own
             gen = self._gen
             while not self.floor.wait(0.2):       # the operator has the floor
                 if gen != self._gen or time.time() - self.held_since > self.HOLD_MAX_S:
@@ -549,7 +550,7 @@ class TTSPlayer:
             self.speaking = True
             if on_start and self.loop:            # real playback start (latency metric)
                 self.loop.call_soon_threadsafe(on_start)
-            self._emit("speak", text=text[:200])
+            self._emit("speak", text=text[:200], **own)
             try:
                 self._speak_blocking(text, voice) if voice else self._speak_blocking(text)
             except Exception as e:
@@ -591,7 +592,8 @@ class TTSPlayer:
         if self.q.qsize() >= self.max_queue:
             return  # backpressure
         fut = self.loop.create_future()
-        self.q.put((text, fut, on_start, channel, voice))
+        import rights
+        self.q.put((text, fut, on_start, channel, voice, rights.tag()))
         if self.mouth is not None:
             self.mouth.prepare(text, voice)        # ready by the time the sentence before it ends
         try:

@@ -1,0 +1,6 @@
+made.xcconfig
+BUCS/made/
+BUCSTests/made/
+build/
+xcuserdata/
+*.xcuserstate

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#000000" />
+  <title>BUCS · GLANCE</title>
+  <link rel="stylesheet" href="/static/glance.css?v=11.0.0" />
+</head>
+<body>
+  <!-- GLANCE (smartgear.py): one large card at a time for headsets, glasses and small screens. It only reads. -->
+  <main id="gl" class="gl" tabindex="-1">
+    <header><b>BUCS</b><span id="gl-name"></span><i id="gl-net" title="connection"></i><time id="gl-time"></time></header>
+    <section id="gl-card" class="gl-card" aria-live="polite"><p class="gl-wait">One moment…</p></section>
+    <nav id="gl-nav" hidden><button type="button" data-go="-1" aria-label="Previous card">◀</button><div id="gl-dots"></div><button type="button" data-menu aria-label="Menu">≡</button><button type="button" data-go="1" aria-label="Next card">▶</button></nav>
+  </main>
+  <dialog id="gl-menu"><div id="gl-items"></div></dialog>
+  <script src="/static/glance.js?v=11.0.0" defer></script>
+</body>
+</html>

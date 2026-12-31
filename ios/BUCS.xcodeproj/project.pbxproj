@@ -1,0 +1,241 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		B0C500000000000000000001 = {isa = PBXContainerItemProxy; containerPortal = B0C500000000000000000002; proxyType = 1; remoteGlobalIDString = B0C500000000000000000003; remoteInfo = BUCS; };
+		B0C500000000000000000004 = {isa = PBXContainerItemProxy; containerPortal = B0C500000000000000000002; proxyType = 1; remoteGlobalIDString = B0C500000000000000000003; remoteInfo = BUCS; };
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		B0C500000000000000000005 /* made.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = made.xcconfig; sourceTree = "<group>"; };
+		B0C500000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B0C500000000000000000007 /* BUCS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BUCS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B0C500000000000000000008 /* BUCSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BUCSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B0C500000000000000000009 /* BUCSUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BUCSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		B0C50000000000000000000A /* BUCS */ = {isa = PBXFileSystemSynchronizedRootGroup; path = BUCS; sourceTree = "<group>"; };
+		B0C50000000000000000000B /* BUCSTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = BUCSTests; sourceTree = "<group>"; };
+		B0C50000000000000000000C /* BUCSUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = BUCSUITests; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B0C50000000000000000000D = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B0C50000000000000000000E = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B0C50000000000000000000F = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		B0C500000000000000000010 = {isa = PBXGroup; children = (B0C500000000000000000005, B0C500000000000000000006, B0C50000000000000000000A, B0C50000000000000000000B, B0C50000000000000000000C, B0C500000000000000000011, ); sourceTree = "<group>"; };
+		B0C500000000000000000011 /* Products */ = {isa = PBXGroup; children = (B0C500000000000000000007, B0C500000000000000000008, B0C500000000000000000009, ); name = Products; sourceTree = "<group>"; };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B0C500000000000000000003 /* BUCS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0C500000000000000000012;
+			buildPhases = (B0C500000000000000000013, B0C50000000000000000000D, B0C500000000000000000014, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (B0C50000000000000000000A, );
+			name = BUCS;
+			productName = BUCS;
+			productReference = B0C500000000000000000007;
+			productType = "com.apple.product-type.application";
+		};
+		B0C500000000000000000016 /* BUCSTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0C500000000000000000017;
+			buildPhases = (B0C500000000000000000018, B0C50000000000000000000E, B0C500000000000000000019, );
+			buildRules = ();
+			dependencies = (B0C500000000000000000015, );
+			fileSystemSynchronizedGroups = (B0C50000000000000000000B, );
+			name = BUCSTests;
+			productName = BUCSTests;
+			productReference = B0C500000000000000000008;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		B0C50000000000000000001B /* BUCSUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0C50000000000000000001C;
+			buildPhases = (B0C50000000000000000001D, B0C50000000000000000000F, B0C50000000000000000001E, );
+			buildRules = ();
+			dependencies = (B0C50000000000000000001A, );
+			fileSystemSynchronizedGroups = (B0C50000000000000000000C, );
+			name = BUCSUITests;
+			productName = BUCSUITests;
+			productReference = B0C500000000000000000009;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B0C500000000000000000002 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = {B0C500000000000000000016 = {TestTargetID = B0C500000000000000000003; }; B0C50000000000000000001B = {TestTargetID = B0C500000000000000000003; }; }; };
+			buildConfigurationList = B0C50000000000000000001F;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base, );
+			mainGroup = B0C500000000000000000010;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = B0C500000000000000000011;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (B0C500000000000000000003, B0C500000000000000000016, B0C50000000000000000001B, );
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B0C500000000000000000014 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B0C500000000000000000019 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B0C50000000000000000001E = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B0C500000000000000000013 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B0C500000000000000000018 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B0C50000000000000000001D = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B0C500000000000000000015 = {isa = PBXTargetDependency; target = B0C500000000000000000003; targetProxy = B0C500000000000000000001; };
+		B0C50000000000000000001A = {isa = PBXTargetDependency; target = B0C500000000000000000003; targetProxy = B0C500000000000000000004; };
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		B0C500000000000000000020 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B0C500000000000000000005 /* made.xcconfig: python3 ios/prepare.py writes it */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		B0C500000000000000000021 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B0C500000000000000000005 /* made.xcconfig: python3 ios/prepare.py writes it */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		B0C500000000000000000022 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = app.bucs;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		B0C500000000000000000023 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = app.bucs;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		B0C500000000000000000024 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.bucs.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BUCS.app/BUCS";
+			};
+			name = Debug;
+		};
+		B0C500000000000000000025 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.bucs.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BUCS.app/BUCS";
+			};
+			name = Release;
+		};
+		B0C500000000000000000026 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.bucs.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = BUCS;
+			};
+			name = Debug;
+		};
+		B0C500000000000000000027 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.bucs.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = BUCS;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B0C50000000000000000001F = {isa = XCConfigurationList; buildConfigurations = (B0C500000000000000000020, B0C500000000000000000021, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		B0C500000000000000000012 = {isa = XCConfigurationList; buildConfigurations = (B0C500000000000000000022, B0C500000000000000000023, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		B0C500000000000000000017 = {isa = XCConfigurationList; buildConfigurations = (B0C500000000000000000024, B0C500000000000000000025, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		B0C50000000000000000001C = {isa = XCConfigurationList; buildConfigurations = (B0C500000000000000000026, B0C500000000000000000027, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+	};
+	rootObject = B0C500000000000000000002;
+}

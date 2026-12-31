@@ -600,7 +600,7 @@ def switchable(d: dict) -> bool:
 async def control(d: dict, action: str, p: dict) -> dict:
     kind = d["kind"]
     does = str(p.get("service") or action) if kind == "homeassistant" else action
-    no = devicesafe.blocked(d, "off" if does == "turn_off" else does)
+    no = devicesafe.blocked(d, "off" if does == "turn_off" else does, {**p, "service": does})
     if no:
         raise ValueError(no)
     if kind == "pc":
@@ -615,6 +615,13 @@ async def control(d: dict, action: str, p: dict) -> dict:
         raise ValueError(f"{ADAPTERS[kind]['label']} is read-only in BUCS")
     if kind == "homeassistant":
         method, path, body = ha_service_call(p.get("entity_id", ""), p.get("service") or action, p.get("data") or {})
+        import homelink
+        eid = body["entity_id"]
+        if does != "turn_off" and not homelink.attrs_of(d, eid):               # the open connection does not know its name (yet): ask for it, a heater must not slip through
+            a = _js(await _http(d, "GET", f"/api/states/{eid}", headers=_bearer(d), timeout=10))
+            a = a.get("attributes") if isinstance(a, dict) and isinstance(a.get("attributes"), dict) else {}
+            if no := homelink.refused(eid, does, a, p.get("data")):
+                raise ValueError(no)
         r = await _http(d, method, path, json_body=body, headers=_bearer(d), timeout=10)
         return _said(d, r)
     if kind == "mqtt":
@@ -1216,7 +1223,7 @@ def build_router(ctx) -> APIRouter:
             if all(c["key"] != action for c in controls_of(d)):
                 return {"ok": False, "error": st.get("detail") if st.get("online") is False else f"{d['name']} does not offer that now.", "device": public(d)}
         own = next((c.get("ask") for c in controls_of(d) if c["key"] == action), None)
-        why = None if devicesafe.blocked(d, action) or b.get("yes") is True else devicesafe.asks(d, action, params) or own
+        why = None if devicesafe.blocked(d, action, params) or b.get("yes") is True else devicesafe.asks(d, action, params) or own
         if why:
             return {"ok": False, "ask": True, "why": why, "what": devicesafe.effect(d, action, params), "device": public(d)}
         try:

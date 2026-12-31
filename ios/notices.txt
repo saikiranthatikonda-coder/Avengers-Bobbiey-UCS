@@ -1,0 +1,19 @@
+What the iPhone app is made of
+
+BUCS for iPhone is written in Swift with Apple's own frameworks. It contains no other library.
+
+LETTERS
+Orbitron: Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron), with Reserved Font Name "Orbitron"
+Rajdhani: Copyright (c) 2014, Indian Type Foundry
+Both under the SIL Open Font License 1.1. The licence texts follow below.
+
+LAND ON THE MAP
+world-atlas 2.0.2, Copyright 2013-2019 Michael Bostock, ISC License. The shapes come from Natural Earth, which is in the public domain.
+Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+SOURCES OF THE PHONE'S OWN SECTIONS
+Weather and air quality: Open-Meteo.com (CC BY 4.0; air quality from the Copernicus Atmosphere Monitoring Service). Earthquakes: U.S. Geological Survey. Headlines: Google News, each with its publisher.
+
+AI ON THIS PHONE
+The model belongs to iOS (Apple Intelligence). BUCS does not contain or download one.

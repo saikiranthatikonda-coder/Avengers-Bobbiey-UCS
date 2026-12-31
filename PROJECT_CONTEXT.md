@@ -115,6 +115,13 @@ orders.py          v10.3: loosely spoken orders through a small local model, fro
 sidekick_mood.py   v10.3: SIDEKICK's moods and sounds, without a window
 mobile.py          v10.3: BUCS on the phone; what a phone may do is decided at the PC. qr.py = its QR code
 mobilesections.py  v10.5: what each section consists of, for the native Android app. android/ = the app (plain Java), tools/android_sign.py = its signature, tools/real_android.py = its test
+ios/               v11: the native iPhone app as source (Swift, no packages), tools/real_iphone.py = its test on simulated iPhones
 pairing.py, phonecard.py  v10.7: one scan connects a phone; its battery, and ringing it. static/pair.* = the page behind the code.
 - `together.py`, `tray.py`: ALL DEVICES, SHARED TASKS, RUN IT ON MY PC (static/together.js, farhands.js); pages, texts and files between phone and PC
 - `devdrive.py`, `drv_*.py`, `devicesafe.py`, `devspeak.py`, `pcscreens.py` (v10.9): drivers for screens, televisions, speakers and printers in one shape, what an order does, orders by name, this PC's own monitors and sound (static/devcontrols.js draws the buttons everywhere). `hearsout.py`: a refusal is always heard. `rights.tool_ok`: the one door every tool of every agent passes
+- `adsbgate.py`, `tracks.py`, `movement.py` (v11): the one door to adsb.lol with its daily allowance, kept tracks, patterns and replay
+- `tactical.py`, `tripwires.py` (v11): what changed and what matters, and plans whose assumptions are watched
+- `intelligence.py` with `proof.py`, `odds.py`, `trackrecord.py`, `premortem.py`, `normal.py`, `finder.py` (v11): seven powers, one section
+- `smartgear.py`, `healthlink.py` (v11): the catalogue of new smart devices, live readings, the private health store, GLANCE
+- `dumbthings.py`, `drv_ir.py`, `ircodes.py`, `powersense.py`, `labels.py` (v11): infrared remotes, what a plug's power tells, labels, chores, meters
+- `webpush.py` (v11): alerts to the web app while it is closed. `pairing.py` also takes a number of eight digits

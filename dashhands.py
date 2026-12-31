@@ -41,7 +41,7 @@ _DO = r"(?:press|click|tap|hit|push|run|start|launch|type|write|enter|choose|sel
 _HERE = re.compile(rf"^(?:please )?(?:in|on|at|inside|under|from|within) (?:the |my )?(?P<sec>.+?) (?={_DO}\b)")
 _THEN = re.compile(rf",? and then |,? then |, (?:and )?| and (?={_DO} )")
 # what decides about rights, keys and money stays at the PC: an order from another device never reaches these sections, not even to look which buttons they have
-PC_ONLY = {"mobile", "together", "decisions", "enterprise", "licence", "fleet", "connections", "phone", "brain", "evolution", "selfheal", "screens"}
+PC_ONLY = {"mobile", "together", "decisions", "enterprise", "licence", "fleet", "connections", "phone", "brain", "evolution", "selfheal", "screens", "smartgear"}
 FAR = re.compile(r"pass ?word|\bkeys?\b|token|permission|\bpair|\bupdate|shut ?down|auto ?pilot|full control|\ballow\b|approve|\bcode\b", re.I)
 AT_PC = "That is done at the PC itself: it is about keys, rights or money."
 PLACES_TOO = {"india", "telangana", "globalmap", "news", "weather", "phone", "threats", "system", "agenda"}      # their names are everyday words: a sentence about them is a question unless a control is meant

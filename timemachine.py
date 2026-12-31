@@ -29,7 +29,7 @@ DB = Path(__file__).resolve().parent / ".update" / "timemachine.db"
 KEEP_DAYS = 7
 SAMPLE_EVERY = 300
 CHANNELS = {"hazard": "Hazards", "outage": "Internet outages", "osint": "OSINT", "security": "Security",
-            "mesh": "Device mesh", "agenda": "Agenda", "incident": "Incidents", "zone": "Watch zones", "camera": "Camera motion"}
+            "mesh": "Device mesh", "agenda": "Agenda", "incident": "Incidents", "zone": "Watch zones", "camera": "Camera motion", "movement": "Movement patterns", "tactical": "Tripwires"}
 
 
 class TimeMachine:

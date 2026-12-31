@@ -11,6 +11,8 @@ A plug or a remote cannot know what hangs on it. The owner says it once ("what i
 
 from __future__ import annotations
 
+import re
+
 import homelink
 
 LOADS: dict[str, tuple[str, str]] = {
@@ -32,10 +34,23 @@ def load_of(d: dict) -> str:
 
 
 READS = ("read", "state", "status")
+# what came through Home Assistant has no field "what is behind it": there its name says it, and "water heater" is a geyser, not a room heater
+NAMED = [(k, re.compile(rf"(?<![a-z])(?:{p})s?(?![a-z])", re.I)) for k, p in (
+    ("gas", "gas|lpg"), ("medical", "medical|cpap|bipap|oxygen (?:concentrator|machine)|nebuli[sz]er|insulin|infusion|dialysis|life support"),
+    ("geyser", "geyser|water heater|boiler|immersion heater"), ("heater", "heater|radiant|heat lamp|heating pad|room warmer|electric blanket"), ("iron", "iron(?! (?:man|gate|door))|hair ?dryer|hair straightener|curler"),
+    ("cooker", "cooker(?! hood)|oven|kettle|stove|cook ?top|hob|toaster|air ?fryer|microwave|hot ?plate|induction|grill"))]
+NO_LOAD = re.compile(r"\b(?:light|(?<!heat )(?<!heater )lamp|led|bulb|hood)s?\b", re.I)
 
 
-def blocked(d: dict, action: str) -> str | None:
+def load_by_name(name: str) -> str:
+    name = re.sub(r"[_.\-]+|(?<=[a-z])(?=[A-Z])", " ", name or "")          # "RoomHeater" and "heater2" are heaters too
+    return "" if NO_LOAD.search(name) else next((k for k, rx in NAMED if rx.search(name)), "")
+
+
+def blocked(d: dict, action: str, p: dict | None = None) -> str | None:
     """Why BUCS does not do this at all, in words for the owner, or None."""
+    if d.get("kind") == "homeassistant" and p and (no := homelink.refused(str(p.get("entity_id") or ""), str(p.get("service") or action), homelink.attrs_of(d, str(p.get("entity_id") or "")), p.get("data"))):
+        return no
     name, rule = LOADS[load_of(d)]
     if action in READS and d.get("kind") != "homeassistant":              # Home Assistant does what "service" says, whatever the action is called
         return None
@@ -52,7 +67,7 @@ def asks(d: dict, action: str, p: dict | None = None) -> str | None:
     if action in READS and d.get("kind") != "homeassistant":              # Home Assistant does what "service" says, whatever the action is called
         return None
     if kind == "homeassistant":
-        return homelink.risky(str(p.get("entity_id") or ""), str(p.get("service") or action))
+        return homelink.risky(str(p.get("entity_id") or ""), str(p.get("service") or action), homelink.attrs_of(d, str(p.get("entity_id") or "")))
     if kind == "esphome":
         ent = str(p.get("entity") or next((e.strip() for e in str(d.get("entities") or "").split(",") if e.strip()), ""))
         dom = ent.split("/", 1)[0]

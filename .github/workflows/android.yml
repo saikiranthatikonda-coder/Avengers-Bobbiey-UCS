@@ -38,7 +38,7 @@ jobs:
             echo "::error title=BUILD::$(grep -E 'error|Error|warning: \[' build.log | head -25 | cut -c1-260 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"; tail -40 build.log; exit 1; fi
           BT=$(ls -d "$ANDROID_HOME"/build-tools/3[5-9]* | sort -V | tail -1)
           keytool -genkeypair -keystore t.jks -storepass android -keypass android -alias t -dname CN=test -keyalg RSA -validity 30 2>/dev/null
-          mkdir -p apk; "$BT/apksigner" sign --ks t.jks --ks-pass pass:android --out apk/bucs-test.apk out/bucs-unsigned.apk; cp out/bucs-unsigned.apk apk/
+          mkdir -p apk; "$BT/apksigner" sign --ks t.jks --ks-pass pass:android --out apk/bucs-test.apk out/bucs-unsigned.apk; cp out/bucs-unsigned.apk out/words.jar apk/
           echo "::notice title=BUILD::$(grep '^ok:' build.log) · $(stat -c %s apk/bucs-unsigned.apk) bytes · warnings: $(grep -c 'warning: \[' build.log || true)"
       - uses: actions/upload-artifact@v5
         with: { name: apk, path: apk }

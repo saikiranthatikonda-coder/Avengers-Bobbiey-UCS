@@ -79,7 +79,15 @@
         d.innerHTML = `<p class="ln-q">${esc(q)}</p>` + (r.ok ? `<div class="ln-ans">${fmt(r.answer)}</div>${step(r)}` : `<div class="ln-err">${esc(r.error || "LENS could not answer")}</div>`);
         d.scrollIntoView({ block: "nearest" });
       });
-      const read = () => (x.sec.innerText || x.sec.textContent || "").replace(/\n{3,}/g, "\n\n").slice(0, 6000);
+      const near = await j("/api/lens").catch(() => null); if (near) status = near;
+      if (cur !== x.id) return true;
+      const read = () => {
+        const stays = status.here || status.ai === false ? [] : [...x.sec.querySelectorAll("[data-stays]")].filter(n => n.offsetParent);      // the section promises that this part stays on this PC
+        stays.forEach(n => n.style.setProperty("visibility", "hidden", "important"));      // innerText leaves out what is not visible; nothing is painted in between
+        const t = x.sec.innerText || (stays.length ? "" : x.sec.textContent) || "";
+        stays.forEach(n => n.style.removeProperty("visibility"));
+        return (t + (stays.length ? "\n(A part of this section stays on this PC and is not read here.)" : "")).replace(/\n{3,}/g, "\n\n").slice(0, 6000);
+      };
       const LOADING = /\b(loading|connecting|fetching|waiting for)\b|…\s*$/im;
       let text = read();
       for (let k = 0; k < 12 && LOADING.test(text); k++) {      // panels load their live data when they scroll into view

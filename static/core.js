@@ -47,11 +47,12 @@
   }
 
   async function post(u, b) { const r = await fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }); return r.json(); }
-  const say = t => { const e = $("#core-reply"); if (e) e.textContent = t || "—"; };
+  const say = (t, own) => { const e = $("#core-reply"); if (e) { e.textContent = t || "—"; e.toggleAttribute("data-stays", !!own); } };      // own: the commander's own, which LENS leaves out for a model somewhere else (forge.js)
+  const heard = (t, own) => { const e = $("#core-heard"); if (e) { e.textContent = t; e.toggleAttribute("data-stays", !!own); } };
   // whose words are on screen: another agent starting a job must not put its name on them
   const by = k => { const e = $("#core-who"); if (e && COL[k]) { e.textContent = NAMES[k]; e.style.color = COL[k]; } };
   async function send(text) {
-    $("#core-heard").textContent = text; say("…");
+    heard(text); say("…");
     const r = await post("/api/command", { text, source: "ui", speak: true }).catch(() => ({ ok: false, error: "BUCS is not reachable" }));
     if (!r.ok) say(r.error || "That could not be sent.");
   }
@@ -75,10 +76,9 @@
   window.addEventListener("bucs-msg", e => {
     const m = e.detail || {}; online = true;
     if (m.type === "cmd") {
-      const h = $("#core-heard");
-      if (m.stage === "received") { reply = ""; if (h && m.text) h.textContent = m.text; face.busy = true; by(m.agent || "jarvis"); live(m.agent || "jarvis"); }
-      else if (m.stage === "delta") { by(m.agent); reply = (reply + (m.text || "")).slice(-900); say(reply); }
-      else if (["done", "failed", "cancelled"].includes(m.stage)) { face.busy = false; mine = Date.now() + 7000; by(m.agent); if (m.reply) say(String(m.reply).slice(0, 900)); else if (m.stage !== "done") say(m.stage === "failed" ? "That didn't work." : "Stopped."); live(m.agent || agent, 9000); }
+      if (m.stage === "received") { reply = ""; if (m.text) heard(m.text, m.private); face.busy = true; by(m.agent || "jarvis"); live(m.agent || "jarvis"); }
+      else if (m.stage === "delta") { by(m.agent); reply = (reply + (m.text || "")).slice(-900); say(reply, m.private); }
+      else if (["done", "failed", "cancelled"].includes(m.stage)) { face.busy = false; mine = Date.now() + 7000; by(m.agent); if (m.reply) say(String(m.reply).slice(0, 900), m.private); else if (m.stage !== "done") say(m.stage === "failed" ? "That didn't work." : "Stopped."); live(m.agent || agent, 9000); }
       else if (m.agent) { by(m.agent); live(m.agent); }
     } else if (m.type === "sweep") { m.stage === "start" ? reading() : found(m); }
     else if (m.type === "talk" && m.event === "tool") { face.busy = true; if ($("#core-now")) $("#core-now").textContent = String(m.tool || "").replace(/_/g, " ").toUpperCase(); }
@@ -86,7 +86,7 @@
       if (m.event === "speak") { face.voice = "speak"; live(m.agent || agent); }
       else if (m.event === "listening") { face.voice = "listen"; paint(); }
       else if (["idle", "waiting", "processing"].includes(m.event)) { face.voice = ""; live(agent, 7000); }
-      else if (m.event === "heard" && $("#core-heard")) $("#core-heard").textContent = m.text || "";
+      else if (m.event === "heard") heard(m.text || "", m.private);
     } else if (m.agent && m.status && COL[m.agent]) { if (m.status !== "idle" && !face.busy && Date.now() > mine) live(m.agent, 9000); }
   });
 

@@ -26,25 +26,26 @@ ARMY = {"jarvis": "Primary interface", "captain": "Schedules & briefings", "star
 GROUPS: list[tuple[str, dict[str, tuple[str, str, str | None, str]]]] = [
     ("COMMAND", {"core": ("Homosapien × Super Intelligence", "jarvis", "core", "core"), "roster": ("Agent Army", "jarvis", "missions", "roster"), "swarm": ("Mission Swarm", "bob", "swarm", "swarm"),
                  "hyperdrive": ("Hyperdrive", "stark", "hyperdrive", "hyperdrive"), "computeruse": ("Computer Use", "stark", "computeruse", "computeruse"), "missions": ("Mission Board", "bob", "missions", "missions"),
-                 "shared": ("Shared Tasks", "bob", "shared", "shared"), "decisions": ("Decisions", "bob", "decisions", "decisions"), "skills": ("Skill Deck", "vision", "skills", "skills"), "forge": ("Routine Forge", "bob", "forge", "forge")}),
+                 "shared": ("Shared Tasks", "bob", "shared", "shared"), "decisions": ("Decisions", "bob", "decisions", "decisions"), "skills": ("Skill Deck", "vision", "skills", "skills"), "forge": ("Routine Forge", "bob", "forge", "forge"),
+                 "tripwires": ("Tripwires", "captain", "tripwires", "tripwires")}),
     ("MY DAY", {"agenda": ("Agenda", "captain", "agenda", "agenda"), "weather": ("Weather", "thor", "weather", "weather"), "brief": ("Daily Brief", "captain", None, "brief"), "news": ("World Feed", "widow", "news", "news"),
                 "horizon": ("Horizon", "captain", "horizon", "horizon"), "travel": ("Trips & Flights", "captain", "trips", "travel"), "productivity": ("Productivity & Notes", "captain", "productivity", "productivity"),
                 "phone": ("Phone Agent", "thor", "phone", "phone"), "connections": ("Connections Hub", "captain", "connections", "connections")}),
-    ("THE WORLD", {"globalmap": ("Global Activity Map", "hawkeye", "globalmap", "globalmap"), "disaster": ("Disaster Alerts", "thor", "disaster", "disaster"), "radar": ("Surroundings Radar", "hawkeye", None, "radar"),
+    ("THE WORLD", {"globalmap": ("Global Activity Map", "hawkeye", "globalmap", "globalmap"), "disaster": ("Disaster Alerts", "thor", "disaster", "disaster"), "radar": ("Surroundings Radar", "hawkeye", None, "radar"), "movement": ("Movement Patterns", "hawkeye", "movement", "movement"),
                    "osint": ("OSINT Theatre", "widow", "osint", "osint"), "openintel": ("Open Intelligence", "vision", "openintel", "openintel"), "india": ("India", "hawkeye", "regions", "india"), "telangana": ("Telangana", "hawkeye", "regions", "telangana"),
-                   "incidents": ("Watch Zones", "hawkeye", "incidents", "incidents"), "timemachine": ("Time Machine", "vision", "timeline", "timemachine")}),
+                   "tactical": ("Tactical Analysis", "widow", "tactical", "tactical"), "incidents": ("Watch Zones", "hawkeye", "incidents", "incidents"), "timemachine": ("Time Machine", "vision", "timeline", "timemachine")}),
     ("SECURITY", {"threats": ("Threats", "widow", "threats", "threats"), "sentinel": ("DOOM Sentinel", "doom", "sentinel", "sentinel"), "secagent": ("Cyber Analyst", "doom", "secagent", "secagent"), "privacy": ("Privacy Shield", "doom", "privacy", "privacy"),
                   "network": ("Network", "hawkeye", "network", "network"), "truth": ("Truth Engine", "vision", "truth", "truth")}),
-    ("ARTIFICIAL INTELLIGENCE", {"watch": ("Watchtower", "hawkeye", "watch", "watch"), "scout": ("Signal Scout", "widow", "scout", "scout"), "models": ("Model Library", "vision", "models", "models"), "brain": ("Active Brain", "jarvis", "brain", "brain"),
+    ("ARTIFICIAL INTELLIGENCE", {"intelligence": ("Extraordinary Intelligence", "vision", "intelligence", "intelligence"), "watch": ("Watchtower", "hawkeye", "watch", "watch"), "scout": ("Signal Scout", "widow", "scout", "scout"), "models": ("Model Library", "vision", "models", "models"), "brain": ("Active Brain", "jarvis", "brain", "brain"),
                                  "arena": ("Model Arena", "vision", "arena", "arena"), "frontier": ("AI Frontier", "vision", "frontier", "frontier"), "agentos": ("AI Core", "vision", "aicore", "agentos"), "mind": ("Agent Mind", "vision", "aicore", "mind"),
                                  "insights": ("Insights", "vision", "insights", "insights"), "evolution": ("Evolution", "stark", "evolution", "evolution")}),
-    ("COMPUTERS & DEVICES", {"together": ("All Devices", "stark", "together", "together"), "system": ("System", "hulk", "system", "system"), "hardware": ("Hardware", "hulk", "hardware", "hardware"), "devices": ("Devices", "stark", "devices", "devices"), "mesh": ("Device Mesh", "stark", "mesh", "mesh"),
+    ("COMPUTERS & DEVICES", {"together": ("All Devices", "stark", "together", "together"), "system": ("System", "hulk", "system", "system"), "hardware": ("Hardware", "hulk", "hardware", "hardware"), "devices": ("Devices", "stark", "devices", "devices"), "things": ("Everyday Things", "stark", "things", "things"), "mesh": ("Device Mesh", "stark", "mesh", "mesh"), "smartgear": ("Smart Devices", "stark", "smartgear", "smartgear"),
                              "fleet": ("Fleet", "hulk", "fleet", "fleet"), "screens": ("Screen Link", "stark", None, "screens"), "audio": ("Audio Link", "thor", None, "audio"), "camera": ("Operator View", "hawkeye", None, "camera"),
                              "mobile": ("Mobile Command", "stark", "mobile", "mobile"), "selfheal": ("Self-Heal", "hulk", "selfheal", "selfheal"), "enterprise": ("Operators", "bob", "enterprise", "enterprise"), "licence": ("Licence", "bob", "licence", "licence")}),
 ]
 BY = {k: v for _, d in GROUPS for k, v in d.items()}
 # what can be typed there, and the sentence it becomes
-ASK = {"together": ("Which device is low on battery?", "{x}"), "watch": ("A site or page, like example.com", "tell me when {x} changes"), "scout": ("Any topic", "scout {x} for the last month"), "news": ("News about …", "news about {x}"), "weather": ("Weather in …", "weather in {x}"),
+ASK = {"intelligence": ("A condition, like: it stays dry tomorrow in Pune", "what are the odds {x}"), "things": ("Is the washing machine finished?", "{x}"), "smartgear": ("A device, like Oura ring", "can I connect my {x}?"), "tripwires": ("A plan with its time", "set a tripwire for {x}"), "together": ("Which device is low on battery?", "{x}"), "watch": ("A site or page, like example.com", "tell me when {x} changes"), "scout": ("Any topic", "scout {x} for the last month"), "news": ("News about …", "news about {x}"), "weather": ("Weather in …", "weather in {x}"),
        "swarm": ("One goal for all ten", "swarm: {x}"), "productivity": ("A new note", "take a note: {x}"), "globalmap": ("A place", "what is happening in {x}?"), "frontier": ("Ask about AI news", "what's new about {x} in AI?"),
        "core": ("Ask anything", "{x}"), "agenda": ("A question about your day", "{x}"), "threats": ("A question about security", "{x}")}
 UNIT = [(r"_(?:pct|percent)$", "%"), (r"_c$", " °C"), (r"_kmh$", " km/h"), (r"_kbps$", " KB/s"), (r"_mbps$", " Mbit/s"), (r"_gb$", " GB"), (r"_mb$", " MB"), (r"_ms$", " ms"), (r"_km$", " km"), (r"_min(?:utes)?$", " min"), (r"_s(?:ec)?$", " s"), (r"_h(?:ours)?$", " h")]
@@ -58,7 +59,7 @@ PLAIN = {"temp_c": "now", "feels_c": "feels like", "label": "place", "sky": "sky
          "ollama_running": "Ollama runs", "answers_now": "answers now", "to_choose_from": "to choose from", "brain_mode": "mode", "cloud_locked": "cloud locked", "discovered_on_lan": "found in the network", "social_unread": "unread messages", "priority_unread": "important and unread", "checks_total": "checks", "restarts_24h": "restarts in 24 h",
          "perimeter_refusals_24h": "refused in 24 h", "refusals_last_hour": "refused last hour", "intrusion_bursts_24h": "attacks in 24 h", "injections_neutralised_24h": "injections stopped", "defcon_name": "means", "rx_mbps": "receiving", "tx_mbps": "sending", "booted": "running", "entries_total": "entries", "t": "temperature", "aqi": "air index", "soc": "security desk"}
 BARE = {"detail", "recommendation", "source", "for", "date", "where", "description", "purpose", "when", "at", "label", "city", "sev_label", "type", "day", "stage", "category", "layer", "agent", "sub", "text", "role"}      # says itself what it is
-BAD, WARN, GOOD = r"critical|down|failed|refused|error|emergency|offline|red|expired", r"high|warn|medium|stopped|cancelled|elevated|moderate|degraded|stale|pending|watch|unknown", r"ok|online|good|secure|normal|active|fresh|running|ready|connected|resolved|low|info|installed"
+BAD, WARN, GOOD = r"critical|down|failed|refused|error|emergency|offline|red|expired", r"(?:not|no longer|isn't)(?: yet| currently)? (?:connected|running|ready|online|active|installed|secure|normal|ok)|high|warn|medium|stopped|cancelled|elevated|moderate|degraded|stale|pending|watch|unknown", r"ok|online|good|secure|normal|active|fresh|running|ready|connected|resolved|low|info|installed"
 
 
 def human(k: str) -> str:
@@ -279,7 +280,17 @@ async def _disaster(q):
     return [points(sorted((await q("/api/disaster")).get("items") or [], key=lambda i: -(i.get("severity") or 0)))]
 
 
-EXTRA = {"together": _together, "shared": _shared, "brief": _brief, "radar": _radar, "screens": _screens, "audio": _audio, "camera": _camera, "globalmap": _map, "disaster": _disaster}
+async def _movement(q):
+    d = await q("/api/movement")
+    p, st = d.get("patterns") or [], d.get("storms") or {}
+    if not d:
+        return []
+    return [points([{"lat": x["lat"], "lon": x["lon"], "title": x["title"], "severity": 2, "type": "aircraft"} for x in p if x.get("lat") is not None]),
+            {"t": "figures", "title": "", "items": [{"k": "patterns now", "v": str(len(p))}, {"k": "storms followed", "v": str(st.get("active", 0)) if st.get("known") else "\u2013"}, {"k": "adsb.lol requests left", "v": str((d.get("gate") or {}).get("left", "\u2013"))}]},
+            {"t": "rows", "title": "patterns", "n": len(p), "items": [{"title": x["title"], "sub": x["text"], "tag": x["sure"], "tone": "warn", "url": ""} for x in p[:20]]}]
+
+
+EXTRA = {"movement": _movement, "together": _together, "shared": _shared, "brief": _brief, "radar": _radar, "screens": _screens, "audio": _audio, "camera": _camera, "globalmap": _map, "disaster": _disaster}
 
 
 async def section(state: dict, key: str, commander: bool, q) -> dict:
@@ -287,7 +298,7 @@ async def section(state: dict, key: str, commander: bool, q) -> dict:
     out = {"ok": True, "key": key, "title": title, "agent": agent, "go": go, "as_of": time.strftime("%H:%M:%S"), "source": "", "blocks": [], "actions": more().get(key) or more().get(reader or "") or []}
     first = asyncio.create_task(EXTRA[key](q)) if key in EXTRA else None
     if reader:
-        d = await dc.read_section(state, reader, "", commander, budget=6)
+        d = await dc.read_section(state, reader, dc.PAGE if reader == "things" else "", commander, budget=6)
         if d.get("as_of"):                                    # the reader knows how old its data is
             out["as_of"] = str(d["as_of"]).removeprefix(time.strftime("%Y-%m-%d ")).replace("T", " ")[:24]
         out["source"] = "" if d.get("source") in (None, d.get("title")) else whence(str(d["source"]))

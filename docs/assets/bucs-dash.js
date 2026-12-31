@@ -22,21 +22,23 @@
     ["INTELLIGENCE", [["Mission Swarm", ["vision", "captain", "widow", "doom"], "plan my day around the weather"],
       ["AI Frontier", ["widow"], "what's new in AI this week?"], ["Model Arena", ["hulk"], "compare my models on this prompt"],
       ["Situation Brief", ["captain"], "brief me"], ["Open Intelligence", ["widow"], "what's happening in open data today?"],
-      ["News", ["widow"], "top headlines"]]],
+      ["Extraordinary Intelligence", ["vision", "thor"], "what is the weak point of my day?"], ["News", ["widow"], "top headlines"]]],
     ["SECURITY", [["DOOM Sentinel", ["doom"], "doom, what's the threat level?"], ["Threat Matrix", ["widow", "doom"], "any threats right now?"],
       ["Cyber Analyst", ["doom"], "scan my exposure"], ["Privacy Shield", ["doom"], "what is leaving my PC?"],
       ["Self-Healing", ["bob"], "is anything broken?"], ["Evolution", ["bob", "doom"], "what did the agents improve today?"]]],
     ["WORLD", [["Global Map · Google 3D", ["doom", "hawkeye"], "show me Tokyo in 3D"], ["Disaster Response", ["hawkeye", "doom"], "anything dangerous near me?"],
       ["OSINT Theatre", ["doom", "widow"], "what's moving in my region?"], ["Radar & Watch Zones", ["hawkeye"], "what's around me?"],
+      ["Tactical Analysis", ["doom", "hawkeye"], "what changed since I last looked?"], ["Movement Patterns", ["hawkeye"], "what is circling?"],
       ["Horizon · 24 h", ["captain"], "do I need an umbrella tomorrow?"], ["Truth Engine", ["vision"], "can I trust the dashboard right now?"]]],
     ["LIFE & DEVICES", [["Agenda & Inbox", ["captain", "thor"], "what's on my agenda?"], ["Travel & GPS", ["jarvis"], "where am I?"],
       ["Phone Agent", ["jarvis"], "call the pharmacy and ask if they're open"], ["Device Mesh", ["stark"], "which devices are online?"],
-      ["Fleet", ["bob"], "how are my other PCs?"], ["System Vitals", ["stark", "hawkeye"], "how is my system doing?"]]],
+      ["Fleet", ["bob"], "how are my other PCs?"], ["System Vitals", ["stark", "hawkeye"], "how is my system doing?"],
+      ["Smart Devices", ["stark"], "how do I connect my Oura ring?"], ["Everyday Things", ["stark"], "is the washing machine done?"]]],
   ];
   const secs = [];
   root.innerHTML = `
     <div class="da-dash">
-      <div class="da-dash-top"><span class="da-dot"></span><span class="da-dot"></span><span class="da-dot"></span><b>BUCS DASHBOARD</b><em>40+ LIVE SECTIONS · ONE SCREEN</em></div>
+      <div class="da-dash-top"><span class="da-dot"></span><span class="da-dot"></span><span class="da-dot"></span><b>BUCS DASHBOARD</b><em>50+ LIVE SECTIONS · ONE SCREEN</em></div>
       <div class="da-groups">${GROUPS.map(([g, items]) => `<div class="da-g"><div class="da-gh">${g}</div>${items.map(([n, ags, ask]) => {
         const i = secs.push({ n, ags, ask }) - 1;
         return `<button type="button" class="da-s" data-s="${i}" style="--c:${COL[ags[0]]}"><span>${esc(n)}</span><i>${ags.map(a => `<b style="background:${COL[a]}"></b>`).join("")}</i></button>`;

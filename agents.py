@@ -1,6 +1,7 @@
 import time
 from dataclasses import dataclass, field
 
+import rights
 from brain import Brain
 from hub import Hub
 
@@ -46,7 +47,19 @@ class Avenger:
         }
 
     async def _emit(self, event: str, **kw) -> None:
-        await self.hub.broadcast({"type": "agent", "agent": self.name, "event": event, **kw})
+        await self.hub.broadcast({"type": "agent", "agent": self.name, "event": event, **rights.tag(), **kw})
+
+    async def _keep(self, q: str, said: str, a: str) -> None:
+        """The answer into the agent's history and the memory of the team. Every signed-in device can read both, so what is the commander's own is not kept there."""
+        if rights.level():
+            return
+        self.history.append({"q": q, "a": a, "ts": time.time()})
+        # substantive answers become team knowledge for the other agents
+        if self.team_memory is not None and a and len(a) > 40 and not a.lstrip().startswith("["):
+            try:
+                await self.team_memory.write(self.name, "reply", f"{said[:70]} → {a[:130]}")
+            except Exception:
+                pass
 
     async def set_status(self, status: str, note: str = "") -> None:
         self.status = status
@@ -54,6 +67,7 @@ class Avenger:
         if status == "idle":
             self.current_task = "—"
         elif note:
+            note = "a question of the commander" if rights.level() else note
             self.current_task = note[:60]
         await self._emit("status", status=status, note=note,
                          task=self.current_task, confidence=self.confidence)
@@ -97,6 +111,10 @@ class Avenger:
             return ""
 
     async def handle(self, prompt: str) -> str:
+        with rights.reading():
+            return await self._handle(prompt)
+
+    async def _handle(self, prompt: str) -> str:
         await self.set_status("thinking", note=prompt[:80])
         # cross-agent shared memory: prefix what OTHER agents recently learned
         # so replies build on the team's live knowledge, not a blank slate
@@ -115,16 +133,8 @@ class Avenger:
             pass
         reply = await self.brain.think(ctx + prompt, system=self.system_prompt,
                                        agent=self.name, fast=True)
-        self.history.append({"q": prompt, "a": reply, "ts": time.time()})
         self.actions_completed += 1
-        # substantive answers become team knowledge for the other agents
-        if (self.team_memory is not None and reply and len(reply) > 40
-                and not reply.lstrip().startswith("[")):
-            try:
-                await self.team_memory.write(
-                    self.name, "reply", f"{prompt[:70]} → {reply[:130]}")
-            except Exception:
-                pass
+        await self._keep(prompt, prompt, reply)
         # rolling confidence: error markers dent it, clean replies restore it
         if reply.lstrip().startswith("["):
             self.confidence = max(40, self.confidence - 8)
@@ -163,14 +173,8 @@ class Avenger:
                     await on_delta(reply)
         finally:
             await self.set_status("idle")
-        self.history.append({"q": prompt, "a": reply, "ts": time.time()})
         self.actions_completed += 1
-        if (self.team_memory is not None and reply and len(reply) > 40
-                and not reply.lstrip().startswith("[")):
-            try:
-                await self.team_memory.write(self.name, "reply", f"{prompt[:70]} → {reply[:130]}")
-            except Exception:
-                pass
+        await self._keep(prompt, prompt, reply)
         self.confidence = (max(40, self.confidence - 8) if reply.lstrip().startswith("[")
                            else min(99, self.confidence + 2))
         await self._emit("reply", q=prompt[:140], a=reply[:400])

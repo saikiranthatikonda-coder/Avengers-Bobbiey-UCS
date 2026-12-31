@@ -6,6 +6,7 @@ AI and no internet: "turn off the kitchen lights", "dim the lamp to 30 percent",
 
 * What happened is what Home Assistant reports back, not what was asked for: BUCS waits for the new state before it says so.
 * Unlocking, opening doors, garages and valves, sirens, scripts and automations ask the operator first, every time.
+* What the name says is a heater, an iron or a cooker goes OFF only; gas and medical devices are only read (devicesafe.py has the words).
 * "Everything off" means lights, fans and media players. It never means a freezer behind a smart plug.
 """
 
@@ -43,6 +44,7 @@ def words(s: str) -> list[str]:
 
 def risky(entity_id: str, service: str, attrs: dict | None = None) -> str | None:
     """Why the operator is asked first, or None."""
+    import devicesafe
     d = entity_id.split(".")[0]
     if service == "unlock" or d == "lock" and service == "toggle":
         return "it unlocks something"
@@ -53,7 +55,39 @@ def risky(entity_id: str, service: str, attrs: dict | None = None) -> str | None
         return "it sounds a siren"
     if d in ("script", "automation"):
         return "it can do many things at once"
+    k = _behind(entity_id, attrs)
+    if k and (d == "scene" or k == "geyser" and service != "turn_off"):
+        return f"it may switch {devicesafe.LOADS[k][0]}" if d == "scene" else devicesafe.WHY_ASK[k]
     return None
+
+
+def _behind(entity_id: str, attrs: dict | None = None) -> str:
+    """What the name in Home Assistant says is behind a switch: "iron", "heater", "gas" … or "". A lamp, a television, a door and a blind are what they are: an "Iron gate" is no iron."""
+    import devicesafe
+    if entity_id.split(".")[0] in ("light", "media_player", "cover", "lock", "vacuum"):
+        return ""
+    return devicesafe.load_by_name(str((attrs or {}).get("friendly_name") or "")) or devicesafe.load_by_name(entity_id.partition(".")[2])
+
+
+def refused(entity_id: str, service: str, attrs: dict | None = None, data: dict | None = None) -> str | None:
+    """Why BUCS does not do this at all, or None: the rule of devicesafe.LOADS for what comes through Home Assistant."""
+    import devicesafe
+    d, name, k = entity_id.split(".")[0], str((attrs or {}).get("friendly_name") or entity_id), _behind(entity_id, attrs)
+    if d in ("scene", "script", "automation"):                # they can do many things, "off" too: risky() asks
+        return None
+    what, rule = devicesafe.LOADS[k]
+    if rule == "read":
+        return f"By its name, {name} is {what}. BUCS only shows it and never switches it. If it is something else, change its name and its entity ID in Home Assistant."
+    off = service == "turn_off" or service == "set_hvac_mode" and (data or {}).get("hvac_mode") == "off"
+    if rule == "off" and not off and not (d == "button" and re.search(r"\b(?:off|stop)\b", re.sub(r"[_.]", " ", f"{name} {entity_id}"), re.I)):
+        return f"By its name, {name} is {what}. It can be switched off from here, but on only by hand, with somebody beside it. If it is something else, change its name and its entity ID in Home Assistant."
+    return None
+
+
+def attrs_of(dev: dict, entity_id: str) -> dict:
+    """What Home Assistant told about this thing, when the open connection has it."""
+    h = (HOMES.get(str(dev.get("id"))) or (None,))[0]
+    return ((h.states.get(entity_id) if h else None) or {}).get("a") or {}
 
 
 class Home:
@@ -259,6 +293,8 @@ class Home:
     # ── doing ──
     async def call(self, eid: str, service: str, data: dict | None = None) -> dict:
         """One checked command; waits up to 3 s for Home Assistant to report the new state."""
+        if no := refused(eid, service, (self.states.get(eid) or {}).get("a"), data):
+            raise ValueError(no)
         _, path, body = devices.ha_service_call(eid, service, data or {})
         domain, body = path.split("/")[3], {k: v for k, v in body.items() if k != "entity_id"}
         before, t0 = self.changes, time.perf_counter()
@@ -356,7 +392,7 @@ async def do(home: Home, calls: list) -> str:
     good = [r for r in res if isinstance(r, dict)]
     bad = [r for r in res if not isinstance(r, dict)]
     if not good:
-        return f"Home Assistant refused: {bad[0]}."
+        return str(bad[0]) if str(bad[0]).startswith("By its name, ") else f"Home Assistant refused: {bad[0]}."
     sure = [r for r in good if r["confirmed"] or r["already"]]
     out = home.say(good[0]["entity_id"], "already " if good[0]["already"] else "") + "." if len(good) == 1 else f"Done, {len(good)} things."
     if len(sure) < len(good) and calls[0][1] not in ("trigger", "press") and not calls[0][0].startswith(("scene.", "script.")):
@@ -381,20 +417,24 @@ async def intent(state: dict, text: str, low: str) -> dict | None:
         return {"say": u["answer"]}
     if (state.get("rbac") or {}).get("role") != "commander":
         return {"say": "Only the commander can control the home."}
-    calls = u["calls"]
+    no = {e: r for e, s, x in u["calls"] if (r := refused(e, s, home.states.get(e, {}).get("a"), x))}
+    calls = [c for c in u["calls"] if c[0] not in no]
+    if not calls:
+        return {"say": next(iter(no.values()))}
+    left = " " + " ".join(no.values()) if no else ""
     why = next((r for e, s, _ in calls if (r := risky(e, s, home.states.get(e, {}).get("a")))), None)
     if why:
         import autopilot
         import secrets
         d = describe(home, calls)
         if autopilot.skips(state, "home", d, "voice"):       # AUTOPILOT with PAY & UNLOCK
-            return {"say": await do(home, calls)}
+            return {"say": await do(home, calls) + left}
         state["talk_pending"] = {"id": secrets.token_hex(4), "name": "home_control", "args": {"calls": [list(c) for c in calls]}, "desc": d, "why": why,
                                  "ts": time.time(), "agent": "jarvis", "host": True, "source": "voice", "plain": True}
         if state.get("hub"):
             await state["hub"].broadcast({"type": "talk", "event": "ask", "desc": d, "why": why})
-        return {"say": f"Shall I {d}? Say yes or no."}
-    return {"say": await do(home, calls)}
+        return {"say": f"Shall I {d}? Say yes or no.{left}"}
+    return {"say": await do(home, calls) + left}
 
 
 # ── feature module ───────────────────────────────────────────────────────────
@@ -433,7 +473,12 @@ def build_router(ctx) -> APIRouter:
         h = HOMES[d.home][0] if d.home in HOMES else first()
         if h is None or not h.connected or d.entity_id not in h.states:
             return JSONResponse({"ok": False, "error": "Home Assistant is not connected, or it does not know that device"}, status_code=409)
-        why = risky(d.entity_id, d.service, h.states[d.entity_id]["a"])
+        s = h.states[d.entity_id]
+        if d.service == "toggle" and s["s"] in ON and _behind(d.entity_id, s["a"]):          # the switch on the page: off is always allowed, and it must never come out as "on"
+            d.service = "turn_off"
+        if no := refused(d.entity_id, d.service, s["a"], d.data):
+            return JSONResponse({"ok": False, "error": no}, status_code=409)
+        why = risky(d.entity_id, d.service, s["a"])
         if why and not d.sure:
             return JSONResponse({"ok": False, "ask": True, "error": why, "question": f"Really {describe(h, [(d.entity_id, d.service)])}?"}, status_code=409)
         try:

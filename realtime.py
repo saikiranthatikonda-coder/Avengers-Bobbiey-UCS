@@ -56,6 +56,14 @@ def speakable(text: str) -> str:
     for pat, rep in _MD:
         text = pat.sub(rep, text)
     return text.strip(" ,")
+
+
+class Kept(tuple):
+    """A turn of the conversation: (question, answer, agent). private: only the commander may hear it again (rights.mark).
+    here: no later prompt gets it, because BUCS answered it without a model, or because it follows from such a turn already."""
+    private, here = "", False
+
+
 SPOKEN_SOURCES = {"voice", "clap", "text", "ui"}
 # sources whose operator is physically at the host (the microphone / clap detector is on this PC)
 HOST_SOURCES = {"voice", "clap"}
@@ -84,6 +92,8 @@ class Command:
     speak: bool = False                  # replies to this command are spoken
     dev: tuple = ("", "")                # which device asked: (id, name) of a phone, ("", "") = this PC (rights.ORIGIN)
     answer: tuple | None = None          # (question, yes): a press on YES or NO of exactly this waiting question (sidekick.py)
+    private: str = ""                    # what it says is the commander's own: rights.OWN or rights.HERE (rights.mark)
+    follows: bool = False                # its prompt held such an answer (_said_before)
     note: str = ""                       # what happened just before (an approved step), for the agent only
     tools: list = field(default_factory=list)
     task: asyncio.Task | None = None
@@ -94,10 +104,10 @@ class Command:
         self.marks.setdefault(key, ms)
         return ms
 
-    def public(self) -> dict:
-        return {"id": self.id, "text": self.text[:200], "source": self.source, "stage": self.stage,
+    def public(self, shown: bool = True) -> dict:
+        return {"id": self.id, "text": self.text[:200] if shown else "", "source": self.source, "stage": self.stage,
                 "agent": self.handled_by or self.agent, "path": self.path, "intent": self.intent,
-                "reply": self.reply[:600], "error": self.error, "marks": self.marks, "ts": self.wall}
+                "reply": self.reply[:600] if shown else "", "error": self.error if shown else "", "marks": self.marks, "ts": self.wall}
 
 
 class SentenceChunker:
@@ -220,9 +230,10 @@ class Engine:
                 return None
             k = p * (len(xs) - 1); lo = int(k); hi = min(lo + 1, len(xs) - 1)
             return round(xs[lo] + (xs[hi] - xs[lo]) * (k - lo), 1)
+        seen = lambda c: c.public(rights.hears(self.state, c.private))      # noqa: E731
         return {
-            "active": [c.public() for c in self.active.values()],
-            "recent": [c.public() for c in list(self.recent)[-15:]][::-1],
+            "active": [seen(c) for c in self.active.values()],
+            "recent": [seen(c) for c in list(self.recent)[-15:]][::-1],
             "latency": {p: {"n": len(v), "p50_ms": pct(v, 0.5), "p95_ms": pct(v, 0.95)}
                         for p, v in self.latency.items()},
             "first_token_p50_ms": pct(self.first_token, 0.5),
@@ -236,6 +247,8 @@ class Engine:
     async def _run(self, cmd: Command, speak: bool, on_done) -> None:
         CURRENT_CMD.set(cmd)                                   # task-local: this command only
         try:
+            if rights.words(cmd.text, self.state):
+                rights.mark(self.state)
             await self._emit(cmd, "received")
             await self._emit(cmd, "ack")                       # instant visual acknowledgement
             if not cmd.text:
@@ -307,6 +320,7 @@ class Engine:
     async def _fast(self, cmd: Command, res: dict, speak: bool) -> None:
         cmd.path, cmd.intent = "fast", res.get("intent", "")
         self.totals["fast"] += 1
+        rights.mark(self.state, res.get("private"))            # a body reading, a plan, a file: before the first word of it leaves
         agent = cmd.agent if cmd.agent and not res.get("agent") else (res.get("agent") or cmd.agent or "jarvis")
         cmd.handled_by = agent
         await self._emit(cmd, "routed", route="fast", intent=cmd.intent)
@@ -328,7 +342,7 @@ class Engine:
             res.setdefault("action", {})["ok"] = cmd.acted = bool(out.get("ok"))
         if res.get("action"):
             await self._audit(f"action.{res['action'].get('name', 'unknown')}",
-                              f"{cmd.source}: {cmd.text[:80]} → {'ok' if res['action'].get('ok', True) else 'failed'}")
+                              f"{cmd.source}: {'(private)' if cmd.private else cmd.text[:80]} → {'ok' if res['action'].get('ok', True) else 'failed'}")
         import acts
         acts.note(self.state, res.get("action"), cmd.text)     # v10.3: from now on "it" is what was just opened
         for msg in res.get("ui") or []:
@@ -367,11 +381,10 @@ class Engine:
         elif cmd.note:
             prompt = ACTION_HONESTY + cmd.note + cmd.text
         if not cmd.host:
-            import rights
             prompt = f"[Asked from a device that may only see and ask. You can't act on the PC for it. If it wants something done there, say this: {rights.CONTROL}] " + prompt
         if cmd.source in ("voice", "clap") or (self.conversation_mode() and cmd.source != "api"):
             prompt = SPOKEN_STYLE + prompt
-        prompt = talk.history(self.context) + prompt
+        prompt = talk.history(self._said_before(cmd)) + prompt
         try:
             import skills                                      # v10.4: "use the meeting notes skill: …"
             how = skills.get(self.state).note(cmd.text)
@@ -447,6 +460,16 @@ class Engine:
         self.totals["llm"] += 1
 
     # ── helpers ───────────────────────────────────────────────────
+    def _said_before(self, cmd: Command) -> list:
+        """The conversation for the next prompt. What is the commander's own goes along once, for the question right after it, and then that answer is his own, too.
+        Not longer: otherwise every later answer would be, and a phone that may only ask would hear of his plan in one of them."""
+        turns = list(self.context)
+        last = next((c for c in turns[-1:] if getattr(c, "private", "") and not c.here and rights.hears(self.state, c.private)), None)
+        if last is not None:
+            rights.mark(self.state, last.private)
+            cmd.follows = True
+        return [c for c in turns if not getattr(c, "private", "") or c is last]
+
     def _custom_member(self, cmd: Command):
         """The custom team member this command is for, or None. Resolves "<name>, …" through
         state["agent_resolver"] (set by customagents.py) when no agent was targeted."""
@@ -520,7 +543,7 @@ class Engine:
         if self.hub:
             await self.hub.broadcast({"type": "cmd", "id": cmd.id, "stage": stage, "t_ms": ms,
                                       "source": cmd.source, "text": cmd.text[:200],
-                                      "agent": cmd.handled_by or cmd.agent, **kw})
+                                      "agent": cmd.handled_by or cmd.agent, **({"private": cmd.private} if cmd.private else {}), **kw})
 
     async def _finish(self, cmd: Command, stage: str) -> None:
         total = cmd.mark("total_ms")
@@ -531,7 +554,9 @@ class Engine:
             if "first_speech_ms" in cmd.marks:
                 self.first_speech.append(cmd.marks["first_speech_ms"])
             if cmd.reply and cmd.path != "control":
-                self.context.append((cmd.text, cmd.reply, cmd.handled_by))
+                turn = Kept((cmd.text, cmd.reply, cmd.handled_by))
+                turn.private, turn.here = cmd.private, bool(cmd.private) and (cmd.path == "fast" or cmd.follows)
+                self.context.append(turn)
         await self._emit(cmd, stage, reply=cmd.reply[:600], path=cmd.path, intent=cmd.intent,
                          marks=cmd.marks, error=cmd.error, **({} if cmd.acted is None else {"acted": cmd.acted}))
         self.active.pop(cmd.id, None)

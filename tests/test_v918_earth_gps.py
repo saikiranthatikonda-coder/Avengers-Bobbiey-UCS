@@ -152,7 +152,7 @@ class Website(unittest.TestCase):
     def test_dashboard_first_message_and_visual(self):
         self.assertIn('id="dashboard"', self.html)
         self.assertIn('id="dash-agents"', self.html)
-        self.assertIn("A live command dashboard with 40+ sections", self.html)
+        self.assertIn("A live command dashboard with 50+ sections", self.html)
         self.assertRegex(self.html, r'href="#dashboard">.*?Dashboard</a>')
         js = read("docs/assets/bucs-dash.js")
         self.assertNotIn("Math.random", js)

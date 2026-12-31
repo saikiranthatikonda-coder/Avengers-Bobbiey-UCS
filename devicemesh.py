@@ -458,7 +458,7 @@ class Mesh:
             if d["kind"] in ("cast", "dlna"):
                 fn = "control"
             out.append({"id": "dev:" + d["id"], "function": fn, "name": d.get("name") or p.get("label"), "kind": p.get("label"),
-                        "online": st.get("online"), "detail": st.get("detail") or "", "at": st.get("at") or st.get("checked_at")})
+                        "online": st.get("online"), "detail": st.get("detail") or "", "at": st.get("at") or st.get("checked_at") or st.get("checked")})
         fl = self.state.get("fleet")
         try:
             nodes = fl.snapshot().get("nodes", []) if fl else []

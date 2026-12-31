@@ -28,6 +28,8 @@ import time
 import uuid
 from pathlib import Path
 
+import rights
+
 STEP_TYPES = ("agent", "tool", "condition", "approval", "notify")
 OPS = ("contains", "not_contains", "equals", "gt", "lt", "exists", "empty")
 MAX_STEPS_EXEC = 60
@@ -302,7 +304,9 @@ class Studio:
             try:
                 q = prompt or a.get("heartbeat") or "Report your status."
                 self._log(run, f"prompt: {q[:300]}")
-                res = await self.ask(q, a, a.get("policy"))
+                with rights.reading() as read:
+                    res = await self.ask(q, a, a.get("policy"))
+                run["private"] = read.private
                 for s in res.get("steps") or []:
                     self._log(run, f"tool {s['tool']} → {'ok' if s['ok'] else s.get('error')}", tier=s.get("tier"))
                 d = res.get("decision") or {}
@@ -333,6 +337,10 @@ class Studio:
         return {"ok": True, "run": run}
 
     async def _exec(self, run: dict) -> None:
+        with rights.reading(run.get("private") or "") as read:            # it may go on after an approval
+            await self._steps(run, read)
+
+    async def _steps(self, run: dict, read) -> None:
         w = self.workflows.get(run["ref"])
         if w is None:
             run["status"] = "failed"
@@ -399,7 +407,7 @@ class Studio:
                     if self.notify:
                         await self.notify(f"{run['name']}: {msg}")
                     self._log(run, f"notified: {msg[:300]}", s["id"])
-                run["pc"] = nxt
+                run["pc"], run["private"] = nxt, read.private
                 self._save("runs")
             run["status"] = "done"
             run["output"] = str(vars.get("last", ""))[:4000]
@@ -410,6 +418,7 @@ class Studio:
             run["status"] = "failed"
             self._log(run, f"error: {e}")
         finally:
+            run["private"] = read.private
             if run["status"] != "waiting_approval":
                 run["ended"] = time.time()
             self._save("runs")
@@ -465,8 +474,8 @@ class Studio:
             self._save("schedule")
         return fired
 
-    def snapshot(self) -> dict:
+    def snapshot(self, shown=lambda run: True) -> dict:
         return {"agents": list(self.agents.values()), "workflows": list(self.workflows.values()),
                 "runs": [{k: r[k] for k in ("id", "kind", "ref", "name", "trigger", "status", "started", "ended",
-                                             "approval_id")} | {"output": (r.get("output") or "")[:300],
+                                             "approval_id")} | {"output": (r.get("output") or "")[:300] if shown(r) else "",
                                                                 "steps": len(r["log"])} for r in self.runs[:40]]}

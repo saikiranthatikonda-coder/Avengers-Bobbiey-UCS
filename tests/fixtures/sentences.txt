@@ -404,3 +404,77 @@ AI/devices|open youtube on the tv
 AI/devices|volume up on the tv
 AI/devices|print a test page
 AI/devices|make the bedroom tv louder
+movement|any movement patterns?
+movement|movement patterns
+movement|what is circling?
+dashboard/ui|open movement patterns
+AI|why do storm paths curve to the right?
+AI|what is a movement pattern in design?
+AI|which storms are moving, and where to?
+AI|write a poem about the movement of ships
+tactical|tactical analysis
+tactical|give me a tactical report
+tactical|what changed since I last looked?
+tactical|What’s changed since my last look
+tactical|what matters most right now?
+AI|what are my options?
+AI|what is my next move?
+tactical|what are my tactical options?
+tactical|what is my next tactical move?
+tripwire|set a tripwire for the site visit tomorrow 3 to 6 pm
+tripwire|tripwire: video call at 4 pm
+tripwire|arm the tripwires
+tripwire|list my tripwires
+tripwire|do my assumptions still hold?
+AI|what is a tripwire?
+AI|explain tactical analysis in football
+AI|what are my options for a phone plan?
+AI|what changed in Python 3.13?
+intelligence|what are the odds it stays dry tomorrow from 5 to 8 pm in Pune
+intelligence|how likely is it that it rains tonight
+intelligence|what breaks my day
+intelligence|run a premortem for tomorrow
+intelligence|what is unusual right now
+intelligence|find the solar invoice in my files
+intelligence|which of my files mentions the boiler
+intelligence|I predict the parcel arrives with 70% by Friday
+intelligence|how good are your predictions
+intelligence|check the last swarm answer
+intelligence|rival explanations for the slow internet
+AI|what are the odds of winning the election
+AI|find me a hotel in Goa
+AI|what is unusual about black holes
+AI/things|is the washing machine finished?
+AI/things|is the washing machine still running?
+AI/things|how long will the washing machine take?
+AI/things|how much power is the washing machine using?
+AI/things|when did I last clean the AC filter?
+AI/things|I cleaned the AC filter
+AI/things|the electricity meter is at 4512.3
+AI/things|set the bedroom AC to 23 degrees
+AI/things|turn off the bedroom AC
+AI/things|mute on the hall TV
+AI/things|is the fridge still under warranty?
+AI/things|what is due at home?
+intelligence|what are the odds of rain in Goa tomorrow
+intelligence|what are the odds of rain tomorrow evening from 6 to 9
+intelligence|what are the odds of rain tonight at 11
+intelligence|find the solar invoice in my files please
+tripwire|arm the tripwires please
+tripwire|set a tripwire for the picnic on 5 January from 10 to 2 pm
+tactical|tactical analysis please
+AI|how to say please in Telugu
+AI|can you use my phone as a camera?
+audio|can you use my speakers
+weather|can you read the weather
+AI|how do I connect a monitor
+AI|does bucs work with google
+AI|does bucs work with android
+AI|how do I connect my iphone
+AI/weather|what are the odds of rain in Goa the day after tomorrow
+AI|is that normal for me?
+AI|next move
+AI|is the market open
+AI|is the report done
+AI|when did I last call Asha
+AI|write a poem about the washing machine

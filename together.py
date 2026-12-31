@@ -369,9 +369,9 @@ def tasks(state: dict, who: str, full: bool) -> dict:
         if w.get("ended") is not None:
             continue
         by = _by(state, dev[w["id"]]) if w["id"] in dev else {"id": "", "name": ""}      # AI CORE and add-ons do not say who started them
-        run.append({"id": f"cu:{t['id']}" if w["id"] == "cu" else f"swarm:{sw.runs[0].get('id', '')}" if w["id"] == "swarm" else w["id"], "kind": w["kind"], "title": w["title"], "state": w["state"], "line": w["line"],
+        run.append({"id": f"cu:{t['id']}" if w["id"] == "cu" else f"swarm:{sw.runs[0].get('id', '')}" if w["id"] == "swarm" else w["id"], "kind": w["kind"], "title": w["title"], "private": w.get("private", ""), "state": w["state"], "line": w["line"],
                     **{k: w[k] for k in ("n", "max", "pct") if w.get(k) is not None}, "from": by, "started": w["started"], "can": ["stop"] if w["kind"] in ("SCREEN", "BROWSER", "SWARM", "ANSWER") else []})
-    done = [{"id": c.id, "kind": "ANSWER", "title": c.text[:200], "ok": c.stage == "done", "line": (c.reply or c.error or "")[:240], "agent": c.handled_by or c.agent or "", "from": _by(state, getattr(c, "dev", None)), "ended": c.wall}
+    done = [{"id": c.id, "kind": "ANSWER", "title": connection.said(state, c), "ok": c.stage == "done", "line": (c.reply or c.error or "")[:240] if rights.hears(state, getattr(c, "private", "")) else "", "private": getattr(c, "private", ""), "agent": c.handled_by or c.agent or "", "from": _by(state, getattr(c, "dev", None)), "ended": c.wall}
             for c in list(getattr(eng, "recent", []))[::-1] if c.text][:14]
     if t and t.get("ended"):
         done.append({"id": f"cu:{t['id']}", "kind": "SCREEN", "title": t["task"][:200], "ok": t["status"] in ("done", "completed"), "line": (t["summary"] or t["error"] or "")[:240], "agent": "stark", "from": _by(state, t.get("dev")), "ended": t["ended"]})

@@ -346,6 +346,9 @@ def stop_everything(state) -> list[str]:
     if sw is not None and hasattr(sw, "stop") and sw.stop():
         out.append("the agent mission")
     n = studio.stop() if hasattr(studio, "stop") else 0
+    fi = state.get("finder")
+    if fi is not None and fi.stop():
+        out.append("reading your files")
     return out + ([f"{n} agent run{'s' if n > 1 else ''}"] if n else [])
 
 
@@ -411,14 +414,21 @@ def describe(name: str, a: dict) -> str:
     return f"run {name.replace('_', ' ')} with " + ", ".join(f"{k} {str(v)[:120]}" for k, v in a.items())
 
 
+def _private(state, name: str, a: dict) -> bool:
+    """Do the arguments themselves say what is the commander's own, such as a plan?"""
+    return name in rights.OWN_TOOLS or name == "bucs_command" and rights.words(str(a.get("command") or ""), state)
+
+
 async def _ask(t: Turn, name: str, args: dict, why: str) -> dict:
     d = describe(name, args)
-    t.state["talk_pending"] = {"id": secrets.token_hex(4), "name": name, "args": args, "desc": d[:500], "why": why, "ts": time.time(),
+    if _private(t.state, name, args):
+        rights.mark(t.state)
+    t.state["talk_pending"] = {**rights.tag(), "id": secrets.token_hex(4), "name": name, "args": args, "desc": d[:500], "why": why, "ts": time.time(),
                                "agent": t.agent, "host": t.host, "source": getattr(t.cmd, "source", "text")}
     t.asked = True
     hub = t.state.get("hub")
     if hub:
-        await hub.broadcast({"type": "talk", "event": "ask", "desc": d[:500], "why": why})
+        await hub.broadcast({"type": "talk", "event": "ask", "desc": d[:500], "why": why, **rights.tag()})
     eng = t.state.get("engine")
     if eng is not None and getattr(t.cmd, "speak", False):
         await eng._say(f"Shall I {d[:220].rstrip('.')}? Say yes or no.", t.cmd)
@@ -455,6 +465,9 @@ async def _bucs_command(state: dict, text: str) -> dict:
     res = await intents.match(state, text)
     if not res:
         return {"error": "BUCS has no command like that. Say so, or use another tool."}
+    if res.get("no_ai"):                                         # readings of the body, what is usual, files: the sections promise that no model gets them this way
+        return {"error": "BUCS tells this itself and gives it to no model. Ask the operator to say it to BUCS directly."}
+    rights.mark(state, res.get("private"))
     say = res.get("say")
     if res.get("slow") and res.get("run"):
         async def progress(_m):
@@ -486,7 +499,10 @@ def _free(t: Turn, name: str, a: dict, tier: str = "") -> bool:
     import autopilot
     if not t.host:
         return False
-    return autopilot.skips(t.state, "home" if name in ("device_control", "home_control") and tier == "destructive" else "tool", describe(name, a), "talk")
+    free = autopilot.skips(t.state, "home" if name in ("device_control", "home_control") and tier == "destructive" else "tool", describe(name, a), "talk")
+    if free and _private(t.state, name, a):
+        autopilot.get(t.state)["last"] = rights.VEILED           # every signed-in device can read it
+    return free
 
 
 def _told_by_devices(out: dict) -> bool:
@@ -612,8 +628,11 @@ async def on_operator(state: dict, cmd) -> dict | None:
 
 async def settle(state: dict, p: dict, yes: bool) -> dict:
     ctx = state.get("talk_ctx") or {}
+    rights.mark(state, p.get("private"))
     if ctx.get("audit"):
-        await ctx["audit"]("talk.approved" if yes else "talk.declined", p["desc"][:200])
+        await ctx["audit"]("talk.approved" if yes else "talk.declined", rights.VEILED if p.get("private") else p["desc"][:200])
+    if not rights.hears(state, p.get("private")):                # a NO is taken from everybody, but it does not tell them what was asked
+        p = {**p, "desc": rights.VEILED}
     if state.get("hub"):
         await state["hub"].broadcast({"type": "talk", "event": "answered", "yes": yes})
     # the operator's own plain sentence, or no AI to put it into words: what happened is the whole answer
@@ -764,7 +783,7 @@ def build_router(ctx) -> APIRouter:
     @r.get("/api/talk")
     async def talk_state():
         p = st.get("talk_pending")
-        return {"ok": True, "pending": {"id": p["id"], "desc": p["desc"], "why": p["why"]} if p and time.time() - p["ts"] < PENDING_S else None,
+        return {"ok": True, "pending": {"id": p["id"], "desc": p["desc"] if rights.hears(st, p.get("private")) else rights.VEILED, "why": p["why"]} if p and time.time() - p["ts"] < PENDING_S else None,
                 "live_control": live(st), "computer": cu_status(st).get("status")}
 
     return r

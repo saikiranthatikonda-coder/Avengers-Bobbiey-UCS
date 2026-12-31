@@ -433,7 +433,7 @@ class Rights(unittest.TestCase):
                     r = self.said(q, **w)
                 self.assertFalse(r and r.get("do"), q)
                 if r and r.get("run"):
-                    self.assertRegex(r["action"]["name"], r"^(?:network\.speedtest|note\.add|scout\.run|lens\.sweep)$", q)
+                    self.assertRegex(r["action"]["name"], r"^(?:network\.speedtest|note\.add|scout\.run|lens\.sweep|tactical\.report|odds\.ask|smartgear\.way)$", q)
                 self.assertEqual(ask["res"]["say"], "x")
         import rights
         self.assertFalse(set(ran) & rights.ACTING - rights.STOPS)
@@ -488,8 +488,8 @@ class Rights(unittest.TestCase):
         self.assertGreater(len(paths), 250)
         free = {p for p in paths if rights.may(re.sub(r"\{\w+\}", "x", p))}
         self.assertEqual(free, {"/api/" + p for p in ("command", "command/cancel", "ask", "quote", "knowledge/ask", "lens", "lens/sweep", "connection/stop", "connection/explain", "sidekick/stop", "hyperdrive/stop", "swarm/stop", "computeruse/control",
-                                                      "agentos/chat", "agentos/approvals/{aid}", "notes", "notes/{note_id}", "notes/reorder", "tasks", "tasks/{tid}", "tasks/reorder", "mobile/ask", "mobile/claim", "mobile/beat", "mobile/ringing",
-                                                      "auth/login", "auth/logout", "brief/now", "news/refresh", "disaster/refresh", "openintel/refresh", "livefacts/sources", "scout/run", "system/update/check", "vision/analyze", "presence", "together/ask", "together/tasks/stop")})
+                                                      "agentos/chat", "agentos/approvals/{aid}", "notes", "notes/{note_id}", "notes/reorder", "tasks", "tasks/{tid}", "tasks/reorder", "mobile/ask", "mobile/claim", "mobile/beat", "mobile/ringing", "mobile/push",
+                                                      "auth/login", "auth/logout", "brief/now", "news/refresh", "disaster/refresh", "openintel/refresh", "livefacts/sources", "scout/run", "system/update/check", "vision/analyze", "presence", "healthlink/phone", "together/ask", "together/tasks/stop")})
         self.assertFalse(rights.may("/api/command/../system/shutdown") or rights.may("/api/notes/a/b") or rights.may("/api/dev/ship"))
 
 

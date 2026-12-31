@@ -2,44 +2,82 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"/>
 <title>BUCS · Unified Command System</title>
-<meta name="theme-color" content="#02060d"/>
+<meta name="theme-color" content="#02060d"/><meta name="format-detection" content="telephone=no"/>
 <meta name="mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/><meta name="apple-mobile-web-app-title" content="BUCS"/>
 <link rel="manifest" href="/static/bucs.webmanifest"/><link rel="apple-touch-icon" href="/static/icons/bucs-180.png"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/mobile.css?v=10.9.0"/>
-<link rel="stylesheet" href="/static/orchestra.css?v=10.9.0"/>
-<link rel="stylesheet" href="/static/swarm.css?v=10.9.0"/>
+<link rel="stylesheet" href="/static/orchestra.css?v=11.0.0"/>
+<link rel="stylesheet" href="/static/swarm.css?v=11.0.0"/>
+<link rel="stylesheet" href="/static/mobile.css?v=11.0.0"/>
 </head>
 <body>
-<header class="mb-top"><div><b>BUCS</b><span>STARK INDUSTRIES × BOBBIEY</span></div><i id="mb-link" data-on="0">CONNECTING</i><button type="button" id="mb-stop" class="mb-stop">■ STOP</button></header>
-<main>
-  <section id="tab-talk" class="mb-tab on">
-    <button type="button" class="mb-orb" id="mb-orb" aria-label="Hold and speak"><canvas id="mb-cv" width="420" height="420"></canvas></button>
-    <p class="mb-who" id="mb-who">JARVIS</p><p class="mb-say" id="mb-say">Hold the orb and speak, or write below.</p>
-    <div class="mb-ask" id="mb-need" hidden></div>
-    <div class="mb-chat" id="mb-chat" aria-live="polite"></div>
-    <div class="mb-quick" id="mb-quick"></div>
+<header class="mb-top"><div><b>BUCS</b><span>STARK INDUSTRIES × BOBBIEY</span></div><i id="mb-link" data-on="0">CONNECTING</i><button type="button" id="mb-stop" class="mb-stop">STOP</button></header>
+<main id="mb-main">
+  <div class="mb-ask" id="mb-need" role="alert" hidden></div>
+
+  <section id="tab-talk" class="mb-tab on" aria-label="Talk">
+    <div class="mb-face"><button type="button" class="mb-orb" id="mb-orb" aria-label="Speak: hold, or tap once and tap again when done"><canvas id="mb-cv" width="420" height="420"></canvas></button>
+      <p class="mb-who" id="mb-who">JARVIS</p><p class="mb-say" id="mb-say">Hold the orb and speak, or write below.</p></div>
+    <div class="mb-talk"><div class="mb-chat" id="mb-chat" aria-live="polite"></div><div class="mb-quick" id="mb-quick"></div></div>
   </section>
-  <section id="tab-army" class="mb-tab"><div id="swarm-mount"></div></section>
-  <section id="tab-live" class="mb-tab"><h1>LIVE</h1><div class="mb-cards" id="mb-cards"></div></section>
-  <section id="tab-power" class="mb-tab"><h1>POWER</h1><div id="mb-power"></div></section>
-  <section id="tab-all" class="mb-tab"><h1>EVERY SECTION</h1><input id="mb-find" type="search" placeholder="Find a section" aria-label="Find a section" autocomplete="off"/><div class="mb-grid" id="mb-grid"></div></section>
+
+  <section id="tab-sections" class="mb-tab" aria-label="Sections">
+    <div id="mb-list">
+      <div class="mb-cards" id="mb-now"></div>
+      <div id="mb-alerts"></div>
+      <input id="mb-find" type="search" placeholder="Find a section" aria-label="Find a section" autocomplete="off" enterkeyhint="search"/>
+      <div id="mb-grid"></div>
+    </div>
+    <div id="mb-one" hidden></div>
+  </section>
+
+  <section id="tab-army" class="mb-tab" aria-label="Agent Army"><h1>AGENT ARMY</h1><p class="mb-dim">Press an agent to talk to it.</p><div id="mb-army"></div><div id="swarm-mount"></div></section>
+
+  <section id="tab-phone" class="mb-tab" aria-label="This phone">
+    <article class="mb-c wide" id="mb-push"></article>
+    <article class="mb-c wide" id="mb-got" hidden></article>
+    <article class="mb-c wide" id="mb-send">
+      <small>SEND TO MY DEVICES</small><p class="mb-dim" id="tr-why" hidden></p>
+      <div id="tr-form"><div class="mb-chips" id="tr-to" role="group" aria-label="Where it goes"></div>
+        <textarea id="tr-text" rows="2" maxlength="20000" placeholder="A text or a link" aria-label="A text or a link"></textarea>
+        <div class="mb-row"><button type="button" id="tr-go">SEND IT</button></div>
+        <div class="mb-row"><label class="mb-btn">CHOOSE FILES<input type="file" id="tr-file" multiple/></label><label class="mb-btn" id="tr-cam">TAKE A PHOTO<input type="file" id="tr-photo" accept="image/*" capture="environment"/></label></div>
+        <p class="mb-said" id="tr-said" role="status"></p></div>
+    </article>
+    <article class="mb-c wide" id="mb-quote">
+      <small>SOMEBODY SENT ME THIS</small>
+      <textarea id="qu-text" rows="3" maxlength="60000" placeholder="Paste a message, a mail or a page" aria-label="The text of somebody else"></textarea>
+      <div class="mb-row"><button type="button" data-qu="scam" class="warn">IS IT A SCAM?</button><button type="button" data-qu="explain">EXPLAIN IT</button><button type="button" data-qu="sum">SUM IT UP</button><button type="button" data-qu="reply">WRITE A REPLY</button></div>
+      <div class="mb-row"><button type="button" data-qu="translate">TRANSLATE INTO</button><select id="qu-lang" aria-label="Language"><option value="en">English</option><option value="hi">Hindi</option><option value="te">Telugu</option><option value="ta">Tamil</option><option value="kn">Kannada</option><option value="ml">Malayalam</option><option value="bn">Bengali</option><option value="gu">Gujarati</option></select></div>
+      <div id="qu-out" aria-live="polite"></div>
+      <p class="mb-dim">It goes to your PC only as a text to read. Nothing that it says is ever done.</p>
+    </article>
+    <article class="mb-c wide" id="mb-find-me"></article>
+    <article class="mb-c wide" id="mb-limits" hidden><small>WHAT AN IPHONE KEEPS FOR ITSELF</small><p>A web app can't vibrate, read the battery, lie over other apps or stand in the Share menu. So paste a text above, and let your PC reach you by notifications. The PC shows no battery figure for this phone instead of a guess.</p></article>
+  </section>
+
+  <section id="tab-link" class="mb-tab" aria-label="The link to your PC">
+    <div id="mb-right"></div>
+    <h1>YOUR DEVICES</h1><div id="mb-devices"></div>
+    <h1>THIS APP</h1><div id="mb-app"></div>
+  </section>
 </main>
-<form class="mb-bar" id="mb-form"><input id="ask-input" maxlength="2000" placeholder="Ask or order anything…" autocomplete="off" enterkeyhint="send" aria-label="Your order"/><button type="submit" aria-label="Send">➤</button></form>
-<nav class="mb-nav" id="mb-nav">
-  <button type="button" data-tab="talk" aria-current="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>TALK</button>
-  <button type="button" data-tab="army"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="6" r="1.600"/><circle cx="20" cy="6" r="1.600"/><circle cx="4" cy="18" r="1.600"/><circle cx="20" cy="18" r="1.600"/><path d="M5.500 7l4 3M18.500 7l-4 3M5.500 17l4-3M18.500 17l-4-3"/></svg>ARMY</button>
-  <button type="button" data-tab="live"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>LIVE</button>
-  <button type="button" data-tab="power"><svg viewBox="0 0 24 24"><path d="M13 2L5 14h6l-1 8 8-12h-6z"/></svg>POWER<em id="mb-dot" hidden></em></button>
-  <button type="button" data-tab="all"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>ALL</button>
+<form class="mb-bar" id="mb-form"><button type="button" class="mb-to" id="mb-to" hidden></button><input id="ask-input" maxlength="2000" placeholder="Ask or order anything" autocomplete="off" enterkeyhint="send" aria-label="Your order"/><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button></form>
+<nav class="mb-nav" id="mb-nav" aria-label="Places">
+  <button type="button" data-tab="talk" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>TALK</span><em id="mb-dot" hidden></em></button>
+  <button type="button" data-tab="sections"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><span>SECTIONS</span></button>
+  <button type="button" data-tab="army"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="6" r="1.600"/><circle cx="20" cy="6" r="1.600"/><circle cx="4" cy="18" r="1.600"/><circle cx="20" cy="18" r="1.600"/><path d="M5.500 7l4 3M18.500 7l-4 3M5.500 17l4-3M18.500 17l-4-3"/></svg><span>ARMY</span></button>
+  <button type="button" data-tab="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/></svg><span>PHONE</span><em id="mb-new" hidden></em></button>
+  <button type="button" data-tab="link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.500 1.500M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.500-1.500"/></svg><span>LINK</span></button>
 </nav>
 <div id="order-note" role="status" hidden></div>
-<script src="/static/orb.js?v=10.9.0" defer></script>
-<script src="/static/mobile.js?v=10.9.0" defer></script>
-<script src="/static/swarm.js?v=10.9.0" defer></script>
+<dialog id="mb-sheet"><form method="dialog"><b id="sh-title"></b><p id="sh-text"></p><textarea id="sh-in" rows="2" maxlength="2000" aria-label="Your words"></textarea><div id="sh-list"></div><div class="mb-row" id="sh-do"></div></form></dialog>
+<script src="/static/orb.js?v=11.0.0" defer></script>
+<script src="/static/mobile.js?v=11.0.0" defer></script>
+<script src="/static/swarm.js?v=11.0.0" defer></script>
 </body>
 </html>
