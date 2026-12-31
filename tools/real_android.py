@@ -357,13 +357,16 @@ def popup():
         return ""
 
     def press(text):
-        for _ in range(5):
+        was = None
+        for _ in range(8):
             n = find(text, nodes(True))
-            if n:
-                a, b, c, d = box(n)
+            at = box(n) if n else None
+            if at and at == was:                                     # the window changes its height with every page: only a place that stays is pressed
+                a, b, c, d = at
                 sh("input", "tap", str((a + c) // 2), str((b + d) // 2))
                 return True
-            time.sleep(0.8)
+            was = at
+            time.sleep(0.4)
         return False
 
     def mid():
@@ -420,6 +423,8 @@ def popup():
         time.sleep(1)
         pic("35-" + page.lower().replace(" ", "-"))
     press("TYPE")
+    if not sees("Ask or order anything", 6):                            # the tiles are still there: the tap went beside it
+        notes.append(f"· TYPE was pressed a second time: {press('TYPE')}, the field came: {bool(sees('Ask or order anything', 6))}")
     time.sleep(1.5)
     sh("input", "text", "'what%sis%sthe%stime'")
     typed = bool(sees("what is the time", 12))                          # a busy emulator types more slowly than we press Enter
@@ -584,6 +589,9 @@ def brain():
         s = until(going, 25)
     pic("21-loading")
     note("the download runs", ok and bool(s), line(s, r"\d+% · [^\n]*"))
+    t0 = time.time()
+    while size() < 1_000_000 and time.time() < t0 + 60:                 # PAUSE before the first byte leaves nothing to go on with
+        time.sleep(1)
     if tap("PAUSE", 3):
         time.sleep(3)
         a = size()
