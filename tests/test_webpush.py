@@ -250,6 +250,8 @@ class Sending(unittest.IsolatedAsyncioTestCase):
                 break
             await asyncio.sleep(.01)
         self.assertEqual(len(self.out), 2)
+        if self.p.jobs:
+            await asyncio.wait(self.p.jobs, timeout=10)              # it still writes down that the message went out; the folder of this test must wait for that
 
     async def test_a_strange_pause_is_no_fault(self):
         self.code, self.more = 429, {"retry": "\u00b2"}
