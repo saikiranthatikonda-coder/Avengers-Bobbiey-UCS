@@ -1,17 +1,15 @@
 {
   "kind": "bucs-release",
-  "version": "11.0.0",
+  "version": "11.0.1",
   "date": "2026-12-31",
-  "commit": "1f6210b",
+  "commit": "6813440",
   "notes": [
-    "MOVEMENT PATTERNS: aircraft, storms, satellites and ships on one map, with replay and possible patterns",
-    "TACTICAL ANALYSIS and TRIPWIRES: what changed, what matters, and a word from BUCS when something your plan rests on no longer holds",
-    "EXTRAORDINARY INTELLIGENCE: seven powers, from PROOF MODE to FIND ANYTHING",
-    "SMART DEVICES and EVERYDAY THINGS: rings, watches, headsets, old remotes, plugs, labels and meters",
-    "iPhone: an own first page and alerts for the web app. Android: alarms with a clock time work"
+    "Free cloud models: your free OpenRouter questions are kept for what you ask, not used up by BUCS's own work.",
+    "When an AI model refuses, BUCS says why and until when, and another brain answers meanwhile.",
+    "MODEL LIBRARY shows how many free questions are left today and offers any free model that answers."
   ],
-  "url": "releases/bucs-11.0.0.zip",
-  "sha256": "abda4cda07db3f611597c8ed16a3f630bc837ac89d49399daf5777573de0f71e",
-  "size": 3781775,
-  "sig": "xIpoUKRjL631kwsrB3VOTm126e-wF4bnELLKEqps8K5QZrOZhhKuFdpt3iVdVTB8ACHBaqmsBE1_FqpsIC57DQ"
+  "url": "releases/bucs-11.0.1.zip",
+  "sha256": "4a48f0e812515deae75a9363120901e858cbbf59b00bc7b0abfbe5f71a4cb158",
+  "size": 3788222,
+  "sig": "B146te7E2ENbPEo10WUtef0kClXsQyZ-BGM507oEytkNq52j--7NvfjBnCKaqHdNs6VBr29P0AIU41XfpeioBw"
 }
