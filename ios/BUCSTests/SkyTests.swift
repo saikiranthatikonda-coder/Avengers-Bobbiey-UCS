@@ -5,7 +5,7 @@ import XCTest
 final class SkyTests: XCTestCase {
     func testTheSameWeatherAsThePc() throws {
         let j = J(data: try Data(contentsOf: XCTUnwrap(Bundle(for: SkyTests.self).url(forResource: "sky", withExtension: "json")))), w = j["want"].list.map(\.str)
-        let s = try XCTUnwrap(Sky.read(j["csv"].str, 18.5, 73.75, 1798699200, 19800)), d = try XCTUnwrap(s.days.first)
+        let s = try XCTUnwrap(Sky.read(j["csv"].str, 18.52, 73.86, 1798699200, 19800)), d = try XCTUnwrap(s.days.first)
         let all: [(Double, Int)] = [(s.temp, 0), (s.feels, 1), (s.humidity, 2), (s.wind, 3), (Double(s.code), 4), (d.high, 6), (d.low, 7), (Double(d.code), 8), (Double(d.chance), 9)]
         for (got, i) in all { XCTAssertEqual(got, try XCTUnwrap(Double(w[i])), accuracy: i == 2 ? 0.51 : 0.051, "figure \(i)") }
         func min(_ hm: String) -> Int { let p = hm.split(separator: ":").compactMap { Int($0) }; return p.count == 2 ? p[0] * 60 + p[1] : -99 }

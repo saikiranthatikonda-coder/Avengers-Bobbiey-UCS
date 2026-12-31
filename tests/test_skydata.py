@@ -256,5 +256,19 @@ class TwoSources(unittest.TestCase):
             self.ask(self.source(0, None), self.source(.1, None))
 
 
+class Phones(unittest.TestCase):
+    """What SkyTest.java and SkyTests.swift compare the phones with is what this PC makes of the same table."""
+    def test_the_expected_numbers_are_the_pcs(self):
+        d = pathlib.Path(__file__).parent / "fixtures" / "sky"
+        la, lo, now, off = 18.52, 73.86, 1798699200, 19800               # no two grid points equally far away: which of them counts would be chance
+        rows = sky.hours_of(sky._mix(sky.read_grid((d / "gfs_phone.csv").read_text(encoding="utf-8")), la, lo), la, lo)
+        c, day0 = min(rows, key=lambda r: abs(r["t"] - now)), (now + off) // 86400 * 86400 - off
+        day = sky._day([r for r in rows if day0 < r["t"] <= day0 + 86400], day0, la, lo)
+        hm = lambda t: time.strftime("%H:%M", time.gmtime(t + off))      # noqa: E731
+        self.assertEqual((d / "phone_expected.txt").read_text(encoding="utf-8").split(), [str(x) for x in (
+            c["temperature_2m"], c["apparent_temperature"], c["relative_humidity_2m"], c["wind_speed_10m"], c["weather_code"], time.strftime("%Y-%m-%d", time.gmtime(day0 + off)),
+            day["temperature_2m_max"], day["temperature_2m_min"], day["weather_code"], day["precipitation_probability_max"], hm(day["sunrise"]), hm(day["sunset"]))])
+
+
 if __name__ == "__main__":
     unittest.main()
