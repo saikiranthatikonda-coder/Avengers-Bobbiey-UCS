@@ -551,7 +551,7 @@ class LensLooks(unittest.IsolatedAsyncioTestCase):
         self.assertIn('k === "normal" || k === "find" ? " data-stays"', js["intelligence"])
         self.assertIn('tab === "power" || tab === "meter" ? " data-stays"', js["dumbthings"])
         self.assertIn('x.private ? "data-stays "', js["tactical"])
-        for m in ("smartgear", "tripwires", "intelligence", "things", "tactical", "movement"):      # the page's report of itself, which every device's agent may read
+        for m in ("smartgear", "tripwires", "intelligence", "things", "tactical", "movement", "skywindow"):      # the page's report of itself, which every device's agent may read
             self.assertIn(f"#{m}-mount", js["agentlink"])
 
     async def test_the_scan_of_the_commander_is_not_the_scan_of_a_phone(self):

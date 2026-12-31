@@ -242,6 +242,7 @@
     const info = ALL.get(k) || { title: k, agent: "jarvis", go: k }, box = $("mb-one"), sub = p("reading…", "mb-dim"), body = el("div", "bl"), acts = el("div"), said = el("div", "mb-chat"); said.id = "one-out"; box.style.setProperty("--accent", C[info.agent] || C.jarvis);
     const back = btn("‹", "mb-back", () => history.state && history.state.k ? history.back() : show("sections")); back.setAttribute("aria-label", "Back to all sections");
     const full = el("a", "mb-btn", "OPEN THE FULL SECTION"); full.href = "/?go=" + encodeURIComponent(info.go || k); box.replaceChildren(el("div", "mb-head", back, el("div", "", el("h1", "", info.title), sub)), body, acts, said, full);
+    if (k === "skywindow" && window.SkyWindow) { const s = el("div", "mb-sky"); body.before(s); body.hidden = true; window.SkyWindow.mount(s, { phone: true }); }      // the sky itself, which this phone can be pointed at
     let is = "", ready = false; const fill = async () => {
       const d = await answer("/api/mobile/section/" + encodeURIComponent(k)); if (key !== k || !body.isConnected) return;
       sub.textContent = d.ok ? "as of " + d.as_of + (d.source ? " · " + d.source : "") : "not available now"; if (!d.ok && is) return;                                                  // what was there stays; the line above says how old it is

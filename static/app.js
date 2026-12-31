@@ -2746,7 +2746,7 @@ AlertSystem.init();
 
 const DASH_TARGETS = {
   threats: ".bs-threat", map: ".map-panel", agenda: "#agenda-list",
-  insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", movement: "#movement-mount", audio: "#audio-mount", screens: "#screens-mount", travel: "#travel-mount",
+  insights: "#aiops-insights", news: "#news-list", camera: "#operator-cam", radar: "#radar-mount", movement: "#movement-mount", skywindow: "#skywindow-mount", audio: "#audio-mount", screens: "#screens-mount", travel: "#travel-mount",
   roster: "#avengers-panel", readiness: "#intel-readiness",
   core: "#core-mount", connection: "#core-mount", computeruse: "#computeruse-mount", hyperdrive: "#hyperdrive-mount", forge: "#forge-mount", mind: "#mind-mount", frontier: "#frontier-mount", arena: "#arena-mount", swarm: "#swarm-mount", models: "#models-mount", mobile: "#mobile-mount", together: "#together-mount", shared: "#shared-mount", horizon: "#horizon-mount", truth: "#truth-mount", phone: "#phone-mount", disaster: "#disaster-mount",
   futures: "#futures-mount", tactical: "#tactical-mount", tripwires: "#tripwires-mount",

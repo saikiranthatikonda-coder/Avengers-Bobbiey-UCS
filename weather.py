@@ -64,6 +64,20 @@ class WeatherService:
         self._inflight: dict[str, asyncio.Future] = {}
         self._stale: dict[str, tuple[dict, float]] = {}
         self.last_ok = 0.0
+        self._sky: tuple | None = None
+
+    async def clouds(self, lat: float, lon: float, t: float) -> float | None:
+        """Percent of the sky covered in the hour around t, at most a week ahead, or None: not known. An estimate from the model's light (skydata.py). SKY WINDOW asks it."""
+        at = (round(lat, 2), round(lon, 2))
+        if not (self._sky and self._sky[0] == at and time.time() - self._sky[1] < (1800 if self._sky[2] else 60)):
+            try:
+                h = (await skydata.answer("forecast", {"latitude": at[0], "longitude": at[1], "hourly": "cloud_cover", "timezone": "auto", "timeformat": "unixtime", "forecast_days": 7}, 3.0))["hourly"]
+                rows = [(a, c) for a, c in zip(h["time"], h["cloud_cover"]) if c is not None]
+            except Exception:
+                rows = []
+            self._sky = (at, time.time(), rows)
+        a, c = min(self._sky[2], key=lambda x: abs(x[0] - t), default=(0, None))
+        return c if abs(a - t) <= 5400 else None
 
     async def get(self, lat: float | None = None, lon: float | None = None) -> dict | None:
         use_lat = float(lat) if lat is not None else self.lat

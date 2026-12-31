@@ -404,6 +404,26 @@ AI/devices|open youtube on the tv
 AI/devices|volume up on the tv
 AI/devices|print a test page
 AI/devices|make the bedroom tv louder
+skywindow|what is above me?
+skywindow|what's above me right now?
+skywindow|where is Jupiter?
+skywindow|where's the moon?
+skywindow|where can I find Orion tonight?
+skywindow|where is the north star?
+skywindow|when can I see the ISS?
+skywindow|when does the space station pass over me?
+skywindow|what's in the sky tonight?
+skywindow|which planets can I see tonight?
+skywindow|what is the moon phase?
+skywindow|when does Venus rise?
+dashboard/ui|open the sky window
+AI|where is Mercury Records?
+AI|where is Saturn sold in germany?
+AI|what is above me in the org chart?
+AI|how far away is Jupiter?
+AI|when did the ISS launch?
+AI|write a poem about the night sky
+AI|when can I see the doctor?
 movement|any movement patterns?
 movement|movement patterns
 movement|what is circling?

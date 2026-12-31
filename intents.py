@@ -506,6 +506,12 @@ async def i_movement(ctx, text, low):
     return None
 
 
+async def i_skywindow(ctx, text, low):
+    """v11.1 · "what is above me", "where is Jupiter", "when can I see the ISS", "what's in the sky tonight" (skywindow.py). Reads only."""
+    import skywindow
+    return await skywindow.intent(ctx, text, low)
+
+
 async def i_connections(ctx, text, low):
     """v9.1 · Connections Hub: "what changed in my agenda", "connect my outlook", "any new notifications"."""
     low = low.rstrip(" .!?")
@@ -586,6 +592,7 @@ VOICE_SECTIONS = {
     "screen link": "screens", "screens": "screens", "displays": "screens", "digital screens": "screens",
     "audio link": "audio", "audio": "audio", "audio devices": "audio", "bluetooth": "audio", "headset": "audio",
     "movement patterns": "movement", "movement": "movement", "patterns of movement": "movement",
+    "sky window": "skywindow", "night sky": "skywindow",
     "radar": "radar", "situational awareness": "radar", "situation awareness": "radar", "surroundings": "radar",
     "security agent": "secagent", "evolution": "evolution", "computer use": "computeruse", "phone": "phone",
     "privacy": "privacy", "sentinel": "sentinel", "ai control center": "agentos", "control center": "agentos",
@@ -608,7 +615,7 @@ ALONE_SECTIONS = {
     "self heal": "selfheal", "licence": "licence", "license": "licence", "enterprise": "enterprise", "decisions": "decisions", "missions": "missions",
     "productivity": "productivity", "focus": "productivity", "brain": "brain", "local ai": "brain", "local models": "brain", "open intelligence": "openintel",
     "open intel": "openintel", "ai core": "agentos", "threat matrix": "threats", "threat board": "threats", "mission readiness": "readiness", "team": "roster",
-    "time machine": "timemachine", "world monitor": "osint", "privacy shield": "privacy", "call desk": "phone", "disaster centre": "disaster", "disaster center": "disaster",
+    "time machine": "timemachine", "world monitor": "osint", "privacy shield": "privacy", "call desk": "phone", "sky": "skywindow", "planetarium": "skywindow", "star map": "skywindow", "disaster centre": "disaster", "disaster center": "disaster",
 }
 _SEC_PRE = re.compile(r"^(?:(?:the|my|your|our|this|live|current|whole|entire|bucs)\s+)+")
 _SEC_POST = re.compile(r"(?:\s+(?:section|panel|page|tab|view|card|area|part|now|please|again|here|for me|(?:of|on|in|from) (?:the |my |your )?(?:dashboard|screen|page|bucs)))+$")
@@ -1551,7 +1558,7 @@ async def i_autopilot(ctx, text, low):
     return autopilot.understand(ctx, text)
 
 
-HANDLERS = [i_autopilot, i_phone, i_devices_all, i_tray, i_links, i_tactical, i_tripwires, i_watch, i_futures, i_intelligence, i_gear, i_scout, i_note, i_swarm, i_conversation, i_agentvoice, i_handsfree, i_remember, i_things, i_home, i_device, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_facts, i_intel93, i_movement, i_osint_mesh,
+HANDLERS = [i_autopilot, i_phone, i_devices_all, i_tray, i_links, i_tactical, i_tripwires, i_watch, i_futures, i_intelligence, i_gear, i_scout, i_note, i_swarm, i_conversation, i_agentvoice, i_handsfree, i_remember, i_things, i_home, i_device, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_skywindow, i_facts, i_intel93, i_movement, i_osint_mesh,
             i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_dashdo, i_native, i_ui, i_windows, i_browser, i_network, i_privacy, i_memory, i_vision, i_missions, i_dashboard, i_programs, i_section_near]
 
 

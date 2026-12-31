@@ -114,6 +114,7 @@ Flat Python layout. Everything runs in one process from `main.py`.
 | `connectivity.py` | Wi-Fi / Bluetooth / ping / active-uplink detection |
 | `devdrive.py`, `drv_*.py`, `devicesafe.py`, `devspeak.py`, `pcscreens.py` | Real controls for screens, televisions, speakers, printers and this PC's monitors; what an order does; orders by name (§6t) |
 | `adsbgate.py`, `tracks.py`, `movement.py`, `tactical.py`, `tripwires.py` | v11: kept tracks and patterns, what changed and what matters, watched plans |
+| `skywindow.py` | SKY WINDOW: the sky over the operator's place, tonight, passes of the ISS (§6x) |
 | `intelligence.py`, `proof.py`, `odds.py`, `trackrecord.py`, `premortem.py`, `normal.py`, `finder.py` | v11: EXTRAORDINARY INTELLIGENCE, seven powers |
 | `smartgear.py`, `healthlink.py`, `dumbthings.py`, `drv_ir.py`, `ircodes.py`, `powersense.py`, `labels.py`, `webpush.py` | v11: smart and everyday devices, private readings, infrared, alerts to the web app |
 | `hearsout.py` | Reads a request to its end before the answer goes out; without it Windows loses some refusals |
@@ -650,6 +651,13 @@ The senses are separate modules; `connection.py` only collects what they say.
 - NOAA's own file server (NOMADS) blocks after about 25 pieces: not used.
 - The phones compute the same forecast themselves (`Sky.java`, `Sky.swift`): change the sums in all three; the tests hold them against one saved answer in `tests/fixtures/sky/`.
 - 82 FUTURES counts, it does not judge: "works in 62 of 82 futures", with what ends the others. One run is one future only if every hour of it came in. Outdoor plans get hours from 06 to 22 only, on the place's own clock. The operator's appointments are shown by `rights.own` only.
+
+### 6x. v11.1 — SKY WINDOW — rules that must hold
+- `skywindow.py` computes everything itself and asks nobody. Orbits come from the GLOBAL MAP's own layer, aircraft only from what SURROUNDINGS RADAR or the map already hold: the section never starts a request for them.
+- **It tells where the operator is**, so route, sentence, reader and page follow `rights.own`. The agents' reader gets no coordinates and no name of the place. Without a place it asks for one.
+- The sums stand twice, in `skywindow.py` and in static/skywindow.js: change both, `tests/test_skywindow.py` compares them, and the bodies with JPL Horizons, the stars with ESA's Hipparcos catalogue.
+- A pass of the ISS is "possible", and only one that the Sun lights in a dark sky. Clouds come from `WeatherService.clouds(lat, lon, t)` (an estimate, at most a week ahead); no answer means "not known".
+- A phone's compass is never called exact. Without one the page says that the direction is not known; LINE UP on something the operator sees corrects it. Never advise anybody to look at the Sun.
 
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 

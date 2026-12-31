@@ -27,7 +27,7 @@
   }
   function panels() {
     const out = [], seen = new Set();
-    const vh = innerHeight, own = "#smartgear-mount, #tripwires-mount, #intelligence-mount, #futures-mount, #things-mount, #tactical-mount, #movement-mount";      // agents read these from the server, each with the rights of whoever asks
+    const vh = innerHeight, own = "#smartgear-mount, #tripwires-mount, #intelligence-mount, #futures-mount, #things-mount, #tactical-mount, #movement-mount, #skywindow-mount";      // agents read these from the server, each with the rights of whoever asks
     document.querySelectorAll("section.panel, [id$='-mount']").forEach(sec => {
       if (seen.has(sec) || sec.closest("[hidden]") || sec.closest(own)) return;
       seen.add(sec);

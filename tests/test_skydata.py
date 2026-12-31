@@ -204,5 +204,26 @@ class Runs(unittest.TestCase):
         self.assertEqual([sky.lead_hours("noaa", i) for i in (80, 81, 180)], [240, 246, 840])
 
 
+class Clouds(unittest.TestCase):
+    """SKY WINDOW asks the weather service how much of the sky is covered."""
+    def test_one_question_for_many_hours_and_unknown_stays_unknown(self):
+        import weather
+        now, asked = time.time(), []
+
+        async def answer(kind, p, wait=None):
+            asked.append(p)
+            if len(asked) == 1:
+                raise skydata.Silent("no answer")
+            return {"hourly": {"time": [int(now) + 3600 * i for i in range(4)], "cloud_cover": [10, None, 80, 90]}}
+        w = weather.WeatherService()
+        with mock.patch("skydata.answer", answer):
+            self.assertIsNone(asyncio.run(w.clouds(18.5204, 73.8567, now)))
+            self.assertIsNone(asyncio.run(w.clouds(18.5204, 73.8567, now)))      # silent: not asked again at once
+            self.assertEqual(len(asked), 1)
+            w._sky = None
+            self.assertEqual([asyncio.run(w.clouds(18.5204, 73.8567, now + 3600 * h)) for h in (0, 2, 3, 30)], [10, 80, 90, None])
+        self.assertEqual((len(asked), asked[1]["latitude"]), (2, 18.52))
+
+
 if __name__ == "__main__":
     unittest.main()
