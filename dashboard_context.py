@@ -840,6 +840,18 @@ async def r_movement(state, q, cmd):
     return out
 
 
+async def r_skywindow(state, q, cmd):
+    import rights
+    import skywindow
+    if not _own(state, cmd):
+        raise Unavailable("the sky over the operator's place would tell where that is: only the commander sees it")
+    rights.mark(state)
+    d = await skywindow.of(state).facts(q)
+    if not d:
+        raise Unavailable(skywindow.NO_PLACE)
+    return {"source": "SKY WINDOW (/api/skywindow), computed on this PC", **d}
+
+
 async def r_osint(state, q, cmd):
     o = _need(state, "osint")
     o.touch()
@@ -1182,6 +1194,10 @@ SECTIONS: dict[str, tuple[str, object, str]] = {
     "movement": ("Movement Patterns", r_movement,
                  r"\b(movement patterns?|patterns? of movement|circling|holding pattern|storm (tracks?|paths?)|storms? (is|are) moving|straight line error|adsb requests?|"
                  + MY_RHYTHM + r"|" + MY_HOURS + r"|my camera (movement|heat|sectors?))\b"),
+    "skywindow": ("Sky Window · what is above you, and what is worth seeing tonight", r_skywindow,
+                  r"\b(sky window|night sky|stargaz\w*|constellations?|(?:in|up in|across) the (?:night )?sky|(?:which|what|any|the) planets?|moon ?(?:rise|set)|moon phase|phase of the moon|full moon|"
+                  r"(?:where|when) (?:is|are|can i see|does|do|will) (?:the )?(?:mercury|venus|mars|jupiter|saturn|moon|sirius|orion|big dipper|north star|southern cross|iss|space station)|(?:iss|space station) (?:pass(?:es)?|visible|overhead|flyover)|"
+                  r"(?:see|spot|watch|observe) (?:the )?(?:mercury|venus|mars|jupiter|saturn|moon|iss|space station))\b"),
     "osint": ("OSINT Theatre", r_osint,
               r"\b(osint|intel(ligence)? (brief|picture|summary)|military (aircraft|flights?|air)|tankers?|awacs|isr|"
               r"news (surge|pulse)|surges?|hotspots?|country risk|risk index|instability|submarine cables?|undersea cables?|"

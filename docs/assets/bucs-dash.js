@@ -29,6 +29,7 @@
     ["WORLD", [["Global Map · Google 3D", ["doom", "hawkeye"], "show me Tokyo in 3D"], ["Disaster Response", ["hawkeye", "doom"], "anything dangerous near me?"],
       ["OSINT Theatre", ["doom", "widow"], "what's moving in my region?"], ["Radar & Watch Zones", ["hawkeye"], "what's around me?"],
       ["Tactical Analysis", ["doom", "hawkeye"], "what changed since I last looked?"], ["Movement Patterns", ["hawkeye"], "what is circling?"],
+      ["Sky Window", ["hawkeye"], "what's in the sky tonight?"],
       ["Horizon · 24 h", ["captain"], "do I need an umbrella tomorrow?"], ["Truth Engine", ["vision"], "can I trust the dashboard right now?"]]],
     ["LIFE & DEVICES", [["Agenda & Inbox", ["captain", "thor"], "what's on my agenda?"], ["Travel & GPS", ["jarvis"], "where am I?"],
       ["Phone Agent", ["jarvis"], "call the pharmacy and ask if they're open"], ["Device Mesh", ["stark"], "which devices are online?"],

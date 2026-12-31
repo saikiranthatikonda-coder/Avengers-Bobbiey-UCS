@@ -20,7 +20,7 @@
   const EXCLUDE_ID = "globalmap-mount";            // the Global Activity Map keeps its full size
   const DEFAULT_CAP = 440;                         // px, compact height for tall sections
   // larger caps where a canvas / map would lose too much at the default height
-  const CAPS = { "disaster-mount": 560, "radar-mount": 600, "things-mount": 720, "movement-mount": 720, "osint-mount": 540, "incidents-mount": 540,
+  const CAPS = { "disaster-mount": 560, "radar-mount": 600, "things-mount": 720, "movement-mount": 720, "skywindow-mount": 900, "osint-mount": 540, "incidents-mount": 540,
                  "openintel-mount": 480, "orch-row": 460, "evolution-mount": 460 };
   // related sections laid out two-up on wide screens [first stays in place, second joins it]
   const PAIRS = [["phone-mount", "audio-mount"], ["agentos-mount", "customagents-mount"],

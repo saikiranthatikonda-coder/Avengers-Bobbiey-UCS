@@ -112,6 +112,7 @@ Flat Python layout. Everything runs in one process from `main.py`.
 | `connectivity.py` | Wi-Fi / Bluetooth / ping / active-uplink detection |
 | `devdrive.py`, `drv_*.py`, `devicesafe.py`, `devspeak.py`, `pcscreens.py` | Real controls for screens, televisions, speakers, printers and this PC's monitors; what an order does; orders by name (§6t) |
 | `adsbgate.py`, `tracks.py`, `movement.py`, `tactical.py`, `tripwires.py` | v11: kept tracks and patterns, what changed and what matters, watched plans |
+| `skywindow.py` | SKY WINDOW: the sky over the operator's place, tonight, passes of the ISS (§6w) |
 | `intelligence.py`, `proof.py`, `odds.py`, `trackrecord.py`, `premortem.py`, `normal.py`, `finder.py` | v11: EXTRAORDINARY INTELLIGENCE, seven powers |
 | `smartgear.py`, `healthlink.py`, `dumbthings.py`, `drv_ir.py`, `ircodes.py`, `powersense.py`, `labels.py`, `webpush.py` | v11: smart and everyday devices, private readings, infrared, alerts to the web app |
 | `hearsout.py` | Reads a request to its end before the answer goes out; without it Windows loses some refusals |
@@ -656,6 +657,13 @@ The senses are separate modules; `connection.py` only collects what they say.
 - A git checkout (this repo) is never modified by the updater; it shows "managed by git".
 - Shutdown: `POST /api/system/shutdown` (loopback only) → `.update/shutdown.flag` + SIGINT →
   graceful lifespan shutdown → run.ps1 exits 99 → start-jarvis.cmd closes the window.
+
+### 6w. SKY WINDOW — rules that must hold
+- `skywindow.py` computes everything itself and asks nobody. Orbits come from the GLOBAL MAP's own layer, aircraft only from what SURROUNDINGS RADAR or the map already hold: the section never starts a request for them.
+- **It tells where the operator is**, so route, sentence, reader and page follow `rights.own`. The agents' reader gets no coordinates and no name of the place. Without a place it asks for one.
+- The sums stand twice, in `skywindow.py` and in static/skywindow.js: change both, `tests/test_skywindow.py` compares them, and the bodies with JPL Horizons, the stars with ESA's Hipparcos catalogue.
+- A pass of the ISS is "possible", and only one that the Sun lights in a dark sky. Clouds are "not known" until `state["weather"].clouds(lat, lon, t)` gives a percentage (0 to 100, or None).
+- A phone's compass is never called exact. Without one the page says that the direction is not known; LINE UP on something the operator sees corrects it. Never advise anybody to look at the Sun.
 
 ### 7. Local Startup (verified from launcher scripts)
 

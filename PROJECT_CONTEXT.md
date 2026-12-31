@@ -120,6 +120,7 @@ pairing.py, phonecard.py  v10.7: one scan connects a phone; its battery, and rin
 - `together.py`, `tray.py`: ALL DEVICES, SHARED TASKS, RUN IT ON MY PC (static/together.js, farhands.js); pages, texts and files between phone and PC
 - `devdrive.py`, `drv_*.py`, `devicesafe.py`, `devspeak.py`, `pcscreens.py` (v10.9): drivers for screens, televisions, speakers and printers in one shape, what an order does, orders by name, this PC's own monitors and sound (static/devcontrols.js draws the buttons everywhere). `hearsout.py`: a refusal is always heard. `rights.tool_ok`: the one door every tool of every agent passes
 - `adsbgate.py`, `tracks.py`, `movement.py` (v11): the one door to adsb.lol with its daily allowance, kept tracks, patterns and replay
+- `skywindow.py`: SKY WINDOW, the sky over the operator's place (own astronomy and orbits, stdlib only); static/skywindow.js draws it on the dashboard and in the phone's page, where the phone's sensors turn it
 - `tactical.py`, `tripwires.py` (v11): what changed and what matters, and plans whose assumptions are watched
 - `intelligence.py` with `proof.py`, `odds.py`, `trackrecord.py`, `premortem.py`, `normal.py`, `finder.py` (v11): seven powers, one section
 - `smartgear.py`, `healthlink.py` (v11): the catalogue of new smart devices, live readings, the private health store, GLANCE

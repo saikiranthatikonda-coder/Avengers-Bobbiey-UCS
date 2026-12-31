@@ -25,6 +25,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 | Storm paths and natural events | NASA EONET, GDACS, USGS | public data, named in each section |
 | Alerts in India | NDMA SACHET | named in the section |
 | Orbits of satellites | CelesTrak, AMSAT | named in the section |
+| Places and brightness of the stars, checked against | ESA, The Hipparcos and Tycho Catalogues (1997), read from ESA's Gaia archive | public catalogue, named here |
+| Orbits of the planets | approximate elements published by NASA/JPL (E M Standish) | public data |
 | News attention, undersea cables, live aircraft on the map | [GDELT Project](https://www.gdeltproject.org/), TeleGeography [Submarine Cable Map](https://www.submarinecablemap.com/), [OpenSky Network](https://opensky-network.org/) | under the terms on their pages; ask them before you use the data for business |
 | Outbreaks | World Health Organization | CC BY-NC-SA 3.0 IGO, so not for business |
 | Places and maps | © OpenStreetMap contributors | ODbL 1.0 |
