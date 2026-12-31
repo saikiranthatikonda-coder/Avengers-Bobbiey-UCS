@@ -695,7 +695,7 @@ class Sky:
             pass
         d = g.layer("satellites")
         return {"list": d.get("sats") or [], "from": (d.get("source") or {}).get("last_ok"), "provider": (d.get("meta") or {}).get("provider") or "CelesTrak",
-                "why": "" if d.get("sats") else "The orbits are being fetched." if d.get("status") in ("pending", None) else "CelesTrak and AMSAT give no answer now, so satellites are not known."}
+                "why": "" if d.get("sats") else "The orbits are being fetched. Ask again in a minute." if d.get("status") in ("pending", None) else "CelesTrak and AMSAT give no answer now, so satellites are not known."}
 
     async def sats_soon(self, wait: float = 5.0) -> dict:
         d = self.sats()
@@ -972,7 +972,7 @@ async def intent(ctx: dict, text: str, low: str) -> dict | None:
 
     async def read(_p=None):
         e = of(ctx)
-        p = await e.picture()
+        p = await e.picture(15.0 if k == "iss" else 5.0)                # just after a start the orbits are still on their way
         if p is None:
             return NO_PLACE
         said = {"up": lambda: e.say_up(p), "tonight": lambda: e.say_tonight(p), "planets": lambda: e.say_planets(p), "moon": lambda: e.say_moon(p), "where": lambda: e.say_where(p, who), "when": lambda: e.say_when(p, who),

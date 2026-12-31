@@ -331,7 +331,7 @@
     ["AI radar", "frontier", "#c084fc", '<path d="M12 3l2.200 6.300L21 12l-6.800 2.700L12 21l-2.200-6.300L3 12l6.800-2.700z"/>', "The week's rising AI projects and models, each tagged with what it could do for you.", "what's new in AI this week?"],
     ["Routines", "forge", "#a78bfa", '<path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4h-4"/>', "Say it once and it keeps running, on your schedule.", "every weekday at 8, brief me"],
     ["Truth check", "truth", GR, '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>', "Shows how fresh every number is, and says so when a feed is down.", "can I trust the dashboard right now?"],
-    ["Agent mind", "mind", "#4dffff", '<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-1.500 5.500A3 3 0 0 0 7 17a2.500 2.500 0 0 0 5 .500V6a2.500 2.500 0 0 0-3-2zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 1.500 5.500A3 3 0 0 1 17 17a2.500 2.500 0 0 1-5 .500"/>', "See what the team knows right now, which sections an answer read, and how many milliseconds it took.", "what do you know about today?"],
+    ["Agent mind", "mind", "#4dffff", '<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-1.500 5.500A3 3 0 0 0 7 17a2.500 2.500 0 0 0 5 .500V6a2.500 2.500 0 0 0-3-2zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 1.500 5.500A3 3 0 0 1 17 17a2.500 2.500 0 0 1-5 .500"/>', "See what the team knows right now, which sections an answer read, and how many milliseconds it took.", "take me to agent mind"],
     ["One search box", "nexus", CY, '<rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10v4M7 12l3-2M7 12l3 2M14 10v4h3"/>', "Ctrl+K opens one box for every section, agent and command.", "@widow top headlines"],
   ];
   const ex = $("#ex");

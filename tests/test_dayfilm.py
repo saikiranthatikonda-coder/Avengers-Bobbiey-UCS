@@ -352,6 +352,11 @@ class Page(unittest.TestCase):
     def setUp(self):
         self.js, self.css, self.html = ((ROOT / "static" / n).read_text(encoding="utf-8") for n in ("dayfilm.js", "dayfilm.css", "index.html"))
 
+    def test_the_phone_apps_never_say_saved(self):
+        """Their window has no downloads."""
+        self.assertIn("const can = !APP && typeFor()", self.js)
+        self.assertIn("if (!S.view || APP) return", self.js)
+
     def test_the_house_rules(self):
         self.assertNotIn("Math.random", self.js)
         self.assertNotIn("setInterval", self.js)

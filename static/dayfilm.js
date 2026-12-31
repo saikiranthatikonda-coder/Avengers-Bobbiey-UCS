@@ -13,6 +13,7 @@
   const num = n => Math.round(n).toLocaleString("en-US"), mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   const beat = f => typeof onBeat === "function" ? onBeat(f) : requestAnimationFrame(f);                                   // eslint-disable-line no-undef
   const dice = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+  const APP = /; wv\)/.test(navigator.userAgent), INAPP = "The app shows the film but can't save it. To save it, open BUCS in the phone's browser or at the PC.";
   const keep = (k, v) => { try { if (v === undefined) return localStorage.getItem("dayfilm." + k); localStorage.setItem("dayfilm." + k, v); } catch (e) { return null; } };
   const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }, ink = (h, a) => `rgba(${hex(h)},${a})`;
   const blend = (a, b, k) => { const x = hex(a), y = hex(b); return "#" + x.map((v, i) => Math.round(mix(v, y[i], k)).toString(16).padStart(2, "0")).join(""); };
@@ -262,7 +263,7 @@
   function look() {                                                                                 // the buttons say what is on
     mount.querySelectorAll("[data-range]").forEach(b => b.setAttribute("aria-pressed", b.dataset.range === S.range)); mount.querySelectorAll("[data-form]").forEach(b => b.setAttribute("aria-pressed", b.dataset.form === S.form)); mount.querySelectorAll("[data-sw]").forEach(b => b.setAttribute("aria-pressed", !!S[b.dataset.sw]));
     const ok = !!(S.film && S.film.enough), busy = !!S.rec; $("df-body").classList.toggle("empty", !ok); $("df-stage").classList.toggle("tall", S.form === "9:16"); $("df-play").textContent = S.play ? "❚❚" : "▶"; $("df-play").setAttribute("aria-label", S.play ? "Pause" : "Play"); $("df-big").hidden = !ok || S.play || S.t > 0 && S.t < S.film.duration; for (const i of ["df-play", "df-seek", "df-pic"]) $(i).disabled = !ok || busy; $("df-big").disabled = busy;
-    const can = typeFor(); $("df-video").disabled = !ok || !can; $("df-video").textContent = busy ? "STOP SAVING" : "SAVE VIDEO"; $("df-video").title = can ? "" : "This browser can't record a video";
+    if (APP) $("df-pic").disabled = true; const can = !APP && typeFor(); $("df-video").disabled = !ok || !can; $("df-video").textContent = busy ? "STOP SAVING" : "SAVE VIDEO"; $("df-video").title = can ? "" : APP ? INAPP : "This browser can't record a video";
   }
   function fresh() { S.view = S.film && S.film.enough ? View(S.film, S.form, { calm: S.calm, caps: S.caps }) : null; S.scene = -1; }
 
@@ -271,7 +272,7 @@
     try { const r = await fetch(`/api/dayfilm?range=${range}&words=${S.words ? 1 : 0}`); code = r.status; d = await r.json(); } catch (e) { d = null; }
     if (mine !== S.asked) return; S.at = Date.now(); S.t = 0; const none = $("df-none");
     S.film = d && d.ok ? d : null; const why = S.film ? S.film.enough ? "" : S.film.say : code === 404 ? "This section needs a restart of BUCS." : d && d.error || "BUCS does not answer right now."; none.hidden = !why; none.textContent = why; if (S.film && S.film.enough) $("df-seek").max = S.film.duration;
-    fresh(); lists(); look(); say(S.film && S.film.enough ? typeFor() ? idle() : "This browser can't save a video. SAVE PICTURE works." : ""); if (!S.view) { pen.clearRect(0, 0, cv.width, cv.height); $("df-time").textContent = "0:00"; return; }
+    fresh(); lists(); look(); say(S.film && S.film.enough ? APP ? INAPP : typeFor() ? idle() : "This browser can't save a video. SAVE PICTURE works." : ""); if (!S.view) { pen.clearRect(0, 0, cv.width, cv.height); $("df-time").textContent = "0:00"; return; }
     await fonts(); if (mine !== S.asked) return; S.t = then ? 0 : Math.min(2.8, S.film.duration); show(); S.t = 0; $("df-seek").value = 0; $("df-time").textContent = `0:00 / ${mmss(S.film.duration)}`; if (then) start();
   }
   function lists() {
@@ -297,6 +298,7 @@
   }
   const pause = () => { if (S.play) { halt(); look(); } };
   function jump(t) { const on = S.play; halt(); S.t = clamp(t, 0, S.film ? S.film.duration : 0); show(); look(); if (on) start(); }
+  // the phone apps show this page in a window without downloads: nothing would be saved, so nothing says it was
   function give(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
   const name = ext => `bucs-day-film-${S.film.title.file}-${S.form.replace(":", "x")}.${ext}`;
   async function video() {
@@ -306,7 +308,7 @@
       if (!r) say("Not saved: you stopped it."); else { give(r.blob, name(r.ext)); say(`The video is made: ${(r.blob.size / 1e6).toFixed(1)} MB, ${Math.round(r.seconds)} seconds${S.sound && !r.sound ? ", without sound, because the browser held it back" : ""}. Your browser keeps it with its downloads. ${S.words ? "It holds your words." : ""}`); }
     } catch (e) { say(e && e.message ? e.message : "The browser could not record the film.", true); } finally { S.rec = null; $("df-video").style.removeProperty("--p"); look(); }
   }
-  const picture = () => { if (!S.view) return; const c = layer(S.view.W, S.view.H), t = S.t || Math.min(2.8, S.film.duration); paint(c.getContext("2d", { alpha: false }), View(S.film, S.form, { calm: S.calm, caps: S.caps }), t); c.toBlob(b => { if (b) { give(b, name("png")); say(`The picture of second ${mmss(t)} is made. Your browser keeps it with its downloads.`); } else say("The browser could not make the picture.", true); }, "image/png"); };
+  const picture = () => { if (!S.view || APP) return; const c = layer(S.view.W, S.view.H), t = S.t || Math.min(2.8, S.film.duration); paint(c.getContext("2d", { alpha: false }), View(S.film, S.form, { calm: S.calm, caps: S.caps }), t); c.toBlob(b => { if (b) { give(b, name("png")); say(`The picture of second ${mmss(t)} is made. Your browser keeps it with its downloads.`); } else say("The browser could not make the picture.", true); }, "image/png"); };
 
   mount.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b || b.disabled) return; const d = b.dataset;
