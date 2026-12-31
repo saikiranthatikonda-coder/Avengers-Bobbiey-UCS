@@ -115,6 +115,7 @@ Flat Python layout. Everything runs in one process from `main.py`.
 | `devdrive.py`, `drv_*.py`, `devicesafe.py`, `devspeak.py`, `pcscreens.py` | Real controls for screens, televisions, speakers, printers and this PC's monitors; what an order does; orders by name (§6t) |
 | `adsbgate.py`, `tracks.py`, `movement.py`, `tactical.py`, `tripwires.py` | v11: kept tracks and patterns, what changed and what matters, watched plans |
 | `skywindow.py` | SKY WINDOW: the sky over the operator's place, tonight, passes of the ISS (§6x) |
+| `dayfilm.py` | v11.1: DAY FILM, a day, week or year of real records as a short film (§6y) |
 | `intelligence.py`, `proof.py`, `odds.py`, `trackrecord.py`, `premortem.py`, `normal.py`, `finder.py` | v11: EXTRAORDINARY INTELLIGENCE, seven powers |
 | `smartgear.py`, `healthlink.py`, `dumbthings.py`, `drv_ir.py`, `ircodes.py`, `powersense.py`, `labels.py`, `webpush.py` | v11: smart and everyday devices, private readings, infrared, alerts to the web app |
 | `hearsout.py` | Reads a request to its end before the answer goes out; without it Windows loses some refusals |
@@ -658,6 +659,14 @@ The senses are separate modules; `connection.py` only collects what they say.
 - The sums stand twice, in `skywindow.py` and in static/skywindow.js: change both, `tests/test_skywindow.py` compares them, and the bodies with JPL Horizons, the stars with ESA's Hipparcos catalogue.
 - A pass of the ISS is "possible", and only one that the Sun lights in a dark sky. Clouds come from `WeatherService.clouds(lat, lon, t)` (an estimate, at most a week ahead); no answer means "not known".
 - A phone's compass is never called exact. Without one the page says that the direction is not known; LINE UP on something the operator sees corrects it. Never advise anybody to look at the Sun.
+
+### 6y. v11.1 — DAY FILM — rules that must hold
+- **It records nothing new and asks nobody.** `dayfilm.gather` only reads stores that exist, through their own modules (`Audit.between`, `TimeMachine.kept` and `awake`). A new source gets a line in `nums` or a scene *and* its `source(…)`: no number without where it came from.
+- A number of 0 or an unknown one has no scene; a silent source stands under NOT IN THIS FILM. Fewer than `MIN` records of the operator: no film.
+- **Words, names and places leave the server only with `words=1`**, and that switch is never kept. Anything marked private is left out in both cases and not counted. PERSONAL NORMAL, health readings and MY RHYTHM are never opened. Agents, sentences and the phone get numbers only (`told`), marked `rights.OWN`.
+- `script()` is a pure function and `paint(canvas, view, second)` too: no clock, no `Math.random`, chance only from the date's seed. The face is drawn by `BucsOrb.film` in `orb.js`.
+- The rule that chooses a highlight, a busiest or a quietest hour is shown under the film. "Quietest" needs proof that BUCS was running.
+- SAVE VIDEO runs in the browser only (`MediaRecorder`); there is no route that takes a film. The sound is computed, no files.
 
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 

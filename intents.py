@@ -581,7 +581,7 @@ VOICE_SECTIONS = {
     "agenda": "agenda", "calendar": "agenda", "schedule": "agenda", "news": "news", "news feed": "news",
     "threats": "threats", "threat": "threats", "security": "threats", "incidents": "incidents", "watch zones": "zones",
     "tactical analysis": "tactical", "tactical": "tactical", "tactical picture": "tactical", "civil situational awareness": "tactical",
-    "tripwires": "tripwires", "trip wires": "tripwires", "tripwire": "tripwires", "my assumptions": "tripwires",
+    "tripwires": "tripwires", "trip wires": "tripwires", "tripwire": "tripwires", "my assumptions": "tripwires", "day film": "dayfilm", "film of my day": "dayfilm",
     "extraordinary intelligence": "intelligence", "super powers": "intelligence", "proof mode": "intelligence", "track record": "intelligence", "day premortem": "intelligence", "find anything": "intelligence", "rival explanations": "intelligence", "personal normal": "intelligence",
     "futures": "futures", "82 futures": "futures", "my futures": "futures", "possible futures": "futures",
     "everyday things": "things", "my things": "things", "household things": "things",
@@ -1457,6 +1457,12 @@ async def i_tactical(ctx, text, low):
     return await tactical.intent(ctx, text, low)
 
 
+async def i_dayfilm(ctx, text, low):
+    """v11.1: "show me the film of my day", "make a film of my week", "play my year" (dayfilm.py). Reads only."""
+    import dayfilm
+    return await dayfilm.intent(ctx, text, low)
+
+
 async def i_tripwires(ctx, text, low):
     """v11: "set a tripwire for the site visit tomorrow 3 to 6 pm" drafts, "arm the tripwires" arms (tripwires.py)."""
     import tripwires
@@ -1558,7 +1564,7 @@ async def i_autopilot(ctx, text, low):
     return autopilot.understand(ctx, text)
 
 
-HANDLERS = [i_autopilot, i_phone, i_devices_all, i_tray, i_links, i_tactical, i_tripwires, i_watch, i_futures, i_intelligence, i_gear, i_scout, i_note, i_swarm, i_conversation, i_agentvoice, i_handsfree, i_remember, i_things, i_home, i_device, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_skywindow, i_facts, i_intel93, i_movement, i_osint_mesh,
+HANDLERS = [i_autopilot, i_phone, i_devices_all, i_tray, i_links, i_dayfilm, i_tactical, i_tripwires, i_watch, i_futures, i_intelligence, i_gear, i_scout, i_note, i_swarm, i_conversation, i_agentvoice, i_handsfree, i_remember, i_things, i_home, i_device, i_sidekick, i_scan, i_connection, i_webhands, i_hyperdrive, i_computeruse, i_brain, i_dev, i_skywindow, i_facts, i_intel93, i_movement, i_osint_mesh,
             i_connections, i_livetrack, i_region_map, i_travel, i_audio, i_screens, i_dashdo, i_native, i_ui, i_windows, i_browser, i_network, i_privacy, i_memory, i_vision, i_missions, i_dashboard, i_programs, i_section_near]
 
 

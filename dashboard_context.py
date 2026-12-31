@@ -1016,6 +1016,15 @@ async def r_tactical(state, q, cmd):
             "changed_since_last_look": len(v["changes"]), "silent_sources": v["dark"], "note": f"{left} more lines are about the operator's own day or area and stand only in the section." if left else ""}
 
 
+async def r_dayfilm(state, q, cmd):
+    import dayfilm
+    import rights
+    if not _own(state, cmd):
+        raise Unavailable("the film of the operator's day is shown to the operator only")
+    rights.mark(state)
+    return {"source": "DAY FILM (/api/dayfilm)", "as_of": _now_s(), **await dayfilm.told(state)}
+
+
 async def r_tripwires(state, q, cmd):
     import tripwires
     t = tripwires.get(state)
@@ -1200,6 +1209,7 @@ SECTIONS: dict[str, tuple[str, object, str]] = {
     "timeline": ("Time Machine", r_timeline,
                  r"\b(what happened|overnight|while i was (away|asleep|out)|last night|earlier today|yesterday|this week|"
                  r"time machine|history of|replay|timeline)\b"),
+    "dayfilm": ("Day Film · your day, week or year as a short film", r_dayfilm, r"\b(" + NAMED.format("day film") + r"|day film|(?:film|movie) (?:of|about) my (?:day|week|year))\b"),
     "trips": ("My Trips", r_trips, r"\b(my (flight|flights|trip|trips)|flight status|is my flight|where is my flight|boarding|my plane)\b"),
     "movement": ("Movement Patterns", r_movement,
                  r"\b(movement patterns?|patterns? of movement|circling|holding pattern|storm (tracks?|paths?)|storms? (is|are) moving|straight line error|adsb requests?|"

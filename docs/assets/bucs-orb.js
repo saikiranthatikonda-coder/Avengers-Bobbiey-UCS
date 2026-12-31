@@ -4,6 +4,7 @@
    BucsOrb.mount(canvas, state)   the live orb; state = {color, voice: ""|"listen"|"speak", busy, ask, level: 0..1}
    BucsOrb.badge(agent, text)     an agent's badge (SVG); text is shown for agents without an icon of their own
    BucsOrb.army(agents, names)    the agents around the orb: beams, the orb's canvas and one button per agent
+   BucsOrb.film(canvas, t, state, [x, y])   one picture of the orb at the second t, looking that way: always the same for the same values (DAY FILM)
    BucsOrb.gather(canvas)         loading screen: a reactor with the agents as its coils and the orb as its core; it opens onto the page
    The eyes follow the pointer, widen when it moves fast, and answer a press. No dependencies; pauses off-screen and when hidden.
    v10: positions are read after the browser has laid the page out, never during a frame (that forced a full layout each time), and
@@ -39,13 +40,13 @@
     o.box = cv.getBoundingClientRect(); draw(o, 1, 1); return st;
   }
   function draw(o, t, dt) {
-    const { c, cv, st } = o, S = cv.width, m = S / 2, r = S * 0.31, R = S * 0.38, now = performance.now(), to = rgb(st.color || AGENTS.jarvis);
-    const quick = reduced ? 1 : 1 - Math.exp(-dt * 15), slow = reduced ? 1 : 1 - Math.exp(-dt * 6);
+    const { c, cv, st } = o, S = cv.width, m = S / 2, r = S * 0.31, R = S * 0.38, F = o.film, now = F ? t * 1000 : performance.now(), to = rgb(st.color || AGENTS.jarvis);
+    const quick = F || reduced ? 1 : 1 - Math.exp(-dt * 15), slow = F || reduced ? 1 : 1 - Math.exp(-dt * 6);
     o.col = o.col.map((v, i) => v + (to[i] - v) * slow);                                   // the colour melts from one agent to the next
     const col = `rgb(${o.col.map(Math.round)})`, clear = `rgba(${o.col.map(Math.round)},0)`;
     // where to look: at the pointer, sharply when it is near; around the room when nobody has moved for a while
-    const b = o.at || o.box || cv.getBoundingClientRect(), dx = ptr.x - b.left - b.width / 2, dy = ptr.y - b.top - b.height / 2, far = Math.hypot(dx, dy) || 1, pull = far / (far + Math.max(46, b.width * 0.55));
-    const away = now - ptr.t > 5000, tx = away ? 0.62 * Math.sin(t * 0.8) * Math.sin(t * 0.33 + 1) : dx / far * pull, ty = away ? 0.3 * Math.sin(t * 0.51) : dy / far * pull;
+    const b = F ? { left: 0, top: 0, width: S, height: S } : o.at || o.box || cv.getBoundingClientRect(), dx = ptr.x - b.left - b.width / 2, dy = ptr.y - b.top - b.height / 2, far = Math.hypot(dx, dy) || 1, pull = far / (far + Math.max(46, b.width * 0.55));
+    const away = F || now - ptr.t > 5000, tx = F ? F[0] : away ? 0.62 * Math.sin(t * 0.8) * Math.sin(t * 0.33 + 1) : dx / far * pull, ty = F ? F[1] : away ? 0.3 * Math.sin(t * 0.51) : dy / far * pull;
     o.gx += (tx - o.gx) * quick; o.gy += (ty - o.gy) * quick;
     o.wide += ((away ? 0 : ptr.v) - o.wide) * quick; o.hot += ((far < b.width * 0.42 && !away ? 1 : 0) - o.hot) * quick;
     const talk = st.voice === "speak" || st.voice === "listen", lvl = !talk ? 0 : st.level != null ? st.level : 0.4 + 0.35 * Math.sin(t * 9) * Math.sin(t * 3.7);
@@ -88,6 +89,7 @@
     if (st.voice === "speak") for (let i = 0; i < 5; i++) { const a = r * (0.03 + 0.1 * Math.abs(Math.sin(t * 11 + i * 1.3))); c.fillStyle = col; c.fillRect(m + o.gx * r * 0.4 + (i - 2) * r * 0.13 - r * 0.03, m + (Y + 0.54) * r - a, r * 0.06, a * 2); }
     c.shadowBlur = 0; c.restore();
   }
+  const film = (cv, t, st, look = [0, 0]) => { const o = cv._film || (cv._film = make(cv, st)); o.st = st; o.film = look; draw(o, t, 1); };
   const seen = () => !document.hidden && [...orbs].some(o => o.on);
   // 60 frames a second while you move, press or talk; 30 while it only breathes
   const lively = n => n - ptr.t < 1500 || [...orbs].some(o => o.on && (o.st.voice || o.st.busy || n - o.poke < 1500 || n - o.tap < 400));
@@ -219,7 +221,7 @@
     return { state: st, finish(f) { if (end || gone) return; if (reduced || document.hidden) { gone = true; removeEventListener("resize", fit); f(); box.classList.add("out", "fade"); setTimeout(() => box.remove(), 350); return; } open = f; end = performance.now(); } };
   }
 
-  window.BucsOrb = { mount, badge, army, gather, AGENTS, live, get pointer() { return ptr; } };
+  window.BucsOrb = { mount, film, badge, army, gather, AGENTS, live, get pointer() { return ptr; } };
 
   /* the dashboard's loading screen runs from here because this file loads first. It leaves when the live link is up,
      on a click, or 5 s after the page is built if BUCS does not answer */

@@ -52,6 +52,22 @@ class Audit:
         if self.hub:
             await self.hub.broadcast({"type": "audit", **entry})
 
+    def between(self, t0: float, t1: float) -> list[dict]:
+        """Every entry of the file from t0 up to t1, oldest first (DAY FILM reads whole days). No file yet: []. A file that can't be read raises."""
+        out = []
+        try:
+            with open(FILE, encoding="utf-8", errors="replace") as f:
+                for ln in f:
+                    try:
+                        e = json.loads(ln)
+                        if t0 <= float(e["ts"]) < t1:
+                            out.append(e)
+                    except (ValueError, KeyError, TypeError):      # half a line after a power cut
+                        continue
+        except FileNotFoundError:
+            pass
+        return out
+
     def recent(self, n: int = 40) -> list[dict]:
         return list(self.tail)[-n:][::-1]
 
