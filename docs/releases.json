@@ -1,16 +1,15 @@
 {
   "kind": "bucs-release",
-  "version": "11.1.0",
-  "date": "2026-12-31",
-  "commit": "970f18e",
+  "version": "11.2.0",
+  "date": "2027-01-01",
+  "commit": "4cf407e",
   "notes": [
-    "82 FUTURES: the next two days, calculated 82 times by two weather centres. Put a run, a walk or your laundry into all of them.",
-    "SKY WINDOW: the planets, stars, Moon, ISS and aircraft over your place, now and through the night.",
-    "DAY FILM: your day, week or year with BUCS as a short film, counted from real records.",
-    "Weather from official sources that are free for business use, with a second source when one is silent."
+    "Your key stays valid: the install ID now belongs to the computer itself, and keys that were refused after a restart work again",
+    "MICROPHONE and OPEN TO MY NETWORK are switches in the dashboard; BUCS finds Claude or Ollama by itself, without a restart",
+    "SIDEKICK's popup answers every press, and its face makes its loving sounds everywhere: dashboard, activation page, loading screen and website"
   ],
-  "url": "releases/bucs-11.1.0.zip",
-  "sha256": "3cf95233964f17743845d13d68bab4c571ab21712d1bf0212d44163b648a00e5",
-  "size": 3905449,
-  "sig": "R81i7gQycktLL-Qh5HPhZQ7bIzkj8JYVrmJSaZEu8Tu8_e36h6DniNhfUUzukzIaFgBfIY5QY0nCeBovlSNKAA"
+  "url": "releases/bucs-11.2.0.zip",
+  "sha256": "8efc17c69d8b11e34773dd129cbc3f7877f7821862bb5bb1f4cea5493fa52c9f",
+  "size": 3926767,
+  "sig": "OUF_td498-m5MCpxZME8s-HqfYnInb8IcgQiVXtML8u7D1fEO4hQDW7w1morA9zOUX55eECES3S7i4ptCxVrBA"
 }
