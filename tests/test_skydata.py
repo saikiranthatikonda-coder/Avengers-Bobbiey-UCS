@@ -213,7 +213,7 @@ class Clouds(unittest.TestCase):
         async def answer(kind, p, wait=None):
             asked.append(p)
             if len(asked) == 1:
-                raise skydata.Silent("no answer")
+                raise sky.Silent("no answer")
             return {"hourly": {"time": [int(now) + 3600 * i for i in range(4)], "cloud_cover": [10, None, 80, 90]}}
         w = weather.WeatherService()
         with mock.patch("skydata.answer", answer):

@@ -148,6 +148,7 @@ class Who(Base):
     def test_the_day_is_the_commanders_own(self):
         with mock.patch("rights.own", lambda st: True):
             d = self.c.get("/api/futures").json()
+            self.assertEqual(self.c.get("/api/futures?place=Singapore").json()["plans"], [])      # another place's weather is not the operator's
         self.assertEqual((d["plans"][0]["title"], d["plans"][0]["hit"], d["n"]), ("Secret lunch", 82, 82))
         self.assertNotRegex(str({k: v for k, v in d.items() if k != "runs"}), r"18\.52|73\.8")      # no coordinates
         with mock.patch("rights.own", lambda st: False):

@@ -316,7 +316,7 @@ def build_router(ctx: dict):
         own = rights.own(st)
         if own:
             rights.mark(st)
-        return await asyncio.to_thread(e.view, d, own)
+        return await asyncio.to_thread(e.view, d, own and not (place or "").strip())      # the weather of another place says nothing about the operator's day
 
     @r.post("/api/futures/plan")
     async def plan(b: Plan):
