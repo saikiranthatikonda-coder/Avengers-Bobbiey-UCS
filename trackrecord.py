@@ -1,7 +1,7 @@
 """TRACK RECORD (v11) · dated predictions of yours, of BUCS and of the weather runs, and how often they came true.
 
 A prediction is a sentence that will be true or false on a named day, with a number from 1 to 99%. It can't be changed afterwards. When the day is over you say
-what happened; a prediction kept from ODDS settles itself from Open-Meteo's analysis of those hours, and you can correct that.
+what happened; a prediction kept from ODDS settles itself from NOAA's calculation of those hours, and you can correct that.
 
 Score: the Brier score, the mean of (stated chance - what happened)², 0 is perfect, 0.25 is what "always 50%" gets (Brier 1950,
 https://doi.org/10.1175/1520-0493(1950)078<0001:VOFEIT>2.0.CO;2). Nothing is said before MIN settled predictions: fewer are luck.

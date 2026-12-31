@@ -71,7 +71,7 @@ class Case(unittest.IsolatedAsyncioTestCase):
         e = lambda t, h, m: NS(title=t, start=datetime.now().astimezone() + timedelta(minutes=h), duration_min=m, location="Pune", meet_link="", source="google", attendees=[], id=t, all_day=False, calendar="", status="", kind="", response="")      # noqa: E731
         st = {"rbac": {"role": "commander"}, "agenda": NS(events=[e("Visit to Dr Example", 5, 60), e("Visit to a lawyer", 20, 30)], emails=[], snapshot=lambda: {})}
         st["premortem"], st["trackrecord"] = premortem.Premortem(st, store=self.dir / "a.json"), trackrecord.Record(st, store=self.dir / "b.json")
-        st["odds"], st["tripwires"] = odds.Odds(st, store=self.dir / "c.json", fetch=silent), tripwires.Tripwires(st, store=self.dir / "d.json")
+        st["odds"], st["tripwires"] = odds.Odds(st, fetch=silent), tripwires.Tripwires(st, store=self.dir / "d.json")
         st["rivals"] = xi.Rivals(st, self.dir / "r.json")
         m = st["movement"] = movement.Movement(st, private=self.dir / "mp.json", storm_file=self.dir / "s.json", fetch=silent)
         m.mine["on"]["rhythm"] = True
@@ -190,8 +190,7 @@ class Sentences(old.Exam):
     async def test_the_forecast_answers_when_the_weather_runs_do_not(self):
         """brain-4"""
         with tempfile.TemporaryDirectory() as t:
-            self.w["odds"] = odds.Odds(self.w, store=Path(t) / "o.json", fetch=silent)
-            self.w["odds"].settings(free=True)
+            self.w["odds"] = odds.Odds(self.w, fetch=silent)
             day = time.strftime("%A", time.localtime(time.time() + 2 * 86400))
             days = [{**d, "date": time.strftime("%Y-%m-%d", time.localtime(time.time() + i * 86400)), "day": time.strftime("%A", time.localtime(time.time() + i * 86400))} for i, d in enumerate(old.DAYS)]
 
@@ -206,12 +205,7 @@ class Sentences(old.Exam):
             self.assertIn("can't work out", say)                                    # the ordinary forecast can't answer that, so nothing is made up
             with mock.patch.object(xi, "place_of", mock.AsyncMock(return_value={"error": "no place is known yet. Name one"})):
                 self.assertIn("10% chance of rain", await (await intents.match(self.w, "what is the chance of rain tomorrow"))["run"]())
-            self.w["odds"].settings(free=False)                                       # not chosen yet: the forecast alone, and no word about a silent service
-            say = await (await intents.match(self.w, "what is the chance of rain tomorrow"))["run"]()
-            self.assertIn("10% chance of rain", say)
-            self.assertNotIn("answer now", say)
-            say = await (await intents.match(self.w, "what are the odds of wind over 40 km/h tomorrow"))["run"]()
-            self.assertIn("free for private use, or your own Open-Meteo key", say)
+
 
 
 class Dates(unittest.TestCase):

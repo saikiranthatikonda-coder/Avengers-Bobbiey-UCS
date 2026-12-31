@@ -5,8 +5,8 @@ Everything here is measured and named, never invented:
   * Info points — India: 36 state/UT label points + 14 metro cities; Telangana: 33 district
     label points (the geometric centre of each official district polygon, from
     static/geo/india_ts_ll.json — labelled "district centre", not a town) + Hyderabad.
-  * Current weather at every point — Open-Meteo forecast API (one batched request, 10-min cache).
-  * Current air quality at every point — Open-Meteo Air Quality (CAMS), batched, 30-min cache.
+  * Current weather at every point — airports that measure, else NOAA (skydata.py, one request for all, 10-min cache).
+  * Current air quality at every point — NASA GEOS-CF, one request for all, 30-min cache.
   * Active hazards INSIDE the region boundary (point-in-polygon on the official outline) and
     within NEAR_KM of it — from the disaster engine (USGS, GDACS, NASA EONET, NDMA SACHET).
   * Aircraft over the region — OpenSky rows already fetched by the global map (no extra call).
@@ -35,8 +35,7 @@ GEO = Path(__file__).resolve().parent / "static" / "geo" / "india_ts_ll.json"
 UA = "BUCS-RegionMap/1.0 (+local dashboard; read-only)"
 WX_TTL, AQ_TTL, HTTP_TIMEOUT = 600, 1800, 15.0
 NEAR_KM = {"india": 150, "telangana": 60}
-WX_URL = "https://api.open-meteo.com/v1/forecast"
-AQ_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+WX_URL, AQ_URL = "forecast", "air"                # the two questions skydata.py answers
 WX_VARS = "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,cloud_cover"
 AQ_VARS = "us_aqi,pm2_5,pm10"
 
@@ -120,7 +119,7 @@ def load_regions(path: Path = GEO) -> dict[str, Region]:
 
 
 def parse_batch(payload, n: int) -> list[dict | None]:
-    """Open-Meteo returns one object for a single location and a list for several."""
+    """One object for a single location and a list for several."""
     rows = payload if isinstance(payload, list) else [payload]
     out = [(r or {}).get("current") if isinstance(r, dict) else None for r in rows]
     return (out + [None] * n)[:n]
@@ -133,7 +132,7 @@ def wx_row(c: dict | None) -> dict | None:
     return {"t": c.get("temperature_2m"), "feels": c.get("apparent_temperature"), "rh": c.get("relative_humidity_2m"),
             "rain": c.get("precipitation"), "code": code, "desc": WMO.get(code, "—"),
             "wind": c.get("wind_speed_10m"), "wdir": c.get("wind_direction_10m"), "cloud": c.get("cloud_cover"),
-            "time": c.get("time")}
+            "time": c.get("time"), "station": c.get("station")}       # time in UTC; station: the airport that measured, None when calculated
 
 
 def aq_row(c: dict | None) -> dict | None:
@@ -164,11 +163,8 @@ class RegionMaps:
     async def _get(self, url: str, params: dict):
         if self._fetch:
             return await self._fetch(url, params)
-        import httpx
-        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT, headers={"User-Agent": UA}) as c:
-            r = await c.get(url, params=params)
-            r.raise_for_status()
-            return r.json()
+        import skydata
+        return await skydata.answer(url, params, HTTP_TIMEOUT)
 
     async def _source(self, region: str, kind: str) -> dict:
         key = (region, kind)
@@ -269,9 +265,9 @@ class RegionMaps:
         ev = self.events(region)
         out = {
             "region": region, "generated": self.now(), "bbox": reg.bbox, "points": pts,
-            "weather": {"source": "Open-Meteo", "url": "https://open-meteo.com/", "ok": wx["ok"], "stale": wx["stale"],
+            "weather": {"source": "NOAA", "url": "https://www.pacioos.hawaii.edu/metadata/ncep_global.html", "ok": wx["ok"], "stale": wx["stale"],
                         "fetched_at": wx.get("last_ok"), "error": wx["error"]},
-            "air": {"source": "Open-Meteo Air Quality (CAMS)", "url": "https://open-meteo.com/en/docs/air-quality-api",
+            "air": {"source": "NASA GEOS-CF", "url": "https://gmao.gsfc.nasa.gov/gmao-products/geos-cf/",
                     "ok": aq["ok"], "stale": aq["stale"], "fetched_at": aq.get("last_ok"), "error": aq["error"]},
             "extremes": {
                 "hottest": hot and {"name": hot["name"], "t": hot["wx"]["t"]},

@@ -9,9 +9,9 @@ the surroundings radar and the maps. The trip ends on its own when its days are 
 
 The SURROUNDINGS brief gathers live, sourced facts about the place. Nothing is invented and
 every section names its source and fetch time; a source that cannot be reached says so.
-  place       Open-Meteo (timezone, elevation) + the place name the operator chose
-  weather     Open-Meteo: now + 3-day outlook, sunrise/sunset, UV, rain chance
-  air         Open-Meteo air quality: US AQI, PM2.5, PM10
+  place       the time zone (skydata.py) + the place name the operator chose
+  weather     NOAA: now + 3-day outlook, sunrise/sunset, UV, rain chance
+  air         NASA GEOS-CF: US AQI, PM2.5, PM10
   essentials  OpenStreetMap data: hospitals/clinics, pharmacies, police, fuel, ATMs/banks,
               EV charging, rail and bus stations within 5 km, nearest first. Tried in order:
               Photon (komoot), Nominatim (osm.org, max 1 request/s), then the Overpass servers.
@@ -478,6 +478,9 @@ class Travel:
     async def _get(self, kind: str, url: str, params: dict | None = None, data: Any = None, timeout=None) -> tuple[int, Any]:
         if self._fetch:
             return await self._fetch(kind, url, params, data)
+        if kind in ("weather", "air"):
+            import skydata
+            return 200, await skydata.answer(url, params, 12.0)
         async with httpx.AsyncClient(timeout=timeout or HTTP_TIMEOUT, headers={"User-Agent": UA}, follow_redirects=True) as c:
             r = await (c.post(url, data=data) if data is not None else c.get(url, params=params))
             ct = r.headers.get("content-type", "")
@@ -545,7 +548,7 @@ class Travel:
         town = name.split(",")[0].strip()
 
         async def weather():
-            code, d = await self._get("weather", "https://api.open-meteo.com/v1/forecast", {
+            code, d = await self._get("weather", "forecast", {
                 "latitude": rl, "longitude": ro, "timezone": "auto", "forecast_days": 4,
                 "current": "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day",
                 "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,"
@@ -555,7 +558,7 @@ class Travel:
             return parse_weather(d)
 
         async def air():
-            code, d = await self._get("air", "https://air-quality-api.open-meteo.com/v1/air-quality", {
+            code, d = await self._get("air", "air", {
                 "latitude": rl, "longitude": ro, "current": "us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide"})
             if code != 200 or not isinstance(d, dict):
                 raise RuntimeError(f"HTTP {code}")
@@ -637,10 +640,11 @@ class Travel:
                 raise RuntimeError(f"HTTP {code}")
             return parse_news(d)
 
+        import skydata
         async with self._lock:
             w, a, e, n = await asyncio.gather(
-                self._section("weather", "Open-Meteo", "https://open-meteo.com/", weather, force),
-                self._section("air", "Open-Meteo Air Quality (CAMS)", "https://open-meteo.com/en/docs/air-quality-api", air, force),
+                self._section("weather", "NOAA", skydata.PAGES["forecast"][1], weather, force),
+                self._section("air", "NASA GEOS-CF", skydata.PAGES["air"][1], air, force),
                 self._section("essentials", "OpenStreetMap (Photon · Nominatim · Overpass)", f"https://www.openstreetmap.org/#map=14/{rl}/{ro}", essentials, force,
                               background=True),
                 self._section("news", "Google News RSS", f"https://news.google.com/search?q={quote_plus(town)}", news, force))

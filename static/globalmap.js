@@ -1029,8 +1029,7 @@
     const m = e.detail; if (!m || m.type !== "travel") return;
     setTimeout(async () => { await locate(); if (dash) trackDashboard(); }, 400);
   });
-  // fly to a named place (voice: "show Goa on the map"). v10.1: BUCS's own finder (/api/places/find, OpenStreetMap) knows states, older names and sights; a server
-  // without it: the list of towns, as before
+  // fly to a named place (voice: "show Goa on the map"). v10.1: BUCS's own finder (/api/places/find, OpenStreetMap) knows states, older names and sights
   async function findPlace(q) {
     const r = await fetch("/api/places/find?q=" + encodeURIComponent(q));
     if (r.status !== 404) {
@@ -1038,10 +1037,7 @@
       const k = p.kind, big = /^(country|archipelago)$/.test(k), wide = /^(state|region|province|territory|state_district|island)$/.test(k), town = /^(city|town|municipality|county|district|borough)$/.test(k);
       return { name: p.short, full: p.name, country: p.country, lat: p.lat, lon: p.lon, big: big || wide, k: big ? 4 : wide ? 8 : town ? 14 : 22, z: big ? 5 : wide ? 6.8 : town ? 11 : /^(village|suburb|hamlet|city_district|neighbourhood|quarter)$/.test(k) ? 13 : 16, by: p.source };
     }
-    const d = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=${encodeURIComponent(q)}`, { referrerPolicy: "no-referrer", credentials: "omit" })).json();
-    const g = d && d.results && d.results[0]; if (!g) return null;
-    const big = /^PCL|^ADM1/.test(g.feature_code || ""), many = (g.population || 0) > 1e6;
-    return { name: g.name, full: [g.name, g.admin1, g.country].filter(Boolean).join(", "), country: g.country, lat: g.latitude, lon: g.longitude, big, k: big ? 4 : many ? 14 : 22, z: big ? 5 : many ? 10.5 : 12.5, by: "Open-Meteo" };
+    throw new Error("this BUCS is older than the page: restart it");
   }
   async function flyToPlace(q) {
     q = String(q || "").trim(); if (!q) return null; stopTour();

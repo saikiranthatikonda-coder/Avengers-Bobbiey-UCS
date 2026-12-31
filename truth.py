@@ -8,7 +8,7 @@ trustworthy each feed is:
 * LATENCY: how long BUCS took to answer for it, measured on this request.
 * HEALTH: the feed's own status (ok / error / pending / not set up).
 * CLOCK: the drift between this PC's clock and a public time reference (the HTTP Date header
-  of Open-Meteo), because every timestamp above depends on it.
+  of a weather server), because every timestamp above depends on it.
 
 The TRUTH SCORE is plain arithmetic, shown with the result: each live feed scores 1 when
 fresh, 0.5 when aging (between 1x and 3x its budget), 0 when stale, failing or silent;
@@ -80,9 +80,9 @@ def _row(fid, name, group, source, ts=None, budget=600, status="ok", count=None,
 
 def r_weather(d, now):
     if not isinstance(d, dict) or d.get("error"):
-        return [_row("weather", "Weather · current", "ENVIRONMENT", "Open-Meteo", status="error",
+        return [_row("weather", "Weather · current", "ENVIRONMENT", "NOAA", status="error",
                      error=(d or {}).get("error") if isinstance(d, dict) else "no answer")]
-    return [_row("weather", "Weather · current", "ENVIRONMENT", d.get("source") or "Open-Meteo", d.get("fetched_at"),
+    return [_row("weather", "Weather · current", "ENVIRONMENT", d.get("source") or "NOAA", d.get("fetched_at"),
                  budget=900, status="ok", note="last good reading kept while offline" if d.get("stale") else "")]
 
 
@@ -215,8 +215,7 @@ class Truth:
         if self.clock and time.time() - self.clock[0] < CLOCK_CACHE_S:
             return self.clock[1]
         res = {"ok": False, "error": "no time reference reached"}
-        for url in ("https://api.open-meteo.com/v1/forecast?latitude=0&longitude=0&current=temperature_2m",
-                    "https://www.google.com/generate_204"):
+        for url in ("https://api.weather.gov/", "https://www.google.com/generate_204"):
             try:
                 t0 = time.time()
                 async with httpx.AsyncClient(timeout=6.0) as c:

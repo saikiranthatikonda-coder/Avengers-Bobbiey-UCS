@@ -44,9 +44,9 @@ UP, DOWN = "above", "below"
 
 # sense: name, unit, the side that is fine, usual limit, lowest, highest, seconds between two looks, needs two looks
 SENSES: dict[str, dict] = {
-    "rain": dict(name="STAYS DRY", unit="%", fine=DOWN, limit=50, lo=5, hi=95, every=900, src="Open-Meteo forecast"), "wind": dict(name="GUSTS", unit="km/h", fine=DOWN, limit=50, lo=10, hi=150, every=900, src="Open-Meteo forecast"),
-    "heat": dict(name="NOT TOO HOT", unit="°C", fine=DOWN, limit=38, lo=15, hi=55, every=900, src="Open-Meteo forecast"), "cold": dict(name="NOT TOO COLD", unit="°C", fine=UP, limit=5, lo=-40, hi=25, every=900, src="Open-Meteo forecast"),
-    "air": dict(name="CLEAN AIR", unit="US AQI", fine=DOWN, limit=100, lo=20, hi=400, every=900, src="Open-Meteo Air Quality"), "uv": dict(name="UV", unit="UV index", fine=DOWN, limit=8, lo=2, hi=13, every=900, src="Open-Meteo forecast"),
+    "rain": dict(name="STAYS DRY", unit="%", fine=DOWN, limit=50, lo=5, hi=95, every=900, src="NOAA forecast"), "wind": dict(name="GUSTS", unit="km/h", fine=DOWN, limit=50, lo=10, hi=150, every=900, src="NOAA forecast"),
+    "heat": dict(name="NOT TOO HOT", unit="°C", fine=DOWN, limit=38, lo=15, hi=55, every=900, src="NOAA forecast"), "cold": dict(name="NOT TOO COLD", unit="°C", fine=UP, limit=5, lo=-40, hi=25, every=900, src="NOAA forecast"),
+    "air": dict(name="CLEAN AIR", unit="US AQI", fine=DOWN, limit=100, lo=20, hi=400, every=900, src="NASA GEOS-CF air"), "uv": dict(name="UV", unit="UV index", fine=DOWN, limit=8, lo=2, hi=13, every=900, src="NOAA forecast"),
     "hazard": dict(name="NO HAZARD NEAR", unit="km", fine=UP, limit=100, lo=5, hi=2000, every=60, src="DISASTER RESPONSE"), "incident": dict(name="NO WORLD INCIDENT", unit="", fine=DOWN, limit=3, lo=1, hi=4, every=60, src="INCIDENTS"),
     "event": dict(name="APPOINTMENT STAYS", unit="", fine=UP, limit=None, every=30, src="AGENDA"), "free": dict(name="TIME STAYS FREE", unit="", fine=UP, limit=None, every=30, src="AGENDA"),
     "flight": dict(name="FLIGHT", unit="", fine=UP, limit=None, every=60, src="MY TRIPS, adsb.lol"),

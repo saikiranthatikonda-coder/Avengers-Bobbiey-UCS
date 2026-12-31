@@ -139,17 +139,6 @@ def wikipedia_article(title, lang: str = "en") -> str | None:
     return f"https://{lang}.wikipedia.org/wiki/" + quote(t.replace(" ", "_"), safe="_()',-.")
 
 
-def open_meteo(lat, lon) -> str | None:
-    """Open-Meteo's public forecast page for these coordinates."""
-    try:
-        la, lo = float(lat), float(lon)
-    except (TypeError, ValueError):
-        return None
-    if not (-90 <= la <= 90 and -180 <= lo <= 180):
-        return None
-    return f"https://open-meteo.com/en/docs?latitude={la:.4f}&longitude={lo:.4f}"
-
-
 def gmail_message(msg_id, account=None) -> str | None:
     """Gmail web link for a message id (opens in the signed-in account)."""
     m = str(msg_id or "").strip().lower()

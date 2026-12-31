@@ -1,6 +1,6 @@
 /* INDIA + TELANGANA IMMERSIVE MAPS (v8.8) — the two side maps beside the global activity map.
    Engine: static/immersivemap.js (all nine imagery modes incl. ◉ LIVE satellite + radar).
-   Data:   GET /api/regionmap/{india|telangana} (regionmap.py) — live Open-Meteo weather and CAMS
+   Data:   GET /api/regionmap/{india|telangana} (regionmap.py) — live weather from airports and NOAA, and NASA
            air quality at every state / district point, active hazards inside the official boundary
            (USGS · GDACS · NASA EONET · NDMA SACHET) and aircraft overhead (OpenSky), each with its
            source and fetch time. Boundaries: static/geo/india_ts_ll.json (Survey of India depiction).
@@ -169,7 +169,7 @@
           ${ex.wettest ? `<button type="button" data-go="${esc(ex.wettest.name)}">☂ <b>${esc(ex.wettest.name)}</b> ${ex.wettest.rain} mm</button>` : ""}
           <button type="button" data-go="__alerts" class="${nIn ? "hot" : ""}">⚠ ${dark ? "alerts <b>unknown</b>" : `<b>${nIn}</b> alert${nIn === 1 ? "" : "s"} inside${nNear ? ` · ${nNear} near` : ""}`}</button>
         </div>` : ""}
-        <div class="rm-src">${w ? `<a href="${esc(w.url)}" target="_blank" rel="noopener">Open-Meteo</a> ${w.ok ? ago(w.fetched_at) : "unavailable"}${w.stale ? " · STALE" : ""}` : ""}
+        <div class="rm-src">${w ? `<a href="${esc(w.url)}" target="_blank" rel="noopener">${esc(w.source || "NOAA")}</a> ${w.ok ? ago(w.fetched_at) : "unavailable"}${w.stale ? " · STALE" : ""}` : ""}
           ${a ? ` · <a href="${esc(a.url)}" target="_blank" rel="noopener">CAMS air</a> ${a.ok ? ago(a.fetched_at) : "unavailable"}` : ""}
           · hazards: USGS · GDACS · EONET · NDMA SACHET${data && data.events.gap ? ` · <span class="bad">${esc(data.events.gap)}</span>` : ""}${airOn && lastFlights ? ` · ✈ ${lastFlights.rows.length} aircraft (OpenSky ${lastFlights.time ? ago(lastFlights.time) : "…"})` : ""}</div>`;
     }
@@ -199,7 +199,7 @@
           <dl><div><dt>HUMIDITY</dt><dd>${w.rh}%</dd></div><div><dt>RAIN NOW</dt><dd>${w.rain} mm</dd></div>
           <div><dt>WIND</dt><dd>${Math.round(w.wind)} km/h ${wdir(w.wdir)}</dd></div><div><dt>CLOUD</dt><dd>${w.cloud}%</dd></div>
           ${a ? `<div><dt>AIR (US AQI)</dt><dd style="color:${rampColor(METRICS.aqi.ramp, a.aqi)}">${a.aqi} · ${esc(a.band)}</dd></div><div><dt>PM2.5 / PM10</dt><dd>${a.pm25} / ${a.pm10} µg/m³</dd></div>` : ""}
-          </dl><div class="rm-card-s">Open-Meteo · observed model time ${esc(w.time || "?")} local${a ? " · CAMS air " + esc(a.time || "") : ""}</div>`
+          </dl><div class="rm-card-s">${w.station ? "Measured at " + esc(w.station) : "Calculated by NOAA"}, ${w.time ? new Date(w.time + "Z").toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "?"}${a ? " · air calculated by NASA" : ""}</div>`
         : `<div class="rm-card-s">live weather unavailable for this point right now</div>`}
         ${inside.length ? `<div class="rm-card-ev"><b>${inside.length} ACTIVE ALERT${inside.length > 1 ? "S" : ""}</b>${inside.slice(0, 4).map(i =>
           `<div style="--c:${SEV[i.severity]}"><i></i>${esc(SEV_NAME[i.severity])} · ${esc(i.title)} <small>${esc(i.source)}</small></div>`).join("")}</div>` : ""}

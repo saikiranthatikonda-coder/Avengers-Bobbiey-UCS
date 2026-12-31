@@ -158,7 +158,7 @@ class Watching(Base):
         self.assertEqual((w["state"], w["value"]), ("broken", 80))
         a = self.hub.of("alert")
         self.assertEqual(len(a), 1)
-        for x in ("it stays dry", "80%", "Open-Meteo forecast"):
+        for x in ("it stays dry", "80%", "NOAA forecast"):
             self.assertIn(x, a[0]["detail"])
         self.assertEqual(len(said), 1)
         for _ in range(4):
@@ -307,23 +307,13 @@ class Watching(Base):
         self.assertEqual((w["state"], self.t.log[0]["kind"]), ("holds", "again"))
 
     async def test_a_silent_forecast_is_waited_for_once(self):
-        import httpx
+        import skydata
         asked = []
 
-        class Net:
-            def __init__(self, **k):
-                pass
-
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *a):
-                return None
-
-            async def get(self, url, params=None):
-                asked.append(url)
-                raise httpx.ConnectTimeout("x")
-        with mock.patch("horizon.httpx.AsyncClient", Net):
+        async def ask(kind, params, wait=None):
+            asked.append(kind)
+            raise skydata.Silent("no answer in time")
+        with mock.patch("horizon.skydata.answer", ask):
             p = (await self.t.arm("x", [{"sense": k} for k in ("wind", "rain", "heat", "air")]))["plan"]
             self.assertEqual([w["state"] for w in p["wires"]], ["unknown"] * 4)
             self.assertEqual(len(asked), 2)                                   # one forecast and one air quality, not four of each

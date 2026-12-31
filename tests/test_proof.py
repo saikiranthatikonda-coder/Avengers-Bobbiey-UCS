@@ -273,7 +273,7 @@ class Routes(unittest.TestCase):
         self.t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.t.cleanup)
         T = pathlib.Path(self.t.name)
-        self.st = {"trackrecord": trackrecord.Record({}, T / "p.json"), "odds": odds.Odds({}, T / "o.json"), "premortem": premortem.Premortem({}, T / "m.json", battery=lambda: None), "normal": normal.Normal({}, T / "n.db"), "finder": finder.Finder({}, T / "f.db"), "rivals": xi.Rivals({}, T / "r.json")}
+        self.st = {"trackrecord": trackrecord.Record({}, T / "p.json"), "odds": odds.Odds({}), "premortem": premortem.Premortem({}, T / "m.json", battery=lambda: None), "normal": normal.Normal({}, T / "n.db"), "finder": finder.Finder({}, T / "f.db"), "rivals": xi.Rivals({}, T / "r.json")}
         self.who = {"boss": True, "here": True}
         self.log = []
 
@@ -317,30 +317,6 @@ class Routes(unittest.TestCase):
     def test_check_against_a_given_source(self):
         d = self.c.post("/api/intelligence/proof/check", json={"text": "The train leaves at 9:40. It costs 25 euros.", "sources": "Train 12 leaves at 9:40 from platform 3."}).json()
         self.assertEqual([s["verdict"] for s in d["sentences"]], ["sourced", "struck"])
-
-    def test_the_key_is_never_given_back(self):
-        self.assertTrue(self.c.post("/api/intelligence/odds/access", json={"key": "abcdef123456"}).json()["ok"])
-        with mock.patch("travel.dashboard_location", lambda s: None):
-            self.assertNotIn("abcdef123456", self.c.get("/api/intelligence/odds").text)
-        self.assertNotIn("abcdef123456", str(self.log))
-
-    def test_saving_the_address_keeps_the_key(self):
-        """The form never shows what is saved, so an empty field beside a filled one means "as it was"."""
-        o, send = self.st["odds"], lambda **b: self.assertTrue(self.c.post("/api/intelligence/odds/access", json=b).json()["ok"])
-        send(key="abcdef123456", base="")
-        send(key="", base="https://weather.example.org/v1/")
-        self.assertEqual((o.cfg["key"], o.cfg["base"]), ("abcdef123456", "https://weather.example.org/v1/"))
-        send(key="ghijkl123456", base="")
-        self.assertEqual((o.cfg["key"], o.cfg["base"]), ("ghijkl123456", "https://weather.example.org/v1/"))
-        self.assertFalse(self.c.post("/api/intelligence/odds/access", json={"key": "", "base": " "}).json()["ok"])      # both empty: nothing typed, nothing changed
-        self.assertEqual((o.cfg["key"], o.cfg["base"]), ("ghijkl123456", "https://weather.example.org/v1/"))
-        d = o.public()
-        self.assertEqual((d["terms"], d["host"], d["paid"]), ("With your own key, through weather.example.org.", "weather.example.org", True))
-        send(drop="key")
-        self.assertEqual((o.cfg["key"], o.cfg["base"], o.public()["terms"]), ("", "https://weather.example.org/v1/", "Your own address, weather.example.org."))
-        send(key="ghijkl123456")
-        send(drop="base")
-        self.assertEqual((o.cfg["key"], o.cfg["base"], o.public()["terms"]), ("ghijkl123456", "", "Paid access with your own key."))
 
     def test_two_predictions_of_one_question(self):
         async def num(text, due):
@@ -429,7 +405,7 @@ class Told(unittest.TestCase):
             n = normal.Normal({}, T / "n.db")
             n.switch(True)
             n.add("resting_pulse", 71.5, "Resting pulse", " bpm", health=True)
-            st = {"trackrecord": trackrecord.Record({}, T / "p.json"), "odds": odds.Odds({}, T / "o.json"), "premortem": premortem.Premortem({}, T / "m.json"), "normal": n, "rivals": xi.Rivals({}, T / "r.json"),
+            st = {"trackrecord": trackrecord.Record({}, T / "p.json"), "odds": odds.Odds({}), "premortem": premortem.Premortem({}, T / "m.json"), "normal": n, "rivals": xi.Rivals({}, T / "r.json"),
                   "found": {"q": "warranty", "hits": [{"text": "tulip"}]}}
             st["odds"].last = {"place": "Pune", "text": "38 of 51 runs", "at": 0, "source": "Open-Meteo", "lat": 18.5204, "lon": 73.8567}
             st["trackrecord"].add("The parcel arrives", 70, time.time() + 9e4)

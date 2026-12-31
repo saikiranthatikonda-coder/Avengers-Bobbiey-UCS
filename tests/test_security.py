@@ -102,26 +102,20 @@ class Resilience(unittest.TestCase):
         import weather as wm
         calls = {"n": 0}
 
-        class Resp:
-            def raise_for_status(self): pass
-            def json(self): return {"current": {"temperature_2m": 25.0, "weather_code": 1}}
+        async def ask(*a):
+            calls["n"] += 1
+            await asyncio.sleep(0.05)
+            return {"current": {"temperature_2m": 25.0, "weather_code": 1}}
 
-        class Client:
-            def __init__(self, *a, **k): pass
-            async def __aenter__(self): return self
-            async def __aexit__(self, *a): return False
-            async def get(self, *a, **k):
-                calls["n"] += 1; await asyncio.sleep(0.05); return Resp()
-
-        class Down(Client):
-            async def __aenter__(self): raise wm.httpx.ConnectTimeout("down")
+        async def down(*a):
+            raise wm.skydata.Silent("no answer in time")
 
         async def run():
             w = wm.WeatherService()
-            with mock.patch.object(wm.httpx, "AsyncClient", Client):
+            with mock.patch.object(wm.skydata, "answer", ask):
                 res = await asyncio.gather(*[w.get(1.0, 2.0) for _ in range(4)])
             w._cache.clear()
-            with mock.patch.object(wm.httpx, "AsyncClient", Down):
+            with mock.patch.object(wm.skydata, "answer", down):
                 stale = await w.get(1.0, 2.0)
             return res, stale
         res, stale = asyncio.run(run())

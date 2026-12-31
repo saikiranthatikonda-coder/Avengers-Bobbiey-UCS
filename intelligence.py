@@ -1,7 +1,7 @@
 """EXTRAORDINARY INTELLIGENCE (v11) · seven powers that turn fluent AI into work you can check.
 
   proof.py        PROOF MODE          every sentence with its source, or struck out
-  odds.py         ODDS                how many of 51 weather runs meet your condition
+  odds.py         ODDS                how many of 82 weather runs meet your condition
   trackrecord.py  TRACK RECORD        dated predictions and how often they came true
   premortem.py    DAY PREMORTEM       the single point that breaks most of the day
   normal.py       PERSONAL NORMAL     what is usual for you, and what is not
@@ -374,7 +374,7 @@ async def overview(state: dict, here: bool = True) -> dict:
     p = day(state)
     done = sum(w["settled"] for w in r["who"].values())
     out = {"proof": {"line": "Check any answer", "on": True},
-           "odds": {"line": f"{o.last['pct']}%: {o.last['what']}" if o.last else "Ask the weather runs" if o.ready() else "Choose the access", "on": bool(o.last)},
+           "odds": {"line": f"{o.last['pct']}%: {o.last['what']}" if o.last else "Ask the weather runs", "on": bool(o.last)},
            "record": {"line": f"{plain.many(r['due'], 'prediction')} to settle" if r["due"] else f"{done} settled, {len(r['open'])} open" if done or r["open"] else "No predictions yet", "on": bool(done or r["open"]), "due": r["due"]},
            "premortem": {"line": p["top"]["name"] + f": {p['top']['n']} of {p['n']}" if p["top"] and p["top"]["n"] > 1 else "No weak point today" if p["n"] else "Nothing in the calendar", "on": p["n"] > 0}}
     if here:
@@ -490,7 +490,7 @@ async def intent(ctx: dict, text: str, low: str) -> dict | None:
                 return f"I can't work out the odds: {p['error']}.", False
             d = await odds.get(ctx).ask(p["lat"], p["lon"], o["start"], o["end"], o["conds"], p["name"])
             if not d["ok"] and (f := await usual()):
-                return f"{f} For the odds, choose the access under ODDS." if d.get("off") else f"The single weather runs don't answer now. {f}", True
+                return f"The single weather runs don't answer now. {f}", True
             await tell("odds")
             return (f"{p['name'].split(',')[0]}, {time.strftime('%A %H:%M', time.localtime(o['start']))} to {time.strftime('%H:%M', time.localtime(o['end']))}. {d['text']}" if d["ok"] else f"I can't work out the odds: {d['error']}."), d["ok"]
         return r("odds.ask", run, agent="thor")
@@ -715,19 +715,6 @@ def build_router(ctx) -> APIRouter:
         when = f"{time.strftime('%d %b %H:%M', time.localtime(d['start']))} to {time.strftime('%H:%M', time.localtime(d['end']))}"
         return trackrecord.get(st).add(f"{d['place'].split(',')[0]}, {when}: {d['what']}", min(99, max(1, d["pct"])), d["end"], "weather", spec=d)
 
-    @r.post(B + "/odds/access")
-    async def o_access(b: Access, request: Request):
-        g = no(request)
-        if g:
-            return g
-        k, a = (b.key or "").strip(), (b.base or "").strip()                       # the form never shows what is saved: an empty field means "as it was", and REMOVE is a button of its own
-        if not (k or a or b.drop) and b.free is None:
-            return {"ok": False, "error": "type a key or an address first"}
-        res = odds.get(st).settings("" if b.drop == "key" else k or None, "" if b.drop == "base" else a or None, b.free)
-        if res["ok"]:
-            await ctx["audit"]("odds.access", "paid access" if res["paid"] else "own address" if res["own_address"] else "free access, private use" if res["free"] else "switched off")
-        return res
-
     # ── track record ──
     @r.get(B + "/record")
     async def r_get():
@@ -926,7 +913,7 @@ async def start(ctx) -> None:
                                   S({"text": {"type": "string", "maxLength": 8000}, "sources": {"type": "string", "maxLength": 12000, "description": "the source text, one fact per line"}}, ["text", "sources"]), "read", t_proof))
                 reg.register(Tool("day_premortem", "The single point that breaks most of the operator's day (connection, laptop, way, flight, an appointment that runs over), what falls with it, and one thing to do.",
                                   S({"day": {"type": "string", "enum": ["today", "tomorrow"]}}, []), "read", t_day))
-                reg.register(Tool("weather_odds", "How many of 51 weather model runs meet a condition, for the next 14 days. Better than a single forecast for plans.",
+                reg.register(Tool("weather_odds", "How many of 82 weather model runs (51 of ECMWF, 31 of NOAA) meet a condition, for the next 14 days. Better than a single forecast for plans.",
                                   S({"question": {"type": "string", "maxLength": 200, "description": "like: it stays dry and gusts below 40 tomorrow from 17:00 to 20:00 in Pune"}}, ["question"]), "read", t_odds))
                 break
             await asyncio.sleep(1)

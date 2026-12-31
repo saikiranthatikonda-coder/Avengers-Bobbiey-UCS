@@ -1,0 +1,168 @@
+[
+{
+"icaoId": "EGLL",
+"receiptTime": "2026-12-31T10:25:14.513Z",
+"obsTime": 1798712400,
+"reportTime": "2026-12-31T10:20:00.000Z",
+"temp": 6,
+"dewp": 2,
+"wdir": 250,
+"wspd": 15,
+"visib": "6+",
+"altim": 995,
+"qcField": 19,
+"metarType": "METAR",
+"rawOb": "METAR EGLL 311020Z COR AUTO 25015KT 9999 FEW030 06/02 Q0995 NOSIG",
+"lat": 51.477,
+"lon": -0.461,
+"elev": 26,
+"name": "London/Heathrow Intl, EN, GB",
+"cover": "FEW",
+"clouds": [
+{
+"cover": "FEW",
+"base": 3000
+}
+],
+"fltCat": "VFR"
+},
+{
+"icaoId": "EGGW",
+"receiptTime": "2026-12-31T10:26:07.797Z",
+"obsTime": 1798712400,
+"reportTime": "2026-12-31T10:20:00.000Z",
+"temp": 3,
+"dewp": 1,
+"wdir": 260,
+"wspd": 18,
+"visib": "6+",
+"altim": 994,
+"qcField": 0,
+"wxString": "-SHRA",
+"metarType": "METAR",
+"rawOb": "METAR EGGW 311020Z 26018KT 9999 4500NW -SHRA SCT008 SCT020TCU 03/01 Q0994",
+"lat": 51.875,
+"lon": -0.368,
+"elev": 159,
+"name": "Luton Arpt, EN, GB",
+"cover": "SCT",
+"clouds": [
+{
+"cover": "SCT",
+"base": 800
+},
+{
+"cover": "SCT",
+"base": 2000
+}
+],
+"fltCat": "VFR"
+},
+{
+"icaoId": "EGKB",
+"receiptTime": "2026-12-31T10:25:14.411Z",
+"obsTime": 1798712400,
+"reportTime": "2026-12-31T10:20:00.000Z",
+"temp": 5,
+"dewp": 2,
+"wdir": 240,
+"wspd": 12,
+"visib": "6+",
+"altim": 995,
+"qcField": 0,
+"metarType": "METAR",
+"rawOb": "METAR EGKB 311020Z 24012KT 9999 FEW040 05/02 Q0995",
+"lat": 51.33,
+"lon": 0.033,
+"elev": 183,
+"name": "London/Biggin Hill Arpt, EN, GB",
+"cover": "FEW",
+"clouds": [
+{
+"cover": "FEW",
+"base": 4000
+}
+],
+"fltCat": "VFR"
+},
+{
+"icaoId": "EGLC",
+"receiptTime": "2026-12-31T10:25:14.430Z",
+"obsTime": 1798712400,
+"reportTime": "2026-12-31T10:20:00.000Z",
+"temp": 6,
+"dewp": 2,
+"wdir": 230,
+"wspd": 10,
+"visib": "6+",
+"altim": 995,
+"qcField": 2,
+"metarType": "METAR",
+"rawOb": "METAR EGLC 311020Z AUTO 23010KT 9999 NCD 06/02 Q0995",
+"lat": 51.505,
+"lon": 0.055,
+"elev": 10,
+"name": "London City Arpt, EN, GB",
+"cover": "CLR",
+"clouds": [],
+"fltCat": "VFR"
+},
+{
+"icaoId": "EGKK",
+"receiptTime": "2026-12-31T10:25:14.671Z",
+"obsTime": 1798712400,
+"reportTime": "2026-12-31T10:20:00.000Z",
+"temp": 6,
+"dewp": 2,
+"wdir": 250,
+"wspd": 11,
+"visib": "6+",
+"altim": 996,
+"qcField": 0,
+"metarType": "METAR",
+"rawOb": "METAR EGKK 311020Z 25011KT 9999 SCT025 06/02 Q0996",
+"lat": 51.148,
+"lon": -0.19,
+"elev": 58,
+"name": "London/Gatwick Arpt, EN, GB",
+"cover": "SCT",
+"clouds": [
+{
+"cover": "SCT",
+"base": 2500
+}
+],
+"fltCat": "VFR"
+},
+{
+"icaoId": "EGLF",
+"receiptTime": "2026-12-31T10:24:11.512Z",
+"obsTime": 1798712400,
+"reportTime": "2026-12-31T10:20:00.000Z",
+"temp": 6,
+"dewp": 2,
+"wdir": 250,
+"wspd": 13,
+"visib": "6+",
+"altim": 996,
+"qcField": 2,
+"metarType": "METAR",
+"rawOb": "METAR EGLF 311020Z AUTO 25013KT 9999 BKN025/// BKN029/// 06/02 Q0996",
+"lat": 51.28,
+"lon": -0.773,
+"elev": 65,
+"name": "Farnborough Arpt, EN, GB",
+"cover": "BKN",
+"clouds": [
+{
+"cover": "BKN",
+"base": 2500
+},
+{
+"cover": "BKN",
+"base": 2900
+}
+],
+"fltCat": "MVFR"
+}
+]

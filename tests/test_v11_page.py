@@ -154,19 +154,10 @@ class TheFocusStays(Page):
 
 
 class TheWeatherRuns(Page):
-    def test_off_until_the_person_chose_the_access(self):
-        self.assertEqual(self.run_js("""const O={ok:true,ready:false,free:false,paid:false,budget:1500,used:0,terms:"t",kinds:{dry:{say:"it stays dry",limit:.2,unit:"mm",fixed:true}},limit:"l",last:null,home:""},sent=[];
-          const p=site("intelligence-mount","intelligence.js",u=>u.endsWith("/odds")?O:{ok:true,here:true,powers:{odds:{line:"l"}}},(u,b)=>{sent.push([u,b]);if("free" in b){O.free=O.ready=b.free}return {...O}});await wait(20);Intelligence.show("odds");await wait(30);
-          const a=[],see=()=>a.push([!!$("[data-act=free]"),$("[data-act=ask]").disabled,$("[data-act=nofree]").hidden]);see();a.push((await hands({do:"press",name:"I use it privately"})).ok,sent.length);await press("[data-act=free]");await wait(30);see();await press("[data-act=nofree]");await wait(30);see();
-          a.push(sent.map(x=>x[1].free));delete O.ready;await Intelligence.show("odds");return a"""), [[True, True, True], False, 0, [False, False, False], [True, True, True], [True, False]])
-
-
-    def test_the_saved_access_is_named_and_goes_piece_by_piece(self):
-        name, shown, sent, alone = self.run_js("""const O={ok:true,ready:true,free:false,paid:true,own_address:true,key_saved:true,base_saved:true,host:"weather.example.com",budget:null,used:0,terms:"With your own key, through weather.example.com.",kinds:{dry:{say:"it stays dry",limit:.2,unit:"mm",fixed:true}},limit:"l",last:null,home:""},sent=[];
-          const p=site("intelligence-mount","intelligence.js",u=>u.endsWith("/odds")?O:{ok:true,here:true,powers:{odds:{line:"l"}}},(u,b)=>{sent.push(b);if(b.drop==="base"){O.base_saved=false}return {...O}});await wait(20);Intelligence.show("odds");await wait(30);
-          const see=()=>["key","base"].map(k=>!$(`[data-drop=${k}]`).hidden),name=$("#xi-terms").textContent,shown=see();await press("form[data-form=key] [type=submit]");await wait(20);const none=sent.length;
-          await press("[data-drop=base]");await press("[data-drop=base]");await wait(30);return [name,shown,[none,...sent],see()]""")
-        self.assertEqual((name, shown, sent, alone), ("With your own key, through weather.example.com. A key is saved.", [True, True], [0, {"drop": "base"}], [True, False]))      # an empty SAVE sends nothing
+    def test_nothing_to_choose_before_the_first_question(self):
+        self.assertEqual(self.run_js("""const O={ok:true,ready:true,kinds:{dry:{say:"it stays dry",limit:.2,unit:"mm",fixed:true}},limit:"l",last:null,home:""};
+          site("intelligence-mount","intelligence.js",u=>u.endsWith("/odds")?O:{ok:true,here:true,powers:{odds:{line:"l"}}});await wait(20);Intelligence.show("odds");await wait(20);
+          return [$("[data-act=ask]").disabled,!!$("#xi-key"),!!$("[data-act=free]")]"""), [False, False, False])
 
 
 class StormsAreShownWithTheirTime(Page):

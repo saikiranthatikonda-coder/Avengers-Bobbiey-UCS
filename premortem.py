@@ -199,7 +199,7 @@ class Premortem:
                 silent.append("the forecast is silent, so the weather is left out")
         ag = self.state.get("agenda")
         linked = getattr(ag, "source", "disconnected") != "disconnected" or bool(getattr(ag, "events", None))
-        self.last = {"ok": True, "day": day, "at": self.now(), "linked": linked, "silent": silent, "needs": self.needs, "delays": DELAYS, "sources": sorted({e["source"] for e in evs}) + (["Open-Meteo forecast"] if any(e["place"] for e in evs) and not silent else []) + (["this PC's battery"] if bat else []),
+        self.last = {"ok": True, "day": day, "at": self.now(), "linked": linked, "silent": silent, "needs": self.needs, "delays": DELAYS, "sources": sorted({e["source"] for e in evs}) + (["NOAA forecast"] if any(e["place"] for e in evs) and not silent else []) + (["this PC's battery"] if bat else []),
                 **build(evs, self.travel, self.needs, delay, bat, wx)}
         self.of = self._of(day, evs)
         return self.last

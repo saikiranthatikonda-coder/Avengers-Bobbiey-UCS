@@ -4,7 +4,7 @@ circles on the map; every live feed is checked against them and you are alerted 
 Checked every 60 s against each zone:
   hazards      earthquakes, cyclones, floods, fires, volcanoes, NDMA / GDACS / EONET alerts inside the zone
   aircraft     military aircraft squawking an emergency inside the zone (adsb.lol)
-  weather      the zone's current weather (Open-Meteo, one batched call per 15 min): heavy rain,
+  weather      the zone's current weather (skydata.py, every 15 min): heavy rain,
                dangerous heat or cold, storm-force wind, thunderstorms — thresholds shown with the alert
   incidents    correlated incidents (correlate.py) whose location falls inside the zone
 
@@ -127,13 +127,13 @@ class Zones:
                   "current": "temperature_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m", "wind_speed_unit": "kmh"}
         try:
             if self._fetch:
-                d = await self._fetch("https://api.open-meteo.com/v1/forecast", params)
+                d = await self._fetch("forecast", params)
             else:
-                import httpx
-                async with httpx.AsyncClient(timeout=15, headers={"User-Agent": UA}) as c:
-                    r = await c.get("https://api.open-meteo.com/v1/forecast", params=params)
-                    r.raise_for_status()
-                    d = r.json()
+                import skydata
+                d = await asyncio.gather(*(skydata.answer("forecast", {**params, "latitude": z["lat"], "longitude": z["lon"]}, 20.0) for z in zs), return_exceptions=True)
+                if all(isinstance(x, BaseException) for x in d):
+                    raise d[0]
+                d = [None if isinstance(x, BaseException) else x for x in d]
             rows = d if isinstance(d, list) else [d]
             for z, row in zip(zs, rows):
                 cur = (row or {}).get("current")
@@ -197,7 +197,7 @@ class Zones:
                                    e.get("lat"), e.get("lon"), "adsb.lol")
             if "weather" in ch:
                 for key, text in weather_alerts(self.wx.get(z["id"])):
-                    self._fire(z, f"wx:{key}:{int(self.now() // 21600)}", "weather", text, 2, z["lat"], z["lon"], "Open-Meteo")
+                    self._fire(z, f"wx:{key}:{int(self.now() // 21600)}", "weather", text, 2, z["lat"], z["lon"], "NOAA")
             if "incidents" in ch:
                 for inc in incidents:
                     d = self.inside(z, inc.get("lat"), inc.get("lon"))

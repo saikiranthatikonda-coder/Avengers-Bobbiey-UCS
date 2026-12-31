@@ -1,11 +1,9 @@
-"""Open-Meteo client. Free, no key. Defaults to Hyderabad."""
+"""Weather now and for seven days, for one place: a measurement and two official models (skydata.py). Free, no key. Defaults to Hyderabad."""
 
 import asyncio
 import time
 
-import httpx
-
-from source_links import open_meteo as open_meteo_url
+import skydata
 
 
 WMO_LABELS = {
@@ -53,7 +51,7 @@ def days(payload: dict) -> list[dict]:
 
 
 class WeatherService:
-    """Open-Meteo client. Accepts ad-hoc lat/lon at call time so the dashboard
+    """Accepts ad-hoc lat/lon at call time so the dashboard
     can re-fetch when the user's geolocation is detected. Each coord pair has
     its own short-lived cache."""
 
@@ -91,22 +89,11 @@ class WeatherService:
 
     async def _fetch(self, use_lat, use_lon, lat, lon, key, cached):
         try:
-            # connect fast, total well under the dashboard's own 15 s limit
-            async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=4.0)) as c:
-                r = await c.get(
-                    "https://api.open-meteo.com/v1/forecast",
-                    params={
-                        "latitude": use_lat,
-                        "longitude": use_lon,
-                        "current": "temperature_2m,relative_humidity_2m,"
-                                   "weather_code,wind_speed_10m,apparent_temperature,is_day",
-                        "daily": ",".join(DAILY.values()),
-                        "timezone": "auto",
-                    },
-                )
-                r.raise_for_status()
-                payload = r.json()
-                data = payload.get("current", {}) or {}
+            # well under the dashboard's own 15 s limit; a slow answer goes on arriving and is there at the next look
+            payload = await skydata.answer("forecast", {
+                "latitude": use_lat, "longitude": use_lon, "timezone": "auto", "daily": ",".join(DAILY.values()),
+                "current": "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,apparent_temperature,is_day,wind_gusts_10m"}, 10.0)
+            data = payload.get("current", {}) or {}
         except Exception as e:
             if self.hub:
                 await self.hub.broadcast({
@@ -122,6 +109,7 @@ class WeatherService:
         code = data.get("weather_code")
         code = int(code) if isinstance(code, (int, float)) else None        # v10.1: no code is "unknown", it used to become 0 = "Clear"
         day = data.get("is_day") != 0
+        seen = payload.get("measured")
         result = {
             "city": self.city if (lat is None and lon is None) else "Your location",
             "lat": use_lat,
@@ -137,8 +125,10 @@ class WeatherService:
             "daily": days(payload),
             "utc_offset_s": payload.get("utc_offset_seconds"),
             "fetched_at": time.time(),
-            "source": "Open-Meteo",
-            "source_url": open_meteo_url(use_lat, use_lon),
+            "gust_kmh": data.get("wind_gusts_10m"),
+            "measured": seen and {"by": seen["name"], "km": seen["km"], "at": seen["at"]},      # None: nobody measures near here, "now" is calculated
+            "source": f"measured at {seen['name']}, forecast {payload.get('by')}" if seen else payload.get("by") or "NOAA GFS",
+            "source_url": skydata.PAGES["now" if seen else "forecast"][1],
         }
         result |= {k: result["daily"][0].get(k) for k in ("high_c", "low_c", "rain_pct", "uv", "sunrise", "sunset")} if result["daily"] else {}
         # 5-minute cache per coord pair; the last good reading is kept for outages

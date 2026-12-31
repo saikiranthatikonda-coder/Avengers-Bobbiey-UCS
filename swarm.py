@@ -90,15 +90,15 @@ async def gather_facts(agent: str, c: httpx.AsyncClient, st) -> list[dict]:
         elif agent == "thor":
             h = (await c.get("/api/horizon")).json()
             if not h.get("ok"):
-                add(f"Forecast unavailable: {h.get('error')}", "Open-Meteo")
+                add(f"Forecast unavailable: {h.get('error')}", "NOAA")
             else:
                 for line in h.get("summary") or []:
-                    add(line, f"Open-Meteo · {h.get('place') or 'your location'}")
+                    add(line, f"NOAA · {h.get('place') or 'your location'}")
                 for e in (h.get("events") or [])[:5]:
                     for f in e.get("flags") or []:
-                        add(f"{e['title'][:50]} at {_hm(e['start_ts'])}: {f['text']}", "Open-Meteo × agenda")
+                        add(f"{e['title'][:50]} at {_hm(e['start_ts'])}: {f['text']}", "NOAA × agenda")
                 for f in (h.get("day_flags") or [])[:4]:
-                    add(f["text"], "Open-Meteo")
+                    add(f["text"], "NOAA")
         elif agent == "widow":
             news = st.get("news")
             items = list(getattr(news, "recent", []) or [])[:8] if news else []

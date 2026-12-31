@@ -62,7 +62,6 @@ class Builders(unittest.TestCase):
         self.assertEqual(sl.coingecko_coin("bitcoin"), "https://www.coingecko.com/en/coins/bitcoin")
         self.assertEqual(sl.wikipedia_article("Indian Space Research Organisation"),
                          "https://en.wikipedia.org/wiki/Indian_Space_Research_Organisation")
-        self.assertEqual(sl.open_meteo(17.385, 78.4867), "https://open-meteo.com/en/docs?latitude=17.3850&longitude=78.4867")
         self.assertEqual(sl.gmail_message("18c2f3a4b5d6e7f8"), "https://mail.google.com/mail/u/0/#all/18c2f3a4b5d6e7f8")
 
     def test_bad_ids_give_no_link(self):
@@ -75,8 +74,6 @@ class Builders(unittest.TestCase):
         self.assertIsNone(sl.gdacs_report("EQ", "1;drop"))
         self.assertIsNone(sl.n2yo_satellite(0))
         self.assertIsNone(sl.n2yo_satellite(-5))
-        self.assertIsNone(sl.open_meteo(95, 0))
-        self.assertIsNone(sl.open_meteo("x", 0))
         self.assertIsNone(sl.wikipedia_article("X", lang="javascript:"))
         self.assertIsNone(sl.google_link("http://www.google.com/calendar/event?eid=1"))   # https only
         self.assertIsNone(sl.google_link("https://evil.example/calendar"))               # Google hosts only
@@ -344,8 +341,8 @@ class LiveEndpoints(unittest.TestCase):
         except Exception as e:
             self.skipTest(f"weather endpoint unreachable: {e}")
         if not isinstance(d, dict) or d.get("error"):
-            self.skipTest("Open-Meteo unreachable from this machine")
-        self.assertEqual(d.get("source"), "Open-Meteo")
+            self.skipTest("the weather services are unreachable from this machine")
+        self.assertRegex(d.get("source"), "NOAA|measured at")
         assert_source(self, d.get("source_url"))
 
     def test_disaster_items_link_to_sources(self):

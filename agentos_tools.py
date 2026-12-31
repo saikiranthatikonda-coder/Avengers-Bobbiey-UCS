@@ -515,7 +515,7 @@ def builtin_tools(state: dict, memory=None, folders_fn=lambda: []) -> list[Tool]
         res = dict(res or {})
         if name:
             res["city"] = name
-        res["source"] = "Open-Meteo (measured now)"
+        res["source"] = res.get("source") or "NOAA"
         return res
 
     def system_metrics(a, t):

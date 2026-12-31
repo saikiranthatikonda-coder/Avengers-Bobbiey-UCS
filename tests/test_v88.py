@@ -19,7 +19,7 @@ def fake_fetch(calls):
     async def f(url, params):
         calls.append((url, params))
         n = len(params["latitude"].split(","))
-        if "air-quality" in url:
+        if url == "air":
             return [{"current": {"us_aqi": 40 + i, "pm2_5": 10.0, "pm10": 20.0, "time": "2026-11-27T20:00"}} for i in range(n)]
         return [{"current": {"temperature_2m": 20.0 + i * 0.1, "apparent_temperature": 21.0, "relative_humidity_2m": 60,
                              "precipitation": 0.0, "weather_code": 0, "wind_speed_10m": 5.0, "wind_direction_10m": 90,
@@ -55,7 +55,7 @@ class RegionData(unittest.TestCase):
         self.assertEqual(len(calls), 2)                                      # ONE weather + ONE air request
         self.assertEqual(len(s["points"]), 34)                               # 33 districts + Hyderabad city
         self.assertTrue(all(p["wx"] and p["aq"] for p in s["points"]))
-        self.assertEqual(s["weather"]["source"], "Open-Meteo")
+        self.assertEqual(s["weather"]["source"], "NOAA")
         self.assertIn("not a town", s["point_note"])
         run(eng.snapshot("telangana"))
         self.assertEqual(len(calls), 2)                                      # cached

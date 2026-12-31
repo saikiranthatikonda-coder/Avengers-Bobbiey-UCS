@@ -3,11 +3,9 @@
 A weather centre computes the same days many times with slightly different starting values. The runs are counted here one by one, against up to three
 conditions at the same time ("dry AND gusts below 40"), which no single forecast can answer.
 
-Source: Open-Meteo Ensemble API (https://open-meteo.com/en/docs/ensemble-api), ECMWF IFS 0.25° with 51 runs for 15 days and NOAA GFS 0.25° with 31 runs
-for 10 days. Data licence CC BY 4.0.
-ODDS is off until the operator chooses the access. The free access is for non-commercial use, below 10,000 calls a day (https://open-meteo.com/en/terms); commercial use needs a paid key and another address
-(https://open-meteo.com/en/pricing). Both are settings here: .update/odds.json, or BUCS_OPENMETEO_ENSEMBLE and BUCS_OPENMETEO_KEY. One question costs
-5.1 counted calls per quantity from ECMWF and 3.1 from GFS (their X-RateLimit-Cost, measured 30 Dec 2026), so answers are kept for an hour.
+Source: skydata.runs(), the open archive of dynamical.org (CC BY 4.0, also for work): ECMWF with 51 runs and NOAA GEFS with 31, both on a grid of about
+25 km and for 15 days, begun at midnight UTC. No key, no account, nothing to choose. The first question for a region loads up to 10 MB; what was
+loaded is kept for the day.
 
 What it can't do: see a single local thunderstorm (the grid is about 25 km), or be right about its own certainty: ensembles are often too sure.
 Official warnings always win."""
@@ -15,22 +13,13 @@ Official warnings always win."""
 from __future__ import annotations
 
 import asyncio
-import json
-import os
 import re
 import time
 from datetime import datetime, timedelta
-from pathlib import Path
-from urllib.parse import urlsplit
 
 import plain
-from atomicio import atomic_write_text
 
-STORE = Path(__file__).resolve().parent / ".update" / "odds.json"
-FREE, PAID = "https://ensemble-api.open-meteo.com/v1/ensemble", "https://customer-ensemble-api.open-meteo.com/v1/ensemble"
-PAST = "https://api.open-meteo.com/v1/forecast"                      # the same service's analysis of past hours: settles a prediction (trackrecord.py)
-MODELS = {"ecmwf_ifs025_ensemble": ("ECMWF", 51, 15), "ncep_gefs025": ("NOAA GFS", 31, 10)}
-KEEP, DAY_BUDGET = 3600, 3000.0                                       # a third of the free 10,000: the other panels ask Open-Meteo too
+MODELS = {"ecmwf": ("ECMWF", 51), "noaa": ("NOAA GEFS", 31)}
 LIMIT = "Counted from computer runs on a grid of about 25 km, so a single local storm can be missed, and such runs are often too sure of themselves. Official warnings always win."
 # kind: words, quantity, operator, usual limit, unit, how the hours become one value, "sum of the hour before" (True) or a moment (False)
 KINDS = {"dry": ("stays dry", "precipitation", "<", 0.2, "mm", "sum", True), "rain": ("rain of at least", "precipitation", ">=", 1.0, "mm", "sum", True),
@@ -112,128 +101,24 @@ def clean(conds) -> list[dict] | str:
     return out or "choose a condition"
 
 
-OFF = "the weather runs are switched off until you choose the access under ODDS in EXTRAORDINARY INTELLIGENCE: free for private use, or your own Open-Meteo key"
-
-
 class Odds:
-    def __init__(self, state: dict | None = None, store: Path = STORE, fetch=None, now=time.time) -> None:
-        self.state, self.store, self._fetch, self.now = state if state is not None else {}, Path(store), fetch, now
-        self.cache: dict[tuple, tuple[float, dict]] = {}
-        self.wait, self.last = 0.0, None
-        try:
-            d = json.loads(self.store.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            d = {}
-        self.cfg = {k: str(d.get(k) or "") for k in ("key", "base", "free")} if isinstance(d, dict) else {"key": "", "base": "", "free": ""}
-        self.used = d.get("used") if isinstance(d, dict) and isinstance(d.get("used"), list) else ["", 0.0]
-        self._lock = asyncio.Lock()
-
-    def _save(self) -> None:
-        self.store.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write_text(self.store, json.dumps({**self.cfg, "used": self.used}))
-
-    # ── address, key, allowance ──
-    def key(self) -> str:
-        return self.cfg["key"] or os.getenv("BUCS_OPENMETEO_KEY", "").strip()
-
-    def base(self) -> str:
-        return self.cfg["base"] or os.getenv("BUCS_OPENMETEO_ENSEMBLE", "").strip() or (PAID if self.key() else FREE)
-
-    def ready(self) -> bool:
-        """Off until the operator has said which access it is: free for private use, an own key, or an own address. Nobody else can answer that question."""
-        return bool(self.cfg["free"] or self.key() or self.cfg["base"] or os.getenv("BUCS_OPENMETEO_ENSEMBLE", "").strip())
-
-    def settings(self, key: str | None = None, base: str | None = None, free: bool | None = None) -> dict:
-        if base is not None:
-            base = base.strip()
-            if base and not re.fullmatch(r"https://[a-z0-9.-]+(?::\d+)?/[\w./-]*", base, re.I):
-                return {"ok": False, "error": "the address has to start with https:// and have no question mark"}
-            self.cfg["base"] = base
-        if key is not None:
-            key = key.strip()
-            if key and not re.fullmatch(r"[\w-]{6,120}", key):
-                return {"ok": False, "error": "this does not look like an Open-Meteo key"}
-            self.cfg["key"] = key
-        if free is not None:
-            self.cfg["free"] = "private" if free else ""
-        self.cache.clear()
-        self.wait = 0.0
-        self._save()
-        return {"ok": True, **self.public()}
-
-    def _today(self) -> str:
-        return time.strftime("%Y-%m-%d", time.gmtime(self.now()))
-
-    def spent(self) -> float:
-        return float(self.used[1]) if self.used[0] == self._today() else 0.0
+    def __init__(self, state: dict | None = None, fetch=None, past=None, now=time.time) -> None:
+        self.state, self._fetch, self._past, self.now = state if state is not None else {}, fetch, past, now
+        self.last = None
 
     def public(self) -> dict:
-        paid, own = bool(self.key()), self.cfg["base"] or os.getenv("BUCS_OPENMETEO_ENSEMBLE", "").strip()
-        host = urlsplit(own).hostname or ""
-        return {"ready": self.ready(), "paid": paid, "free": bool(self.cfg["free"]), "own_address": bool(own), "host": host, "key_saved": bool(self.cfg["key"]), "base_saved": bool(self.cfg["base"]), "used": round(self.spent()), "budget": None if paid else int(DAY_BUDGET), "waits_until": self.wait if self.wait > self.now() else None,
-                "terms": f"With your own key, through {host}." if paid and own else "Paid access with your own key." if paid else f"Your own address, {host}." if own else "Free access: for non-commercial use only, below 10,000 calls a day. For work, enter a paid Open-Meteo key.",
-                "kinds": {k: {"say": v[0], "limit": v[3], "unit": v[4], "fixed": k == "dry"} for k, v in KINDS.items()}, "limit": LIMIT, "last": shown(self.last)}
-
-    async def _get(self, url: str, params: dict) -> dict:
-        """One question to Open-Meteo. The address with the key never gets into an error text."""
-        if self.now() < self.wait:
-            raise RuntimeError(f"Open-Meteo asked to wait until {time.strftime('%H:%M', time.localtime(self.wait))}")
-        if self._fetch is not None:
-            code, head, d = await self._fetch(url, params)
-        else:
-            import httpx
-            async with httpx.AsyncClient(timeout=httpx.Timeout(20, connect=6), headers={"User-Agent": "BUCS"}) as c:
-                r = await c.get(url, params=params)
-                try:
-                    code, head, d = r.status_code, dict(r.headers), r.json()
-                except ValueError:
-                    code, head, d = r.status_code, dict(r.headers), None
-        head = {str(k).lower(): v for k, v in (head or {}).items()}
-        if code == 429:
-            try:
-                wait = float(head.get("retry-after") or 60)
-            except ValueError:
-                wait = 60
-            self.wait = self.now() + max(10, min(wait, 86400))
-            raise RuntimeError("Open-Meteo has had enough questions for now")
-        if code != 200 or not isinstance(d, dict) or d.get("error"):
-            raise RuntimeError("Open-Meteo refused the key" if code in (401, 403) or "api key" in str((d or {}).get("reason") if isinstance(d, dict) else "").lower() else "Open-Meteo gave no usable answer")
-        try:
-            cost = float(head.get("x-ratelimit-cost") or 1)
-        except ValueError:
-            cost = 1
-        self.used = [self._today(), self.spent() + cost]
-        return d
+        return {"ready": True, "kinds": {k: {"say": v[0], "limit": v[3], "unit": v[4], "fixed": k == "dry"} for k, v in KINDS.items()}, "limit": LIMIT, "last": shown(self.last)}
 
     async def _runs(self, model: str, lat: float, lon: float, start: float, end: float, names: tuple) -> dict:
-        a, b = int(start // 3600) * 3600, int(-(-end // 3600)) * 3600
-        k = (model, lat, lon, a, b, names)
-        hit = self.cache.get(k)
-        if hit and self.now() - hit[0] < KEEP:
-            return {**hit[1], "read": hit[0]}
-        if not self.key() and self.spent() >= DAY_BUDGET:
-            raise RuntimeError("today's share of the free Open-Meteo access is used up; it starts again at midnight UTC")
-        iso = lambda t: time.strftime("%Y-%m-%dT%H:%M", time.gmtime(t))                       # noqa: E731
-        p = {"latitude": lat, "longitude": lon, "hourly": ",".join(names), "models": model, "timeformat": "unixtime", "timezone": "GMT", "start_hour": iso(a), "end_hour": iso(b)}
-        if self.key():
-            p["apikey"] = self.key()
-        d = await self._get(self.base(), p)
-        h = d.get("hourly")
-        if not isinstance(h, dict) or not h.get("time"):
-            raise RuntimeError("Open-Meteo gave no usable answer")
-        self.cache[k] = (self.now(), h)
-        while len(self.cache) > 40:
-            self.cache.pop(next(iter(self.cache)))
-        return {**h, "read": self.now()}
+        import skydata
+        return await (self._fetch or skydata.runs)(model, lat, lon, start, end, names)
 
     async def ask(self, lat: float, lon: float, start: float, end: float, conds, place: str = "") -> dict:
         conds = clean(conds)
         if isinstance(conds, str):
             return {"ok": False, "error": conds}
-        if not self.ready():
-            return {"ok": False, "off": True, "error": OFF}
         try:
-            lat, lon, start, end = round(float(lat), 2), round(float(lon), 2), float(start), float(end)      # about 1 km, as for every outside service
+            lat, lon, start, end = round(float(lat), 2), round(float(lon), 2), float(start), float(end)      # the archive itself is asked for a piece of four degrees or more
         except (TypeError, ValueError):
             return {"ok": False, "error": "give a place and a time"}
         if not (-90 <= lat <= 90 and -180 <= lon <= 180):
@@ -245,25 +130,21 @@ class Odds:
         if end - start > 3 * 86400:
             return {"ok": False, "error": "choose at most three days"}
         far = (end - self.now()) / 86400
-        if far > 14.5:
-            return {"ok": False, "error": "the runs reach 15 days ahead, not further"}
+        if far > 13.5:
+            return {"ok": False, "error": "the runs reach two weeks ahead, not further"}
         names = tuple(dict.fromkeys(KINDS[c["kind"]][1] for c in conds))
-        async with self._lock:
-            use = [m for m, (_, _, days) in MODELS.items() if far <= days - .5]
-            got = await asyncio.gather(*(self._runs(m, lat, lon, start, end, names) for m in use), return_exceptions=True)
+        got = await asyncio.gather(*(self._runs(m, lat, lon, start, end, names) for m in MODELS), return_exceptions=True)
         systems, silent = [], []
-        for m, r in zip(use, got):
+        for m, r in zip(MODELS, got):
             name = MODELS[m][0]
             if isinstance(r, BaseException):
-                silent.append({"name": name, "why": plain.why(r)})
+                silent.append({"name": name, "why": plain.why(r).rstrip(".")})
                 continue
-            c = count(r, start, end, conds)
+            c = count(r["hourly"], start, end, conds)
             if c["n"] < 10:
                 silent.append({"name": name, "why": "too few complete runs"})
                 continue
-            systems.append({"name": name, "read": r["read"], **c})
-        if self.spent():
-            await asyncio.to_thread(self._save)
+            systems.append({"name": name, "read": r["read"], "run": r["run"], **c})
         if not systems:
             return {"ok": False, "error": silent[0]["why"] if silent else "no runs for this time", "silent": silent}
         a = systems[0]
@@ -278,31 +159,25 @@ class Odds:
         elif len(systems) > 1:
             text += f" {systems[1]['name']}: {systems[1]['hit']} of {systems[1]['n']}."
         self.last = {"ok": True, "place": str(place)[:80], "lat": lat, "lon": lon, "start": start, "end": end, "conds": [{**c, "say": said(c), "unit": KINDS[c["kind"]][4]} for c in conds], "what": what, "pct": a["pct"], "word": word(a["pct"]), "systems": systems,
-                     "silent": silent, "apart": apart >= 25, "text": text, "at": self.now(), "source": "Open-Meteo Ensemble API", "url": "https://open-meteo.com/", "licence": "CC BY 4.0", "limit": LIMIT}
+                     "silent": silent, "apart": apart >= 25, "text": text, "at": self.now(), "source": "ECMWF and NOAA, through dynamical.org", "url": "https://dynamical.org/catalog/", "licence": "CC BY 4.0", "limit": LIMIT}
         return self.last
 
     async def happened(self, spec: dict) -> dict:
-        """Did it happen? Asked from Open-Meteo's analysis of the past hours. It is a model's picture of the past, no rain gauge, and says so."""
+        """Did it happen? Asked from what NOAA calculated for those hours on the same day. It is a model's picture of the past, no rain gauge, and says so."""
         conds = clean(spec.get("conds"))
         if isinstance(conds, str) or spec["end"] > self.now() - 7200:
             return {"ok": False, "error": "it is not over yet"}
-        if not self.ready():
-            return {"ok": False, "off": True, "error": OFF}
         if self.now() - spec["start"] > 80 * 86400:
             return {"ok": False, "error": "this is too long ago to look up"}
-        iso = lambda t: time.strftime("%Y-%m-%dT%H:%M", time.gmtime(t))                       # noqa: E731
-        p = {"latitude": spec["lat"], "longitude": spec["lon"], "hourly": ",".join(dict.fromkeys(KINDS[c["kind"]][1] for c in conds)), "timeformat": "unixtime", "timezone": "GMT",
-             "start_hour": iso(spec["start"] // 3600 * 3600), "end_hour": iso(-(-spec["end"] // 3600) * 3600)}
-        url = PAST
-        if self.key() and self.base() == PAID:
-            p["apikey"], url = self.key(), "https://customer-api.open-meteo.com/v1/forecast"
+        import skydata
         try:
-            c = count((await self._get(url, p)).get("hourly") or {}, spec["start"], spec["end"], conds)
+            h = await (self._past or skydata.past)(spec["lat"], spec["lon"], spec["start"], spec["end"], tuple(dict.fromkeys(KINDS[c["kind"]][1] for c in conds)))
+            c = count(h, spec["start"], spec["end"], conds)
         except Exception as e:
             return {"ok": False, "error": plain.why(e)}
         if c["n"] != 1:
             return {"ok": False, "error": "the past hours are not complete"}
-        return {"ok": True, "happened": c["hit"] == 1, "by": "Open-Meteo's analysis of those hours", "values": [f"{v:g} {KINDS[x['kind']][4]}" for v, x in zip(c["runs"][0][0], conds)]}
+        return {"ok": True, "happened": c["hit"] == 1, "by": "NOAA's calculation of those hours", "values": [f"{v:g} {KINDS[x['kind']][4]}" for v, x in zip(c["runs"][0][0], conds)]}
 
 
 def shown(d: dict | None) -> dict | None:

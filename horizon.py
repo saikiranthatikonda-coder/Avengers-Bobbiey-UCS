@@ -8,8 +8,8 @@ a pinned / travel location first, then the detected one) and finds what matters:
 * the best clear windows (dry, comfortable, breathable daylight) and the wet spells;
 * sunrise and sunset.
 
-Sources: Open-Meteo forecast + Open-Meteo Air Quality (CAMS). The position sent to them is
-rounded to 0.01° (about 1 km), as for every third-party call. Thresholds are fixed and listed
+Sources: NOAA forecast and runs + NASA GEOS-CF air (skydata.py). They are asked for an area,
+never for your exact position. Thresholds are fixed and listed
 in THRESHOLDS so a flag is never a judgement call. An optional AI line rephrases the measured
 facts and is labelled as AI; with no AI connected the plain summary is shown instead."""
 
@@ -17,12 +17,11 @@ import asyncio
 import time
 
 import httpx
+import skydata
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 import plain
 
-FORECAST = "https://api.open-meteo.com/v1/forecast"
-AIR = "https://air-quality-api.open-meteo.com/v1/air-quality"
 CACHE_S = 600
 SILENT_S = 60
 HOURS = 24
@@ -215,14 +214,8 @@ class Horizon:
                   "forecast_days": 2, "hourly": "temperature_2m,apparent_temperature,precipitation_probability,precipitation,"
                   "weather_code,wind_speed_10m,wind_gusts_10m,uv_index,is_day,cloud_cover", "daily": "sunrise,sunset"}
         err = None
-        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0)) as c:
-            fr, ar = await asyncio.gather(
-                c.get(FORECAST, params=params),
-                c.get(AIR, params={"latitude": round(lat, 2), "longitude": round(lon, 2), "timezone": "auto",
-                                   "timeformat": "unixtime", "forecast_days": 2, "hourly": "us_aqi"}),
-                return_exceptions=True)
-        fc = fr.json() if isinstance(fr, httpx.Response) and fr.status_code == 200 else None
-        aq = ar.json() if isinstance(ar, httpx.Response) and ar.status_code == 200 else None
+        fc, aq = await asyncio.gather(skydata.answer("forecast", params, 12.0), skydata.answer("air", {k: params[k] for k in ("latitude", "longitude", "timezone", "timeformat")} | {"hourly": "us_aqi"}, 9.0), return_exceptions=True)
+        fc, aq = (None if isinstance(x, BaseException) else x for x in (fc, aq))
         if fc is None:
             err = "forecast service unreachable"
             self.silent[key] = time.monotonic()
@@ -230,7 +223,8 @@ class Horizon:
                 return hit[1], hit[2], hit[0], err
             return None, None, None, err
         self.silent.pop(key, None)
-        self.cache[key] = (time.time(), fc, aq)
+        half = aq is None or " and " not in (fc.get("by") or "")          # the air or the runs are still on their way: look again soon
+        self.cache[key] = (time.time() - (CACHE_S - 60 if half else 0), fc, aq)
         return fc, aq, time.time(), None
 
     async def snapshot(self, app) -> dict:
@@ -257,8 +251,8 @@ class Horizon:
                 "pinned": g.get("source") in ("travel", "set"), "hours": hours, "sun": suns, **res,
                 "air_available": aq is not None, "agenda_source": (w["agenda"].get("source") or ""),
                 "thresholds": THRESHOLDS, "comfort": COMFORT,
-                "sources": [{"name": "Open-Meteo forecast", "url": "https://open-meteo.com/"},
-                            {"name": "Open-Meteo Air Quality (CAMS)", "url": "https://open-meteo.com/en/docs/air-quality-api"},
+                "sources": [{"name": fc.get("by") or "NOAA GFS", "url": skydata.PAGES["forecast"][1]},
+                            {"name": "NASA GEOS-CF air", "url": skydata.PAGES["air"][1]},
                             {"name": "your agenda", "url": ""}]}
 
     async def ai_line(self, app) -> dict:

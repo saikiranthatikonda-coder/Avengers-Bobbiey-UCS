@@ -406,7 +406,7 @@ async def r_weather(state, q, cmd):
         latest = None
     if not latest:
         raise Unavailable("the weather service doesn't answer right now" if here else "no place is known yet, TRAVEL MODE or allowing the location sets one")
-    return {"source": "Open-Meteo (/api/weather)", "as_of": _ts(latest.get("fetched_at")) or _now_s(),
+    return {"source": f"{latest.get('source') or 'NOAA'} (/api/weather)", "as_of": _ts(latest.get("fetched_at")) or _now_s(),
             "location_source": {"gps": "this device's GPS", "travel": "TRAVEL MODE", "set": "set on the dashboard"}.get((here or {}).get("source"), "detected"),
             **_pick(latest, ("city", "temp_c", "feels_c", "label", "humidity", "wind_kmh",
                              "uv", "high_c", "low_c", "sunrise", "sunset")), **({"stale": True} if latest.get("stale") else {}),
@@ -929,7 +929,7 @@ async def r_regions(state, q, cmd):
     if eng is None:
         eng = state["regionmap"] = regionmap.RegionMaps(state)
     regs = [r for r in ("telangana", "india") if re.search(r, q or "", re.I)] or ["telangana", "india"]
-    out = {"source": "Open-Meteo weather + CAMS air quality at each state/district centre · USGS/GDACS/EONET/NDMA SACHET hazards inside the official boundary"}
+    out = {"source": "NOAA weather and airport reports + NASA GEOS-CF air quality at each state/district centre · USGS/GDACS/EONET/NDMA SACHET hazards inside the official boundary"}
     for reg in regs:
         try:
             s = await asyncio.wait_for(eng.snapshot(reg), 8)
@@ -1039,7 +1039,7 @@ async def r_horizon(state, q, cmd):
     h = await horizon.get(state).snapshot(_app(state))
     if not h.get("ok"):
         raise Unavailable(h.get("error") or "horizon unavailable")
-    return {"source": "HORIZON · NEXT 24 HOURS (Open-Meteo × your agenda)", "as_of": _ts(h.get("fetched_at")) or _now_s(),
+    return {"source": "HORIZON · NEXT 24 HOURS (NOAA × your agenda)", "as_of": _ts(h.get("fetched_at")) or _now_s(),
             "place": h.get("place"), "summary": (h.get("summary") or [])[:6],
             "day_flags": [f.get("text") for f in (h.get("day_flags") or [])[:4] if isinstance(f, dict)],
             "event_flags": [{"event": (e.get("title") or "")[:60], "flags": [f.get("text") for f in e.get("flags") or []]}

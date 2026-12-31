@@ -4,7 +4,7 @@ Every source is a free, keyless, openly licensed public API, verified live on 20
 Parsers never invent values: a field the upstream did not send is None / absent, a record
 without a usable link keeps `url: None` (the dashboard then shows the source name only).
 
-  air       Open-Meteo Air Quality API (CAMS)      AQI, PM, gases, UV, pollen where modelled
+  air       NASA GEOS-CF through skydata.py         AQI, PM, ozone, nitrogen dioxide
   who       WHO Disease Outbreak News (OData API)  latest outbreak notices
   launches  Launch Library 2 (The Space Devs)      upcoming orbital launches
   neo       NASA/JPL SBDB Close-Approach Data API  asteroids passing within 0.05 au, next 14 d
@@ -142,15 +142,8 @@ def aqi_band(v) -> str | None:
     return next(name for top, name in AQI_BANDS if v <= top)
 
 
-def url_air(lat, lon) -> str:
-    return ("https://air-quality-api.open-meteo.com/v1/air-quality"
-            f"?latitude={coarse(lat)}&longitude={coarse(lon)}"
-            "&current=" + ",".join(k for k, _ in _AIR_FIELDS) +
-            "&hourly=us_aqi,pm2_5&past_days=1&forecast_days=3&timezone=auto")
-
-
 def page_air(lat, lon) -> str | None:
-    return sl.safe_url(f"https://open-meteo.com/en/docs/air-quality-api?latitude={coarse(lat)}&longitude={coarse(lon)}")
+    return "https://gmao.gsfc.nasa.gov/gmao-products/geos-cf/"
 
 
 def _local_ts(s, offset) -> float | None:
@@ -185,12 +178,17 @@ def parse_air(p: dict, page: str | None = None) -> dict:
                         "pm10": _num(cur.get("pm10")), "uv_index": _num(cur.get("uv_index")),
                         "peak_24h": {"us_aqi": peak[1], "band": aqi_band(peak[1]), "time": peak[0]} if peak else None,
                         "grid": {"lat": _num(p.get("latitude")), "lon": _num(p.get("longitude"))}},
-            "series": {"label": "US AQI · hourly, yesterday → 3-day forecast", "now": as_of, "points": _thin(pts, 96)}}
+            "series": {"label": "US AQI · hourly, up to four days ahead", "now": as_of, "points": _thin(pts, 96)}}
 
 
 async def src_air(env) -> dict:
     lat, lon = env.loc()
-    return parse_air((await env.get(url_air(lat, lon))).ok().json(), page_air(lat, lon))
+    import skydata
+    try:
+        d = await skydata.answer("air", {"latitude": coarse(lat), "longitude": coarse(lon), "current": ",".join(k for k, _ in _AIR_FIELDS), "hourly": "us_aqi,pm2_5", "timezone": "auto"}, 40.0)
+    except skydata.Silent as e:
+        raise FetchError(str(e)) from None
+    return parse_air(d, page_air(lat, lon))
 
 
 # ───────────────────────── WHO disease outbreak news ─────────────────────────

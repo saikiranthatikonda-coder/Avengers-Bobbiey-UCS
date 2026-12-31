@@ -1083,7 +1083,7 @@ async function _refreshWeather(force = false) {
       let ws = $("#weather-src");
       const upd = $("#weather-update");
       if (!ws && upd) { ws = document.createElement("span"); ws.id = "weather-src"; ws.className = "src-chip"; upd.after(ws); }
-      if (ws) ws.innerHTML = srcLink(d.source_url, d.source || "Open-Meteo");
+      if (ws) ws.innerHTML = srcLink(d.source_url, d.source || "NOAA");
     } catch (e) {}
     const hg = $("#hw-glyph"); if (hg) hg.textContent = d.glyph || "◐";        // header readout removed (v8); guarded
     const ht = $("#hw-temp"); if (ht) ht.textContent = d.temp_c != null ? `${Math.round(d.temp_c)}°` : "--°";
@@ -3646,7 +3646,7 @@ function initExtraInteractions() {
   // Weather card → detail modal
   const wc = $("#weather-card");
   makeInteractive(wc, async () => {
-    openCustomModal(($("#weather-city")?.textContent || "WEATHER").replace(" · WEATHER", "") + " WEATHER", "OPEN-METEO · LIVE", null,
+    openCustomModal(($("#weather-city")?.textContent || "WEATHER").replace(" · WEATHER", "") + " WEATHER", "NOAA · LIVE", null,
       '<div style="color:var(--text-dim);font-style:italic">fetching…</div>');
     try {
       const d = await (await fetch("/api/weather" + (userLat != null ? `?lat=${userLat}&lon=${userLon}` : ""))).json();
@@ -3658,7 +3658,8 @@ function initExtraInteractions() {
           <div class="mb-stat"><span class="lbl">HUMIDITY</span><span class="val">${d.humidity ?? "--"}%</span></div>
           <div class="mb-stat"><span class="lbl">WIND</span><span class="val">${d.wind_kmh != null ? Math.round(d.wind_kmh) : "--"} km/h</span></div>
           <div class="mb-stat"><span class="lbl">LOCATION</span><span class="val">${escapeHTML(d.city || "—")}</span></div>
-        </div>`;
+          ${d.gust_kmh != null ? `<div class="mb-stat"><span class="lbl">GUSTS</span><span class="val">${Math.round(d.gust_kmh)} km/h</span></div>` : ""}
+        </div><p class="mb-row-meta">${d.measured ? `Measured at ${escapeHTML(d.measured.by)}, ${d.measured.km} km away, at ${new Date(d.measured.at * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}. The days ahead are calculated by NOAA.` : d.temp_c != null ? "Calculated by NOAA: no airport within 60 km has reported in the last hour and a half." : ""}</p>`;
     } catch (e) { $("#modal-body").innerHTML = '<div style="color:var(--error)">weather unavailable</div>'; }
   }, "Weather detail");
 
@@ -3690,7 +3691,7 @@ function initExtraInteractions() {
     "svc-ollama": ["OLLAMA · LOCAL AI", "On-device models for fully offline replies. Run `ollama serve` + `ollama pull`, then pick a model in the AI MODEL MANAGER."],
     "svc-gcal": ["GOOGLE CALENDAR + GMAIL", "Real events & mail (readonly). Click the G button by AGENDA to connect via OAuth."],
     "svc-news": ["NEWS FEED", "Live headlines from open feeds (BBC World, The Hindu, Al Jazeera, The Hacker News, Hacker News) every 10 min, no key needed. Optional NEWSAPI_KEY in .env switches to NewsAPI."],
-    "svc-weather": ["WEATHER", "Live weather for your location via Open-Meteo (no key needed). Use the ⌖ button on the weather card to fix a location."],
+    "svc-weather": ["WEATHER", "Live weather for your location from NOAA: the nearest airport that measures, and the forecast (no key needed). Use the ⌖ button on the weather card to fix a location."],
   };
   Object.entries(svcInfo).forEach(([id, [t, desc]]) => {
     const row = $("#" + id);

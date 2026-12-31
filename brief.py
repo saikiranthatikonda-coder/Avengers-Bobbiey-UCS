@@ -108,10 +108,10 @@ class Brief:
                 t += f", {fc[0]['rain_pct']:.0f}% chance of rain"
             if hr >= 17 and len(fc) > 1 and fc[1].get("high_c") is not None:      # in the evening tomorrow matters more
                 t += f". Tomorrow {fc[1]['low_c']:.0f} to {fc[1]['high_c']:.0f}°{facts._sky(fc[1])}" + (f", {fc[1]['rain_pct']:.0f}% chance of rain" if fc[1].get("rain_pct") is not None else "")
-            add("weather", "WEATHER", t + ".", "Open-Meteo")
+            add("weather", "WEATHER", t + ".", w.get("source") or "NOAA")
         except dc.Unavailable as e:                              # v10.1: say what is not known instead of leaving it out
             if st.get("weather") is not None:
-                add("weather", "WEATHER", f"Unknown: {e}.", "Open-Meteo", known=False)
+                add("weather", "WEATHER", f"Unknown: {e}.", "NOAA", known=False)
         except Exception:
             pass
         if dark:

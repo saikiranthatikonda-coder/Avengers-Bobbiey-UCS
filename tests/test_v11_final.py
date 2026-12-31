@@ -252,9 +252,9 @@ class Powers(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(d.cleanup)
         self.dir = Path(d.name)
 
-    async def test_with_odds_off_every_question_about_rain_gets_the_forecast(self):
+    async def test_with_silent_runs_every_question_about_rain_gets_the_forecast(self):
         st = old.world()
-        st["odds"] = odds.Odds(st, store=self.dir / "o.json", fetch=silent)
+        st["odds"] = odds.Odds(st, fetch=silent)
 
         async def place(state, name):
             return {"lat": 18.5, "lon": 73.9, "name": name or "Pune"}
@@ -263,7 +263,7 @@ class Powers(unittest.IsolatedAsyncioTestCase):
                 say = await (await xi.intent(st, q, q))["run"]()
                 self.assertIn("%", say, q)
                 self.assertIn("whole day", say, q)
-                self.assertIn("under ODDS", say, q)
+                self.assertIn("don't answer now", say, q)
             say = await (await xi.intent(st, "what are the odds of wind over 40 km/h tomorrow", ""))["run"]()
         self.assertNotIn("forecast for the whole day", say)                            # the forecast does not know that
 

@@ -268,11 +268,11 @@ def r_horizon(st, place, now) -> dict:
     for e in a["events"]:
         if not e["online"]:
             rows += [sig("horizon", f"{_h(e['title'], e['start_ts'])}-{f['kind']}", "weather", f"{f['text'].replace(', 0.0 mm', '')} during “{_t(e['title'], 60)}”", lvl.get(f["level"], 1), e["start_ts"], ahead=True, own=True, private=True,
-                         touch=f"it falls into “{_t(e['title'], 40)}” at {hm(e['start_ts'], now)}", via="Open-Meteo", wx=f["kind"], event=e["title"], start=e["start_ts"], end=e["end_ts"]) for f in e["flags"]]
+                         touch=f"it falls into “{_t(e['title'], 40)}” at {hm(e['start_ts'], now)}", via="NOAA", wx=f["kind"], event=e["title"], start=e["start_ts"], end=e["end_ts"]) for f in e["flags"]]
     told = {r["wx"] for r in rows}
     for f in horizon.flags_for([x for x in hours if x["t"] <= now + 12 * 3600]):
         if f["kind"] not in told:
-            rows.append(sig("horizon", "day-" + f["kind"], "weather", f"{f['text'].replace(', 0.0 mm', '')}, in the next 12 hours", lvl.get(f["level"], 1), now, own=True, via="Open-Meteo", wx=f["kind"]))
+            rows.append(sig("horizon", "day-" + f["kind"], "weather", f"{f['text'].replace(', 0.0 mm', '')}, in the next 12 hours", lvl.get(f["level"], 1), now, own=True, via="NOAA", wx=f["kind"]))
     return said("ok", rows=rows, at=hit[0])
 
 

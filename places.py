@@ -19,7 +19,6 @@ import httpx
 
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
 PHOTON = "https://photon.komoot.io/api/"
-OPEN_METEO = "https://geocoding-api.open-meteo.com/v1/search"
 UA = "BUCS-Places/1.0 (+local dashboard; read-only)"
 GAP = 1.1                    # Nominatim's rule: at most one request per second, for everything BUCS asks there
 KEEP = 24 * 3600
@@ -112,15 +111,6 @@ async def _photon(q: str) -> list[dict]:
     return out
 
 
-async def _towns(q: str) -> list[dict]:
-    """The old list of towns: only when OpenStreetMap does not answer, and only a hit with exactly this name."""
-    d = await _get(OPEN_METEO, {"name": q, "count": 10, "language": "en", "format": "json"})
-    rows = [p for p in d.get("results") or [] if p.get("latitude") is not None and key(p.get("name")) == key(q)]
-    rows.sort(key=lambda p: -(p.get("population") or 0))
-    return [_row(p["name"], p.get("admin1"), p.get("country"), p["latitude"], p["longitude"],
-                 "country" if str(p.get("feature_code")).startswith("PCL") else "city", .5 if (p.get("population") or 0) >= 1e5 else .3, "Open-Meteo") for p in rows]
-
-
 async def search(q: str, home: str = "") -> list[dict]:
     """Every fitting place, the likeliest first. `home` is the operator's own country: a place there wins over a namesake abroad."""
     q = re.sub(r"^the (?=us$|usa$|uk$|uae$)", "", re.sub(r"\s+", " ", q or "").strip()[:80], flags=re.I)
@@ -130,7 +120,7 @@ async def search(q: str, home: str = "") -> list[dict]:
     if hit and time.time() < hit[0]:
         return hit[1]
     rows, silent = [], set()
-    for ask in (_nominatim, _photon, _towns):
+    for ask in (_nominatim, _photon):
         try:
             rows += await ask(q)
         except Exception:

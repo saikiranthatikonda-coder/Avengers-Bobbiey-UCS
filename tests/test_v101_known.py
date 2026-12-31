@@ -193,7 +193,7 @@ class Here(unittest.TestCase):
         self.assertIn("tasks.append(asyncio.create_task(_place_loop()))", s)
 
 
-def open_meteo(**cur):
+def answered(**cur):
     d = [f"2026-12-{24 + i}" for i in range(7)]
     return {"utc_offset_seconds": 19800, "current": {"temperature_2m": 24.0, "apparent_temperature": 25.0, "relative_humidity_2m": 50, "wind_speed_10m": 8, **cur},
             "daily": {"time": d, "weather_code": [0, 61, 3, None, 0, 0, 0], "temperature_2m_max": [30] * 7, "temperature_2m_min": [18] * 7, "precipitation_probability_max": [0, 80, 10, None, 0, 0, 0],
@@ -202,26 +202,21 @@ def open_meteo(**cur):
 
 class Weather(unittest.TestCase):
     def ask(self, payload):
-        class Client:
-            def __init__(self, **k): pass
-            async def __aenter__(self): return self
-            async def __aexit__(self, *a): pass
-            async def get(self, *a, **k): return NS(raise_for_status=lambda: None, json=lambda: payload)
-        with mock.patch.object(weather.httpx, "AsyncClient", Client):
+        with mock.patch.object(weather.skydata, "answer", mock.AsyncMock(return_value=payload)):
             return run(weather.WeatherService(lat=18.5, lon=73.9, city="Pune").get())
 
     def test_day_night_and_unknown(self):
-        self.assertEqual((self.ask(open_meteo(weather_code=0, is_day=1))["glyph"], self.ask(open_meteo(weather_code=0, is_day=0))["glyph"]), ("☀", "🌙"))
-        d = self.ask(open_meteo(is_day=1))
+        self.assertEqual((self.ask(answered(weather_code=0, is_day=1))["glyph"], self.ask(answered(weather_code=0, is_day=0))["glyph"]), ("☀", "🌙"))
+        d = self.ask(answered(is_day=1))
         self.assertEqual((d["code"], d["label"], d["glyph"]), (None, "—", "◐"), "no weather code is not a clear sky")
 
     def test_seven_days_with_their_gaps(self):
-        d = self.ask(open_meteo(weather_code=0, is_day=1))["daily"]
+        d = self.ask(answered(weather_code=0, is_day=1))["daily"]
         self.assertEqual((len(d), d[0]["day"], d[1]["label"], d[1]["rain_pct"], d[0]["sunrise"]), (7, "Thursday", "Light rain", 80, "06:50"))
         self.assertEqual((d[3]["label"], d[3]["rain_pct"]), (None, None))
 
     def test_nothing_is_said_about_a_sky_the_service_left_out(self):
-        d = self.ask(open_meteo())
+        d = self.ask(answered())
         st = {"weather": NS(chosen=True, get=mock.AsyncMock(return_value=d)), "geo": {"lat": 18.5, "lon": 73.9, "city": "Pune"}}
         say = run(facts.answer(st, "how is the weather?"))["say"]
         self.assertIn("24 degrees, feels like 25", say)

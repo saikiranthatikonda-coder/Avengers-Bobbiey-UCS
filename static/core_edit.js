@@ -150,7 +150,7 @@
   function openWeatherLoc() {
     if (!prefs) return;
     const loc = prefs.weather_location;
-    modal("WEATHER LOCATION", "OPEN-METEO", `<div class="mb-list"><div class="mb-row">${loc ? `Fixed to <b>${esc(loc.name)}</b> (${loc.lat}, ${loc.lon})` : "Automatic: IP geolocation, refined by browser GPS when allowed"}<div class="mb-row-meta">CURRENT</div></div></div>
+    modal("WEATHER LOCATION", "NOAA", `<div class="mb-list"><div class="mb-row">${loc ? `Fixed to <b>${esc(loc.name)}</b> (${loc.lat}, ${loc.lon})` : "Automatic: IP geolocation, refined by browser GPS when allowed"}<div class="mb-row-meta">CURRENT</div></div></div>
       <form class="ce-form"><input class="ce-in ce-grow" id="ce-wq" placeholder="search a city or place" maxlength="60" autocomplete="off"/><button class="cmd-btn" type="submit">SEARCH</button></form>
       <div class="mb-list" id="ce-wres"></div>
       <div class="mb-actions">${loc ? '<button class="cmd-btn" type="button" data-auto>USE AUTOMATIC LOCATION</button>' : ""}</div>`,

@@ -54,8 +54,8 @@ SETTINGS_FILE = Path(__file__).resolve().parent / ".update" / "openintel.json"
 
 # key, label, panel, ttl s, manual-refresh floor s, needs location, home page, licence / terms, fn
 SOURCES = [
-    ("air", "Open-Meteo Air Quality (CAMS)", "air", 1800, 300, True, "https://open-meteo.com/en/docs/air-quality-api",
-     "CC BY 4.0 · keyless free tier (non-commercial, <10,000 calls/day)", os_.src_air),
+    ("air", "NASA GEOS-CF air quality forecast", "air", 1800, 300, True, "https://gmao.gsfc.nasa.gov/gmao-products/geos-cf/",
+     "NASA · free for any use · calculated, not measured", os_.src_air),
     ("who", "WHO Disease Outbreak News", "health", 3600, 600, False,
      "https://www.who.int/emergencies/disease-outbreak-news", "WHO public API · CC BY-NC-SA 3.0 IGO", os_.src_who),
     ("launches", "Launch Library 2 · The Space Devs", "space", 1800, 600, False, "https://thespacedevs.com/llapi",
