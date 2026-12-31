@@ -1,15 +1,16 @@
 {
   "kind": "bucs-release",
-  "version": "11.0.1",
+  "version": "11.1.0",
   "date": "2026-12-31",
-  "commit": "6813440",
+  "commit": "970f18e",
   "notes": [
-    "Free cloud models: your free OpenRouter questions are kept for what you ask, not used up by BUCS's own work.",
-    "When an AI model refuses, BUCS says why and until when, and another brain answers meanwhile.",
-    "MODEL LIBRARY shows how many free questions are left today and offers any free model that answers."
+    "82 FUTURES: the next two days, calculated 82 times by two weather centres. Put a run, a walk or your laundry into all of them.",
+    "SKY WINDOW: the planets, stars, Moon, ISS and aircraft over your place, now and through the night.",
+    "DAY FILM: your day, week or year with BUCS as a short film, counted from real records.",
+    "Weather from official sources that are free for business use, with a second source when one is silent."
   ],
-  "url": "releases/bucs-11.0.1.zip",
-  "sha256": "4a48f0e812515deae75a9363120901e858cbbf59b00bc7b0abfbe5f71a4cb158",
-  "size": 3788222,
-  "sig": "B146te7E2ENbPEo10WUtef0kClXsQyZ-BGM507oEytkNq52j--7NvfjBnCKaqHdNs6VBr29P0AIU41XfpeioBw"
+  "url": "releases/bucs-11.1.0.zip",
+  "sha256": "3cf95233964f17743845d13d68bab4c571ab21712d1bf0212d44163b648a00e5",
+  "size": 3905449,
+  "sig": "R81i7gQycktLL-Qh5HPhZQ7bIzkj8JYVrmJSaZEu8Tu8_e36h6DniNhfUUzukzIaFgBfIY5QY0nCeBovlSNKAA"
 }
