@@ -184,6 +184,17 @@ class TimeMachine:
         return [{"ts": r[0], "channel": r[1], "kind": r[2], "title": r[3], "severity": r[4], "lat": r[5], "lon": r[6], "source": r[7],
                  "data": json.loads(r[8]) if r[8] else None} for r in rows]
 
+    def kept(self, t0: float, t1: float) -> list[dict]:
+        """Every event from t0 up to t1, oldest first and without a limit: whoever counts needs all of them (dayfilm.py)."""
+        with self.lock:
+            rows = self.conn.execute("SELECT ts, channel, title, severity FROM events WHERE ts >= ? AND ts < ? ORDER BY ts, id", (t0, t1)).fetchall()
+        return [{"ts": r[0], "channel": r[1], "title": r[2] or "", "severity": r[3] or 0} for r in rows]
+
+    def awake(self, t0: float, t1: float) -> set[int]:
+        """The quarters of an hour (counted since 1970) in which BUCS was running: it takes a sample every five minutes."""
+        with self.lock:
+            return {int(r[0]) for r in self.conn.execute("SELECT DISTINCT CAST(ts / 900 AS INTEGER) FROM metrics WHERE ts >= ? AND ts < ?", (t0, t1))}
+
     def summary(self, hours: float = 12) -> str:
         ev = self.events(self.now() - hours * 3600, self.now(), limit=500)
         if not ev:

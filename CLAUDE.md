@@ -112,6 +112,7 @@ Flat Python layout. Everything runs in one process from `main.py`.
 | `connectivity.py` | Wi-Fi / Bluetooth / ping / active-uplink detection |
 | `devdrive.py`, `drv_*.py`, `devicesafe.py`, `devspeak.py`, `pcscreens.py` | Real controls for screens, televisions, speakers, printers and this PC's monitors; what an order does; orders by name (§6t) |
 | `adsbgate.py`, `tracks.py`, `movement.py`, `tactical.py`, `tripwires.py` | v11: kept tracks and patterns, what changed and what matters, watched plans |
+| `dayfilm.py` | v11.1: DAY FILM, a day, week or year of real records as a short film (§6w) |
 | `intelligence.py`, `proof.py`, `odds.py`, `trackrecord.py`, `premortem.py`, `normal.py`, `finder.py` | v11: EXTRAORDINARY INTELLIGENCE, seven powers |
 | `smartgear.py`, `healthlink.py`, `dumbthings.py`, `drv_ir.py`, `ircodes.py`, `powersense.py`, `labels.py`, `webpush.py` | v11: smart and everyday devices, private readings, infrared, alerts to the web app |
 | `hearsout.py` | Reads a request to its end before the answer goes out; without it Windows loses some refusals |
@@ -640,6 +641,14 @@ The senses are separate modules; `connection.py` only collects what they say.
 - The rules of §6p hold: the pass is kept in the Keychain only, https except for private addresses, which are named as unencrypted, calls and messages are prepared and never made, a text from outside never becomes an order, YES needs the right and 0.6 s. A right is named only after the PC has told it.
 - `Words.swift` decides what a sentence means, with Android's test sentences. **Patterns on both phones run on ICU, not on Java's engine: write `[.:]`, never `[:.]`.** `tools/real_android.py` runs all sentences on Android itself.
 - A job that never got a Mac is no result. Pictures of a branch `ios/<name>` land on the branch `ios/shots`.
+
+### 6w. v11.1 — DAY FILM — rules that must hold
+- **It records nothing new and asks nobody.** `dayfilm.gather` only reads stores that exist, through their own modules (`Audit.between`, `TimeMachine.kept` and `awake`). A new source gets a line in `nums` or a scene *and* its `source(…)`: no number without where it came from.
+- A number of 0 or an unknown one has no scene; a silent source stands under NOT IN THIS FILM. Fewer than `MIN` records of the operator: no film.
+- **Words, names and places leave the server only with `words=1`**, and that switch is never kept. Anything marked private is left out in both cases and not counted. PERSONAL NORMAL, health readings and MY RHYTHM are never opened. Agents, sentences and the phone get numbers only (`told`), marked `rights.OWN`.
+- `script()` is a pure function and `paint(canvas, view, second)` too: no clock, no `Math.random`, chance only from the date's seed. The face is drawn by `BucsOrb.film` in `orb.js`.
+- The rule that chooses a highlight, a busiest or a quietest hour is shown under the film. "Quietest" needs proof that BUCS was running.
+- SAVE VIDEO runs in the browser only (`MediaRecorder`); there is no route that takes a film. The sound is computed, no files.
 
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 

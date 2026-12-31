@@ -478,3 +478,17 @@ AI|is the market open
 AI|is the report done
 AI|when did I last call Asha
 AI|write a poem about the washing machine
+dayfilm|show me the film of my day
+dayfilm|make a film of my week
+dayfilm|play my year
+dayfilm|play my day
+dayfilm|make a movie of yesterday
+dayfilm|Jarvis, show me the film of the last seven days please
+dayfilm|play my day film
+dashboard/ui|open day film
+AI|show me the film of the year
+AI|make a film about solar panels
+AI|make a film about my day at school
+AI|what is the best film of the week?
+AI|how do I make a film of my day?
+AI|play my year in review playlist
