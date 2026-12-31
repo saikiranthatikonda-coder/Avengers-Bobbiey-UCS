@@ -193,7 +193,7 @@ class Follow(unittest.TestCase):
         self.clock = [1000.0]
         sent = []
         w = self.make(700, 400)
-        w.post = lambda path, body=None: sent.append((path, body))
+        w.post = lambda path, body=None, done="": sent.append((path, body))
         w.mood = types.SimpleNamespace(sound=lambda n: None)
         for i, t in enumerate(a.PAGES["AUTO"]):
             if t[0] in ("task", "time", "ask", "pay", "pause"):

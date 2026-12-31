@@ -331,7 +331,20 @@ _HF = re.compile(r"\b(?:(turn|switch|set) )?hands[- ]?free(?: mode)? (on|off|ena
                  r"\b(turn|switch) (on|off) (?:the )?hands[- ]?free\b|\b(enable|disable) (?:the )?hands[- ]?free\b")
 
 
+_MIC = re.compile(r"^\W*(?:please )?(?:(?:turn|switch) (on|off) (?:the |my |your )?(?:microphone|mic|voice listener)|(?:turn|switch) (?:the |my |your )?(?:microphone|mic|voice listener) (on|off)|(start|stop) (?:the )?voice listener)\W*$")
+
+
 async def i_handsfree(ctx, text, low):
+    mic = _MIC.match(low)
+    if mic and ctx.get("voicepower") is not None:
+        if (ctx.get("rbac") or {}).get("role", "commander") != "commander":
+            return _r("Switching the microphone needs the commander role.")
+        on = next(g for g in mic.groups() if g) in ("on", "start")
+        d = await (ctx["voicepower"].on() if on else ctx["voicepower"].off())
+        if not d["ok"]:
+            return _r(f"Listening needs about {d['need_mb']} MB from the internet, once. Press LISTEN in SIDEKICK CORE and then SWITCH MICROPHONE ON to fetch it.",
+                      ui=[{"type": "dash-cmd", "target": "core"}], action={"name": "voice.power", "target": "need"})
+        return _r(d["line"] if on else "The microphone is off. Type, or press LISTEN to switch it on again.", action={"name": "voice.power", "target": "on" if on else "off"})
     m = _HF.search(low)
     if not m:
         return None
@@ -339,7 +352,7 @@ async def i_handsfree(ctx, text, low):
     on = word in ("on", "enable")
     v = ctx.get("voice")
     if v is None or not hasattr(v, "set_handsfree"):
-        return _r("Voice isn't running on this install, so there is no hands-free to switch, sir.")
+        return _r("The microphone is off, so there is no hands-free to switch. Say or type: switch the microphone on.")
     if (ctx.get("rbac") or {}).get("role", "commander") != "commander":
         return _r("Changing voice settings needs the commander role, sir.")
     await v.set_handsfree(enabled=on)

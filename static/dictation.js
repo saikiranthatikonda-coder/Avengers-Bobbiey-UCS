@@ -77,8 +77,8 @@
   if (list) new MutationObserver(syncAgents).observe(list, { childList: true });
   setTimeout(syncAgents, 1200);
   sel.value = "";
-  sel.addEventListener("change", () => { input.placeholder = sel.value ? `message ${sel.options[sel.selectedIndex].text}…  (type or 🎙 speak)` : "address the team…   (type, or 🎙 speak · try @stark or @widow)"; });
-  input.placeholder = "address the team…   (type, or 🎙 speak · try @stark or @widow)";
+  sel.addEventListener("change", () => { input.placeholder = sel.value ? `message ${sel.options[sel.selectedIndex].text}…` : "ask the team…"; });
+  input.placeholder = "ask the team…"; input.title = "Type, or press the microphone. @stark or @widow at the start picks an agent";
 
   // ── engine status ──
   let status = null;

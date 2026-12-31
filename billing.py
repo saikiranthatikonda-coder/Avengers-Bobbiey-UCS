@@ -27,7 +27,7 @@ EDITIONS = [
                   {"months": 12, "term": "12 months", "price": "₹1,499", "price_num": 1499, "days": 366}],
         "tagline": "The complete command center, on your own machine.",
         "features": [
-            "Command dashboard, HUD and 8-agent AI roster",
+            "Command dashboard and the Agent Army of ten",
             "Voice control, conversation mode and webcam vision",
             "LLM switch: Claude, OpenAI, Gemini, Groq, local Ollama, any model",
             "Google Calendar, Gmail and Tasks intelligence",

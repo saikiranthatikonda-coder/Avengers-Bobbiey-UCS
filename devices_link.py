@@ -177,7 +177,7 @@ async def probe_lan() -> dict:
         fw = "If the macOS firewall is on, allow incoming connections for BUCS when macOS asks (System Settings → Network → Firewall)."
     else:
         fw = f"Allow TCP {PORT} in the host firewall (e.g. sudo ufw allow {PORT}/tcp)."
-    steps = ([] if exposed else ["Set JARVIS_HOST=0.0.0.0 in .env and restart BUCS so other machines can reach it.", fw]) + \
+    steps = ([] if exposed else ["Press OPEN BUCS TO MY NETWORK, so that other machines can reach it.", fw]) + \
             ([f"On the other machine (same network): {JOIN} {url}"] if url else []) + \
             ["Office Wi-Fi often isolates clients; a phone hotspot or a mesh VPN (Tailscale) avoids that."]
     return _entry("lan", "LAN", status, detail, steps, url if exposed else None, {"interfaces": ifs[:8]})
@@ -186,7 +186,7 @@ async def probe_lan() -> dict:
 async def probe_tailscale() -> dict:
     b = find_bin("tailscale")
     steps = ["Install Tailscale on this host and on every node (tailscale.com/download), sign in to the same tailnet.",
-             "Set JARVIS_HOST=0.0.0.0 here (Tailscale traffic arrives on the 100.x interface).",
+             "Press OPEN BUCS TO MY NETWORK here (Tailscale traffic arrives on the 100.x address).",
              f"On a remote node: {JOIN} http://<this-host-100.x-IP>:{PORT}"]
     if not b:
         return _entry("tailscale", "Tailscale", "not_installed", "tailscale CLI not found", steps)
@@ -198,7 +198,7 @@ async def probe_tailscale() -> dict:
     ip = d["ips"][0] if d["ips"] else None
     url = f"http://{d['dns'] or ip}:{PORT}" if (d["dns"] or ip) else None
     steps = [f"Remote nodes in the tailnet join with: {JOIN} {url}",
-             "Requires JARVIS_HOST=0.0.0.0 on this host (BUCS currently binds " + BIND + ")."]
+             "BUCS is open to the network." if BIND not in ("127.0.0.1", "localhost", "::1") else "It works once BUCS is open to your network: press OPEN BUCS TO MY NETWORK."]
     return _entry("tailscale", "Tailscale", "connected",
                   f"{ip or '—'} · {d['dns'] or d['host']} · peers {d['peers_online']}/{d['peers']} online",
                   steps, url)

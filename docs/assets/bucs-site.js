@@ -114,20 +114,10 @@
   /* ───────── SIDEKICK's moods (v10.3): pictures drawn by the popup itself (tools/mood_pictures.py), sounds from the same notes (sidekick_mood.py) ───────── */
   const md = $("#md");
   if (md) {
-    const NOTES = {"ask":[[660,660,0.08,0.9,0],[990,1000,0.13,0.9,0]],"boing":[[190,430,0.2,1,19]],"chirp":[[880,1320,0.05,0.8,0],[1175,1760,0.07,0.9,0]],"giggle":[[1050,1400,0.05,0.8,0],[1000,1320,0.05,0.8,0],[1100,1500,0.05,0.9,0],[1040,1380,0.05,0.7,0],[1180,1600,0.07,0.8,0]],"purr":[[118,132,0.95,1,24]],"tada":[[523,523,0.08,0.8,0],[659,659,0.08,0.8,0],[784,784,0.08,0.9,0],[1047,1055,0.24,1,0]],"yawn":[[420,700,0.25,0.6,0],[700,230,0.5,0.6,0]]};
     md.innerHTML = [["love", "Stroke it", "purr"], ["giggle", "Tickle it", "giggle"], ["dizzy", "Throw it", "boing"], ["dance", "Let it dance", "tada"], ["curious", "Wait beside it", "chirp"], ["proud", "It finished your task", "tada"], ["surprised", "It needs your yes", "ask"], ["asleep", "Leave it alone", "yawn"]].map(([f, t, n]) => `<button type="button" data-n="${n}"><img src="assets/moods/${f}.webp" width="205" height="205" loading="lazy" decoding="async" alt="SIDEKICK's face: ${f}"><span>${t}</span></button>`).join("");
-    let ac = null;
     md.addEventListener("click", e => {
       const b = e.target.closest("[data-n]"); if (!b) return;
-      b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit");
-      const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = ac || new A(); ac.resume();
-      let t = ac.currentTime + 0.02;
-      for (const [f0, f1, sec, vol, wob] of NOTES[b.dataset.n]) {
-        const g = ac.createGain(); g.connect(ac.destination); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13 * vol, t + 0.006); g.gain.setValueAtTime(0.13 * vol, t + Math.max(0.007, sec - 0.03)); g.gain.linearRampToValueAtTime(0, t + sec);
-        for (const [k, v] of [[1, 1], [2, 0.28]]) { const o = ac.createOscillator(), h = ac.createGain(); h.gain.value = v; o.frequency.setValueAtTime(f0 * k, t); o.frequency.linearRampToValueAtTime(f1 * k, t + sec); o.connect(h); h.connect(g); o.start(t); o.stop(t + sec); }
-        if (wob) { const w = ac.createOscillator(), d = ac.createGain(); w.frequency.value = wob; d.gain.value = 0.05 * vol; w.connect(d); d.connect(g.gain); w.start(t + 0.01); w.stop(t + sec - 0.03); }
-        t += sec;
-      }
+      b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit"); window.BucsOrb.sound(b.dataset.n);
     });
   }
 

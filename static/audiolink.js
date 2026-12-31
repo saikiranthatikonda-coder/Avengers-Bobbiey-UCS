@@ -28,6 +28,7 @@
       </div>
     </div>
     <div class="al-stats" id="al-stats"></div>
+    <div data-vp></div>
     <div class="al-main">
       <div class="al-col">
         <div class="al-h">BLUETOOTH HEADSETS</div>
@@ -84,7 +85,7 @@
       ["LISTENING WITH", d.in_use.input || "—", d.chosen.input ? "chosen" : "Windows default", d.in_use.input && /bluetooth|hands-free|headset/i.test(d.in_use.input) ? "bt" : ""],
       ["REPLYING THROUGH", d.in_use.output || "—", d.chosen.output ? "chosen" : "Windows default", d.in_use.output && /bluetooth|headphones|headset|hands-free/i.test(d.in_use.output) ? "bt" : ""],
       ["BLUETOOTH", String(d.headsets.filter(h => h.connected).length), `${d.headsets.length} paired audio device${d.headsets.length === 1 ? "" : "s"}`, d.headsets.some(h => h.connected) ? "bt" : ""],
-      ["VOICE LISTENER", (d.voice_status || "off").split(":")[0], d.voice_status ? "hears every device change" : "set JARVIS_VOICE=1 to talk", d.voice_status && /error/.test(d.voice_status) ? "warn" : ""],
+      ["VOICE LISTENER", (d.voice_status || "off").split(":")[0], d.voice_status ? "hears every device change" : "press SWITCH MICROPHONE ON", d.voice_status && /error/.test(d.voice_status) ? "warn" : ""],
     ];
     $("#al-stats").innerHTML = st.map(([k, v, s, c]) => `<div class="al-stat ${c}"><span>${k}</span><b title="${esc(v)}">${esc(v)}</b><em>${esc(s)}</em></div>`).join("");
     $("#al-heads").innerHTML = d.headsets.length ? d.headsets.map(h => `
@@ -101,7 +102,7 @@
     w.hidden = !d.warning; w.textContent = d.warning || "";
     $("#al-mic-name").textContent = d.in_use.input ? `· ${d.in_use.input}` : "";
     if (Date.now() - micAt > 10000) $("#al-meter-lab").textContent = d.in_use.input === "voice listener off"
-      ? "the voice listener is off · JARVIS_VOICE=1 in .env switches it on" : "no sound level from the voice listener yet";
+      ? "the microphone is off" : "no sound level from the voice listener yet";
     $("#al-events").innerHTML = (d.events || []).length
       ? d.events.map(e => `<div class="al-ev"><span>${esc(ago(e.t))}</span>${esc(e.msg)}</div>`).join("")
       : `<div class="al-empty">Headsets connecting and disconnecting appear here. BUCS switches automatically.</div>`;

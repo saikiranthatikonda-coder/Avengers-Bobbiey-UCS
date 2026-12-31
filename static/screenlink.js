@@ -160,7 +160,7 @@
     const n = d.network || {};
     $("#sl-net").innerHTML = n.reachable
       ? `On the TV's browser open <b>${n.urls.map(esc).join("</b> or <b>")}</b>, then type the code it shows. That pairs a display-only wall. For the full dashboard on a TV, open <b>${esc(String(n.urls[0] || "").replace(/\/display$/, "/"))}</b> there and sign in with your BUCS password.`
-      : `<span class="sl-warn">Screens on your network can't reach BUCS yet.</span> ${(n.steps || []).map(esc).join(" ")}`;
+      : `<span class="sl-warn">Screens on your network can't reach BUCS yet.</span><span data-net></span>`; if (window.NetPower) window.NetPower.paint();
     const list = $("#sl-list");
     if (list.contains(document.activeElement)) return;              // don't rebuild under the cursor
     list.innerHTML = d.displays.length ? d.displays.map(x => `

@@ -13,7 +13,7 @@ A feature is "done" when it is loaded and its tests are not failing. /api/roadma
 its original shape (phases → features {name, done}); /api/evolution/capabilities adds
 the full matrix.
 
-Version scheme: v<complete-phases>.<features-done-in-current-phase>
+The version it shows is the product's own (VERSION).
 """
 
 import sys
@@ -21,6 +21,13 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+
+
+def _version() -> str:
+    try:
+        return (HERE / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        return "?"
 
 
 def _probe(fn, default=False):
@@ -85,7 +92,7 @@ class Roadmap:
 
         phase1 = [
             ("Live system telemetry", lambda: bool(s["sysmon"].latest), None, ["test_smoke"], None),
-            ("8-agent AI roster", lambda: len(s.get("team") or {}) == 8, None, ["test_smoke"], None),
+            ("Agent Army of ten", lambda: len(s.get("team") or {}) >= 10, None, ["test_smoke"], None),
             ("Voice engine (wake-word + TTS)", lambda: has("tts") or has("voice"),
              lambda: bool(getattr(s.get("tts"), "enabled", False) or has("voice")), ["test_voice", "test_micmode"], None),
             ("AI insights engine", lambda: insights is not None, None, [],
@@ -191,7 +198,7 @@ class Roadmap:
     def snapshot(self) -> dict:
         caps = self.capabilities()
         phases_out = []
-        done_total = feat_total = complete_phases = 0
+        done_total = feat_total = 0
         counting_complete = True
         for ph in self._phases():
             feats = [{"name": c["name"], "done": c["done"], "loaded": c["loaded"], "configured": c["configured"],
@@ -202,7 +209,6 @@ class Roadmap:
             done_total += done
             feat_total += total
             if done == total and counting_complete:
-                complete_phases += 1
                 status = "complete"
             elif done > 0:
                 status = "active"
@@ -213,11 +219,10 @@ class Roadmap:
             phases_out.append({"n": ph["n"], "name": ph["name"], "status": status, "done": done, "total": total,
                                "pct": round(done * 100 / max(1, total)), "features": feats})
         active = next((p for p in phases_out if p["status"] == "active"), None)
-        minor = active["done"] if active else 0
         in_dev = [f["name"] for p in phases_out if p["status"] == "active" for f in p["features"] if not f["done"]][:6]
         upcoming = [p["name"] for p in phases_out if p["status"] == "planned"][:3]
         return {
-            "version": f"v{complete_phases}.{minor}",
+            "version": "v" + _version(),
             "progress_pct": round(done_total * 100 / max(1, feat_total)),
             "completed_features": done_total,
             "total_features": feat_total,

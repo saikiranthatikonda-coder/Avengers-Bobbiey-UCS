@@ -16,6 +16,7 @@ from pathlib import Path
 import os
 import re
 import time
+import traceback
 from collections import deque
 
 import turntaking
@@ -253,24 +254,46 @@ class VoiceLoop:
         self._rescan = False
 
     async def run(self) -> None:
+        """Listens until it is cancelled (the microphone switch, voicepower.py). Its helpers end with it."""
+        self._kids: list[asyncio.Task] = []
         try:
+            await self._run()
+        finally:
+            for t in self._kids:
+                t.cancel()
+
+    async def _run(self) -> None:
+        def parts():                       # these are large: never on the thread that serves the dashboard
             import sounddevice as sd
             import numpy as np
             from faster_whisper import WhisperModel
-        except ImportError as e:
-            await self.hub.broadcast({
-                "type": "log", "level": "warn",
-                "msg": f"voice disabled: missing dep ({e.name}). "
-                       "Run: .\\.venv\\Scripts\\pip install faster-whisper sounddevice numpy",
-            })
-            return
+            return sd, np, WhisperModel
+        try:
+            while True:
+                try:
+                    sd, np, WhisperModel = await asyncio.to_thread(parts)
+                    break
+                except Exception as e:     # noqa: BLE001
+                    if type(e).__name__ != "PortAudioError":
+                        raise
+                    self.status = "waiting for a sound system"         # Linux without a running one, or not yet: it looks again
+                    await asyncio.sleep(20)
+        except (ImportError, OSError) as e:
+            self.status = "error: the listening part is missing. Switch the microphone off and on again to fetch it"
+            await self.hub.broadcast({"type": "log", "level": "warn", "msg": f"voice listener: a part is missing ({getattr(e, 'name', None) or type(e).__name__})"})
+            await asyncio.Event().wait()   # nothing a restart could repair: wait for the switch
+        except Exception as e:             # noqa: BLE001 - a part that is there but does not fit this computer
+            self.status = "error: the listening part does not work on this computer"
+            print("[voice] the listening part does not work here:", "".join(traceback.format_exception(e))[-1500:], flush=True)
+            await self.hub.broadcast({"type": "log", "level": "error", "msg": f"voice listener: {type(e).__name__}: {str(e)[:200]}"})
+            await asyncio.Event().wait()
 
-        asyncio.create_task(self._hub_listener())
+        self._kids.append(asyncio.create_task(self._hub_listener()))
         # transcription runs in its own worker so capture NEVER pauses: before
         # this, the mic loop waited on Whisper (1-14 s) — readings stalled,
         # audio backed up and phrases were processed late, in bursts
         self._utt_q: asyncio.Queue = asyncio.Queue()
-        asyncio.create_task(self._stt_worker())
+        self._kids.append(asyncio.create_task(self._stt_worker()))
 
         # Default to `small` (multilingual). Indian-accented English transcribes
         # noticeably better than with the English-only models because the
@@ -283,15 +306,15 @@ class VoiceLoop:
             "msg": f"loading whisper {model_name} (first run downloads model — ~500 MB for 'small')…",
         })
 
-        try:
-            stt = WhisperModel(model_name, device="cpu", compute_type="int8")
-            self.stt = stt                 # shared with dashboard dictation (dictation.py)
-        except Exception as e:
-            await self.hub.broadcast({
-                "type": "log", "level": "warn",
-                "msg": f"whisper init failed ({model_name}): {e}",
-            })
-            return
+        while True:
+            try:                           # in a thread: the first start downloads the model, and the dashboard must go on
+                stt = self.stt = await asyncio.to_thread(WhisperModel, model_name, device="cpu", compute_type="int8")       # shared with dictation.py
+                break
+            except Exception as e:         # noqa: BLE001 - usually no internet at the first start: it tries again by itself
+                self.status = "error: the speech model could not be loaded. BUCS tries again in a minute"
+                await self.hub.broadcast({"type": "log", "level": "warn", "msg": f"speech model {model_name}: {type(e).__name__}: {str(e)[:160]}"})
+                await asyncio.sleep(60)
+                self.status = f"loading speech model ({model_name})"
 
         await self.hub.broadcast({
             "type": "log", "level": "info",

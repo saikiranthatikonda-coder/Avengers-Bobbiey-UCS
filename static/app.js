@@ -471,9 +471,10 @@ class OrbEarth {
     }
     ctx.beginPath(); ctx.arc(m, m, this.R, 0, 7); ctx.fillStyle = this._shade; ctx.fill();
 
-    // Hyderabad HQ ping (only when on the near hemisphere)
-    const k = Math.PI / 180, lat = 17.39 * k, lon = (78.49 + deg) * k, z0 = Math.cos(lat) * Math.cos(lon), cp = Math.cos(this.tilt), sp = Math.sin(this.tilt);
-    if (Math.sin(lat) * sp + z0 * cp > 0) {
+    // where you are (only when it is on the near hemisphere, and only when the place is known)
+    const here = window._geo && window._geo.lat != null ? window._geo : null;
+    const k = Math.PI / 180, lat = (here ? here.lat : 0) * k, lon = ((here ? here.lon : 0) + deg) * k, z0 = Math.cos(lat) * Math.cos(lon), cp = Math.cos(this.tilt), sp = Math.sin(this.tilt);
+    if (here && Math.sin(lat) * sp + z0 * cp > 0) {
       const pulse = 1.6 + Math.sin(this.t * 0.1) * 0.7;
       ctx.beginPath(); ctx.arc(m + Math.cos(lat) * Math.sin(lon) * this.R, m - (Math.sin(lat) * cp - z0 * sp) * this.R, pulse, 0, Math.PI * 2);
       ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 7;
@@ -1650,6 +1651,7 @@ document.querySelectorAll(".tool-card").forEach(btn => {
   });
 });
 $("#modal-close")?.addEventListener("click", closeToolModal);
+$("#modal-body")?.addEventListener("click", e => { const g = e.target.closest("[data-goto]"); if (g) { closeToolModal(); window.execDashCmd?.(g.dataset.goto); } });
 $("#modal-backdrop")?.addEventListener("click", closeToolModal);
 document.addEventListener("keydown", (e) => { const m = $("#tool-modal"); if (e.key === "Escape" && m && !m.hidden) { e.preventDefault(); closeToolModal(); } });
 
@@ -2493,7 +2495,7 @@ function renderThreatCenter(d) {
       const arrow = m.trend === "up" ? "▲" : m.trend === "down" ? "▼" : "—";
       const sig = m.signals ?? 0;
       return `<button type="button" class="mx-row ${heat}" data-domain="${k}" title="${escapeHTML(m.basis || "")} · click for detail">
-        <span class="mx-name">${MX_LABELS[i]} · ${k.toUpperCase().slice(0, 9)}</span>
+        <span class="mx-name">${k.toUpperCase()}</span>
         <span class="mx-score">${m.score}</span>
         <span class="mx-trend ${m.trend}">${arrow}</span>
         <span class="mx-conf" title="incidents in this domain, last 30 min">${sig} SIG</span></button>`;
@@ -3105,6 +3107,7 @@ function openDiskModal() {
     </div>`);
 }
 
+window.openVoiceEngineModal = openVoiceEngineModal;
 function openVoiceEngineModal() {
   const eng = $("#vr-engine")?.textContent || "—";
   const mic = $("#vr-mic")?.textContent || "—";
@@ -3117,15 +3120,17 @@ function openVoiceEngineModal() {
       <div class="mb-stat"><span class="lbl">STT MODEL</span><span class="val">WHISPER SMALL</span></div>
     </div>
     <div class="mb-list">
+      <div class="mb-row" data-vp></div>
       <div class="mb-row">Wake phrases: Hey Jarvis · Hey Stark/Tony · Hey Cap/Captain · Hey Widow/Natasha · Hey Hawkeye/Clint · Hey Hulk/Bruce · Hey Thor · Hey Vision · Hey Doom
         <div class="mb-row-meta">FUZZY MATCH · INDIAN-ENGLISH BIASED · NOT NEEDED WHILE CONVERSATION IS ON</div></div>
       <div class="mb-row">Hands-free: just talk — every sentence goes to the agent you're talking to. Start with a name to switch ("Doom, scan my network"). "Stop" interrupts; "go quiet" pauses; a name resumes.
         <div class="mb-row-meta">AUTO-PAUSE AFTER <input type="number" id="hf-idle" min="0" max="240" value="${ConversationMode.hf.idle_sleep_min ?? 10}" style="width:4rem"/> MIN OF SILENCE (0 = NEVER) · <button class="hf-link" type="button" id="hf-idle-save">SAVE</button></div></div>
       <div class="mb-row"><button class="quick-btn" id="tts-test-btn" style="width:auto;padding:.45rem .9rem">RUN SPEAKER TEST</button></div>
     </div>`);
+  if (window.VoicePower) { window.VoicePower.paint(); window.VoicePower.load(); }
   $("#hf-idle-save")?.addEventListener("click", () => ConversationMode.patch({ idle_sleep_min: +($("#hf-idle")?.value || 0) }));
   $("#tts-test-btn")?.addEventListener("click", () => {
-    bucsOrder("/api/speak", { text: "Voice engine test. All channels operational, sir." })
+    bucsOrder("/api/speak", { text: "Voice engine test. All channels work." })
       .then(r => { if (!r.spoken && r.ok !== false) orderNote("RUN SPEAKER TEST", r.error || "Nothing was spoken."); });
   });
 }
@@ -3224,7 +3229,7 @@ function renderModelManager(d, reg) {
   // local Ollama models (picks the model the "Ollama" provider uses)
   const locals = d.local || [];
   html += `<div class="model-section">— LOCAL OLLAMA MODELS · ${escapeHTML(d.endpoint || "")}</div>`;
-  if (!locals.length) html += `<div class="mb-row">no local models detected — install one with <b style="color:var(--accent)">ollama pull llama3.2</b>. <div class="mb-row-meta">ENDPOINT OFFLINE — run \`ollama serve\`</div></div>`;
+  if (!locals.length) html += `<div class="mb-row">no local model yet. <button type="button" class="ft-link" data-goto="models">MODEL LIBRARY</button> gets one with one press, free.</div>`;
   for (const m of locals) {
     const mspec = [m.param_size, m.quant, m.size_gb ? m.size_gb + " GB" : null].filter(Boolean).join(" · ") || (m.family || "local model");
     const isActive = d.force_local && m.name === d.selected;
@@ -3627,7 +3632,7 @@ async function pollServiceGrid() {
     if (cr.status === "fulfilled") {
       const c = cr.value;
       setSvc("#svc-gcal", !!c.connected,
-             c.connected ? "SYNCED" : c.credentials_present ? "AUTH NEEDED" : "NO CREDS");
+             c.connected ? "SYNCED" : c.credentials_present ? "SIGN IN" : "NOT CONNECTED");
     }
     if (mr.status === "fulfilled") {
       const m = mr.value;
@@ -3772,6 +3777,7 @@ function connect() {
     logEvent('<span class="tag">[net]</span> uplink established');
     refreshPills();
     setPill("#sp-voice", "OFF", "warn");
+    fetch("/api/voice/power").then(r => r.ok ? r.json() : null).then(v => { if (v && v.state === "on") setPill("#sp-voice", "READY", "ok"); else if (v && v.on) setPill("#sp-voice", "STARTING", "warn"); }).catch(() => {});
     // broadcasts sent while the link was down are lost: re-read the shared settings once
     if (window._wsWasUp) {
       try { ConversationMode.load(); AudioCtl.load(); onBrainChanged(true); } catch (e) {}
@@ -3925,6 +3931,7 @@ function handle(msg) {
       break;
     case "voice":
       if (msg.event === "ready")      setPill("#sp-voice", "READY", "ok");
+      if (msg.event === "off")        { setVoiceState("idle"); setPill("#sp-voice", "OFF", "warn"); }
       if (msg.event === "wake")       setVoiceState("listening");
       if (msg.event === "listening")  { setVoiceState("listening"); setPill("#sp-voice", "LISTENING", "ok"); }
       if (msg.event === "processing") { setVoiceState("processing"); setPill("#sp-voice", "PROCESSING", "warn"); }
@@ -4173,7 +4180,7 @@ async function refreshRouter() {
   const d = await fetch("/api/llm/providers").then(r => r.json()).catch(() => null);
   if (!d) return;
   const act = (d.providers || []).find(p => p.active);
-  $("#rt-active").textContent = act ? act.name.toUpperCase().slice(0, 26) : "—";
+  $("#rt-active").textContent = act ? act.name.toUpperCase() : "—";
   const u = d.usage || {}, rep = u.replies || {};
   const total = Object.values(rep).reduce((a, b) => a + b, 0);
   routes.innerHTML = total ? Object.entries(rep).sort((a, b) => b[1] - a[1]).map(([k, n]) => {
@@ -5259,8 +5266,9 @@ async function renderFleetJoin() {
     const p = await (await fetch("/api/fleet/paircode")).json();
     if (p.code) code = p.code;
   } catch (e) {}
+  const net = await fetch("/api/network/open").then(r => r.ok ? r.json() : null).catch(() => null);
   const origin = location.origin.includes("127.0.0.1") || location.origin.includes("localhost")
-    ? "http://<THIS-LAPTOP-LAN-IP>:8765" : location.origin;
+    ? (net && net.urls && net.urls[0]) || "http://<THIS-LAPTOP-LAN-IP>:8765" : location.origin;
   const macCmd = `./join-fleet.sh ${origin}`;
   const winCmd = `join-fleet.cmd ${origin}`;
   body.innerHTML = `
@@ -5274,8 +5282,9 @@ async function renderFleetJoin() {
     <div class="fleet-cmd" data-cmd="mac" title="click to copy">macOS / Linux&nbsp;&nbsp;${escapeHTML(macCmd)}</div>
     <div class="fleet-cmd" data-cmd="win" title="click to copy">Windows&nbsp;&nbsp;${escapeHTML(winCmd)}</div>
     <b>3.</b> Type the 6-character code. The node appears here within seconds.
-    ${origin.includes("LAN-IP") ? "<br><br>Replace <b>&lt;THIS-LAPTOP-LAN-IP&gt;</b> with this machine's Wi-Fi IP (run <b>ipconfig</b>); the server already binds <b>0.0.0.0</b> when JARVIS_HOST is set in .env." : ""}
+    <div data-net></div>
     <br><br><span style="opacity:0.7">Both machines must be on the same network. On office Wi-Fi that blocks device-to-device traffic, use a phone hotspot for both.</span>`;
+  if (window.NetPower) window.NetPower.paint();
   const cp = (txt, msg) => navigator.clipboard?.writeText(txt).then(() =>
     logEvent(`<span class="tag">[fleet]</span> ${msg}`)).catch(() => {});
   body.querySelector("#pair-code")?.addEventListener("click", () => cp(code, "access code copied"));
@@ -5597,7 +5606,7 @@ const SECTION_INFO = {
       ["COLLABS", d.collabs_total], ["PREEMPTIONS", d.preemptions_total], ["CYCLES", d.cycles]],
     list: d => (d.directives || []).map(x => `P${x.priority} · ${x.agent} — ${x.title}`) },
   "LIVE OPERATIONS": { about: "Today's meeting load and the current mission.", ...AGENDA },
-  "LICENSE & MONETIZATION": { about: "BUCS Pro licence status. On the owner machine: issue keys after a UPI payment.", api: "/api/license",
+  "LICENCE": { about: "BUCS Pro licence status. On the owner machine: issue keys after a UPI payment.", api: "/api/license",
     source: "licensing.py — Ed25519-signed keys verified offline on every install; the signing key never leaves the owner's machine.",
     stats: d => [["PLAN", d.paid ? "BUCS PRO" : "NOT LICENSED"], ["MODE", d.owner ? "OWNER" : d.licensed ? "LICENSED" : "LOCKED"], ["KEY", d.key || "—"],
       ["DAYS LEFT", d.owner ? "∞" : d.days_left], ["INSTALL ID", d.install_id]],

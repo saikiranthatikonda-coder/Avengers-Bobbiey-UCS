@@ -44,7 +44,7 @@ def _s(state: str, line: str, ms: int | None = None, **kw) -> dict:
 def listen(st: dict) -> dict:
     v = st.get("voice")
     if v is None:
-        return _s("off", "The voice listener is not running. Start BUCS with the microphone on (JARVIS_VOICE=1 in .env).", running=False)
+        return _s("off", "The microphone is off. Press LISTEN to switch it on.", running=False)
     d = v.diagnostics()
     model, silero = d.get("model"), d.get("vad") == "silero"
     kw = {"running": True, "model": model, "vad": "Silero" if silero else "loudness", "vad_note": d.get("vad_note") or "", "ignored": d.get("noises_ignored"),
@@ -66,7 +66,7 @@ def listen(st: dict) -> dict:
 def speak(st: dict) -> dict:
     t, m = st.get("tts"), st.get("mouth")
     if t is None or not t.enabled:
-        return _s("off", "Speech is switched off (JARVIS_TTS=0 in .env).")
+        return _s("off", "BUCS has no voice on this computer right now.")
     kw = {"engine": m.engine if m else "system", "muted": t.muted, "volume": t.volume}
     ms = _med(m.ms) if m else None
     if t.muted:
@@ -161,7 +161,9 @@ def think(st: dict) -> dict:
         return _s("need", f"{why} {now} answers meanwhile.", first, who=now, local=local[:6], ready=bool(hot and hot.lines))
     kw = {"who": who, "local": local[:6], "ready": bool(hot and hot.lines)}
     if who is None:
-        return _s("need", "No AI is connected: sign in to Claude, or start Ollama to think on this computer.", **kw)
+        if getattr(b, "signed_out", False):
+            return _s("need", "Claude Code is on this computer, but nobody is signed in. Press THINK to sign in.", claude="signed out", **kw)
+        return _s("need", "No AI is connected yet. Press THINK to choose one: free on this computer, or your Claude plan.", claude="found" if getattr(b, "cli_here", False) else "missing", **kw)
     spare = f" {local[0]} is ready offline." if local and mode != "local-llm" else ""
     return _s("on", f"{who} answers.{spare}", first, **kw)
 

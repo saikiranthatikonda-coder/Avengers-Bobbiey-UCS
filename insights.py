@@ -49,7 +49,7 @@ class InsightsEngine:
         self.last_digest: dict | None = None     # served at /api/digest (survives reloads)
         self.presence = {"state": "offline", "motion": 0.0, "since": time.time()}
         self._last_greet = 0.0
-        self._recent_template_keys: list[str] = []
+        self._told: dict[str, float] = {}
         self.battery = battery
         self.status: dict = {
             "source": "template", "model": None, "last_run": None,
@@ -156,8 +156,8 @@ class InsightsEngine:
              "Workload is running while you are away from the console.",
              "I will continue monitoring and alert you on anomalies.", 75),
             ("night", s["hour"] >= 23 or s["hour"] < 5, "info",
-             "It is rather late, sir — overnight monitoring is fully autonomous.",
-             "Consider resting; I will hold the fort.", 70),
+             "It is late. I keep watch over the night by myself.",
+             "Get some rest; I will hold the fort.", 70),
             ("long-session",
              s["presence"] in ("active", "idle") and s["presence_minutes"] >= 120, "info",
              f"You have been at the console for {s['presence_minutes'] // 60}h {s['presence_minutes'] % 60}m.",
@@ -179,8 +179,9 @@ class InsightsEngine:
              "Open the Threat Intelligence board and triage.", 90),
         ]
         applicable = [r for r in rules if r[1]]
-        fresh = [r for r in applicable if r[0] not in self._recent_template_keys]
-        pool = fresh or applicable
+        # the same remark again and again is noise: a hint returns after an hour, a warning after a quarter of an hour
+        now = time.time()
+        pool = [r for r in applicable if now - self._told.get(r[0], 0) > (3600 if r[2] == "info" else 900)]
         if pool:
             key, _, sev, insight, rec, conf = random.choice(pool)
         else:
@@ -191,7 +192,7 @@ class InsightsEngine:
                 f"Quiet cycle: {s['agents_busy']} of {s['agents_total']} agents active, no rule triggered.",
             ])
             rec = "No action needed."
-        self._recent_template_keys = ([key] + self._recent_template_keys)[:2]
+        self._told[key] = now
         return {"insight": insight, "recommendation": rec,
                 "severity": sev, "confidence": conf}
 
@@ -412,7 +413,7 @@ class InsightsEngine:
                 "A short break would sharpen the next block.")
         if s["hour"] >= 23 or s["hour"] < 5:
             add("info", 5, "Late hours — autonomous watch is on",
-                "Consider resting; I will hold the fort.")
+                "Get some rest; I will hold the fort.")
         if not recs:
             add("info", 5, "All clear — no action required",
                 f"CPU {s['cpu']:.0f}%, risk {s.get('risk_score', 0)}/100, "

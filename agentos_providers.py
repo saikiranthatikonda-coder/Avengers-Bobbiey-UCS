@@ -396,7 +396,7 @@ class OllamaAdapter(OpenAICompatAdapter):
         return True
 
     def setup_hint(self) -> str:
-        return "Install Ollama from ollama.com, start it, then `ollama pull qwen2.5:7b` (tools) and `ollama pull nomic-embed-text` (memory search)."
+        return "Open MODEL LIBRARY: it installs, starts and fills Ollama (free) step by step. Good to have: qwen2.5:7b for tools, nomic-embed-text for memory."
 
     async def discover(self) -> list[ModelSpec]:
         import nethttp
@@ -595,7 +595,7 @@ class ClaudeCLIAdapter(Adapter):
         return getattr(self.brain, "mode", "") == "llm"
 
     def setup_hint(self) -> str:
-        return "" if self.configured() else "Install Claude Code (claude.com/claude-code), run `claude` once to log in, then restart BUCS."
+        return "" if self.configured() else "Install Claude Code (claude.com/claude-code), run `claude` once to sign in. BUCS finds it by itself."
 
     async def discover(self) -> list[ModelSpec]:
         if not self.configured():

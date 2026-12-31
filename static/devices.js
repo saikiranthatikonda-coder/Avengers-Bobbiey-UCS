@@ -345,9 +345,10 @@
           <span class="hc-detail" title="${esc(m.detail)}">${esc(m.detail)}</span></summary>
         <div class="dv-steps">
           ${m.url ? `<div>Node URL: <code class="fleet-cmd">${esc(m.url)}</code></div>` : ""}
-          ${(m.steps || []).map((s) => `<div class="dv-step">› ${esc(s)}</div>`).join("")}
+          ${m.id === "lan" || m.key === "lan" ? "<div data-net></div>" : ""}${(m.steps || []).map((s) => `<div class="dv-step">› ${esc(s)}</div>`).join("")}
         </div>
       </details>`).join("");
+    if (window.NetPower) window.NetPower.paint();
   }
 
   // ── actions (event delegation) ──────────────────────────

@@ -6,6 +6,10 @@
    BucsOrb.army(agents, names)    the agents around the orb: beams, the orb's canvas and one button per agent
    BucsOrb.film(canvas, t, state, [x, y])   one picture of the orb at the second t, looking that way: always the same for the same values (DAY FILM)
    BucsOrb.gather(canvas)         loading screen: a reactor with the agents as its coils and the orb as its core; it opens onto the page
+   BucsOrb.sound(name)            one of the small sounds (the popup's own notes, sidekick_mood.py); silent while the dashboard is muted
+   BucsOrb.touch(canvas, name)    a mood by name: love, wink, giggle, surprised, dizzy
+   v11.2: it likes to be touched. A press, stroking it, tickling it (five quick presses) and a pointer that rushes at it each have a face
+   and a sound of their own. A browser allows sound only after the first press on the page.
    The eyes follow the pointer, widen when it moves fast, and answer a press. No dependencies; pauses off-screen and when hidden.
    v10: positions are read after the browser has laid the page out, never during a frame (that forced a full layout each time), and
    the orb rests at 30 frames a second while nothing happens. */
@@ -20,8 +24,54 @@
   const rgb = h => { const n = parseInt(String(h).slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), out3 = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
 
+  /* the small sounds: [start Hz, end Hz, seconds, loudness, wobble Hz] one after another. The same notes as the popup window */
+  const SOUNDS = { hello: [[523,659,0.08,0.8,0],[784,988,0.13,1,0]], bye: [[784,659,0.08,0.8,0],[523,440,0.14,0.8,0]], chirp: [[880,1320,0.05,0.8,0],[1175,1760,0.07,0.9,0]], pop: [[420,880,0.06,0.9,0]], fold: [[880,420,0.06,0.7,0]], purr: [[118,132,0.95,1,24]], giggle: [[1050,1400,0.05,0.8,0],[1000,1320,0.05,0.8,0],[1100,1500,0.05,0.9,0],[1040,1380,0.05,0.7,0],[1180,1600,0.07,0.8,0]], boing: [[190,430,0.2,1,19]], whoosh: [[260,940,0.11,0.5,0],[940,300,0.13,0.4,0]], tada: [[523,523,0.08,0.8,0],[659,659,0.08,0.8,0],[784,784,0.08,0.9,0],[1047,1055,0.24,1,0]], uhoh: [[440,415,0.13,0.9,0],[330,294,0.2,0.9,0]], yawn: [[420,700,0.25,0.6,0],[700,230,0.5,0.6,0]], wake: [[392,784,0.1,0.8,0],[988,1175,0.09,0.8,0]], ask: [[660,660,0.08,0.9,0],[990,1000,0.13,0.9,0]], eep: [[1300,1900,0.08,0.7,0]], kiss: [[700,1900,0.055,0.7,0],[2100,900,0.045,0.6,0]], coo: [[500,640,0.12,0.8,0],[640,590,0.2,0.9,7]] };
+  let ac = null, busyTill = 0, may = false;
+  const allow = () => { may = true; if (ac && ac.state === "suspended") ac.resume(); };
+  for (const e of ["pointerdown", "keydown"]) addEventListener(e, allow, { passive: true, capture: true });
+  function sound(name) {
+    const A = window.AudioContext || window.webkitAudioContext, talk = live.voice === "listen" || live.voice === "speak";
+    if (!A || !may || !SOUNDS[name] || window.dashAudioMuted || talk || document.hidden) return false;       // never into a sentence
+    try {
+      ac = ac || new A(); if (ac.state === "suspended") ac.resume();
+      let t = Math.max(ac.currentTime + 0.015, Math.min(busyTill, ac.currentTime + 0.06));
+      for (const [f0, f1, sec, vol, wob] of SOUNDS[name]) {
+        const g = ac.createGain(); g.connect(ac.destination); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13 * vol, t + 0.006); g.gain.setValueAtTime(0.13 * vol, t + Math.max(0.007, sec - 0.03)); g.gain.linearRampToValueAtTime(0, t + sec);
+        for (const [k, v] of [[1, 1], [2, 0.28]]) { const o = ac.createOscillator(), h = ac.createGain(); h.gain.value = v; o.frequency.setValueAtTime(f0 * k, t); o.frequency.linearRampToValueAtTime(f1 * k, t + sec); o.connect(h); h.connect(g); o.start(t); o.stop(t + sec); }
+        if (wob) { const w = ac.createOscillator(), d = ac.createGain(); w.frequency.value = wob; d.gain.value = 0.05 * vol; w.connect(d); d.connect(g.gain); w.start(t + 0.01); w.stop(t + Math.max(0.02, sec - 0.03)); }
+        t += sec;
+      }
+      busyTill = t; return true;
+    } catch (e) { return false; }
+  }
+
+  /* moods: what a hand does to it */
+  const LASTS = { love: 2600, giggle: 1100, wink: 800, surprised: 800, dizzy: 2400 }, SINGS = { love: "purr", giggle: "giggle", wink: "kiss", surprised: "eep", dizzy: "boing" };
+  const feel = (o, name, s) => { o.mood = name; o.since = performance.now(); o.until = o.since + LASTS[name]; sound(s || SINGS[name]); kick(); };
+  const mine = (o, el) => el === o.cv || !!(el && el.nodeType === 1 && o.cv.parentNode && o.cv.parentNode.contains(el));       // not something that lies over it
+  function pressed(o, n) {
+    o.clicks = (o.clicks || []).filter(t => n - t < 1600).concat(n); const k = o.clicks.length;
+    if (k >= 8) { o.clicks = []; feel(o, "dizzy"); } else if (k === 5) feel(o, "giggle"); else if (k === 3) feel(o, "love", "coo"); else if (k === 2) feel(o, "wink"); else if (k < 5) sound("chirp"); else sound("pop");
+  }
+  function stroked(o, e, dx, n, d, ms) {
+    const b = o.box; if (!b || !b.width) return;
+    const far = Math.hypot(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2), size = b.width * 0.42;
+    if (far > size * 1.6) { o.turns = null; o.way = 0; o.out = far > size * 2.4; return; }
+    if (far > size) return;
+    if (!mine(o, e.target)) return;
+    if (o.out && d / Math.max(8, ms) > 2.4 && n - (o.eep || -1e5) > 8000 && n > (o.until || 0)) { o.eep = n; feel(o, "surprised"); }
+    o.out = false;
+    const way = dx > 0.4 ? 1 : dx < -0.4 ? -1 : o.way || 0;
+    if (way && o.way && way !== o.way) o.turns = (o.turns || []).filter(t => n - t < 1400).concat(n);
+    o.way = way; const k = (o.turns || []).length, on = n < (o.until || 0) ? o.mood : "";
+    if (k >= 8 && n - o.turns[k - 8] < 750 && on !== "giggle") { o.turns = []; feel(o, "giggle"); }
+    else if (k >= 3 && on !== "love" && on !== "giggle") feel(o, "love");
+    else if (k >= 3 && on === "love") { o.until = Math.max(o.until, n + 1400); if (n - (o.purr || 0) > 2200 && n - o.since > 1000) { o.purr = n; sound("purr"); } }
+  }
+
   addEventListener("pointermove", e => {
-    const n = performance.now(), d = Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y);
+    const n = performance.now(), d = Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y), dx = e.clientX - ptr.x, ms = n - ptr.t;
+    for (const o of orbs) if (o.on) stroked(o, e, dx, n, d, ms);
     ptr.v = Math.max(ptr.v, Math.min(1, d / Math.max(8, n - ptr.t) / 2.6)); ptr.x = e.clientX; ptr.y = e.clientY; ptr.t = n;
   }, { passive: true });
   // where the orbs are: read right after a frame, when the layout is settled, and only if something may have moved them
@@ -29,10 +79,11 @@
   for (const e of ["scroll", "resize"]) addEventListener(e, () => { moved = true; }, { passive: true, capture: true });
   addEventListener("pointerdown", e => {
     ptr.x = e.clientX; ptr.y = e.clientY; ptr.t = performance.now(); measure();
-    for (const o of orbs) { const b = o.box || o.cv.getBoundingClientRect(); o[Math.hypot(ptr.x - b.left - b.width / 2, ptr.y - b.top - b.height / 2) < b.width * 0.42 ? "poke" : "tap"] = ptr.t; }
+    for (const o of orbs) { const b = o.box || o.cv.getBoundingClientRect(); const hit = Math.hypot(ptr.x - b.left - b.width / 2, ptr.y - b.top - b.height / 2) < b.width * 0.42; o[hit ? "poke" : "tap"] = ptr.t; if (hit && o.on && e.button !== 2 && mine(o, e.target)) pressed(o, ptr.t); }
   }, { passive: true, capture: true });
 
-  const make = (cv, st) => ({ cv, st, gx: 0, gy: 0, wide: 0, hot: 0, poke: -1e5, tap: -1e5, on: false, col: rgb(st.color || AGENTS.jarvis), c: cv.getContext("2d") });
+  const make = (cv, st) => ({ cv, st, gx: 0, gy: 0, wide: 0, hot: 0, poke: -1e5, tap: -1e5, on: false, mood: "", since: 0, until: 0, col: rgb(st.color || AGENTS.jarvis), c: cv.getContext("2d") });
+  const heart = (c, x, y, a) => { c.beginPath(); c.moveTo(x, y + a); c.bezierCurveTo(x - a * 1.5, y - a * 0.1, x - a * 0.75, y - a * 1.15, x, y - a * 0.35); c.bezierCurveTo(x + a * 0.75, y - a * 1.15, x + a * 1.5, y - a * 0.1, x, y + a); c.fill(); };
   function mount(cv, st) {
     const o = make(cv, st);
     orbs.add(o);
@@ -49,6 +100,7 @@
     const away = F || now - ptr.t > 5000, tx = F ? F[0] : away ? 0.62 * Math.sin(t * 0.8) * Math.sin(t * 0.33 + 1) : dx / far * pull, ty = F ? F[1] : away ? 0.3 * Math.sin(t * 0.51) : dy / far * pull;
     o.gx += (tx - o.gx) * quick; o.gy += (ty - o.gy) * quick;
     o.wide += ((away ? 0 : ptr.v) - o.wide) * quick; o.hot += ((far < b.width * 0.42 && !away ? 1 : 0) - o.hot) * quick;
+    const M = !F && o.until > now ? o.mood : "", age = M ? (now - o.since) / 1000 : 0;
     const talk = st.voice === "speak" || st.voice === "listen", lvl = !talk ? 0 : st.level != null ? st.level : 0.4 + 0.35 * Math.sin(t * 9) * Math.sin(t * 3.7);
     const p = (now - o.poke) / 1000, jelly = p < 1.1 ? Math.exp(-p * 4.5) * Math.cos(p * 21) * 0.13 : 0, squint = (now - o.tap) / 230;
     c.clearRect(0, 0, S, S);
@@ -59,7 +111,8 @@
       for (const j of [0, 0.14]) { const q = (p - j) / 0.6; if (q > 0 && q < 1) { c.globalAlpha = (1 - q) * 0.9; c.strokeStyle = col; c.lineWidth = S * 0.016 * (1 - q) + 0.5; c.beginPath(); c.arc(m, m, R + (S * 0.48 - R) * out3(q), 0, 7); c.stroke(); } }
       c.globalAlpha = 1;
     }
-    c.save(); c.translate(m + o.gx * S * 0.022, m + o.gy * S * 0.022); c.scale(1 + jelly, 1 - jelly); c.translate(-m, -m);        // it leans towards you
+    c.save(); if (M === "giggle" && !reduced) c.translate(Math.sin(age * 58) * S * 0.012, -Math.abs(Math.sin(age * 29)) * S * 0.012);
+    c.translate(m + o.gx * S * 0.022, m + o.gy * S * 0.022); c.scale(1 + jelly, 1 - jelly); c.translate(-m, -m);        // it leans towards you
     if (c.createConicGradient) { g = c.createConicGradient(t * (st.busy ? 4.5 : 1.1), m, m); g.addColorStop(0, clear); g.addColorStop(0.55, col); g.addColorStop(1, "#ffffff"); } else g = col;
     c.strokeStyle = g; c.lineWidth = S * (0.026 + 0.008 * o.hot); c.beginPath(); c.arc(m, m, R, 0, 7); c.stroke();
     c.fillStyle = "#02060d"; c.beginPath(); c.arc(m, m, r, 0, 7); c.fill();
@@ -70,29 +123,42 @@
     g = c.createLinearGradient(0, sy - r * 0.26, 0, sy + r * 0.3); g.addColorStop(0, "rgba(255,255,255,.36)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.globalAlpha = 1; c.fillStyle = g;
     c.beginPath(); c.ellipse(sx, sy, r * 0.5, r * 0.24, -0.2, 0, 7); c.fill(); c.restore();
     // eyes sit on a ball: they slide around it and the far one narrows as the head turns
-    const blink = t % 4.3 < 0.13, happy = p > 0.05 && p < 0.95;
+    const blink = !M && t % 4.3 < 0.13, happy = M === "giggle" || (!M && p > 0.05 && p < 0.95);
     const w = r * (st.ask ? 0.19 : 0.155) * (1 + 0.12 * o.wide + 0.08 * o.hot), Y = o.gy * 0.36 - (st.busy ? 0.1 : 0);
     let h = r * (st.ask ? 0.36 : st.voice === "listen" ? 0.34 + 0.08 * lvl : st.busy ? 0.21 : 0.3) * (1 + 0.26 * o.wide + 0.1 * o.hot);
     if (squint < 1) h *= 1 - 0.72 * Math.sin(squint * 3.1416);
     if (blink) h = r * 0.03;
+    if (M === "surprised") h = r * 0.4;
     c.fillStyle = c.strokeStyle = "#fff"; if (st.still || happy) { c.shadowColor = col; c.shadowBlur = S * 0.09; }
     for (const side of [-1, 1]) {
       const X = clamp(o.gx * 0.46 + side * 0.34, -0.86, 0.86), turn = Math.sqrt(1 - X * X) / 0.94, ex = m + X * r, ey = m + Y * r, ew = w * turn;
-      if (!st.still && !happy) {                                                           // the glow of the eyes, painted instead of blurred: ten times cheaper
+      const arc = happy || (M === "wink" && side === 1);
+      if (!st.still && !arc) {                                                           // the glow of the eyes, painted instead of blurred: ten times cheaper
         const gw = ew + S * 0.062, gh = h + S * 0.062; c.save(); c.translate(ex, ey); c.scale(gw, gh);
         g = c.createRadialGradient(0, 0, 0.45, 0, 0, 1); g.addColorStop(0, col); g.addColorStop(1, clear); c.globalAlpha = 0.8; c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore();
       }
       c.beginPath();
-      if (happy) { c.lineWidth = r * 0.125; c.lineCap = "round"; c.arc(ex, ey + r * 0.09, r * 0.17 * turn, 3.5, 5.92); c.stroke(); }
+      if (M === "love") { c.fillStyle = "#ff5d8f"; heart(c, ex, ey, r * 0.25 * (1 + 0.1 * Math.sin(age * 9)) * turn); c.fillStyle = "#fff"; }
+      else if (M === "dizzy") { c.lineWidth = r * 0.055; for (let a = 0; a < 11; a += 0.35) { const q = r * 0.018 * a, z = a + side * age * 9; c.lineTo(ex + Math.cos(z) * q, ey + Math.sin(z) * q); } c.stroke(); }
+      else if (arc) { c.lineWidth = r * 0.125; c.lineCap = "round"; c.arc(ex, ey + r * 0.09, r * 0.17 * turn, 3.5, 5.92); c.stroke(); }
       else { if (c.roundRect) c.roundRect(ex - ew, ey - h, ew * 2, h * 2, Math.min(ew, h)); else c.rect(ex - ew, ey - h, ew * 2, h * 2); c.fill(); }
     }
     if (st.voice === "speak") for (let i = 0; i < 5; i++) { const a = r * (0.03 + 0.1 * Math.abs(Math.sin(t * 11 + i * 1.3))); c.fillStyle = col; c.fillRect(m + o.gx * r * 0.4 + (i - 2) * r * 0.13 - r * 0.03, m + (Y + 0.54) * r - a, r * 0.06, a * 2); }
-    c.shadowBlur = 0; c.restore();
+    c.shadowBlur = 0;
+    if (M) {
+      const cheek = clamp(Math.min(age * 5, (o.until - now) / 260), 0, 1);
+      if (M !== "surprised" && M !== "dizzy") for (const side of [-1, 1]) { c.globalAlpha = 0.5 * cheek; c.fillStyle = "#ff5d8f"; c.beginPath(); c.ellipse(m + (o.gx * 0.4 + side * 0.56) * r, m + (o.gy * 0.3 + 0.3) * r, r * 0.13, r * 0.075, 0, 0, 7); c.fill(); }
+      c.globalAlpha = 1; c.strokeStyle = c.fillStyle = "#fff"; c.lineWidth = r * 0.06; c.beginPath(); const mx = m + o.gx * r * 0.42, my = m + (o.gy * 0.34 + 0.44) * r;
+      if (M === "surprised" || M === "dizzy") c.arc(mx, my, r * 0.075, 0, 7); else c.arc(mx, my - r * 0.06, r * 0.15, 0.35, 2.79);
+      c.stroke();
+    }
+    c.restore();
+    if (M === "love" && !reduced) for (let i = 0; i < 3; i++) { const q = (age * 0.75 + i / 3) % 1; c.globalAlpha = Math.sin(q * 3.1416) * 0.95; c.fillStyle = "#ff5d8f"; heart(c, m + (i - 1) * r * 0.95 + Math.sin(age * 4 + i * 2) * r * 0.1, m - r * (0.55 + 0.85 * q), S * (0.035 + 0.014 * (i % 2))); c.globalAlpha = 1; }
   }
   const film = (cv, t, st, look = [0, 0]) => { const o = cv._film || (cv._film = make(cv, st)); o.st = st; o.film = look; draw(o, t, 1); };
   const seen = () => !document.hidden && [...orbs].some(o => o.on);
   // 60 frames a second while you move, press or talk; 30 while it only breathes
-  const lively = n => n - ptr.t < 1500 || [...orbs].some(o => o.on && (o.st.voice || o.st.busy || n - o.poke < 1500 || n - o.tap < 400));
+  const lively = n => n - ptr.t < 1500 || [...orbs].some(o => o.on && (o.st.voice || o.st.busy || n - o.poke < 1500 || n - o.tap < 400 || n < o.until));
   function loop(ms) {
     raf = 0; ms = ms || performance.now();
     const dt = Math.min(0.1, (ms - last) / 1000); last = ms; ptr.v *= Math.exp(-dt * 3.2);
@@ -150,7 +216,9 @@
     fit(); addEventListener("resize", fit);
     const ring = (r, w, style, dash, turn) => { c.lineWidth = w; c.strokeStyle = style; c.setLineDash(dash || []); c.lineDashOffset = (turn || 0) * r; c.beginPath(); c.arc(0, 0, r, -Math.PI / 2, TAU - Math.PI / 2); c.stroke(); };
     const coil = (i, r0, r1, half) => { const a = i * seg - Math.PI / 2; c.beginPath(); c.arc(0, 0, r1, a - half, a + half); c.arc(0, 0, r0, a + half, a - half, true); c.closePath(); };
-    const close = () => { gone = true; removeEventListener("resize", fit); if (spot) spot.style.visibility = ""; box.remove(); };
+    const poke = e => { const q = o.at; if (q && Math.hypot(e.clientX - q.left - q.width / 2, e.clientY - q.top - q.height / 2) < q.width * 0.5) { o.poke = performance.now(); feel(o, "love", "hello"); } };
+    addEventListener("pointerdown", poke);
+    const close = () => { gone = true; removeEventListener("pointerdown", poke); removeEventListener("resize", fit); if (spot) spot.style.visibility = ""; box.remove(); };
 
     function paint(now) {
       const t = (now - T0) / 1000, dt = Math.min(0.1, (now - was) / 1000), x = end ? (now - end) / 1000 : 0; was = now;
@@ -221,7 +289,7 @@
     return { state: st, finish(f) { if (end || gone) return; if (reduced || document.hidden) { gone = true; removeEventListener("resize", fit); f(); box.classList.add("out", "fade"); setTimeout(() => box.remove(), 350); return; } open = f; end = performance.now(); } };
   }
 
-  window.BucsOrb = { mount, film, badge, army, gather, AGENTS, live, get pointer() { return ptr; } };
+  window.BucsOrb = { mount, film, sound, SOUNDS, touch: (cv, name) => { for (const o of orbs) if (o.cv === cv && LASTS[name]) feel(o, name); }, badge, army, gather, AGENTS, live, get pointer() { return ptr; } };
 
   /* the dashboard's loading screen runs from here because this file loads first. It leaves when the live link is up,
      on a click, or 5 s after the page is built if BUCS does not answer */

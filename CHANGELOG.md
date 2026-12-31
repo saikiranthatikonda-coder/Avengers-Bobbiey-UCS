@@ -5,6 +5,19 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2027-01-01 — v11.2.0 · works on every computer you put it on
+- **Your key stays valid.** The install ID used to depend on the computer's name and network card. When a Mac or a laptop changed one of them, the second start said "this key belongs to another install". The ID now belongs to the computer itself and stays. Keys that stopped working this way work again after the update, without a new key, and a locked BUCS can update itself on the activation page.
+- **MICROPHONE ON / OFF is a switch.** On a new computer the voice listener had to be set up by hand, so SIDEKICK was deaf and its microphone key did nothing. Now one press fetches what is missing (about 570 MB, once, and only after your yes), starts it without a restart and remembers it. You find it in LISTEN, in AUDIO LINK, under the big orb and in SIDEKICK's popup, or you type "switch the microphone on".
+- **SIDEKICK's popup answers every press.**
+  - Quick presses were lost: of two fast presses the second did nothing. Now each one counts, also when your hand slips a little.
+  - A press on a menu that was still moving got lost, and on a Mac so did some right clicks. Both count now.
+  - A press that can't work says why, instead of staying silent. A page that has to open first no longer misses what you asked for.
+- **SIDEKICK likes to be touched, everywhere.** On the dashboard, the activation and sign-in pages, the loading screen and the website it chirps, sends a kiss, giggles when you tickle it, gets dizzy when you overdo it, and purrs with heart eyes when you stroke it. The mute button of the dashboard silences it, and it never sounds while you or an agent speak.
+- **BUCS finds its AI by itself.** Install or sign in to Claude Code, or start Ollama, at any time: BUCS notices within a minute, no restart. THINK says whether Claude is missing or only signed out, and opens the sign-in for you. On a Mac, BUCS now finds Claude Code when it is started from the Finder.
+- **OPEN BUCS TO MY NETWORK is a switch**, too. Televisions, other computers and phones without Tailscale can connect at once. Without an access password they see the sign-in page and nothing else.
+- WORLD FEED shows its headlines as soon as the page opens. Before, it could say "awaiting feed…" for ten minutes after a reload.
+- The Earth in the middle marks your own place, JARVIS no longer repeats the same remark every cycle, Windows 11 is called Windows 11, and hints no longer send you to a hidden settings file.
+
 ## 2026-12-31 — v11.1.0 · 82 futures, the sky over you, your day as a film
 - **82 FUTURES.** Two weather centres calculate the next days many times over, each time a little differently. BUCS draws all 82 runs as lines and lets you ask them something: a walk, a run, a ride, eating outside, laundry, a drone, the stars. You see in how many futures it works, what ends the others, and the three best times. Set your own limits, and see how your appointments with a place fare.
   - Say "best time for a run tomorrow" or "in how many futures does my day hold".

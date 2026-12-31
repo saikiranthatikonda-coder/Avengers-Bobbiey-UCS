@@ -41,6 +41,7 @@ One command centre around SIDEKICK's face: six senses, the conversation, running
 | **TRIPWIRES** | A plan becomes a list of what it rests on. Armed, code watches it and speaks up once when something no longer holds, and once when it holds again | time, weather, air, hazards, agenda, connection, devices (`tripwires.py`) |
 | **PROOF MODE** | Every sentence keeps its source or is struck out | plain comparison of figures, names, quotes and words (`proof.py`) |
 | **ODDS** | How many of up to 82 runs of two weather models meet up to three conditions at once | ECMWF 51 runs, NOAA GEFS 31, through dynamical.org (`odds.py`). Free for business use too |
+| **MICROPHONE, NETWORK and AI switches** (v11.2) | Talking to BUCS, opening it to televisions and other computers, and connecting an AI are one press each on a new computer: no settings file, no restart | `voicepower.py`, `netpower.py`, `aiwake.py` |
 | **82 FUTURES** (v11.1) | All 82 runs of two weather centres drawn as lines over the next two days. Pick a walk, a run, a ride, eating outside, laundry, a drone or the stars: BUCS counts in how many futures it works, names what ends the others, and gives the three best times. Set your own limits; see how your appointments fare | ECMWF 51 runs, NOAA GEFS 31 (`futures.py`) |
 | **TRACK RECORD** | Dated predictions with a score from 20 settled ones on; weather ones settle themselves | `trackrecord.py` |
 | **DAY PREMORTEM** | Takes one thing out of your day and shows what falls with it. Travel times it doesn't know are asked for, never guessed | your calendar (`premortem.py`) |
@@ -260,7 +261,7 @@ The launcher copies `.env.example` to `.env`. Everything is optional:
 |---|---|---|
 | `NEWSAPI_KEY` | World news feed ([newsapi.org](https://newsapi.org/register)) | empty: no news (never mocked) |
 | `JARVIS_TTS` | Spoken replies | `1` |
-| `JARVIS_VOICE` | Wake-word listening (mic + optional voice packages) | `0` |
+| `JARVIS_VOICE` | Wake-word listening, until the MICROPHONE switch in the dashboard has been used once | `0` |
 | `JARVIS_WHISPER_MODEL` | Speech-to-text model | `small` |
 | `LOCAL_LLM_URL` / `LOCAL_LLM_MODEL` | Ollama / OpenAI-compatible brain | `http://127.0.0.1:11434/v1` / auto |
 | `CLAUDE_BIN` | Claude CLI as the brain | `claude` |

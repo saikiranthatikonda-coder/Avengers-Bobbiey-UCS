@@ -209,7 +209,7 @@
     if (PARTS[k].length) parts = ((await get("/api/addons")) || {}).items || [];
     if (open === k) { p._k = ""; panel(); if (p.getBoundingClientRect().bottom > innerHeight) p.scrollIntoView({ block: "nearest", behavior: still.matches ? "auto" : "smooth" }); }
   }
-  const fact = (k, v) => v == null || v === "" ? "" : `<div><span>${k}</span><b>${esc(v)}</b></div>`;
+  const fact = (k, v) => v == null || v === "" || v === false ? "" : `<div><span>${k}</span><b>${esc(v)}</b></div>`;
   const dis = () => d.full ? "" : "disabled";
   function part(id) {
     const a = (parts || []).find(x => x.id === id); if (!a) return "";
@@ -222,7 +222,7 @@
 
   const BODY = {
     listen: s => `<div class="hc-c"><div class="hc-k">NOW</div>${s.running ? `<div class="hc-prob" id="hc-prob"><span>THIS IS A VOICE</span><i><u></u></i><b>—</b></div>` : ""}<div class="hc-facts">${fact("Voice detection", s.running && (s.vad === "Silero" ? "Silero VAD, on this computer" : "loudness" + (s.vad_note ? ` (${s.vad_note})` : "")))}${fact("Speech to text", s.model && "Whisper " + s.model + ", on this computer")}${fact("A sentence takes", s.ms && sec(s.ms))}${fact("Noises ignored", s.ignored)}${fact("You interrupted BUCS", s.barge_ins && s.barge_ins + "×")}</div></div>
-      <div class="hc-c"><div class="hc-k">HOW IT LISTENS</div>${s.running ? sw("handsfree", "HANDS-FREE", s.handsfree, "Talk back and forth without a wake word") : ""}<p class="hc-txt">${s.running ? "With hands-free on, talk back and forth without a wake word and interrupt whenever you like. The sound never leaves this computer." : "Set JARVIS_VOICE=1 in the .env file and start BUCS again. The sound never leaves this computer."}</p>${checks("listen")}</div>`,
+      <div class="hc-c"><div class="hc-k">HOW IT LISTENS</div>${s.running ? sw("handsfree", "HANDS-FREE", s.handsfree, "Talk back and forth without a wake word") : ""}<p class="hc-txt">${s.running ? "With hands-free on, talk back and forth without a wake word and interrupt whenever you like. The sound never leaves this computer." : "One switch, and you can talk instead of typing. The sound never leaves this computer."}</p><div data-vp></div>${s.running ? checks("listen") : ""}</div>`,
     speak: s => { const m = more.mouth || {}, eng = m.engines || []; return `<div class="hc-c"><div class="hc-k">VOICE</div><div class="hc-pick" role="radiogroup" aria-label="Voice engine">${eng.map(e => `<button type="button" role="radio" aria-checked="${m.engine === e.id}" class="${m.engine === e.id ? "on" : ""}" data-hc="engine" data-id="${e.id}" title="${esc(e.why || "")}" ${e.why && e.id !== "cosyvoice" ? "disabled" : dis()}>${esc(e.name)}</button>`).join("")}</div>
       ${(m.voices || []).length ? `<label class="hc-f">Piper voice <select data-set="voice" ${dis()}>${m.voices.map(v => `<option value="${v.id}" ${v.id === m.voice ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>` : ""}
       <label class="hc-f">Speed <input type="range" min="0.7" max="1.4" step="0.05" value="${m.speed || 1}" data-set="speed" ${dis()}><b>${(m.speed || 1).toFixed(2)}×</b></label>
@@ -242,7 +242,10 @@
     home: () => { const hs = (more.home || {}).homes || []; return hs.length ? hs.map(h => `<div class="hc-c hc-wide"><div class="hc-k">${esc(h.name)} · ${h.connected ? h.things + " THINGS" + (h.ms ? " · " + sec(h.ms) : "") : esc((h.error || "not connected").toUpperCase())}</div>
         ${h.rooms.map(r => `<div class="hc-room"><span>${esc(r.name)}</span><div>${r.items.map(i => `<button type="button" class="hc-dev ${i.on ? "on" : ""}" data-hc="dev" data-home="${esc(h.id)}" data-id="${esc(i.id)}" data-kind="${esc(i.kind)}" data-on="${i.on ? 1 : ""}" title="${esc(i.kind.replace(/_/g, " "))}" ${dis()}><b>${esc(i.name)}</b><small>${esc(i.level != null && i.on ? i.level + " %" : i.state)}</small></button>`).join("")}</div></div>`).join("")}</div>`).join("") + `<div class="hc-c">${checks("home")}</div>`
       : `<div class="hc-c"><div class="hc-k">CONNECT YOUR HOME</div><p class="hc-txt">BUCS talks to your own Home Assistant (Apache-2.0), directly in your network. In Home Assistant create a long-lived access token (your profile → Security), then add it here under DEVICES. Lights, switches, climate, covers, locks and sensors then answer to your voice. Locks, garage doors and alarms always wait for your yes.</p><button type="button" class="cmd-btn" data-hc="go" data-id="devices">OPEN DEVICES →</button></div><div class="hc-c"><div class="hc-k">CHECK</div>${checks("home")}</div>`; },
-    think: s => `<div class="hc-c"><div class="hc-k">WHO ANSWERS</div><div class="hc-facts">${fact("Now", s.who || "nobody")}${fact("First word after", s.ms && sec(s.ms))}${fact("A line is open", s.who === "Claude" ? (s.ready ? "yes, the next answer starts at once" : "it opens when you start to talk or type") : null)}${fact("On this computer", (s.local || []).join(", ") || "Ollama has no model running here")}</div><p class="hc-txt">Without internet BUCS keeps thinking with a local Ollama model, if there is one.</p><button type="button" class="ft-link" data-hc="go" data-id="brain">CHOOSE THE AI →</button></div><div class="hc-c"><div class="hc-k">CHECKS</div>${checks("think")}</div>`,
+    think: s => `<div class="hc-c"><div class="hc-k">WHO ANSWERS</div><div class="hc-facts">${fact("Now", s.who || "nobody")}${fact("First word after", s.ms && sec(s.ms))}${fact("A line is open", s.who === "Claude" ? (s.ready ? "yes, the next answer starts at once" : "it opens when you start to talk or type") : null)}${fact("On this computer", (s.local || []).join(", ") || "Ollama has no model running here")}</div><p class="hc-txt">Without internet BUCS keeps thinking with a local Ollama model, if there is one.</p><button type="button" class="ft-link" data-hc="go" data-id="brain">CHOOSE THE AI →</button>${s.claude ? `</div><div class="hc-c hc-ways"><div class="hc-k">GET AN AI</div>
+      <p class="hc-txt"><b>Free, on this computer.</b> Pick a model in the MODEL LIBRARY. It works without internet.</p><button type="button" class="cmd-btn" data-hc="go" data-id="models">OPEN THE MODEL LIBRARY</button>
+      <p class="hc-txt"><b>Your Claude plan.</b> ${s.claude === "missing" ? `BUCS works with <a href="https://claude.com/claude-code" target="_blank" rel="noopener noreferrer">Claude Code ↗</a>; the Claude app alone is not enough. Install it: BUCS finds it by itself within a minute.` : "Claude opens its own sign-in window. BUCS never sees your password."}</p>
+      ${s.claude === "missing" ? "" : `<button type="button" class="cmd-btn" data-hc="signin" ${dis()}>SIGN IN TO CLAUDE</button> `}<button type="button" class="ft-link" data-hc="look" ${dis()}>LOOK AGAIN</button> <small id="hc-ai"></small>` : ""}</div><div class="hc-c"><div class="hc-k">CHECKS</div>${checks("think")}</div>`,
   };
   function panel(quiet) {
     const p = $("#hc-panel"), k = open, s = d.senses[k]; if (!k || !s) return;
@@ -254,6 +257,7 @@
     p._k = k + h; p.innerHTML = h;
     $$(".hc-out", p).forEach((o, i) => { o.scrollTop = top[i] || 0; });
     if (k === "see") showCam();
+    if (k === "listen" && window.VoicePower) window.VoicePower.paint();
   }
 
   /* ── the camera: pictures go to BUCS on this computer only, and only while CAMERA is on ── */
@@ -305,6 +309,10 @@
     const b = e.target.closest("[data-hc]"); if (!b || b.disabled) return;
     const a = b.dataset.hc, id = b.dataset.id;
     if (a === "shut") show(open);
+    else if (a === "signin" || a === "look") {
+      b.disabled = true; const r = await post(a === "look" ? "/api/brain/look" : "/api/brain/claude-login", {}), t = $("#hc-ai"); b.disabled = false;
+      if (t) t.textContent = r.ok === false ? r.error : r.say || (r.answers ? "An AI answers now." : r.claude === "signed out" ? "Claude Code is here, but nobody is signed in." : "Nothing new found.");
+    }
     else if (a === "go") { if (window.execDashCmd) window.execDashCmd(id); }
     else if (a === "stop") { const r = await post("/api/connection/stop"); note(r.ok ? (r.stopped.length ? "Stopped: " + r.stopped.join(", ") + "." : "Nothing was running.") : r.error); }
     else if (a === "pause") tell(post("/api/computeruse/control", { action: b.dataset.do }));

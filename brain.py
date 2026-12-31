@@ -1,4 +1,6 @@
 import asyncio
+import json
+import os
 import re
 import shutil
 import tempfile
@@ -16,11 +18,24 @@ def resolve_claude_bin(name: str = "claude") -> str:
     if shutil.which(name):
         return name
     if Path(name).name.lower() in ("claude", "claude.exe"):
-        for cand in (Path.home() / ".local" / "bin" / "claude.exe",
-                     Path.home() / ".local" / "bin" / "claude"):
-            if cand.is_file():
-                return str(cand)
+        for d in cli_places():
+            hit = shutil.which("claude", path=str(d))
+            if hit:
+                if str(d) not in os.environ.get("PATH", "").split(os.pathsep):       # an installation by npm needs its node, which lies beside it
+                    os.environ["PATH"] = os.environ.get("PATH", "") + os.pathsep + str(d)
+                return hit
     return name
+
+
+def cli_places() -> list[Path]:
+    """Where Claude Code installs itself. A program started from the Finder or the Start menu does not get the PATH of a terminal."""
+    h = Path.home()
+    out = [h / ".local" / "bin", h / ".claude" / "local", h / ".claude" / "local" / "node_modules" / ".bin", h / ".npm-global" / "bin", h / ".bun" / "bin", h / ".volta" / "bin"]
+    if os.name == "nt":
+        out += [Path(os.environ.get("APPDATA", h)) / "npm", Path(os.environ.get("LOCALAPPDATA", h)) / "Microsoft" / "WinGet" / "Links"]
+    else:
+        out += [Path("/opt/homebrew/bin"), Path("/usr/local/bin"), Path("/home/linuxbrew/.linuxbrew/bin"), *sorted((h / ".nvm" / "versions" / "node").glob("*/bin"), reverse=True)]
+    return out
 
 
 # The CLI loads CLAUDE.md / project settings from its working directory. The
@@ -56,18 +71,33 @@ class Brain:
         self.route_ms: dict[str, float] = {}     # last reply latency per route
         self.hotline = None         # hotline.py: sessions that wait for the next question
         self.flags: frozenset = frozenset()   # options this version of the CLI knows
+        self.cli_name = claude_bin
+        self.cli_here = self.signed_out = False   # Claude Code is on this computer; it is, but nobody is signed in
 
-    async def _cli_says(self, arg: str) -> str:
-        proc = await asyncio.create_subprocess_exec(self.claude_bin, arg, stdin=asyncio.subprocess.DEVNULL,
+    async def _cli_says(self, arg: str, *more: str) -> str:
+        proc = await asyncio.create_subprocess_exec(self.claude_bin, arg, *more, stdin=asyncio.subprocess.DEVNULL,
                                                     stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
         out, _ = await asyncio.wait_for(proc.communicate(), timeout=8.0)
-        return out.decode(errors="ignore") if proc.returncode == 0 else ""
+        return out.decode(errors="ignore") if proc.returncode == 0 or arg == "auth" else ""
+
+    def claude_path(self) -> str:
+        return shutil.which(self.claude_bin) or self.claude_bin
+
+    async def _signed_in(self) -> bool:
+        """Only a clear "no" counts: older versions do not know the question. Nothing else of the answer is read or kept."""
+        try:
+            return json.loads(await self._cli_says("auth", "status")).get("loggedIn") is not False
+        except Exception:
+            return True
 
     async def probe(self) -> str:
         """Resolve brain mode: claude CLI → local LLM endpoint → templates."""
+        self.claude_bin = resolve_claude_bin(self.cli_name)     # it may have been installed in the meantime
         try:
             version, options = await asyncio.gather(self._cli_says("--version"), self._cli_says("--help"), return_exceptions=True)
-            if isinstance(version, str) and version:
+            self.cli_here = bool(isinstance(version, str) and version)
+            self.signed_out = self.cli_here and not await self._signed_in()
+            if self.cli_here and not self.signed_out:
                 self.mode = "llm"
                 if isinstance(options, str):
                     self.flags = frozenset(re.findall(r"--[a-z][a-z-]+", options))

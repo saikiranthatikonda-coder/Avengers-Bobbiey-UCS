@@ -316,12 +316,14 @@
     set("mute", !muted, muted ? "MUTED" : "ON");
     const who = String(hf.agent || "jarvis").toUpperCase();
     const note = $("#vmode-note");
-    const html = !on ? "agents ignore room talk · start with “Hey Jarvis…”"
+    const vp = window.VoicePower && window.VoicePower.now, off = vp && vp.state !== "on" && vp.state !== "wait";
+    const html = off ? (vp.on ? esc(vp.line) : `the microphone is off · <button type="button" class="hf-link" data-mic-on>SWITCH IT ON</button>`) : !on ? "agents ignore room talk · start with “Hey Jarvis…”"
       : hfOn ? (hf.asleep ? `paused · say a name · <button type="button" class="hf-link" data-hf-wake>RESUME</button>` : `talking to <b>${esc(who)}</b> · name another agent to switch`)
       : "say an agent's name to ask";
     if (note && note._html !== html) { note.innerHTML = html; note._html = html; }
   }
   bar.addEventListener("click", async e => {
+    if (e.target.closest("[data-mic-on]")) return window.openVoiceEngineModal && window.openVoiceEngineModal();
     const b = e.target.closest("[data-vm]"); if (!b) return;
     const C = window.ConversationMode;
     if (b.dataset.vm === "conv" && C) await C.toggle();

@@ -31,9 +31,8 @@ ANTHROPIC_MODEL = os.getenv("BUCS_COMPUTERUSE_MODEL", "claude-opus-5-5")
 VISION_NAME = re.compile(r"(gpt-4o|gpt-4\.1|gpt-5|o3|o4|gemini|claude|vision|llava|bakllava|qwen.?2(\.5)?.?vl|"
                          r"qwen.?vl|pixtral|minicpm-v|moondream|gemma-?3|llama-?4|grok-?(2-)?vision|"
                          r"mistral-(small|medium)-3|internvl|glm-4\.?\dv|ui-tars|holo)", re.I)
-HOWTO_NONE = ("No vision model is configured. Best: set ANTHROPIC_API_KEY in .env (Anthropic computer-use "
-              "toolset). Or add a vision provider (e.g. OpenAI gpt-4o) under LLM PROVIDERS, run "
-              "`ollama pull qwen2.5vl:7b`, or install and sign in to the Claude Code CLI.")
+HOWTO_NONE = ("No AI that can see is connected yet. Press THINK in SIDEKICK CORE: sign in to Claude there, or get a model that "
+              "sees (SEES) in the MODEL LIBRARY. An own key of a provider goes into AI BRAIN ROUTER.")
 
 
 @dataclass

@@ -18,6 +18,7 @@ import queue
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -79,6 +80,8 @@ def status(v):
     """(label, colour) of the one thing that matters most right now. The agent that is live lends the orb its colour."""
     c, voice, who = v.get("computer") or {}, v.get("voice") or "idle", str(v.get("agent") or "").lower()
     mine = AGENTS.get(who, CYAN)
+    if v.get("why"):
+        return "BUCS SAYS NO", ORANGE
     if v.get("lost"):
         return "BUCS IS NOT ANSWERING", RED
     if v.get("pending"):
@@ -97,6 +100,8 @@ def status(v):
         return "AUTOPILOT · I DON'T ASK", ORANGE
     if voice == "idle" and v.get("asleep"):
         return "MIC PAUSED", DIM
+    if voice == "idle" and v.get("mic") == "off":
+        return "TYPE OR PRESS · MIC IS OFF", CYAN
     return STATE.get(voice, STATE["idle"])
 
 
@@ -591,8 +596,8 @@ class Painter:
 
     def still(self, v, u, is_open, tray):
         """A finished card without the orb and the wave; drawn once, then kept until its words or buttons change."""
-        key = json.dumps([v.get(x) for x in ("voice", "heard", "reply", "agent", "doing", "live", "asleep", "pending", "computer", "lost", "auto")]
-                         + [is_open, tray] + [u.get(x) for x in ("hover", "down", "right", "up", "page", "to", "flags")] + [v.get("now") if u.get("page") == "NOW" else None], sort_keys=True, default=str)
+        key = json.dumps([v.get(x) for x in ("voice", "heard", "reply", "agent", "doing", "live", "asleep", "pending", "computer", "lost", "auto", "mic", "why", "getting")]
+                         + [is_open, tray] + [u.get(x) for x in ("hover", "down", "right", "up", "page", "to", "flags")] + [u.get("note") if u.get("note_until", 0) > time.time() else "", u.get("note_bad")] + [v.get("now") if u.get("page") == "NOW" else None], sort_keys=True, default=str)
         if key not in self.kept:
             if len(self.kept) > 9:
                 self.kept.pop(next(iter(self.kept)))
@@ -724,13 +729,15 @@ class Painter:
                 d.text((tx0, y), self.lines(f"“{heard}”", f, tw, 1)[0], font=f, fill=rgb(DIM))
             else:
                 f = self.font("it", 11.5)
-                d.text((tx0, y), f"Type or say it, {u['to'].upper()} answers" if u.get("to") else "Just talk to me", font=f, fill=rgb(DIM))
+                deaf = v.get("mic") == "off"
+                d.text((tx0, y), f"{'Type it' if deaf else 'Type or say it'}, {u['to'].upper()} answers" if u.get("to") else "Type to me, or open the menu" if deaf else "Just talk to me", font=f, fill=rgb(DIM))
             c = v.get("computer") or {}
             now = (c.get("last") or [""])[-1] if busy(v) else ""
-            say = str(now or v.get("reply") or ("Listening for you." if heard else "Ask anything, or say what to do on this PC."))
+            note = u.get("note") if u.get("note_until", 0) > time.time() else ""
+            say = str(note or now or v.get("why") or v.get("getting") or v.get("reply") or ("Listening for you." if heard else "Ask anything, or say what to do on this PC."))
             f = self.font("ui", 12.5, say)
             for i, ln in enumerate(self.lines(say, f, tw, 2)):
-                d.text((tx0, y + p(17) + i * p(17)), ln, font=f, fill=rgb(CYAN if now else TXT))
+                d.text((tx0, y + p(17) + i * p(17)), ln, font=f, fill=rgb(ORANGE if note and u.get("note_bad") else CYAN if now or note else TXT))
         if a > 0.97 and u["tray"]:
             q = v.get("pending")
             th, gap = p(TRAY), p(6)
@@ -746,9 +753,9 @@ class Painter:
                 if hot or held_down:
                     d.rounded_rectangle((bx + 1, ty + p(5), bx + int(step) - 1, ty + th - p(5)), p(12), fill=rgb(mix(LINE, CYAN, 0.45) if held_down else LINE))
                 ic, off = name, False
-                colr = {"stop": RED, "live": GREEN if v.get("live") else DIM, "mic": DIM if v.get("asleep") else GREEN}.get(name, CYAN if hot else DIM)
+                colr = {"stop": RED, "live": GREEN if v.get("live") else DIM, "mic": DIM if v.get("asleep") or v.get("mic") == "off" else GREEN}.get(name, CYAN if hot else DIM)
                 if name == "mic":
-                    off = bool(v.get("asleep"))
+                    off = bool(v.get("asleep")) or v.get("mic") == "off"
                 if name == "live":
                     off = not v.get("live")
                 if name == "type" and held:
@@ -806,6 +813,8 @@ class MacClicks:
 
 
 class App:
+    flipped = right = 0.0                                # when the other mouse button was used last, and a use of it (Mac) that has no place yet
+
     def __init__(self, port: int) -> None:
         import tkinter as tk
         self.tk = tk
@@ -824,6 +833,7 @@ class App:
         self.ptr, self.ptr_t, self.typed, self.was, self.button = (0, 0), 0.0, 0.0, "", False
         self.vel, self.fly, self.trail = (0.0, 0.0), None, []        # how fast it is dragged; the glide after a throw
         self.pace, self.beat = 0.02, None                            # how long this computer takes from one picture to the next
+        self.sure = 0.0                                              # until when a second press on the microphone means "yes, download it"
         self.nudge = threading.Event()                               # ask BUCS for news now instead of at the next beat
         if os.name == "nt":                              # real pixels, the same ones the agent's pointer uses
             import ctypes
@@ -856,7 +866,7 @@ class App:
             self.u.SetForegroundWindow(ctypes.c_void_p(before))
         for ev, fn in (("<Button-1>", self.down), ("<B1-Motion>", self.drag), ("<ButtonRelease-1>", self.up)):
             r.bind(ev, fn)
-        r.bind("<Double-Button-1>", self.twice)
+        # no binding for a double click: Tk then gives the second of two quick presses to that one only, and quick presses on a tile were lost (v11.2)
         self.clicks = None
         if sys.platform == "darwin":
             try:
@@ -893,6 +903,10 @@ class App:
         s["page"], self.menu_t = page, time.time()
 
     def flip(self):
+        now = time.time()
+        if now - self.flipped < 0.25:                    # a Mac may report one right click twice: once through Tk and once through its counter
+            return
+        self.flipped = now
         self.open_menu("" if self.ui["page"] else "ASK")
 
     def flag(self, name, on):
@@ -958,10 +972,6 @@ class App:
             m.nap(now)
         if name in ("sounds", "size"):
             self.save_prefs()
-
-    def twice(self, _e):
-        if self.ui["hover"] == "orb":
-            self.mood.make("wink", time.time(), "chirp")
 
     # ── place ──
     def area(self):
@@ -1106,20 +1116,46 @@ class App:
             self.u.SetForegroundWindow(ctypes.c_void_p(self.prev))
 
     # ── actions ──
-    def post(self, path, body=None):
-        threading.Thread(target=self._quiet, args=(path, body), daemon=True).start()
+    def note(self, text, bad=False, sec=6.0):
+        """A line of its own on the card: what a press did, or why it did nothing. No press stays without an answer."""
+        s = self.ui
+        s["note"], s["note_bad"], s["note_until"] = text, bad, time.time() + sec
+        self.awake_until = max(self.awake_until, time.time() + sec)
 
-    def _quiet(self, path, body=None):
+    def post(self, path, body=None, done=""):
+        """done: what to say when it worked and BUCS says nothing itself."""
+        threading.Thread(target=self._quiet, args=(path, body, done), daemon=True).start()
+
+    def _quiet(self, path, body=None, done=""):
         try:
-            self._post(path, body)
+            r = self._post(path, body)
+            if r.get("ok") is False:
+                mb = r.get("need_mb")                    # two lines on the card: short enough to be read whole
+                self.note(f"To hear you I need {mb} MB from the internet, once. Press again to fetch it." if mb else self.plain(r.get("error")), True, 14 if mb else 7)
+                self.sure = time.time() + 14 if r.get("need_mb") else 0
+                self.mood.sound("ask" if r.get("need_mb") else "uhoh")
+            elif done:
+                self.note(done(r) if callable(done) else done)
         except Exception:
-            pass
+            self.note("BUCS did not answer. Press again, or start BUCS from its icon.", True)
         self.nudge.set()                                 # show the result now
+
+    @staticmethod
+    def plain(error):
+        t = str(error or "That did not work").strip()
+        return t[:1].upper() + t[1:] + ("" if t[-1:] in ".!?…" else ".")
 
     def _post(self, path, body=None):
         req = urllib.request.Request(f"{self.base}/{path}", json.dumps(body or {}).encode(), {"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=4) as r:
-            return json.loads(r.read())
+        try:
+            with urllib.request.urlopen(req, timeout=8 if path != "beat" else 4) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:              # BUCS answered, and the answer is no
+            try:
+                d = json.loads(e.read())
+            except ValueError:
+                d = {}
+            return {**d, "ok": False, "refused": e.code, "error": d.get("error") or d.get("detail") or "BUCS refused this"}
 
     def send(self, _e=None):
         text = self.entry.get().strip()
@@ -1141,15 +1177,20 @@ class App:
             if p:
                 self.post("decide", {"id": p["id"], "yes": name == "yes"})
         elif name == "stop":
-            self.post("stop")
+            self.post("stop", done=lambda r: "Everything is stopped." if r.get("stopped") else "Nothing was running.")
         elif name == "live":
-            self.post("live", {"on": not self.view.get("live")})
+            on = not self.view.get("live")
+            self.post("live", {"on": on}, "Now I may use your mouse and keyboard when you ask me to." if on else "Hands off: I only answer.")
         elif name == "mic":
-            self.post("listen", {"on": bool(self.view.get("asleep"))})
+            if self.view.get("getting"):
+                self.note(self.view["getting"])
+            else:
+                on = self.view.get("mic") == "off" or bool(self.view.get("asleep"))
+                self.post("listen", {"on": on, "fetch": time.time() < self.sure}, lambda r: r.get("line") or ("I am listening." if on else "I am not listening now."))
         elif name == "type":
             self.focus_entry()
         elif name == "resume":
-            self.post("resume")
+            self.post("resume", done="Going on.")
         elif name in ASKS:
             self.post("say", {"text": ASKS[name]})
         elif name == "menu":
@@ -1193,7 +1234,7 @@ class App:
         elif name == "pay":
             self.post("auto", {"mode": auto.get("mode") if auto.get("mode", "off") != "off" else "task", "pay": not auto.get("pay")})
         elif name == "pause":
-            self.post("pause")
+            self.post("pause", done="Paused. You have control.")
         else:
             self.act(name)
 
@@ -1221,14 +1262,16 @@ class App:
             self.ui["poke"] = 0.0                        # it feels the press before it knows what it means
 
     def drag(self, e):
-        if self.press and (self.moved or abs(e.x_root - self.press[0]) + abs(e.y_root - self.press[1]) > self.paint.p(5)):
+        # on a key or a tile a hand (or a touchpad) may slip a little: that is still a press, not a drag
+        slack = self.paint.p(5 if self.press and self.press[3] in ("", "orb") else 16)
+        if self.press and (self.moved or abs(e.x_root - self.press[0]) + abs(e.y_root - self.press[1]) > slack):
             self.moved = True
             if self.focused:
                 self.unfocus()
             side = self.ui["right"], self.ui["up"]
             self.at = (self.press[2][0] + e.x_root - self.press[0], self.press[2][1] + e.y_root - self.press[1])
             now = time.time()                            # always a point before this one: a slow computer hands over a quick throw in one piece
-            self.trail = ([q for q in self.trail if now - q[0] < 0.09] or self.trail[-1:]) + [(now, e.x_root, e.y_root)]
+            self.trail = ([q for q in self.trail if now - q[0] < 0.07 + 1.5 * self.pace] or self.trail[-1:]) + [(now, e.x_root, e.y_root)]
             self.settle(rest=False)
             if self.label is None and side == (self.ui["right"], self.ui["up"]):
                 self.shift()
@@ -1237,7 +1280,7 @@ class App:
         pr, self.press, self.ui["down"] = self.press, None, ""
         if pr and self.moved:
             a, still = self.trail[0], time.time() - self.trail[-1][0]
-            t = time.time() - a[0]
+            t = self.trail[-1][0] - a[0] + max(0.0, still - 1.5 * self.pace)          # a picture that was being drawn is not a hand at rest
             v = ((e.x_root - a[1]) / max(t, 0.02), (e.y_root - a[2]) / max(t, 0.02)) if still < 0.05 + 2 * self.pace and t < 0.4 else (0, 0)
             if math.hypot(*v) > self.paint.p(420):       # thrown: it glides on
                 cap = min(1, self.paint.p(3600) / math.hypot(*v))
@@ -1245,7 +1288,7 @@ class App:
                 self.mood.sound("whoosh")
             else:
                 self.settle()
-        elif pr and pr[3] and self.at_point(e.x_root, e.y_root) == pr[3]:
+        elif pr and pr[3] and (self.at_point(e.x_root, e.y_root) == pr[3] or math.hypot(e.x_root - pr[0], e.y_root - pr[1]) <= self.paint.p(5)):     # the menu may still be moving under a hand that is not
             if pr[3] in ("yes", "no") and pr[4] != (self.view.get("pending") or {}).get("id"):
                 return                                   # the question changed under the finger: not an answer to this one
             self.act(pr[3])
@@ -1272,7 +1315,12 @@ class App:
     def poll(self):
         while not self.quit:
             try:
-                self.inbox.put(self._post("beat", {"rect": self.rect, "focused": self.focused}))
+                v = self._post("beat", {"rect": self.rect, "focused": self.focused})
+                if v.get("refused") in (402, 403):       # it is there, and says why it will not work now (no licence, or the observer role)
+                    v = {"voice": "idle", "why": self.plain(v["error"])}
+                elif v.get("refused"):
+                    raise ValueError("not BUCS")
+                self.inbox.put(v)
                 self.last_ok = time.time()
             except Exception:
                 pass
@@ -1299,8 +1347,13 @@ class App:
             if self.focused:
                 self.unfocus()
             self.corner(self.n + 1)
-        if self.clicks and self.clicks.new() and self.at_point(*self.root.winfo_pointerxy()):
+        if self.clicks and self.clicks.new():
+            self.right = time.time()
+        if self.right and self.at_point(*self.root.winfo_pointerxy()):
+            self.right = 0.0
             self.flip()
+        elif time.time() - self.right > 0.15:            # macOS counts the click a moment before it tells where the pointer is
+            self.right = 0.0
         self.lively = self.draw()
         frame = (16 if self.label is None else 33) if self.lively else 42
         self.root.after(max(1, round(frame - (time.perf_counter() - began) * 1000)), self.tick)

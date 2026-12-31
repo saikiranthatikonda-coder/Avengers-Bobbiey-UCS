@@ -127,7 +127,15 @@ def view(state) -> dict:
     return {**{k: s[k] for k in ("voice", "heard", "reply", "agent", "level", "doing", "live", "dodge", "close")},
             "pending": pending(state), "computer": talk.cu_status(state), "asleep": bool(getattr(v, "hf_asleep", False)),
             "mic": str(getattr(v, "status", "off")), "muted": bool(getattr(state.get("tts"), "muted", False)), "now": numbers(state),
-            "auto": autopilot.public(state)}
+            "auto": autopilot.public(state), "getting": getting(state)}
+
+
+def getting(state) -> str:
+    """While the microphone is being set up: what is happening, for the card. "" = nothing."""
+    p, v = state.get("voicepower"), state.get("voice")
+    if p is None or not (p.job is not None and not p.job.done() or str(getattr(v, "status", "")).startswith("loading")):
+        return ""
+    return p.view()["line"]
 
 
 def numbers(state) -> dict:
@@ -167,6 +175,7 @@ class Decide(BaseModel):
 
 class Flag(BaseModel):
     on: bool
+    fetch: bool = False                                  # the microphone key, pressed a second time: yes, download what is missing
 
 
 def launch(state, port: str) -> dict:
@@ -192,14 +201,14 @@ def close(state) -> None:
     autopilot.off(state)
 
 
-def show_dashboard(port: str) -> bool:
-    """The dashboard's own window to the front; opened in the browser when there is none."""
+def show_dashboard(port: str) -> bool | str:
+    """The dashboard's own window to the front; opened in the browser when there is none ("new")."""
     import frontwin
     w = next((x for x in frontwin.windows() if frontwin.OURS.match(x["title"]) and "SIDEKICK" not in x["title"]), None)
     if w:
         return frontwin.bring(w["hwnd"])
     import webbrowser
-    return webbrowser.open(f"http://127.0.0.1:{int(port)}/")
+    return "new" if webbrowser.open(f"http://127.0.0.1:{int(port)}/") else False
 
 
 def build_router(ctx) -> APIRouter:
@@ -255,10 +264,13 @@ def build_router(ctx) -> APIRouter:
     @r.post("/api/sidekick/listen")
     async def sk_listen(f: Flag, request: Request):
         g = guard(request)
+        if g:
+            return g
         v = st.get("voice")
-        if g or v is None:
-            return g or {"ok": False, "error": "voice is not running"}
-        return await v.set_handsfree(asleep=not f.on)
+        if v is not None:
+            return await v.set_handsfree(asleep=not f.on)
+        p = st.get("voicepower")                         # v11.2: the key also switches a microphone on that was never set up
+        return await p.on(f.fetch) if p is not None else {"ok": False, "error": "The microphone cannot be switched on here."}
 
     @r.post("/api/sidekick/say")
     async def sk_say(s: Say, request: Request):
@@ -269,10 +281,17 @@ def build_router(ctx) -> APIRouter:
         if not text:
             return {"ok": False, "error": "empty"}
         if s.look and not talk.cu_active(st):
+            hub, before = st["hub"], set(map(id, st["hub"].subscribers))
             try:
-                await asyncio.to_thread(show_dashboard, st.get("talk_port") or str(request.url.port or 8765))
+                shown = await asyncio.to_thread(show_dashboard, st.get("talk_port") or str(request.url.port or 8765))
             except Exception:
-                pass                                     # the section opens on the page either way
+                shown = None                             # the section opens on the page either way
+            if shown == "new":                           # v11.2: a page that is still loading would miss the order and stay at the top
+                for _ in range(80):
+                    if any(id(q) not in before for q in hub.subscribers):
+                        await asyncio.sleep(0.6)
+                        break
+                    await asyncio.sleep(0.1)
         c = await st["engine"].submit(text, source="text", host=True, speak=True)
         return {"ok": True, "id": c.id}
 

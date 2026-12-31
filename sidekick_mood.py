@@ -49,6 +49,10 @@ class Mood:
         elif len(self.clicks) >= 5:
             self.clicks = []
             self.make("giggle", now, "giggle")
+        elif len(self.clicks) == 2:
+            self.make("wink", now, "kiss")
+        elif len(self.clicks) == 3:
+            self.make("love", now, "coo")
         else:
             self.sound("chirp")
 
@@ -141,6 +145,8 @@ SOUNDS = {
     "wake": [(392, 784, .1, .8, 0), (988, 1175, .09, .8, 0)],
     "ask": [(660, 660, .08, .9, 0), (990, 1000, .13, .9, 0)],
     "eep": [(1300, 1900, .08, .7, 0)],
+    "kiss": [(700, 1900, .055, .7, 0), (2100, 900, .045, .6, 0)],
+    "coo": [(500, 640, .12, .8, 0), (640, 590, .2, .9, 7)],
 }
 RATE, LOUD = 22050, 0.16
 

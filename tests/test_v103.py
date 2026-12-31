@@ -402,6 +402,9 @@ class SidekickMoods(unittest.TestCase):
         with mock.patch.object(sk.sys, "platform", "darwin"):
             app.down(types.SimpleNamespace(state=4, x_root=0, y_root=0))             # Control and a click
         self.assertEqual((app.ui["page"], app.press), ("ASK", None))
+        app.flip()                                           # the same click, reported a second way (macOS does, once the window has been used)
+        self.assertEqual(app.ui["page"], "ASK")
+        app.flipped -= 1
         app.flip()
         self.assertEqual(app.ui["page"], "")
 

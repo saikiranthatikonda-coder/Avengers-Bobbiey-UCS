@@ -308,6 +308,9 @@ X isn't working, fix it", or the ENGINEERING panel's input). Contract, never wea
   gitignored, PROTECTED. Never print, copy or commit them.** Losing the key file means no new
   keys can be issued, and changing PUBLIC_KEY invalidates every key ever issued. A key carries
   customer, expiry and an optional install-ID binding (`licensing.install_id()`).
+  **v11.2: the ID comes from the computer's own number** (Windows MachineGuid, macOS IOPlatformUUID, Linux machine-id) and is
+  kept in `.update/install.json`; never from the host name or a network card again (both change, and the key was refused at the
+  second start). `old_ids()` lets keys of v11.1.0 and older go on working; `/activate` can update a locked install.
 - **Payments:** UPI (0% fee). `docs/payments.json` holds `upi_id`, `payee_name`,
   `contact_email` and `prices`; the site draws the UPI QR and mails UTR + install ID. The owner
   issues the key in LICENSE → ISSUE KEY. An empty `upi_id` shows "opening soon". Never invent
@@ -668,6 +671,16 @@ The senses are separate modules; `connection.py` only collects what they say.
 - The rule that chooses a highlight, a busiest or a quietest hour is shown under the film. "Quietest" needs proof that BUCS was running.
 - SAVE VIDEO runs in the browser only (`MediaRecorder`); there is no route that takes a film. The sound is computed, no files.
 
+### 6z. v11.2 — a computer nobody set up by hand — rules that must hold
+- **Test as a customer too.** `tools/real_customer.py` (Integrations, job `customer`) plays a new computer: no owner, no settings file, no speech packages, no AI. Every feature needs a way forward there that is one press in the dashboard. No text a customer reads names an environment variable, `.env` or a terminal command (`tests/test_v112.py`).
+- **Switches instead of settings:** `voicepower.py` (microphone; `/api/voice/power`), `netpower.py` (local network; `/api/network/open`), `aiwake.py` (`/api/brain/look`, `/api/brain/claude-login`). Host + commander only, at once, remembered in `.update/voicepower.json` / `netpower.json`. `static/switches.js` fills every `[data-vp]` and `[data-net]`. The settings file still counts until the microphone switch was used.
+- A download is never started by the first press: it says how many MB, the second press fetches. `voice.py` loads packages and model in a thread, and its helpers end with it.
+- `netpower.py` adds listeners on this computer's own addresses inside the same process. It changes nothing about who may do what: the perimeter in `main.py` decides, as with `JARVIS_HOST=0.0.0.0`.
+- `Brain.probe()` asks `claude auth status` and keeps one word of it (`loggedIn`). BUCS never signs in itself: Claude's own window does.
+- **SIDEKICK's popup:** no press without an answer (`App.note`), never bind `<Double-Button-1>` (Tk then swallows every second quick press).
+- **Sounds and moods of the face** live in `orb.js` (pages) and `sidekick_mood.py` (popup) with one list of notes; a test compares them. Pages never sound before the first press, while muted, or while somebody speaks.
+- `Hub.catch_up()`: a card whose message comes only every few minutes belongs in `LASTING` (hub.py), or a new page waits for it.
+
 ### 6f. Versions, in-app updates, shutdown (updater.py, tools/release.py, 2026-10-29)
 
 - `VERSION` is the product version (semver). Every customer-facing change ships as a release:
@@ -719,7 +732,7 @@ PowerShell loop opens the browser once `/api/status` responds.
 - Fleet node on another machine: `join-fleet.cmd [http://<host-ip>:8765] ["Name"]`
   or `start-node.cmd <server-url> ["name"]` (needs host bound to `0.0.0.0`; see `FLEET.md`).
 - Local LLM: Ollama is installed and runs as a tray app / `ollama serve`. UCS auto-picks the first installed model.
-- Voice: requires optional packages (don't install unless asked) + `JARVIS_VOICE=1`.
+- Voice: requires optional packages (don't install unless asked); switched on in the dashboard (`voicepower.py`) or with `JARVIS_VOICE=1`.
 
 macOS/Linux: `./start-jarvis.sh` (same behavior).
 

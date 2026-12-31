@@ -65,7 +65,7 @@
           <div class="ao-note" id="ao-smart"></div>
           <details class="ao-det"><summary>PER-TASK PINS (operator override)</summary><div id="ao-pins" class="ao-pins"></div></details>
           <div class="intel-divider">TEST CONSOLE · ROUTED, REAL CALL</div>
-          <textarea id="ao-prompt" class="ao-in ao-ta" rows="3" placeholder="e.g. What's the weather in Hyderabad and the latest ISRO news?"></textarea>
+          <textarea id="ao-prompt" class="ao-in ao-ta" rows="3" placeholder="e.g. What's the weather in Pune and the latest ISRO news?"></textarea>
           <div class="ao-row ao-opts">
             <select id="ao-task" class="ao-in"><option value="">task: auto-detect</option></select>
             <select id="ao-tpolicy" class="ao-in"><option value="">policy: default</option></select>
@@ -411,7 +411,7 @@
     name: "Morning brief", description: "weather + headlines, ask before notifying",
     schedule: null,
     steps: [
-      { id: "wx", type: "tool", tool: "weather", args: { city: "Hyderabad" }, save_as: "weather" },
+      { id: "wx", type: "tool", tool: "weather", args: { city: "Pune" }, save_as: "weather" },
       { id: "news", type: "tool", tool: "news_search", args: { query: "{{input}}" }, save_as: "news" },
       { id: "brief", type: "agent", prompt: "Write a 3-line morning brief from this weather: {{weather}} and these headlines: {{news}}", save_as: "brief" },
       { id: "check", type: "condition", if: { var: "brief", op: "empty" }, then: "end", else: "ok" },

@@ -25,6 +25,7 @@ textarea:focus{border-color:var(--cy)}
 .btn.ghost{background:transparent;color:var(--cy)}
 .btn:disabled{opacity:.6;cursor:wait}
 .row{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.9rem}
+.new{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;justify-content:space-between;margin:.9rem 0;padding:.7rem .9rem;border:1px solid var(--ok);border-radius:10px;font-size:.95rem} .new[hidden]{display:none}
 .msg{margin-top:.8rem;font-family:'Share Tech Mono',monospace;font-size:.82rem;min-height:1.2em}
 .msg.ok{color:var(--ok)} .msg.err{color:var(--err)}
 ol{color:var(--dim);padding-left:1.2rem;line-height:1.55;margin-top:.4rem}
@@ -37,6 +38,7 @@ ol b{color:var(--ink);font-weight:600}
   <div class="brand">STARK INDUSTRIES × BOBBIEY</div>
   <div class="sub">UNIFIED COMMAND SYSTEM</div>
   <h1>Activate BUCS Pro</h1>
+  <div class="new" id="new" hidden><span id="new-t"></span><button class="btn" id="new-go" type="button">UPDATE</button></div>
   <p>This install needs a licence key. Paste the key you received after payment; activation is instant and works offline.</p>
 
   <div class="lbl">YOUR INSTALL ID</div>
@@ -68,7 +70,25 @@ fetch("/api/license").then(r => r.json()).then(d => {
   if (d.paid) { location.replace("/"); return; }
   $("#iid").textContent = d.install_id || "—";
   if (d.expired) { $("#msg").className = "msg err"; $("#msg").textContent = "Your licence has expired. Renew to get a new key."; }
+  else if (d.elsewhere) { $("#msg").className = "msg err"; $("#msg").textContent = "The key kept here was made for another computer. Send us the install ID above and you get a key for this one."; }
 }).catch(() => {});
+// a locked BUCS can still be updated: the update may be what it needs
+const post = (u) => fetch(u, { method: "POST" }).then(r => r.json());
+post("/api/system/update/check").then(v => {
+  if (!v || !v.available) return;
+  $("#new-t").textContent = `BUCS ${v.latest} is ready. This computer runs ${v.version}.`; $("#new").hidden = false;
+}).catch(() => {});
+$("#new-go").addEventListener("click", async () => {
+  const b = $("#new-go"), t = $("#new-t"); b.disabled = true; t.textContent = "Updating. BUCS starts again by itself…";
+  const r = await post("/api/system/update/apply").catch(() => ({ ok: false }));
+  if (!r.ok) { b.disabled = false; t.textContent = r.error ? `The update did not work: ${r.error}` : "The update did not work. Try again."; return; }
+  const end = Date.now() + 180000, was = r.from;
+  const look = async () => {
+    try { const v = await (await fetch("/api/system/version", { cache: "no-store" })).json(); if (v.version && v.version !== was) { location.replace("/"); return; } } catch (e) {}
+    if (Date.now() < end) setTimeout(look, 2000); else t.textContent = "BUCS has not come back yet. Start it again from its icon.";
+  };
+  setTimeout(look, 4000);
+});
 $("#off").addEventListener("click", async () => {
   if (!confirm("Shut down BUCS? Start it again from the BUCS desktop shortcut.")) return;
   try { await fetch("/api/system/shutdown", { method: "POST" }); } catch (e) {}

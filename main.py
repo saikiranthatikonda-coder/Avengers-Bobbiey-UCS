@@ -60,6 +60,7 @@ from shared_memory import TeamMemory
 from threats import ThreatEngine
 from tts import TTSPlayer
 from voice import VoiceLoop
+import voicepower
 from weather import WeatherService
 from atomicio import atomic_write_text
 
@@ -139,8 +140,7 @@ async def lifespan(app: FastAPI):
                               "msg": f"local LLM brain online ({local_llm.model} @ {local_llm.base_url})"})
     else:
         await hub.broadcast({"type": "log", "level": "warn",
-                              "msg": "LLM brain offline — running on local templates. "
-                                     "Set CLAUDE_BIN in .env, or run Ollama and set LOCAL_LLM_URL."})
+                              "msg": "no AI is connected yet: press THINK in SIDEKICK CORE. BUCS keeps looking for one by itself"})
     if local_llm.available:
         await hub.broadcast({"type": "log", "level": "info",
                               "msg": f"insights engine: local LLM available ({local_llm.model})"})
@@ -157,11 +157,6 @@ async def lifespan(app: FastAPI):
                               "msg": "saved brain is a local model but the Ollama endpoint "
                                      "is offline — start Ollama and re-select, or replies "
                                      "fall back to Claude"})
-
-    if not os.getenv("NEWSAPI_KEY"):
-        await hub.broadcast({"type": "log", "level": "warn",
-                              "msg": "News disabled — paste a NEWSAPI_KEY into .env "
-                                     "(free at newsapi.org/register)"})
 
     weather = WeatherService(hub=hub)
     agenda = Agenda(hub=hub)
@@ -204,10 +199,12 @@ async def lifespan(app: FastAPI):
                              insights=insights if os.getenv("JARVIS_INSIGHTS", "1") != "0" else None,
                              threats=threats, gcal=gcal, memory=memory,
                              orchestrator=orchestrator)
-    voice = VoiceLoop(hub=hub, brain=brain, team=team,
-                      services={"agenda": agenda, "threats": threats,
-                                "insights": insights, "memory": memory}) \
-        if os.getenv("JARVIS_VOICE") == "1" else None
+    def make_voice() -> VoiceLoop:             # also later, when the microphone is switched on in the dashboard (voicepower.py)
+        return VoiceLoop(hub=hub, brain=brain, team=team,
+                         services={"agenda": agenda, "threats": threats,
+                                   "insights": insights, "memory": memory})
+    state["make_voice"] = make_voice
+    voice = make_voice() if voicepower.wanted() else None
 
     state.update({
         "hub": hub, "team": team, "brain": brain, "tts": tts,
@@ -319,8 +316,8 @@ async def lifespan(app: FastAPI):
             tts.warm()
         # named, restartable background tasks (the self-healing watchdog revives crashed ones)
         factories = {"network": net_loop, "telemetry": sysmon.run}
-        if voice:
-            factories["voice"] = voice.run
+        if state.get("voice") is not None:
+            factories["voice"] = state["voice"].run
         state["runtime_factories"] = factories
         state["runtime_tasks"] = {n: asyncio.create_task(f()) for n, f in factories.items()}
         # boot jobs (first Google sync, briefings) are timed "N s after boot"; if the
@@ -1051,7 +1048,7 @@ async def conversation_set(req: ConversationReq):
     v = state.get("voice")
     if any(x is not None for x in (req.agent, req.asleep, req.idle_sleep_min, req.handsfree)):
         if v is None or not hasattr(v, "set_handsfree"):
-            return {"ok": False, "error": "voice is not running (start BUCS with voice enabled)"}
+            return {"ok": False, "error": "the microphone is off: switch it on in SIDEKICK CORE, under LISTEN"}
         try:
             r = await v.set_handsfree(agent=req.agent, asleep=req.asleep, idle_sleep_min=req.idle_sleep_min,
                                       enabled=req.handsfree)
@@ -1070,7 +1067,7 @@ async def conversation_set(req: ConversationReq):
 async def voice_diagnostics():
     v = state.get("voice")
     if v is None:
-        return {"enabled": False, "hint": "set JARVIS_VOICE=1 in .env"}
+        return {"enabled": False, "hint": "switch the microphone on in SIDEKICK CORE, under LISTEN"}
     d = v.diagnostics()
     if not rights.own(state):
         d["utterances"] = [{**u, "text": ""} if rights.words(u.get("text") or "", state) else u for u in d["utterances"]]
@@ -2244,7 +2241,7 @@ state["exit_soon"] = _exit_soon                                # SELF-HEALING re
 # module never imports main.py.
 import importlib  # noqa: E402
 
-FEATURE_MODULES = ("addons", "disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
+FEATURE_MODULES = ("addons", "voicepower", "netpower", "aiwake", "disaster", "devices", "secagent", "computeruse", "phone", "evolution", "agentos", "globalmap",
                    "dashboard_context", "together", "tray", "mobilesections", "customagents", "openintel", "dictation", "globalmap_live", "privacyshield", "regionmap", "doomsentinel", "connectors", "osint", "devicemesh", "timemachine", "zones", "correlate", "brief", "trips", "radar", "adsbgate", "movement", "skywindow", "offlineai", "toolactions", "audiodevices", "screens", "sectionactions", "tactical", "tripwires", "travel", "alwayson", "truth", "horizon", "swarm", "hyperdrive", "frontier", "arena", "lens", "forge", "awareness", "earth", "devicefix", "talk", "autopilot", "dashhands", "links", "scout", "watchtower", "skills", "sidekick", "hotline", "eyes", "mouth", "homelink", "reflex", "webhands", "programs", "connection", "liveline", "mobile", "quote", "healthlink", "smartgear", "intelligence", "futures", "dumbthings", "dayfilm")
 state["app"] = app            # v9.17: section readers (dashboard_context) need the ASGI app for live snapshots
 _feature_ctx = {"state": state, "app": app, "audit": lambda action, detail="": _audit(action, detail),
@@ -3040,7 +3037,7 @@ async def ws_endpoint(ws: WebSocket):
             "agents": [a.snapshot() for a in state["team"].values()],
             "boot": BOOT_ID, "version": _read_version(),
         })
-        for msg in hub.recent[-30:]:
+        for msg in hub.catch_up():
             await send(msg)
         while True:
             try:

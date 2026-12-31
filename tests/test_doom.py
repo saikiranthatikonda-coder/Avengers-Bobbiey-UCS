@@ -93,7 +93,7 @@ class HandsFreeApi(unittest.TestCase):
             r = srv.post("/api/conversation", {"agent": "doom"})    # no microphone loop in tests
             r = r.json() if hasattr(r, "json") else r
             self.assertFalse(r.get("ok", True))
-            self.assertIn("voice is not running", r.get("error", ""))
+            self.assertIn("the microphone is off", r.get("error", ""))
         finally:
             srv.stop()
 

@@ -140,3 +140,22 @@ jobs:
       - name: What CosyVoice says
         if: failure()
         run: python tools/ci_failed.py "$RUNNER_TEMP/cosy.log"
+
+  # v11.2: a computer on which nothing was ever set up by hand, and SIDEKICK's popup under a real mouse
+  customer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libportaudio2
+      - run: python tools/real_customer.py
+      - if: ${{ runner.os != 'Linux' && !cancelled() }}
+        run: python tools/real_sidekick.py

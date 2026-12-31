@@ -27,12 +27,12 @@ class ResolveClaudeBin(unittest.TestCase):
 
     def test_native_install_location_is_found_off_path(self):
         with tempfile.TemporaryDirectory() as home:
-            exe = Path(home) / ".local" / "bin" / "claude.exe"
+            exe = Path(home) / ".local" / "bin" / ("claude.exe" if os.name == "nt" else "claude")
             exe.parent.mkdir(parents=True)
             exe.write_bytes(b"")
-            with mock.patch.object(brain.shutil, "which", return_value=None), \
-                 mock.patch.object(brain.Path, "home", return_value=Path(home)):
-                self.assertEqual(resolve_claude_bin("claude"), str(exe))
+            exe.chmod(0o755)
+            with mock.patch.dict(os.environ, {"PATH": ""}), mock.patch.object(brain.Path, "home", return_value=Path(home)):
+                self.assertEqual(resolve_claude_bin("claude").lower(), str(exe).lower())
 
     def test_unknown_custom_name_is_left_alone(self):
         with mock.patch.object(brain.shutil, "which", return_value=None):

@@ -325,7 +325,7 @@ def network_info() -> dict:
     return {"reachable": exposed and bool(ips), "bind": bind, "port": port,
             "urls": [f"http://{ip}:{port}/display" for ip in ips] if exposed else [],
             "steps": [] if exposed else [
-                "Set JARVIS_HOST=0.0.0.0 in .env and restart BUCS so screens on your network can reach it.",
+                "Press OPEN BUCS TO MY NETWORK, so that screens on your network can reach it.",
                 "Allow BUCS through Windows Firewall on Private networks when Windows asks."]}
 
 

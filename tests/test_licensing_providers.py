@@ -31,7 +31,7 @@ class Licence(unittest.TestCase):
         sk = Ed25519PrivateKey.generate()
         (d / "signing.key").write_bytes(sk.private_bytes(ser.Encoding.PEM, ser.PrivateFormat.PKCS8, ser.NoEncryption()))
         self.pub = base64.urlsafe_b64encode(sk.public_key().public_bytes(ser.Encoding.Raw, ser.PublicFormat.Raw)).decode().rstrip("=")
-        self.kw = dict(path=d / "license.json", public_key=self.pub, signing_key=d / "signing.key", issued=d / "issued.json")
+        self.kw = dict(path=d / "license.json", public_key=self.pub, signing_key=d / "signing.key", issued=d / "issued.json", kept=d / "install.json")
         self.env = mock.patch.dict(os.environ, {"BUCS_OWNER": "0"}); self.env.start()
 
     def tearDown(self):
@@ -81,12 +81,47 @@ class Licence(unittest.TestCase):
         o = self.owner()
         lic = licensing.Licensing(**self.kw)
         wrong = o.issue("a@b.c", iid="00000-00000")["key"]
-        self.assertIn("another install", lic.activate(wrong)["error"])
+        self.assertIn("was made for the install ID 00000-00000", lic.activate(wrong)["error"])
         right = o.issue("a@b.c", iid=lic.install_id)["key"]
         self.assertTrue(lic.activate(right)["ok"])
         with mock.patch.object(licensing.time, "time", return_value=time.time() + 40 * 86400):
             self.assertFalse(lic.paid)                                    # expired → locked again
             self.assertTrue(lic.snapshot()["expired"])
+
+    def test_the_id_stays_when_name_and_network_change(self):
+        """1 Jan 2027: a paid key was refused at the second start, because the ID was made of the computer's name and network address."""
+        def seen(name, mac, guid):
+            with mock.patch.multiple(licensing, machine=lambda: guid), mock.patch.object(licensing.platform, "node", return_value=name), mock.patch.object(licensing.uuid, "getnode", return_value=mac):
+                return licensing.Licensing(**self.kw).install_id
+        a = seen("Mac.lan", 1, "guid-1")
+        self.assertRegex(a, r"^[0-9A-F]{5}-[0-9A-F]{5}$")
+        self.assertEqual({seen("MacBook-Pro.local", 2, "guid-1"), seen("Mac", 3, "")}, {a})       # the last one: the number could not be read this time
+        self.assertNotEqual(seen("Mac.lan", 1, "guid-2"), a)                                     # the folder on another computer
+        self.kw["kept"].unlink()
+        b = seen("x", 1, "")                                                                      # never readable: a number of our own, for good
+        self.assertEqual({seen("y", 2, ""), seen("y", 2, "guid-1")}, {b})
+
+    def test_keys_of_older_versions_go_on_working(self):
+        o, old = self.owner(), "897AF-00000"
+        key = o.issue("a@b.c", iid=old)["key"]
+        with mock.patch.object(licensing, "old_ids", return_value=set()):
+            self.assertFalse(licensing.Licensing(**self.kw).activate(key)["ok"])                 # never accepted here
+            self.kw["path"].write_text(licensing.json.dumps({"key": key, "activated_at": 1}), encoding="utf-8")       # accepted by v11.1.0 or older, on this computer
+            self.assertTrue(licensing.Licensing(**self.kw).paid)
+            self.assertTrue(licensing.Licensing(**self.kw).paid)                                 # and at every start after that
+            with mock.patch.object(licensing, "machine", return_value="another computer"):       # the folder copied away does not take the licence along
+                away = licensing.Licensing(**self.kw)
+                self.assertFalse(away.paid)
+                self.assertTrue(away.snapshot()["elsewhere"])
+        self.kw["path"].unlink()
+        with mock.patch.object(licensing, "old_ids", return_value={old}):                        # a key made for the ID the old version showed, pasted after the update
+            self.assertTrue(licensing.Licensing(**self.kw).activate(key)["ok"])
+
+    def test_the_old_ids_are_the_ones_the_old_version_made(self):
+        import hashlib
+        with mock.patch.object(licensing.platform, "node", return_value="Example.local"), mock.patch.object(licensing.uuid, "getnode", return_value=123456789):
+            h = hashlib.sha256(b"Example.local|123456789").hexdigest()[:10].upper()
+            self.assertIn(f"{h[:5]}-{h[5:]}", licensing.old_ids())
 
     def test_shipped_public_key_matches_the_owner_signing_key(self):
         key_file = Path(licensing.__file__).with_name("license_signing.key")

@@ -14,6 +14,7 @@ from __future__ import annotations
 import platform
 import socket
 import subprocess
+import sys
 import time
 import uuid
 from pathlib import Path
@@ -39,7 +40,8 @@ def _stable_node_id() -> str:
 def _platform_label() -> str:
     s = platform.system()
     if s == "Windows":
-        return f"Windows {platform.release()}"
+        build = getattr(sys, "getwindowsversion", lambda: None)()
+        return "Windows 11" if platform.release() == "10" and build and build.build >= 22000 and build.product_type == 1 else f"Windows {platform.release()}"      # Windows 11 still calls itself 10 there
     if s == "Darwin":
         return f"macOS {platform.mac_ver()[0] or ''}".strip()
     return f"{s} {platform.release()}"
