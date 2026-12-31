@@ -1,13 +1,17 @@
 {
   "kind": "bucs-release",
-  "version": "10.9.0",
-  "date": "2026-12-30",
-  "commit": "c21cfe1",
+  "version": "11.0.0",
+  "date": "2026-12-31",
+  "commit": "1f6210b",
   "notes": [
-    "Buttons that really control your screens, televisions, speakers and printers. BUCS asks before it matters, says why when something did not work, and an agent never answers its question."
+    "MOVEMENT PATTERNS: aircraft, storms, satellites and ships on one map, with replay and possible patterns",
+    "TACTICAL ANALYSIS and TRIPWIRES: what changed, what matters, and a word from BUCS when something your plan rests on no longer holds",
+    "EXTRAORDINARY INTELLIGENCE: seven powers, from PROOF MODE to FIND ANYTHING",
+    "SMART DEVICES and EVERYDAY THINGS: rings, watches, headsets, old remotes, plugs, labels and meters",
+    "iPhone: an own first page and alerts for the web app. Android: alarms with a clock time work"
   ],
-  "url": "releases/bucs-10.9.0.zip",
-  "sha256": "853c1e7365cb345a0a37ba617ad8d032e9f1d695b6b2e5a0d35b16c930f45c5b",
-  "size": 3352598,
-  "sig": "E4CRXzuIGrGM3nGrUNcgqRwVddJ1yyWFFUjHIvd8G38sJ76CN09XDrJJv1NUMVBI4KJY6l_rQOtxTjMx8JuBCg"
+  "url": "releases/bucs-11.0.0.zip",
+  "sha256": "abda4cda07db3f611597c8ed16a3f630bc837ac89d49399daf5777573de0f71e",
+  "size": 3781775,
+  "sig": "xIpoUKRjL631kwsrB3VOTm126e-wF4bnELLKEqps8K5QZrOZhhKuFdpt3iVdVTB8ACHBaqmsBE1_FqpsIC57DQ"
 }
