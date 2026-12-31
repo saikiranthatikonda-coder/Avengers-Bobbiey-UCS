@@ -1,3 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- http is needed for a PC in the same Wi-Fi without a certificate. Net.java allows it for private addresses only, and says that it is not encrypted. -->
-<network-security-config><base-config cleartextTrafficPermitted="true"><trust-anchors><certificates src="system"/></trust-anchors></base-config></network-security-config>
+<network-security-config><base-config cleartextTrafficPermitted="true"><trust-anchors><certificates src="system"/></trust-anchors></base-config>
+<!-- The weather server's certificate goes back to two roots of 2022 that Android 14 and older don't know. They are trusted for this one address only. -->
+<domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="false">pae-paha.pacioos.hawaii.edu</domain><trust-anchors><certificates src="system"/><certificates src="@raw/sslcom"/></trust-anchors></domain-config></network-security-config>
