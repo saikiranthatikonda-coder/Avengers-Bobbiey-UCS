@@ -84,7 +84,7 @@ final class UseTests: XCTestCase {
         say("call Kate Bell"); allow(3); note("a name out of the contacts", app.buttons["CALL KATE BELL"].waitForExistence(timeout: 12), words())
         say("open the camera"); note("what iOS forbids is said", sees("lets no app open the Camera"))
         say("weather today"); allow(3); note("the weather comes from its open source", sees("degrees", 30), words()); pic("10-weather")
-        tab(1); app.buttons["s:p_weather"].tap(); note("the week", sees("seven days", 30) && sees("NOAA GFS"), words()); pic("11-week"); clean("Weather Here")
+        tab(1); app.buttons["s:p_weather"].tap(); note("the week", sees("seven days", 30) && (sees("NOAA GFS") || sees("Bright Sky")), words()); pic("11-week"); clean("Weather Here")
         tab(1); app.buttons["s:p_quakes"].tap(); note("earthquakes on a map", sees("Map with", 30), words()); Thread.sleep(forTimeInterval: 1); pic("12-quakes"); clean("Earthquakes")
         app.buttons["Zoom in"].tap(); app.buttons["Zoom in"].tap(); pic("13-zoom")
         tab(1); app.buttons["s:p_news"].tap(); note("headlines with their source", sees("OPEN THE SOURCE", 30) || sees("not available now", 1), words()); pic("14-news")
@@ -102,8 +102,12 @@ final class UseTests: XCTestCase {
         while Date() < end, !v.exists || !["Listening", "microphone", "recognition", "heard nothing", "write down"].contains(where: v.label.contains) { Thread.sleep(forTimeInterval: 0.3) }
         note("a press on the microphone listens, or says why not", ["Listening", "microphone", "recognition", "heard nothing", "write down"].contains(where: v.label.contains), v.exists ? v.label : words()); pic("17-voice")
         tab(4); app.swipeUp(); let sw = app.switches["Read every answer aloud"]; _ = sw.waitForExistence(timeout: 5)
-        for _ in 0..<4 where sw.exists && sw.value as? String != "1" { Thread.sleep(forTimeInterval: 1); sw.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap(); Thread.sleep(forTimeInterval: 0.5) }      // a page that still rolls takes the first tap as a stop
-        note("the switch switches", sw.value as? String == "1", "\(String(describing: sw.value))")
+        for i in 0..<6 where sw.exists && sw.value as? String != "1" {                                   // a page that still rolls takes the first tap as a stop, and a switch under the bar at the bottom takes none
+            Thread.sleep(forTimeInterval: 1); if sw.frame.maxY > app.frame.height - 130 { app.swipeUp(velocity: .slow); Thread.sleep(forTimeInterval: 1) } else if sw.frame.minY < 110 { app.swipeDown(velocity: .slow); Thread.sleep(forTimeInterval: 1) }
+            if i % 2 == 0 { sw.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() } else { sw.switches.firstMatch.exists ? sw.switches.firstMatch.tap() : sw.tap() }
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+        note("the switch switches", sw.value as? String == "1", "\(String(describing: sw.value)) at \(sw.exists ? sw.frame : .zero) of \(app.frame)")
         tab(0); say("what is the time"); note("an answer is read aloud", app.buttons["Be quiet"].waitForExistence(timeout: 12), words())
         XCUIDevice.shared.orientation = .landscapeLeft; Thread.sleep(forTimeInterval: 2); pic("17-wide"); clean("TALK, the phone on its side"); tab(1); Thread.sleep(forTimeInterval: 1); clean("SECTIONS, the phone on its side"); XCUIDevice.shared.orientation = .portrait
         app.terminate(); start([:], ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"])

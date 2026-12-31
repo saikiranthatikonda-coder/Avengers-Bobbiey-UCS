@@ -7,10 +7,12 @@ import java.util.TreeMap;
 
 /** The weather without the PC: NOAA's world model GFS, one request, served by PacIOOS (University of Hawaii) and free for any use. The same calculation as skydata.py on the PC,
  *  held against the same saved answer by android/test/SkyTest.java. No Android class in here. What the model does not say is an estimate: cloud from the radiation on the ground,
- *  the chance of rain from how much of the area around gets rain. Thunderstorms are not in it. */
+ *  the chance of rain from how much of the area around gets rain. Thunderstorms are not in it.
+ *  That server ignores some internet addresses completely (seen on 31 Dec 2026), so there is a second source: the station forecasts of Germany's weather service, for places all over the world. */
 final class Sky {
     double temp, feels, humidity, wind; int code;
-    String[] date = new String[0], up, down; double[] high, low; int[] codes, chance;
+    String[] date = new String[0], up, down; double[] high, low; int[] codes, chance;      // chance -1: the source does not say
+    String from = ""; boolean rest;                                       // the station that speaks, and whether today is only the rest of it
     static final String[] VARS = {"tmp2m", "rh2m", "ugrd10m", "vgrd10m", "pratesfc", "dswrfsfc", "dlwrfsfc"};
 
     private static String iso(long t) { java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT); f.setTimeZone(TimeZone.getTimeZone("UTC")); return f.format(new java.util.Date(t * 1000)); }
@@ -57,28 +59,65 @@ final class Sky {
             for (int k = 0; k < 7; k++) { double sum = 0, all = 0; for (int i = 0; i < Math.min(4, n); i++) if (!Double.isNaN(near[i][k + 1])) { double g = 1 / (near[i][0] * near[i][0]); sum += g * near[i][k + 1]; all += g; } mix[k] = all == 0 ? Double.NaN : sum / all; }
             ts[s] = t; m[s] = mix; share[s++] = said >= 9 ? 100.0 * wet / said : Double.NaN;
         }
-        Sky out = new Sky(); long off = z.getOffset(now * 1000) / 1000, day0 = Math.floorDiv(now + off, 86400L) * 86400 - off, best = Long.MAX_VALUE; int days = 7; double[] hi = new double[days], low = new double[days], sum = new double[days]; int[] ch = new int[days], n = new int[days], wet = new int[days]; int[][] light = new int[days][4]; Arrays.fill(hi, -999); Arrays.fill(low, 999);
+        Days all = new Days(la, lo, now, z);
         for (int i = 1; i < s; i++) {
             double[] a = m[i - 1], b = m[i]; if (ts[i] - ts[i - 1] != 10800 || Double.isNaN(a[0] + b[0] + a[1] + b[1] + a[2] + b[2] + a[3] + b[3])) continue;
             double mm = Double.isNaN(b[4]) ? Double.NaN : b[4] * 3600, cl = Double.isNaN(b[5] + b[6]) ? Double.NaN : cloud((a[0] + b[0]) / 2 - 273.15, (a[1] + b[1]) / 2, b[6], b[5], clear(ts[i - 1], ts[i], la, lo));
             for (int h = 1; h <= 3; h++) {
-                long t = ts[i - 1] + h * 3600L; double g = h / 3.0, tc = a[0] * (1 - g) + b[0] * g - 273.15, rh = Math.max(1, Math.min(100, a[1] * (1 - g) + b[1] * g)), w = 3.6 * Math.hypot(a[2] * (1 - g) + b[2] * g, a[3] * (1 - g) + b[3] * g); int c = word(Double.isNaN(mm) ? 0 : mm, cl, tc);
-                if (Math.abs(t - now) < best) { best = Math.abs(t - now); out.temp = tc; out.humidity = rh; out.wind = w; out.feels = tc + .33 * vapour(tc, rh) - .7 * w / 3.6 - 4; out.code = c; }
-                int d = (int) Math.floorDiv(t - 1 - day0, 86400L); if (t <= day0 || d < 0 || d >= days) continue;
-                hi[d] = Math.max(hi[d], tc); low[d] = Math.min(low[d], tc); n[d]++; if (!Double.isNaN(mm)) sum[d] += mm; if (c > 3) wet[d] = Math.max(wet[d], c); if (sun(t, la, lo) > EDGE) light[d][Math.min(3, c)]++;
-                if (!Double.isNaN(share[i])) ch[d] = Math.max(ch[d], (int) (5 * Math.round(Math.max(share[i], mm >= .5 ? 60 : 0) / 5)));
+                long t = ts[i - 1] + h * 3600L; double g = h / 3.0, tc = a[0] * (1 - g) + b[0] * g - 273.15, rh = Math.max(1, Math.min(100, a[1] * (1 - g) + b[1] * g)), w = 3.6 * Math.hypot(a[2] * (1 - g) + b[2] * g, a[3] * (1 - g) + b[3] * g); all.hour(t, tc, rh, w, word(Double.isNaN(mm) ? 0 : mm, cl, tc), mm, Double.isNaN(share[i]) ? share[i] : 5 * Math.round(Math.max(share[i], mm >= .5 ? 60 : 0) / 5));
             }
         }
-        if (best > 7200) throw new IllegalArgumentException("the forecast does not reach today");
-        int k = 0; while (k < days && n[k] >= (k == 0 ? 1 : 20)) k++;
-        out.date = new String[k]; out.up = new String[k]; out.down = new String[k]; out.high = Arrays.copyOf(hi, k); out.low = Arrays.copyOf(low, k); out.codes = new int[k]; out.chance = Arrays.copyOf(ch, k);
-        for (int d = 0; d < k; d++) {
-            long a = day0 + d * 86400L; out.date[d] = iso(a + off).substring(0, 10); out.up[d] = out.down[d] = ""; double before2 = sun(a, la, lo) - EDGE;
-            for (int i = 1; i <= 288; i++) { double x = sun(a + i * 300, la, lo) - EDGE; if (before2 * x < 0) { String hm = iso(a + off + (i - 1) * 300 + Math.round(300 * before2 / (before2 - x))).substring(11, 16); if (x > 0) out.up[d] = hm; else out.down[d] = hm; } before2 = x; }
-            int all = light[d][0] + light[d][1] + light[d][2] + light[d][3], c = 0, seen = 0; while (c < 3 && (seen += light[d][c]) <= all / 2) c++; out.codes[d] = sum[d] >= .5 && wet[d] > 0 ? wet[d] : c;
+        return all.done();
+    }
+
+    /** Hours to days: the same for both sources. */
+    private static final class Days {
+        final Sky out = new Sky(); final double la, lo; final long now, off, day0; long best = Long.MAX_VALUE;
+        final double[] hi = new double[7], low = new double[7], sum = new double[7]; final int[] ch = new int[7], n = new int[7], wet = new int[7], rain = new int[7], said = new int[7]; final int[][] light = new int[7][4], every = new int[7][4];
+        Days(double la, double lo, long now, TimeZone z) { this.la = la; this.lo = lo; this.now = now; off = z.getOffset(now * 1000) / 1000; day0 = Math.floorDiv(now + off, 86400L) * 86400 - off; Arrays.fill(hi, -999); Arrays.fill(low, 999); Arrays.fill(ch, -1); }
+        void hour(long t, double tc, double rh, double w, int c, double mm, double chance) {
+            if (Math.abs(t - now) < best) { best = Math.abs(t - now); out.temp = tc; out.humidity = rh; out.wind = w; out.feels = tc + .33 * vapour(tc, rh) - .7 * w / 3.6 - 4; out.code = c; }
+            int d = (int) Math.floorDiv(t - 1 - day0, 86400L); if (t <= day0 || d < 0 || d >= 7) return;
+            hi[d] = Math.max(hi[d], tc); low[d] = Math.min(low[d], tc); n[d]++; if (!Double.isNaN(mm)) { sum[d] += mm; said[d]++; } if (c > 50) { wet[d] = Math.max(wet[d], c); rain[d]++; } every[d][Math.min(3, c)]++; if (sun(t, la, lo) > EDGE) light[d][Math.min(3, c)]++;
+            if (!Double.isNaN(chance)) ch[d] = Math.max(ch[d], (int) Math.round(chance));
         }
+        Sky done() {
+            if (best > 7200) throw new IllegalArgumentException("the forecast does not reach today");
+            int k = 0; while (k < 7 && n[k] >= (k == 0 ? 1 : 20)) k++;
+            out.rest = n[0] < 18; out.date = new String[k]; out.up = new String[k]; out.down = new String[k]; out.high = Arrays.copyOf(hi, k); out.low = Arrays.copyOf(low, k); out.codes = new int[k]; out.chance = Arrays.copyOf(ch, k);
+            for (int d = 0; d < k; d++) {
+                long a = day0 + d * 86400L; out.date[d] = iso(a + off).substring(0, 10); out.up[d] = out.down[d] = ""; double old = sun(a, la, lo) - EDGE;
+                for (int i = 1; i <= 288; i++) { double x = sun(a + i * 300, la, lo) - EDGE; if (old * x < 0) { String hm = iso(a + off + (i - 1) * 300 + Math.round(300 * old / (old - x))).substring(11, 16); if (x > 0) out.up[d] = hm; else out.down[d] = hm; } old = x; }
+                int[] l = light[d][0] + light[d][1] + light[d][2] + light[d][3] > 0 ? light[d] : every[d]; int all = l[0] + l[1] + l[2] + l[3], c = 0, seen = 0; while (c < 3 && (seen += l[c]) <= all / 2) c++; out.codes[d] = wet[d] > 0 && (said[d] > 0 ? sum[d] >= .5 : rain[d] >= 2) ? wet[d] : c;
+            }
+            return out;
+        }
+    }
+
+    // the second source: DWD's forecast for the nearest of some 5,600 stations (CC BY 4.0), through Bright Sky, which is free for all purposes
+    static String secondUrl(double la, double lo, long now, TimeZone z) {
+        long off = z.getOffset(now * 1000) / 1000, day = Math.floorDiv(now + off, 86400L) * 86400 - off;
+        return String.format(Locale.ROOT, "https://api.brightsky.dev/weather?lat=%.1f&lon=%.1f&date=%s&last_date=%s&max_dist=100000&tz=Etc/UTC", la, lo, iso(day), iso(day + 7 * 86400));
+    }
+    private static String text(String o, String k) { java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"" + k + "\":\\s*(?:\"([^\"]*)\"|(-?[0-9.eE+-]+))").matcher(o); return !m.find() ? "" : m.group(1) != null ? m.group(1) : m.group(2); }
+    private static double num(String o, String k) { String s = text(o, k); return s.isEmpty() ? Double.NaN : Double.parseDouble(s); }
+    static Sky second(String s, double la, double lo, long now, TimeZone z) {
+        int end = s.indexOf("\"sources\""); String[] o = (end < 0 ? s : s.substring(0, end)).split("\\{\"timestamp\":"); if (end < 0 || o.length < 13) throw new IllegalArgumentException("no forecast");
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT); f.setTimeZone(TimeZone.getTimeZone("UTC")); Days all = new Days(la, lo, now, z); String who = ""; long best = Long.MAX_VALUE;
+        try {
+            for (int i = 1; i < o.length; i++) {
+                String x = "\"timestamp\":" + o[i], c = text(x, "condition"); long t = f.parse(text(x, "timestamp")).getTime() / 1000; double tc = num(x, "temperature"), w = num(x, "wind_speed"), rh = num(x, "relative_humidity"), mm = num(x, "precipitation"), p = num(x, "precipitation_probability"), six = num(x, "precipitation_probability_6h");
+                if (Double.isNaN(rh)) rh = Math.min(100, 100 * vapour(num(x, "dew_point"), 100) / vapour(tc, 100)); if (Double.isNaN(tc + w + rh)) continue;
+                int code = c.equals("thunderstorm") ? 95 : c.equals("fog") ? 45 : c.equals("snow") || c.equals("sleet") || c.equals("hail") ? word(Math.max(.1, Double.isNaN(mm) ? 0 : mm), 0, 0) : c.equals("rain") ? word(Math.max(.1, Double.isNaN(mm) ? 0 : mm), 0, 9) : word(0, num(x, "cloud_cover"), tc);
+                all.hour(t, tc, rh, w, code, mm, Double.isNaN(p) ? six : Double.isNaN(six) ? p : Math.max(p, six)); if (Math.abs(t - now) < best) { best = Math.abs(t - now); who = text(x, "source_id"); }
+            }
+        } catch (java.text.ParseException | NumberFormatException e) { throw new IllegalArgumentException("no forecast"); }
+        Sky out = all.done();
+        for (String x : s.substring(end).split("\\{\"id\":")) if (x.trim().startsWith(who + ",")) { StringBuilder b = new StringBuilder(); for (String w : text(x, "station_name").toLowerCase(Locale.ROOT).split("(?<=[ /-])")) if (!w.isEmpty()) b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1)); out.from = b + ", " + Math.round(num(x, "distance") / 1000) + " km away"; }
         return out;
     }
+    /** What was kept may come from either source. */
+    static Sky any(String s, double la, double lo, long now, TimeZone z) { return s.startsWith("{") ? second(s, la, lo, now, z) : read(s, la, lo, now, z); }
 
     // the air
     /** NASA GEOS-CF, fine dust of the last day at the nearest grid point: free for any use. */

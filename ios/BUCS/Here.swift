@@ -12,7 +12,7 @@ import Foundation
         var out: [String: Any] = ["ok": true, "key": key, "as_of": stamp("HH:mm:ss", Date()), "source": "this phone"]
         switch key {
         case "p_phone": out["blocks"] = [Phone.figures().raw!]
-        case "p_weather": let (b, age) = try await weather(); out["source"] = "NOAA GFS" + (age.isEmpty ? "" : ", read " + age); out["blocks"] = b
+        case "p_weather": let (b, from) = try await weather(); out["source"] = from; out["blocks"] = b
         case "p_news": out["source"] = "Google News"; out["blocks"] = [rows("", try await news("https://news.google.com/rss?" + local()))]
         case "p_quakes": out["source"] = "USGS"; out["blocks"] = try await quakes()
         case "p_agenda": out["source"] = "this phone's calendar"; let a = try await events(7); out["blocks"] = a.isEmpty ? [text("Nothing in the next seven days.")] : [rows("next seven days", a)]
@@ -48,18 +48,18 @@ import Foundation
         // a forecast covers seven days: when the source is silent, the last one still says what it is like now
         let my = UserDefaults.standard, box = "\(Int((p.lat * 2).rounded())),\(Int((p.lon * 2).rounded()))"; var at = my.integer(forKey: "sky_at"), got: Sky?
         let kept = my.string(forKey: "sky_box") == box && at <= now && now - at < 86400 ? my.string(forKey: "sky") ?? "" : ""
-        if now - at >= 1800 || kept.isEmpty {
+        for i in 0..<2 where got == nil && (kept.isEmpty || now - at >= (i == 0 ? 1800 : 10800)) {      // the second source, for a station nearby, only when there is nothing or something old
             do {
-                let t = String(decoding: try await Net.open(Sky.url(p.lat, p.lon, now, off)), as: UTF8.self)
-                got = Sky.read(t, p.lat, p.lon, now, off)
+                let t = String(decoding: try await i == 0 ? Net.open(Sky.url(p.lat, p.lon, now, off), 6) : Net.open(Sky.secondUrl(p.lat, p.lon, now, off)), as: UTF8.self)
+                got = Sky.any(t, p.lat, p.lon, now, off)
                 if got != nil { at = now; my.set(t, forKey: "sky"); my.set(box, forKey: "sky_box"); my.set(now, forKey: "sky_at") }
-            } catch { if kept.isEmpty { throw error } }
+            } catch { if i == 1 && kept.isEmpty { throw error } }
         }
-        if got == nil { got = Sky.read(kept, p.lat, p.lon, now, off) }
+        if got == nil { got = Sky.any(kept, p.lat, p.lon, now, off) }
         guard let s = got else { throw URLError(.cannotParseResponse) }
         let h = (now - at) / 3600
-        let d: [String: Any] = ["age": h < 1 ? "" : h == 1 ? "1 hour ago" : "\(h) hours ago", "current": ["temperature_2m": s.temp, "apparent_temperature": s.feels, "relative_humidity_2m": s.humidity.rounded(), "wind_speed_10m": s.wind, "weather_code": s.code],
-            "daily": ["time": s.days.map(\.date), "weather_code": s.days.map(\.code), "temperature_2m_max": s.days.map(\.high), "temperature_2m_min": s.days.map(\.low), "precipitation_probability_max": s.days.map(\.chance), "sunrise": s.days.map(\.up), "sunset": s.days.map(\.down)]]
+        let d: [String: Any] = ["rest": s.rest, "source": s.from.isEmpty ? "NOAA GFS" : "Deutscher Wetterdienst (CC BY 4.0) via Bright Sky, for " + s.from, "age": h < 1 ? "" : h == 1 ? "1 hour ago" : "\(h) hours ago", "current": ["temperature_2m": s.temp, "apparent_temperature": s.feels, "relative_humidity_2m": s.humidity.rounded(), "wind_speed_10m": s.wind, "weather_code": s.code],
+            "daily": ["time": s.days.map(\.date), "weather_code": s.days.map(\.code), "temperature_2m_max": s.days.map(\.high), "temperature_2m_min": s.days.map(\.low), "precipitation_probability_max": s.days.map { $0.chance < 0 ? NSNull() as Any : $0.chance as Any }, "sunrise": s.days.map(\.up), "sunset": s.days.map(\.down)]]
         return (J(d), p.lat, p.lon)
     }
     static func deg(_ j: J) -> String { j.num.map { "\(Int($0.rounded()))" } ?? "?" }
@@ -70,9 +70,9 @@ import Foundation
         let zone = TimeZone(identifier: "UTC")!, iso = DateFormatter(); iso.locale = Locale(identifier: "en_US_POSIX"); iso.timeZone = zone; iso.dateFormat = "yyyy-MM-dd"
         let days = y["time"].list.enumerated().map { i, t -> [String: Any] in
             let r = rain[i]
-            return row(i == 0 ? "Today" : iso.date(from: t.str).map { stamp("EEEE", $0, zone: zone) } ?? t.str, sky(y["weather_code"][i]) + (r.has ? " · rain \(r.int)%" : ""), tag: "\(deg(y["temperature_2m_max"][i]))° / \(deg(y["temperature_2m_min"][i]))°", tone: r.int > 60 ? "warn" : "")
+            return row(i == 0 ? (d["rest"].yes ? "Rest of today" : "Today") : iso.date(from: t.str).map { stamp("EEEE", $0, zone: zone) } ?? t.str, sky(y["weather_code"][i]) + (r.has ? " · rain \(r.int)%" : ""), tag: "\(deg(y["temperature_2m_max"][i]))° / \(deg(y["temperature_2m_min"][i]))°", tone: r.int > 60 ? "warn" : "")
         }
-        return ([["t": "figures", "title": "", "items": f], rows("seven days", days)], d["age"].str)
+        return ([["t": "figures", "title": "", "items": f], rows("seven days", days)], d["source"].str + (d["age"].str.isEmpty ? "" : ", read " + d["age"].str))
     }
 
     // ── headlines and earthquakes ──

@@ -60,7 +60,7 @@ class Rules(unittest.TestCase):
         self.assertIn("httpShouldSetCookies = false", n)
         self.assertRegex(n, r"done\(https && n\.url\?\.scheme == \"https\" \? n : nil\)")                       # a detour is never followed to the PC
         self.assertEqual([k for k, s in APP.items() if "URLSession(" in s], ["Net.swift"])                    # one door for everything
-        self.assertEqual(set(re.findall(r'"https://([a-z0-9.-]+)', re.sub(r"///[^\n]*", "", ALL))), {"news.google.com", "pae-paha.pacioos.hawaii.edu", "opendap.nccs.nasa.gov", "earthquake.usgs.gov", "maps.apple.com", "www.google.com", "apps.apple.com"})
+        self.assertEqual(set(re.findall(r'"https://([a-z0-9.-]+)', re.sub(r"///[^\n]*", "", ALL))), {"news.google.com", "pae-paha.pacioos.hawaii.edu", "api.brightsky.dev", "opendap.nccs.nasa.gov", "earthquake.usgs.gov", "maps.apple.com", "www.google.com", "apps.apple.com"})
 
     def test_what_ios_is_told(self):
         i = plistlib.loads((ROOT / "ios/Info.plist").read_bytes())

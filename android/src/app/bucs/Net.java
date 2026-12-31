@@ -117,7 +117,10 @@ final class Net {
 
     /** A public source on the open internet: no pass, no name, nothing about the operator. */
     static byte[] open(String url) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection(); c.setConnectTimeout(8000); c.setReadTimeout(12000); c.setRequestProperty("User-Agent", "Mozilla/5.0");
+        return open(url, 8000);
+    }
+    static byte[] open(String url, int connect) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection(); c.setConnectTimeout(connect); c.setReadTimeout(12000); c.setRequestProperty("User-Agent", "Mozilla/5.0");
         try { if (c.getResponseCode() != 200) throw new IOException("answered " + c.getResponseCode()); return drain(c.getInputStream()); } finally { c.disconnect(); }
     }
 

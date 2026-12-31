@@ -20,6 +20,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 | Data | From | Licence |
 |---|---|---|
 | Weather forecast | NOAA / NCEP, Global Forecast System, served by [PacIOOS](https://www.pacioos.hawaii.edu/), University of Hawaiʻi | free for any use. PacIOOS is funded in part by NOAA and gives no warranty for the data |
+| Weather on the phones and the website, when the first source is silent | [Deutscher Wetterdienst](https://www.dwd.de/), MOSMIX station forecasts and observations, served by [Bright Sky](https://brightsky.dev/) | CC BY 4.0, shortened and rounded; Bright Sky is free for all purposes |
 | Weather measured at airports | METAR reports through NOAA's [Aviation Weather Center](https://aviationweather.gov/) | public domain |
 | Weather model runs | NOAA GEFS and ECMWF IFS ENS, provided by [dynamical.org](https://dynamical.org/). Contains modified ECMWF open data; ECMWF does not accept liability for errors in it | CC BY 4.0 |
 | Air quality | NASA Global Modeling and Assimilation Office, [GEOS-CF](https://gmao.gsfc.nasa.gov/weather_prediction/GEOS-CF/) | free for any use; a research product, not a health warning |

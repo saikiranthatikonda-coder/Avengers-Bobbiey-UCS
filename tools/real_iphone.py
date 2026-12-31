@@ -300,7 +300,7 @@ def main(xctestrun: str, sim: str, pics: str, part: str) -> int:
             run("xcrun", "simctl", "privacy", sim, "grant", p, "app.bucs", ok=False)
         if part == "pc":                                             # these Macs draw the whole dashboard without a graphics chip: its moving pictures would take every core
             run("xcrun", "simctl", "spawn", sim, "defaults", "write", "com.apple.Accessibility", "ReduceMotionEnabled", "-bool", "true", ok=False)
-        run("xcrun", "simctl", "location", sim, "set", "18.52,73.86")
+        run("xcrun", "simctl", "location", sim, "set", "12.97,77.59")
         s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Stage)
         threading.Thread(target=s.serve_forever, daemon=True).start()
         env = {**os.environ, "TEST_RUNNER_STAGE": f"http://127.0.0.1:{s.server_address[1]}", "TEST_RUNNER_SHOTS": str(out)}

@@ -2,10 +2,11 @@ import Foundation
 
 /// The weather without the PC: NOAA's world model GFS, one request, served by PacIOOS (University of Hawaii) and free for any use. The same calculation as skydata.py on the PC and
 /// Sky.java on Android, held against the same saved answer by the tests. What the model does not say is an estimate: cloud from the radiation on the ground, the chance of rain from
-/// how much of the area around gets rain. Thunderstorms are not in it.
+/// how much of the area around gets rain. Thunderstorms are not in it. That server ignores some internet addresses completely (seen on 31 Dec 2026), so there is a second source:
+/// the station forecasts of Germany's weather service, for places all over the world.
 struct Sky {
-    struct Day { var date = "", high = -999.0, low = 999.0, code = 0, chance = 0, up = "", down = "" }
-    var temp = 0.0, feels = 0.0, humidity = 0.0, wind = 0.0, code = 0, days: [Day] = []
+    struct Day { var date = "", high = -999.0, low = 999.0, code = 0, chance = -1, up = "", down = "" }      // chance -1: the source does not say
+    var temp = 0.0, feels = 0.0, humidity = 0.0, wind = 0.0, code = 0, days: [Day] = [], from = "", rest = false      // the station that speaks, and whether today is only the rest of it
     static let vars = ["tmp2m", "rh2m", "ugrd10m", "vgrd10m", "pratesfc", "dswrfsfc", "dlwrfsfc"], edge = sin(-0.833 * Double.pi / 180)
 
     static func text(_ t: Int, _ f: String) -> String { let x = DateFormatter(); x.locale = Locale(identifier: "en_US_POSIX"); x.timeZone = TimeZone(identifier: "UTC"); x.dateFormat = f; return x.string(from: Date(timeIntervalSince1970: Double(t))) }
@@ -66,29 +67,67 @@ struct Sky {
             mix.append((0..<7).map { k in let ok = near.prefix(4).filter { !$0.1[k].isNaN }, w = ok.reduce(0.0) { $0 + 1 / ($1.0 * $1.0) }; return ok.isEmpty ? .nan : ok.reduce(0.0) { $0 + $1.1[k] / ($1.0 * $1.0) } / w })
             share.append(said >= 9 ? 100 * Double(wet) / Double(said) : .nan)
         }
-        var out = Sky(), best = Int.max, days = [Day](repeating: Day(), count: 7), n = [Int](repeating: 0, count: 7), sum = [Double](repeating: 0, count: 7), wet = n, light = [[Int]](repeating: [0, 0, 0, 0], count: 7); let day0 = midnight(now, off)
+        var all = Days(la: la, lo: lo, now: now, off: off)
         for i in stride(from: 1, to: ts.count, by: 1) {
             let a = mix[i - 1], b = mix[i]; guard ts[i] - ts[i - 1] == 10800, !(a[0] + b[0] + a[1] + b[1] + a[2] + b[2] + a[3] + b[3]).isNaN else { continue }
             let mm = b[4] * 3600, cl = (b[5] + b[6]).isNaN ? Double.nan : cloud((a[0] + b[0]) / 2 - 273.15, (a[1] + b[1]) / 2, b[6], b[5], clear(Double(ts[i - 1]), Double(ts[i]), la, lo))
             for h in 1...3 {
                 let t = ts[i - 1] + h * 3600, g = Double(h) / 3; func m(_ k: Int) -> Double { a[k] * (1 - g) + b[k] * g }
                 let tc = m(0) - 273.15, rh = Swift.max(1, Swift.min(100, m(1))), w = 3.6 * hypot(m(2), m(3)), c = word(mm.isNaN ? 0 : mm, cl, tc)
-                if abs(t - now) < best { best = abs(t - now); out.temp = tc; out.humidity = rh; out.wind = w; out.feels = tc + 0.33 * vapour(tc, rh) - 0.7 * w / 3.6 - 4; out.code = c }
-                let d = floorDiv(t - 1 - day0, 86400); guard d >= 0, d < 7 else { continue }
-                days[d].high = Swift.max(days[d].high, tc); days[d].low = Swift.min(days[d].low, tc); n[d] += 1; if !mm.isNaN { sum[d] += mm }; if c > 3 { wet[d] = Swift.max(wet[d], c) }
-                if sun(Double(t), la, lo) > edge { light[d][Swift.min(3, c)] += 1 }; if !share[i].isNaN { days[d].chance = Swift.max(days[d].chance, 5 * Int((Swift.max(share[i], mm >= 0.5 ? 60 : 0) / 5).rounded())) }
+                all.hour(t, tc, rh, w, c, mm, share[i].isNaN ? .nan : 5 * (Swift.max(share[i], mm >= 0.5 ? 60 : 0) / 5).rounded())
             }
         }
-        if best > 7200 { return nil }
-        for d in 0..<7 {
-            if n[d] < (d == 0 ? 1 : 20) { break }
-            var x = days[d]; let a = day0 + d * 86400; x.date = text(a + off, "yyyy-MM-dd"); var old = sun(Double(a), la, lo) - edge
-            for i in 1...288 { let v = sun(Double(a + i * 300), la, lo) - edge; if old * v < 0 { let hm = text(a + off + (i - 1) * 300 + Int((300 * old / (old - v)).rounded()), "HH:mm"); if v > 0 { x.up = hm } else { x.down = hm } }; old = v }
-            let all = light[d].reduce(0, +); var c = 0, seen = light[d][0]; while c < 3 && seen <= all / 2 { c += 1; seen += light[d][c] }
-            x.code = sum[d] >= 0.5 && wet[d] > 0 ? wet[d] : c; out.days.append(x)
+        return all.done()
+    }
+
+    /// Hours to days: the same for both sources.
+    private struct Days {
+        let la: Double, lo: Double, now: Int, off: Int
+        var out = Sky(), best = Int.max, days = [Day](repeating: Day(), count: 7), n = [Int](repeating: 0, count: 7), sum = [Double](repeating: 0, count: 7), wet = [Int](repeating: 0, count: 7), rain = [Int](repeating: 0, count: 7), said = [Int](repeating: 0, count: 7), light = [[Int]](repeating: [0, 0, 0, 0], count: 7), every = [[Int]](repeating: [0, 0, 0, 0], count: 7)
+        init(la: Double, lo: Double, now: Int, off: Int) { self.la = la; self.lo = lo; self.now = now; self.off = off }
+        mutating func hour(_ t: Int, _ tc: Double, _ rh: Double, _ w: Double, _ c: Int, _ mm: Double, _ chance: Double) {
+            if abs(t - now) < best { best = abs(t - now); out.temp = tc; out.humidity = rh; out.wind = w; out.feels = tc + 0.33 * Sky.vapour(tc, rh) - 0.7 * w / 3.6 - 4; out.code = c }
+            let d = Sky.floorDiv(t - 1 - Sky.midnight(now, off), 86400); guard d >= 0, d < 7 else { return }
+            days[d].high = Swift.max(days[d].high, tc); days[d].low = Swift.min(days[d].low, tc); n[d] += 1; if !mm.isNaN { sum[d] += mm; said[d] += 1 }; if c > 50 { wet[d] = Swift.max(wet[d], c); rain[d] += 1 }
+            every[d][Swift.min(3, c)] += 1; if Sky.sun(Double(t), la, lo) > Sky.edge { light[d][Swift.min(3, c)] += 1 }; if !chance.isNaN { days[d].chance = Swift.max(days[d].chance, Int(chance.rounded())) }
         }
+        func done() -> Sky? {
+            if best > 7200 { return nil }
+            var o = out; o.rest = n[0] < 18; let day0 = Sky.midnight(now, off)
+            for d in 0..<7 {
+                if n[d] < (d == 0 ? 1 : 20) { break }
+                var x = days[d]; let a = day0 + d * 86400; x.date = Sky.text(a + off, "yyyy-MM-dd"); var old = Sky.sun(Double(a), la, lo) - Sky.edge
+                for i in 1...288 { let v = Sky.sun(Double(a + i * 300), la, lo) - Sky.edge; if old * v < 0 { let hm = Sky.text(a + off + (i - 1) * 300 + Int((300 * old / (old - v)).rounded()), "HH:mm"); if v > 0 { x.up = hm } else { x.down = hm } }; old = v }
+                let l = light[d].reduce(0, +) > 0 ? light[d] : every[d], all = l.reduce(0, +); var c = 0, seen = l[0]; while c < 3 && seen <= all / 2 { c += 1; seen += l[c] }
+                x.code = wet[d] > 0 && (said[d] > 0 ? sum[d] >= 0.5 : rain[d] >= 2) ? wet[d] : c; o.days.append(x)
+            }
+            return o
+        }
+    }
+
+    // ── the second source: DWD's forecast for the nearest of some 5,600 stations (CC BY 4.0), through Bright Sky, which is free for all purposes ──
+    static func secondUrl(_ la: Double, _ lo: Double, _ now: Int, _ off: Int) -> String {
+        let day = midnight(now, off), f = "yyyy-MM-dd'T'HH:mm:ss'Z'", p = String(format: "lat=%.1f&lon=%.1f", locale: Locale(identifier: "en_US_POSIX"), la, lo)
+        return "https://api.brightsky.dev/weather?\(p)&date=\(text(day, f))&last_date=\(text(day + 7 * 86400, f))&max_dist=100000&tz=Etc/UTC"
+    }
+    static func second(_ s: String, _ la: Double, _ lo: Double, _ now: Int, _ off: Int) -> Sky? {
+        let j = J(data: Data(s.utf8)), rows = j["weather"].list; guard rows.count >= 12 else { return nil }
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        var all = Days(la: la, lo: lo, now: now, off: off), who = "", best = Int.max
+        for x in rows {
+            guard let at = f.date(from: String(x["timestamp"].str.prefix(19))), let tc = x["temperature"].num, let w = x["wind_speed"].num else { continue }
+            let t = Int(at.timeIntervalSince1970), mm = x["precipitation"].num ?? .nan, c = x["condition"].str, p = [x["precipitation_probability"].num, x["precipitation_probability_6h"].num].compactMap { $0 }.max() ?? .nan
+            guard let rh = x["relative_humidity"].num ?? x["dew_point"].num.map({ Swift.min(100, 100 * vapour($0, 100) / vapour(tc, 100)) }) else { continue }
+            let some = Swift.max(0.1, mm.isNaN ? 0 : mm)
+            let code = c == "thunderstorm" ? 95 : c == "fog" ? 45 : ["snow", "sleet", "hail"].contains(c) ? word(some, 0, 0) : c == "rain" ? word(some, 0, 9) : word(0, x["cloud_cover"].num ?? .nan, tc)
+            all.hour(t, tc, rh, w, code, mm, p); if abs(t - now) < best { best = abs(t - now); who = x["source_id"].str }
+        }
+        guard var out = all.done() else { return nil }
+        if let q = j["sources"].list.first(where: { $0["id"].str == who }) { out.from = "\(q["station_name"].str.capitalized), \(Int(((q["distance"].num ?? 0) / 1000).rounded())) km away" }
         return out
     }
+    /// What was kept may come from either source.
+    static func any(_ s: String, _ la: Double, _ lo: Double, _ now: Int, _ off: Int) -> Sky? { s.hasPrefix("{") ? second(s, la, lo, now, off) : read(s, la, lo, now, off) }
 
     // ── the air ──
     /// NASA GEOS-CF, fine dust of the last day at the nearest grid point: free for any use.

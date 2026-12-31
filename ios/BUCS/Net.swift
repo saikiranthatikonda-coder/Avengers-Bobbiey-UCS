@@ -153,9 +153,9 @@ import Network
         return f
     }
     /// A public source on the open internet: no pass, no name, nothing about the operator.
-    static func open(_ url: String) async throws -> Data {
+    static func open(_ url: String, _ wait: Double = 12) async throws -> Data {
         guard let u = Address.web(url) else { throw URLError(.badURL) }
-        var r = URLRequest(url: u, timeoutInterval: 12)
+        var r = URLRequest(url: u, timeoutInterval: wait)
         r.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
         let (b, a) = try await world.data(for: r)
         guard (a as? HTTPURLResponse)?.statusCode == 200, b.count <= most else { throw URLError(.badServerResponse) }

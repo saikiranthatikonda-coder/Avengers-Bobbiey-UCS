@@ -43,6 +43,12 @@
         return "https://pae-paha.pacioos.hawaii.edu/erddap/griddap/ncep_global.json?" + ["tmp2m", "ugrd10m", "vgrd10m", "pratesfc"].map((v) => v + box).join(",");
       },
       label: "NOAA GFS via PacIOOS",
+      // that server ignores some internet addresses completely: then the nearest station forecast of Germany's weather service, for places all over the world
+      second: (lat, lon) => {
+        const h = 3600e3, a = Math.floor(Date.now() / h) * h, iso = (t) => new Date(t).toISOString().slice(0, 19) + "Z", half = (v) => (Math.round(v * 2) / 2).toFixed(1);
+        return `https://api.brightsky.dev/weather?lat=${half(lat)}&lon=${half(lon)}&date=${iso(a)}&last_date=${iso(a + 2 * h)}&max_dist=100000&tz=Etc/UTC`;
+      },
+      secondLabel: "Deutscher Wetterdienst via Bright Sky",
     },
   };
   const DEMO = { name: "Midtown Manhattan, New York", lat: 40.7484, lon: -73.9857, tz: "America/New_York" };
@@ -113,12 +119,26 @@
       if (key === wxFor) return;
       wxFor = key; const seq = ++wxSeq;
       R.wx.innerHTML = `loading… <small>source: ${PROVIDERS.weather.label}</small>`;
+      const ask = async (url, ms) => {
+        const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), ms);
+        try {
+          const r = await fetch(url, { signal: ctl.signal, referrerPolicy: "no-referrer", credentials: "omit" });
+          if (!r.ok) throw new Error("http " + r.status);
+          return await r.json();
+        } finally { clearTimeout(to); }
+      };
+      const second = async () => {
+        const d = await ask(PROVIDERS.weather.second(lat, lon), 9000);
+        if (seq !== wxSeq) return;
+        const w = (d.weather || []).filter((x) => typeof x.temperature === "number" && typeof x.wind_speed === "number")
+          .sort((a, b) => Math.abs(Date.parse(a.timestamp) - Date.now()) - Math.abs(Date.parse(b.timestamp) - Date.now()))[0];
+        if (!w || !/^[a-z]+$/.test(w.condition || "")) throw new Error("no data");
+        const s = (d.sources || []).find((x) => x.id === w.source_id) || {};
+        R.wx.innerHTML = `${Math.round(w.temperature)}°C · ${w.condition} · wind ${Math.round(w.wind_speed)} km/h
+          <small>source: ${PROVIDERS.weather.secondLabel} · the nearest station${typeof s.distance === "number" ? `, ${Math.round(s.distance / 1000)} km away` : ""}</small>`;
+      };
       try {
-        const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 9000);
-        const r = await fetch(PROVIDERS.weather.url(lat, lon), { signal: ctl.signal, referrerPolicy: "no-referrer", credentials: "omit" });
-        clearTimeout(to);
-        if (!r.ok) throw new Error("http " + r.status);
-        const rows = ((await r.json()).table || {}).rows || [];
+        const rows = ((await ask(PROVIDERS.weather.url(lat, lon), 6000)).table || {}).rows || [];
         if (seq !== wxSeq) return;
         const a = rows[0], b = rows[rows.length - 1];
         if (!a || ![a, b].every((v) => v.slice(3).every((n) => typeof n === "number"))) throw new Error("no data");
@@ -129,8 +149,9 @@
           <small>source: ${PROVIDERS.weather.label} · the model's value for now, on a grid of about 50 km</small>`;
       } catch (e) {
         if (seq !== wxSeq) return;
+        try { return await second(); } catch (e2) { if (seq !== wxSeq) return; }
         wxFor = "";
-        R.wx.innerHTML = `unavailable <small>${PROVIDERS.weather.label} could not be reached</small>`;
+        R.wx.innerHTML = `unavailable <small>neither weather source could be reached</small>`;
       }
     };
     paint();

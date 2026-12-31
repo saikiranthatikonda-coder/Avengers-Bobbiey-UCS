@@ -250,14 +250,28 @@ def offset(name: str, t: float) -> int:
 _cache: dict[tuple, tuple[float, object]] = {}
 _flying: dict[tuple, asyncio.Task] = {}
 _silent: dict[tuple, tuple[float, str]] = {}
+gone: dict[str, float] = {}                      # servers that took no connection, and when
 heard: dict[str, float] = {}                     # when each source last answered (for the pages that show the state of sources)
+
+
+async def _get(url: str, timeout: float, more: dict):
+    """PacIOOS leaves about one connection in twenty without any answer (measured on 31 Dec 2026); the next one gets through at once."""
+    import httpx
+    for left in (2, 1, 0):
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=4), headers={"User-Agent": UA, **more}, follow_redirects=True) as c:
+                r = await c.get(url)
+            gone.pop(httpx.URL(url).host, None)
+            return r
+        except httpx.ConnectTimeout:
+            gone[httpx.URL(url).host] = time.time()
+            if not left:
+                raise
 
 
 async def _text(url: str, timeout: float = 20.0) -> str:
     """One GET. Tests put their own function here; nothing else in this file talks to the network except runs()."""
-    import httpx
-    async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=6), headers={"User-Agent": UA}, follow_redirects=True) as c:
-        r = await c.get(url)
+    r = await _get(url, timeout, {})
     if r.status_code == 204:
         return ""
     if r.status_code != 200:
@@ -588,9 +602,7 @@ def lead_hours(model: str, i: int) -> int:
 
 async def _raw(url: str, rng: str = "") -> bytes | None:
     """One file of the archive, or a part of it. None: not there (yet). Tests put their own function here."""
-    import httpx
-    async with httpx.AsyncClient(timeout=httpx.Timeout(30, connect=6), headers={"User-Agent": UA, **({"Range": "bytes=" + rng} if rng else {})}, follow_redirects=True) as c:
-        r = await c.get(url)
+    r = await _get(url, 30, {"Range": "bytes=" + rng} if rng else {})
     if r.status_code == 404:
         return None
     if r.status_code != (206 if rng else 200):
@@ -853,7 +865,7 @@ async def forecast(lat: float, lon: float, p: dict, wait: float | None = None) -
     by = PAGES["forecast"][0]
     first = asyncio.ensure_future(hours(lat, lon, a, min(b, now + 7.2 * 86400), wait))
     first.add_done_callback(lambda t: t.cancelled() or t.exception())
-    await asyncio.wait({first}, timeout=SOON)                            # after that the second source starts beside the first
+    await asyncio.wait({first}, timeout=0.05 if time.time() - gone.get(GFS.split("/")[2], 0) < 120 else SOON)                            # after that the second source starts beside the first
     if first.done() and not first.exception():
         rows = first.result()
     else:
@@ -922,7 +934,9 @@ async def many(points: list[tuple], p: dict, wait: float | None = None) -> list[
                                         airports(min(la) - .5, max(la) + .5, min(lo) - .5, max(lo) + .5, 8.0), return_exceptions=True)
     found = [] if isinstance(found, BaseException) else found
     if isinstance(cells, BaseException):
-        raise cells
+        if not found:
+            raise cells
+        cells = {}                                                       # the airports alone still say what they measured; the other places stay empty
 
     def work():
         out = []

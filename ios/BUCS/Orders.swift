@@ -48,7 +48,7 @@ import UIKit
         case "weather":
             let (d, _, _) = try await Here.forecast(), y = d["daily"], r = y["precipitation_probability_max"][n]
             let rest = "up to \(Here.deg(y["temperature_2m_max"][n])) degrees" + (r.has ? ", with a rain chance of \(r.int) percent." : ".") + (d["age"].str.isEmpty ? "" : " I read that forecast \(d["age"].str).")
-            return Did(say: n == 1 ? "Tomorrow here: " + rest : "It is \(Here.deg(d["current"]["temperature_2m"])) degrees. Today " + rest, open: "p_weather")
+            return Did(say: n == 1 ? "Tomorrow here: " + rest : "It is \(Here.deg(d["current"]["temperature_2m"])) degrees. " + (d["rest"].yes ? "The rest of today " : "Today ") + rest, open: "p_weather")
         case "agenda":
             let a = try await Here.events(2).map { "\($0["title"] ?? ""), \($0["tag"] ?? "")" }
             return Did(say: a.isEmpty ? "Nothing in this phone's calendar for the next two days." : "Next: " + a.prefix(2).joined(separator: ". Then ") + ".", open: "p_agenda")

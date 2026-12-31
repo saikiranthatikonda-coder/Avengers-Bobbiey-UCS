@@ -1,5 +1,6 @@
 """v11.1 · SKYDATA: the free sources read from saved real answers (31 Dec 2026, Pune and London), the sun, the clocks, the runs. No question leaves this PC."""
 import asyncio
+import datetime
 import json
 import math
 import pathlib
@@ -251,9 +252,36 @@ class TwoSources(unittest.TestCase):
             self.assertEqual((d["hourly"]["temperature_2m"], d["by"]), ([temp], by), (first, second))
             self.assertLess(time.monotonic() - t, 2)
 
+    def test_a_server_known_to_be_gone(self):
+        with mock.patch.dict(sky.gone, {sky.GFS.split("/")[2]: 1798700390.0}, clear=True), mock.patch.object(sky, "SOON", 3):
+            t = time.monotonic()
+
+            async def go():
+                with mock.patch.multiple(sky, hours=self.source(3, 1.0), alone=self.source(0, 2.0), zone=lambda a, b: "Etc/GMT"), mock.patch("time.time", lambda: 1798700400.0):
+                    return await sky.forecast(50.0, 8.0, {"hourly": "temperature_2m", "runs": False}, 5.0)
+            self.assertEqual(asyncio.run(go())["by"], sky.MODELS["noaa"]["name"])
+            self.assertLess(time.monotonic() - t, 1.5)
+
     def test_nobody_answers(self):
         with self.assertRaises(sky.Silent):
             self.ask(self.source(0, None), self.source(.1, None))
+
+    def test_a_map_without_the_model(self):
+        """The first source is silent: the airports still say what they measured, and a place without one stays empty instead of getting a neighbour's value."""
+        async def grid(*a, **k):
+            raise sky.Silent("no answer")
+
+        def ask(found):
+            async def ports(*a):
+                return found
+            with mock.patch.multiple(sky, grid=grid, airports=ports):
+                return asyncio.run(sky.many([(50.0, 8.0), (52.0, 11.0)], {"current": "temperature_2m,weather_code"}))
+        now = time.time()
+        port = {"station": "EDXX", "name": "Example", "lat": 50.02, "lon": 8.02, "t": now - 600, "temperature_2m": 4.0, "weather_code": 3}
+        a, b = ask([port])
+        self.assertEqual((a["current"]["temperature_2m"], a["measured"]["station"], b["current"], b["measured"]), (4.0, "EDXX", None, None))
+        with self.assertRaises(sky.Silent):
+            ask([])
 
 
 class Phones(unittest.TestCase):
@@ -268,6 +296,73 @@ class Phones(unittest.TestCase):
         self.assertEqual((d / "phone_expected.txt").read_text(encoding="utf-8").split(), [str(x) for x in (
             c["temperature_2m"], c["apparent_temperature"], c["relative_humidity_2m"], c["wind_speed_10m"], c["weather_code"], time.strftime("%Y-%m-%d", time.gmtime(day0 + off)),
             day["temperature_2m_max"], day["temperature_2m_min"], day["weather_code"], day["precipitation_probability_max"], hm(day["sunrise"]), hm(day["sunset"]))])
+
+    def second(self, name: str, la: float, lo: float, now: int, off: int) -> str:
+        """The second source of the phones (DWD through Bright Sky), worked out in another way than on the phones: day by day out of plain lists."""
+        d = json.loads((pathlib.Path(__file__).parent / "fixtures" / "sky" / f"dwd_{name}.json").read_text(encoding="utf-8"))
+        up = lambda v: math.floor(v + .5)                                 # noqa: E731  as Java rounds
+        rows = []
+        for w in d["weather"]:
+            t = datetime.datetime.fromisoformat(w["timestamp"]).timestamp()
+            rh = w["relative_humidity"] if w["relative_humidity"] is not None else min(100, 100 * math.exp(17.27 * w["dew_point"] / (237.7 + w["dew_point"])) / math.exp(17.27 * w["temperature"] / (237.7 + w["temperature"])))
+            mm = max(.1, w["precipitation"] or 0)
+            step = 0 if mm < 2.5 else 1 if mm < 7.6 else 2
+            cl = w["cloud_cover"]
+            code = {"thunderstorm": 95, "fog": 45, "rain": 61 + 2 * step, "snow": 71 + 2 * step, "sleet": 71 + 2 * step, "hail": 71 + 2 * step}.get(w["condition"], 0 if cl < 15 else 1 if cl < 35 else 2 if cl < 75 else 3)
+            rows.append((t, w, rh, code))
+        t, w, rh, code = min(rows, key=lambda r: abs(r[0] - now))
+        feels = w["temperature"] + .33 * rh / 100 * 6.105 * math.exp(17.27 * w["temperature"] / (237.7 + w["temperature"])) - .7 * w["wind_speed"] / 3.6 - 4
+        who = next(s for s in d["sources"] if s["id"] == w["source_id"])
+        day0 = (now + off) // 86400 * 86400 - off
+        days = []
+        for i in range(7):
+            of = [r for r in rows if day0 + i * 86400 < r[0] <= day0 + (i + 1) * 86400]
+            if len(of) < (20 if i else 1):
+                break
+            some = [r[1]["precipitation"] for r in of if r[1]["precipitation"] is not None]
+            wet = [r[3] for r in of if r[3] > 50]
+            sky_ = sorted(min(3, r[3]) for r in of if math.degrees(math.asin(sky.sun(r[0], la, lo))) > -.833) or sorted(min(3, r[3]) for r in of)
+            p = [r[1][k] for r in of for k in ("precipitation_probability", "precipitation_probability_6h") if r[1][k] is not None]
+            days.append(f"{time.strftime('%d', time.gmtime(day0 + off + i * 86400))}/{max(wet) if wet and (sum(some) >= .5 if some else len(wet) >= 2) else sky_[len(sky_) // 2]}/"
+                        f"{up(max(r[1]['temperature'] for r in of))}/{up(min(r[1]['temperature'] for r in of))}/{max(p) if p else -1}")
+        rest = str(sum(day0 < r[0] <= day0 + 86400 for r in rows) < 18).lower()
+        return " ".join([who["station_name"].title().replace(" ", "_") + f",_{up(who['distance'] / 1000)}_km_away", rest, str(len(days)), str(code), *(str(up(v)) for v in (w["temperature"], rh, feels, w["wind_speed"])), *days])
+
+    def test_the_second_source_of_the_phones(self):
+        want = (pathlib.Path(__file__).parent / "fixtures" / "sky" / "phone_second.txt").read_text(encoding="utf-8").splitlines()
+        self.assertEqual([self.second("london", 51.5, -.1, 1798718400, 0), self.second("bengaluru", 13.0, 77.6, 1798718400, 19800)], want)
+
+
+class Connect(unittest.TestCase):
+    """PacIOOS leaves single connections without any answer: the next one is tried, but not for ever, and a refusal is not repeated."""
+    def ask(self, *what):
+        import httpx
+        left, seen = list(what), []
+
+        async def get(c, url, **k):
+            seen.append(url)
+            x = left.pop(0)
+            if isinstance(x, Exception):
+                raise x
+            return httpx.Response(x, text="data")
+        with mock.patch.object(httpx.AsyncClient, "get", get):
+            try:
+                return asyncio.run(sky._text("https://weather.example/x")), len(seen)
+            except (httpx.HTTPError, sky.Silent) as e:
+                return type(e).__name__, len(seen)
+
+    def test_the_next_connection(self):
+        import httpx
+        no = httpx.ConnectTimeout("no answer")
+        self.assertEqual(self.ask(200), ("data", 1))
+        self.assertEqual(self.ask(no, 200), ("data", 2))
+        self.assertNotIn("weather.example", sky.gone)
+        self.assertEqual(self.ask(no, no, no, 200), ("ConnectTimeout", 3))
+        self.assertIn("weather.example", sky.gone)
+        self.addCleanup(sky.gone.clear)
+        self.assertEqual(self.ask(httpx.ConnectError("refused"), 200), ("ConnectError", 1))
+        self.assertEqual(self.ask(httpx.ReadTimeout("slow"), 200), ("ReadTimeout", 1))
+        self.assertEqual(self.ask(503, 200), ("Silent", 1))
 
 
 if __name__ == "__main__":

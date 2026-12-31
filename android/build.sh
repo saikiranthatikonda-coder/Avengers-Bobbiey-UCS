@@ -21,7 +21,7 @@ java -cp "$OUT/classes:$OUT/test" app.bucs.ChatTest
 java -cp "$OUT/classes:$OUT/test" app.bucs.PullTest
 java -cp "$OUT/classes:$OUT/test" app.bucs.PairTest
 java -cp "$OUT/classes:$OUT/test" app.bucs.MoodTest
-java -cp "$OUT/classes:$OUT/test" app.bucs.SkyTest ../tests/fixtures/sky/gfs_phone.csv ../tests/fixtures/sky/phone_expected.txt ../tests/fixtures/sky/air_pune.txt      # the phone's forecast is the PC's
+java -cp "$OUT/classes:$OUT/test" app.bucs.SkyTest ../tests/fixtures/sky/gfs_phone.csv ../tests/fixtures/sky/phone_expected.txt ../tests/fixtures/sky/air_pune.txt ../tests/fixtures/sky/dwd_london.json ../tests/fixtures/sky/dwd_bengaluru.json ../tests/fixtures/sky/phone_second.txt      # the phone's forecast is the PC's
 "$BT/d8" --release --min-api 26 --lib "$JAR" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
 # the same sentences once more on Android itself: its patterns are read by another engine (ICU) than Java's on this machine
 "$BT/d8" --min-api 26 --lib "$JAR" --output "$OUT/words.jar" $(find "$OUT/classes" "$OUT/test" -name '*.class' ! -name 'PullTest*')

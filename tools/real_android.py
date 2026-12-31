@@ -254,7 +254,7 @@ def alone():
     section("p_weather")
     s, t0 = "", time.time()
     while not s and time.time() - t0 < 60:
-        adb("emu", "geo", "fix", "73.86", "18.52")                      # the emulator's satellites speak only when asked
+        adb("emu", "geo", "fix", "77.59", "12.97")                      # the emulator's satellites speak only when asked
         s = until("seven days", 2)
         if not s and "does not know where" in screen():
             section("p_weather")
@@ -764,7 +764,7 @@ def main():
         sh("pm", "grant", "app.bucs", "android.permission." + p)
     if PART in ("alone", "old"):
         words()
-    adb("emu", "geo", "fix", "73.86", "18.52")
+    adb("emu", "geo", "fix", "77.59", "12.97")
     adb("logcat", "-c")
     t = sh("am", "start", "-W", "-n", "app.bucs/.Main")
     ms = re.search(r"TotalTime: (\d+)", t)

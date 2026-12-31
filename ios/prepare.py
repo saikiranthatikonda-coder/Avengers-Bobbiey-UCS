@@ -78,7 +78,7 @@ def main() -> None:
     (made / "notices.txt").write_bytes((HERE / "notices.txt").read_bytes())
     put(tests / "words.json", words(read("android/test/WordsTest.java")))
     put(tests / "chat.json", chat(read("android/test/ChatTest.java")))
-    put(tests / "sky.json", {"csv": read("tests/fixtures/sky/gfs_phone.csv"), "want": read("tests/fixtures/sky/phone_expected.txt").split(), "air": read("tests/fixtures/sky/air_pune.txt")})
+    put(tests / "sky.json", {"csv": read("tests/fixtures/sky/gfs_phone.csv"), "want": read("tests/fixtures/sky/phone_expected.txt").split(), "air": read("tests/fixtures/sky/air_pune.txt"), "second": [read("tests/fixtures/sky/dwd_london.json"), read("tests/fixtures/sky/dwd_bengaluru.json")], "want2": read("tests/fixtures/sky/phone_second.txt").split("\n")})
     v = read("VERSION").strip()
     if not re.fullmatch(r"\d+(\.\d+){1,2}", v):
         raise SystemExit("VERSION is no version")
