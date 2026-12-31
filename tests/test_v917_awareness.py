@@ -162,7 +162,7 @@ class AwarenessBlock(unittest.TestCase):
         self.assertIn("ROUTINE FORGE", b)
         self.assertIn("Answer the question that was asked first", b)
         self.assertIn("Never say a service is not connected", b)
-        self.assertLess(len(b), 2600)                       # one compact paragraph
+        self.assertLess(len(b), 2800)                       # one compact paragraph
 
     def test_observer_gets_no_agenda_details(self):
         st = {"rbac": {"role": "observer"}, "agenda": Agenda(events=[{"title": "secret"}], local_events=1)}

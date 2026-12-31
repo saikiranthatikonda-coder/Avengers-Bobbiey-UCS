@@ -5,6 +5,17 @@ were reconstructed from git history. See `git log` for full detail.
 
 ## [Unreleased]
 
+## 2026-12-31 — v11.1.0 · 82 futures, the sky over you, your day as a film
+- **82 FUTURES.** Two weather centres calculate the next days many times over, each time a little differently. BUCS draws all 82 runs as lines and lets you ask them something: a walk, a run, a ride, eating outside, laundry, a drone, the stars. You see in how many futures it works, what ends the others, and the three best times. Set your own limits, and see how your appointments with a place fare.
+  - Say "best time for a run tomorrow" or "in how many futures does my day hold".
+- **SKY WINDOW.** What is above you right now, computed on your own PC: the Sun, the Moon with its phase, the planets, the bright stars with their constellations, and the satellites and aircraft BUCS already knows. Drag to look around, move the time through the night, and see when the ISS may pass in a dark sky. On a phone you point it at the sky.
+- **DAY FILM.** Your day, your week or your year with BUCS as a short film with its own music, in 16:9 or 9:16. Every number in it is counted from real records, and the list under the film says where each one came from. The film stays on your device until you save or share it. Names and titles are in it only if you switch them on.
+- **Weather that is free for business use, at no cost.** BUCS used to ask Open-Meteo, whose free access is for private use only. It now reads the official sources directly: NOAA's forecast, the measurements of the nearest airport, NASA's air quality, and the runs of ECMWF and NOAA. No key, no account, no bill.
+  - The weather now says which airport measured it and how far away that is. Without one nearby it is the model's value, and BUCS says so.
+  - ODDS works at once, without a choice of access.
+  - Thunderstorms are known only when an airport nearby reports one. The chance of rain is the share of 31 model runs that bring rain. For places in the tropics it can differ noticeably from what other services show.
+  - The apps for Android and iPhone work out their own forecast from the same NOAA data.
+
 ## 2026-12-31 — v11.0.1 · free cloud models that answer
 - **Your free OpenRouter questions belong to you.** An account without credit gets 50 free questions a day, for all free models together. BUCS's own background work used them up, and then every model looked broken. Now a free model answers only what you ask. Background work goes to your local model or to Claude.
 - **A refusal says why, and until when.** LLM SWITCH, AI BRAIN ROUTER, CONNECTION and the agents say, for example, "Today's free questions of your OpenRouter account are used up. They come back at 05:30." Until then BUCS stops asking and another brain answers. Before, all you saw was "failed".

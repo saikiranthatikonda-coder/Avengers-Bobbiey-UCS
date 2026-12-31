@@ -235,6 +235,7 @@ AT = [{"type": "dash-cmd", "target": "futures"}]
 
 def understand(text: str) -> dict | None:
     s = re.sub(r"\s+", " ", (text or "").replace("\u2019", "'")).strip(" .?!")
+    s = re.sub(r"^please,? |,? please$", "", s, flags=re.I).strip(" .?!")
     if _HOLD.match(s):
         return {"kind": "hold"}
     m = _SHOW.match(s)
